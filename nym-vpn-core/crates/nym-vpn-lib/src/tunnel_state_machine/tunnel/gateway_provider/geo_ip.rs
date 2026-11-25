@@ -252,10 +252,10 @@ impl GeoIpProvider {
 
     /// Return whenever there is a new location available, different to what we've already returned
     /// previously.
-    pub(crate) async fn new_location(&mut self) -> Option<Location> {
+    pub(crate) async fn new_location(&mut self) -> Option<Option<Location>> {
         loop {
             // if changed() fails, there will never be a new location because the fetcher is gone
-            // So we should return from the loop
+            // So we should never return, as there will never be a new location (this is on shutdown anyway, but we avoid unnecessary spinning on consumer)
             self.location_rx.changed().await.ok()?;
             let Some(latest_location) = self.location_rx.borrow_and_update().clone() else {
                 tracing::debug!(
@@ -265,7 +265,7 @@ impl GeoIpProvider {
             };
             if self.latest_known_location.as_ref() != Some(&latest_location) {
                 self.latest_known_location = Some(latest_location);
-                return self.latest_known_location.clone();
+                return Some(self.latest_known_location.clone());
             }
         }
     }

@@ -233,7 +233,7 @@ impl ConnectingState {
 
         shared_state
             .gateway_provider
-            .set_tunnel_monitor_event_sender(gateway_provider_event_sender)
+            .set_event_sender(gateway_provider_event_sender)
             .await;
 
         let initial_connection_data =

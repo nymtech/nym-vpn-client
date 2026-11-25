@@ -10,25 +10,26 @@ mod selector;
 #[cfg(test)]
 mod tests;
 
-use std::{sync::Arc, task::Poll, time::Duration};
+use std::{sync::Arc, time::Duration};
 
-use futures::{FutureExt as _, Stream, StreamExt as FuturesStreamExt};
 use nym_gateway_directory::{
     BlacklistReason, BlacklistedGateways, GatewayClient, Location, NodeIdentity,
 };
-use nym_vpn_lib_types::TentativeGateways;
+use nym_vpn_lib_types::{
+    EntryPoint, ExitPoint, GatewayIndependence, GatewaySelectionAlgorithmConfig, TentativeGateways,
+    TunnelType,
+};
 use nym_vpn_store::keys::wireguard::WireguardKeysDb;
 use tokio::{
-    sync::{Mutex, RwLock, mpsc, oneshot, watch},
+    sync::{RwLock, mpsc, oneshot, watch},
     task::JoinHandle,
 };
-use tokio_stream::{adapters::Peekable, wrappers::ReceiverStream};
 use tokio_util::sync::CancellationToken;
 
 use crate::tunnel_state_machine::{
     TunnelSettings,
     tunnel::gateway_provider::{
-        algorithm::{SelectAndSend, SelectionAlgorithm},
+        algorithm::{AlgorithmHandler, SelectionAlgorithm, SelectionAlgorithmConfig},
         gateway_cache::GatewayCache,
         geo_ip::{FetcherCommand, GeoIpClient, GeoIpFetcher, GeoIpProvider, QueryControl},
     },
@@ -41,9 +42,31 @@ pub type GatewayProviderEventSender = mpsc::UnboundedSender<GatewayProviderEvent
 pub type GatewayProviderEventReceiver = mpsc::UnboundedReceiver<GatewayProviderEvent>;
 
 type SelectionResult = Result<SelectedGateways, GatewayProviderError>;
-type SelectionResultSender = mpsc::Sender<SelectionResult>;
-type SelectedGatewaysStream =
-    Arc<Mutex<Peekable<ReceiverStream<Result<SelectedGateways, GatewayProviderError>>>>>;
+
+#[derive(Clone)]
+pub struct GatewayProviderSettings {
+    pub(crate) entry_point: Box<EntryPoint>,
+    pub(crate) exit_point: Box<ExitPoint>,
+    pub(crate) tunnel_type: TunnelType,
+    pub(crate) residential_exit: bool,
+    pub(crate) gateway_selection_algorithm_config: GatewaySelectionAlgorithmConfig,
+    pub(crate) gateway_independence: GatewayIndependence,
+}
+
+impl From<&TunnelSettings> for GatewayProviderSettings {
+    fn from(tunnel_settings: &TunnelSettings) -> Self {
+        Self {
+            entry_point: tunnel_settings.entry_point.clone(),
+            exit_point: tunnel_settings.exit_point.clone(),
+            tunnel_type: tunnel_settings.tunnel_type,
+            residential_exit: tunnel_settings.residential_exit,
+            gateway_selection_algorithm_config: tunnel_settings
+                .gateway_selection_algorithm_config
+                .clone(),
+            gateway_independence: tunnel_settings.gateway_independence,
+        }
+    }
+}
 
 #[derive(Debug)]
 pub enum GatewayProviderEvent {
@@ -57,50 +80,28 @@ pub enum GatewayProviderEvent {
 #[derive(Clone)]
 pub struct GatewayProvider<C: GatewayCache> {
     gateway_cache: C,
-    latest_tunnel_settings: Arc<Mutex<(TunnelSettings, bool)>>,
-    tunnel_settings_tx: mpsc::Sender<SelectAndSend>,
-    event_sender_tx: mpsc::Sender<GatewayProviderEventSender>,
-    selected_gateways_stream: SelectedGatewaysStream,
+    algo_handler: AlgorithmHandler,
     blacklisted_gateways: BlacklistedGateways,
     query_control: Arc<RwLock<QueryControl>>,
     query_control_tx: mpsc::UnboundedSender<FetcherCommand>,
     location_rx: watch::Receiver<Option<Location>>,
 }
 
-impl<C: GatewayCache> Stream for GatewayProvider<C> {
-    type Item = SelectionResult;
-
-    fn poll_next(
-        self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-    ) -> Poll<Option<Self::Item>> {
-        let Poll::Ready(mut selected_gateways_stream) =
-            Box::pin(self.selected_gateways_stream.lock()).poll_unpin(cx)
-        else {
-            return Poll::Pending;
-        };
-        selected_gateways_stream.poll_next_unpin(cx)
-    }
-}
-
 impl<C: GatewayCache> GatewayProvider<C> {
     pub fn new(
         gateway_cache: C,
         geo_ip_client: impl GeoIpClient,
-        tunnel_settings: TunnelSettings,
+        settings: GatewayProviderSettings,
         wg_keys_db: WireguardKeysDb,
         shutdown_token: CancellationToken,
     ) -> (Self, JoinHandle<()>) {
-        let latest_tunnel_settings = Arc::new(Mutex::new((tunnel_settings.clone(), false)));
-        let (tunnel_settings_tx, tunnel_settings_rx) = mpsc::channel(1);
         let blacklisted_gateways = BlacklistedGateways::new();
         let (query_control_tx, query_control_rx) = mpsc::unbounded_channel();
         let (location_tx, location_rx) = watch::channel(None);
-        let (event_sender_tx, event_sender_rx) = mpsc::channel(1);
 
         let mut geo_ip_provider = GeoIpProvider::new(location_rx.clone());
         let geo_ip_fetcher = GeoIpFetcher::new(
-            tunnel_settings
+            settings
                 .gateway_selection_algorithm_config
                 .enable_geo_location,
             Box::new(geo_ip_client),
@@ -111,12 +112,11 @@ impl<C: GatewayCache> GatewayProvider<C> {
         let query_control = geo_ip_fetcher.query_control();
         let geo_ip_fetcher_handle = tokio::spawn(geo_ip_fetcher.run());
 
-        // Pre-compute at most 10 different possibilities of selected gateways
-        let (selection_tx, selection_rx) = mpsc::channel(10);
         let gateway_cache_clone = gateway_cache.clone();
         let blacklisted_gateways_clone = blacklisted_gateways.clone();
+        let (algo_req_tx, algo_req_rx) = mpsc::unbounded_channel();
         let selection_algorithm_handle = tokio::spawn(async move {
-            let latest_location = if tunnel_settings
+            let latest_location = if settings
                 .gateway_selection_algorithm_config
                 .enable_geo_location
             {
@@ -127,42 +127,34 @@ impl<C: GatewayCache> GatewayProvider<C> {
             } else {
                 None
             };
+            let config = SelectionAlgorithmConfig {
+                blacklisted_gateways: blacklisted_gateways_clone,
+                wg_keys_db,
+                latest_location,
+                settings,
+            };
             SelectionAlgorithm::new(
-                tunnel_settings_rx,
-                event_sender_rx,
+                config,
+                algo_req_rx,
                 gateway_cache_clone,
                 geo_ip_provider,
-                blacklisted_gateways_clone,
-                wg_keys_db,
                 shutdown_token,
             )
-            .run(
-                SelectAndSend {
-                    tunnel_settings,
-                    use_bridges: false,
-                    selection_tx,
-                },
-                latest_location,
-            )
+            .run()
             .await
         });
-        let selected_gateways_stream = Arc::new(Mutex::new(tokio_stream::StreamExt::peekable(
-            ReceiverStream::new(selection_rx),
-        )));
 
         // unify the two local handles into one
         let gateway_provider_handle = tokio::spawn(async {
             let _ = geo_ip_fetcher_handle.await;
             let _ = selection_algorithm_handle.await;
         });
+        let algo_handler = AlgorithmHandler::from(algo_req_tx);
 
         (
             Self {
                 gateway_cache,
-                latest_tunnel_settings,
-                tunnel_settings_tx,
-                event_sender_tx,
-                selected_gateways_stream,
+                algo_handler,
                 blacklisted_gateways,
                 query_control_tx,
                 query_control,
@@ -182,6 +174,10 @@ impl<C: GatewayCache> GatewayProvider<C> {
         self.location_rx.borrow().clone()
     }
 
+    pub async fn next_selection(&self) -> Option<SelectionResult> {
+        self.algo_handler.get_algorithm_next_selection().await
+    }
+
     pub async fn tentative_gateways(&self) -> TentativeGateways {
         // In steady state the stream always has a value buffered, so this peek
         // returns immediately. However, `set_tunnel_settings` (triggered on every
@@ -194,43 +190,13 @@ impl<C: GatewayCache> GatewayProvider<C> {
         // blocks while a real selection is in flight.
         match tokio::time::timeout(
             Duration::from_millis(100),
-            self.selected_gateways_stream.lock().await.peek(),
+            self.algo_handler.peek_algorithm_next_selection(),
         )
         .await
         {
-            Ok(Some(Ok(selected_gateways))) => TentativeGateways::Selected {
-                entry: Box::new(selected_gateways.entry_gateway().clone().into()),
-                exit: Box::new(selected_gateways.exit_gateway().clone().into()),
-            },
-            Ok(Some(Err(GatewayProviderError::NeedsRelaxedIndependenceCriteria))) => {
-                TentativeGateways::NeedsRelaxedIndependenceCriteria
-            }
-            Ok(Some(Err(_))) | Ok(None) => TentativeGateways::NoGatewaysAvailable,
-            Err(_) => TentativeGateways::NoGatewaysAvailable,
+            Ok(Some(res)) => res,
+            Ok(None) | Err(_) => TentativeGateways::NoGatewaysAvailable,
         }
-    }
-
-    async fn inner_set_tunnel_settings(
-        tunnel_settings_tx: &mpsc::Sender<SelectAndSend>,
-        tunnel_settings: TunnelSettings,
-        use_bridges: bool,
-    ) -> Result<
-        Peekable<ReceiverStream<Result<SelectedGateways, GatewayProviderError>>>,
-        crate::tunnel_state_machine::Error,
-    > {
-        // Pre-compute at most 10 different possibilities of selected gateways
-        let (selection_tx, selection_rx) = mpsc::channel(10);
-        tunnel_settings_tx
-            .send(SelectAndSend {
-                tunnel_settings,
-                use_bridges,
-                selection_tx,
-            })
-            .await
-            .map_err(|_| crate::tunnel_state_machine::Error::GatewayProviderDown)?;
-        Ok(tokio_stream::StreamExt::peekable(ReceiverStream::new(
-            selection_rx,
-        )))
     }
 
     async fn start_fetching_again(&self) {
@@ -287,24 +253,23 @@ impl<C: GatewayCache> GatewayProvider<C> {
 
     pub async fn set_tunnel_settings(
         &self,
-        tunnel_settings: TunnelSettings,
+        settings: GatewayProviderSettings,
         use_bridges: bool,
     ) -> Result<(), crate::tunnel_state_machine::Error> {
         self.set_enabled_geo_location(
-            tunnel_settings
+            settings
                 .gateway_selection_algorithm_config
                 .enable_geo_location,
         )
         .await;
 
-        let (mut latest_tunnel_settings, mut selected_gateways_stream) = (
-            self.latest_tunnel_settings.lock().await,
-            self.selected_gateways_stream.lock().await,
-        );
-        *latest_tunnel_settings = (tunnel_settings.clone(), use_bridges);
-        *selected_gateways_stream =
-            Self::inner_set_tunnel_settings(&self.tunnel_settings_tx, tunnel_settings, use_bridges)
-                .await?;
+        self.algo_handler
+            .set_new_settings(settings, use_bridges)
+            .await
+            .map_err(|err| {
+                tracing::error!("Gateway provider set tunnel settings: {err:?}");
+                crate::tunnel_state_machine::Error::GatewayProviderDown
+            })?;
         Ok(())
     }
 
@@ -342,20 +307,18 @@ impl<C: GatewayCache> GatewayProvider<C> {
                 skip_sentry = true,
                 "Blacklisted gateway {gateway_identifier} ({reason})"
             );
-            // Re-create gateway selection stream to reflect the addition to the blacklist.
-            let (latest_tunnel_settings, use_bridges) =
-                self.latest_tunnel_settings.lock().await.clone();
-            let _ = self.set_tunnel_settings(latest_tunnel_settings, use_bridges)
-                .await
-                .inspect_err(|err| {
-                    tracing::warn!(
-                        "Could not re-create gateway selection stream after blacklisting a gateway: {err:?}"
-                    )
-                });
+            // Re-create gateway selections to reflect the addition to the blacklist.
+            let _ = self.algo_handler.reset().await.inspect_err(|err| {
+                tracing::warn!(
+                    "Could not reset gateway selections after blacklisting a gateway: {err:?}"
+                )
+            });
         }
     }
 
-    pub async fn set_tunnel_monitor_event_sender(&self, sender: GatewayProviderEventSender) {
-        self.event_sender_tx.send(sender).await.ok();
+    pub async fn set_event_sender(&self, sender: GatewayProviderEventSender) {
+        if let Err(err) = self.algo_handler.set_new_event_sender(sender).await {
+            tracing::warn!("Could not update event sender: {err:?}");
+        }
     }
 }
