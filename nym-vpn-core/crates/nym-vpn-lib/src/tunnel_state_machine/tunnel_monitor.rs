@@ -18,7 +18,7 @@ use std::{
 #[cfg(unix)]
 use std::{os::fd::RawFd, sync::Arc};
 
-use futures::{FutureExt, StreamExt, future::Fuse};
+use futures::{FutureExt, future::Fuse};
 #[cfg(any(target_os = "ios", target_os = "android"))]
 use ipnetwork::{IpNetwork, Ipv4Network, Ipv6Network};
 #[cfg(target_os = "linux")]
@@ -431,7 +431,7 @@ impl TunnelMonitor {
 
                 let new_gateways = self
                     .shutdown_token
-                    .run_until_cancelled(self.gateway_provider.next())
+                    .run_until_cancelled(self.gateway_provider.next_selection())
                     .await
                     .ok_or(tunnel::Error::Cancelled)?
                     .ok_or(Error::GatewayProviderDown)?
