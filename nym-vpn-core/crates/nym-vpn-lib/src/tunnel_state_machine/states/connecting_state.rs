@@ -24,7 +24,9 @@ use crate::tunnel_state_machine::{
     states::{ConnectedState, DisconnectingState, ErrorState, OfflineState},
     tunnel::{
         SelectedGateways, Tombstone,
-        gateway_provider::{GatewayProviderEvent, GatewayProviderEventReceiver},
+        gateway_provider::{
+            GatewayProviderEvent, GatewayProviderEventReceiver, GatewayProviderSettings,
+        },
     },
     tunnel_monitor::{
         TunnelMonitor, TunnelMonitorEvent, TunnelMonitorEventReceiver, TunnelMonitorEventSender,
@@ -125,7 +127,7 @@ impl ConnectingState {
             let tunnel_settings = shared_state.effective_tunnel_settings();
             if let Err(err) = shared_state
                 .gateway_provider
-                .set_tunnel_settings(tunnel_settings, use_bridges)
+                .set_tunnel_settings(GatewayProviderSettings::from(&tunnel_settings), use_bridges)
                 .await
             {
                 tracing::error!(
@@ -240,7 +242,7 @@ impl ConnectingState {
 
         shared_state
             .gateway_provider
-            .set_tunnel_monitor_event_sender(gateway_provider_event_sender)
+            .set_event_sender(gateway_provider_event_sender)
             .await;
 
         let initial_connection_data =

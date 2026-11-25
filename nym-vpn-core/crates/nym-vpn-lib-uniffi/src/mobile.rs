@@ -157,7 +157,7 @@ impl VPNConfig {
             min_gateway_vpn_performance: None,
             mixnet_traffic: self.mixnet_traffic.clone().unwrap_or_default(),
             network_stats: self.network_stats.unwrap_or_default(),
-            gateway_selection_algorithm_config: self.gateway_selection_algorithm_config.clone(),
+            gateway_selection_algorithm_config: self.gateway_selection_algorithm_config,
             gateway_independence: self.gateway_independence,
 
             // Not available via vpn service on mobile platforms
