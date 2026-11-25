@@ -103,7 +103,7 @@ const GW_C: &str = "4X7zJBWts5VmB3bFbK7RUo37w2U2AqLKn7Z3fDaWHoy4";
 
 /// Parse a gateway's raw identity into `nym_vpn_lib_types::NodeIdentity` so it
 /// can be used in `EntryPoint::Gateway` / `ExitPoint::Gateway` settings.
-fn gw_identity(gw: &Gateway) -> nym_vpn_lib_types::NodeIdentity {
+pub fn gw_identity(gw: &Gateway) -> nym_vpn_lib_types::NodeIdentity {
     gw.identity
         .to_base58_string()
         .parse()
@@ -227,23 +227,23 @@ pub fn gateway_id_to_gateway(id: &str) -> Gateway {
 }
 
 #[tokio::test]
-async fn error_stream() {
+async fn selection_error_without_gateways() {
     let shutdown_token = CancellationToken::new();
     let gateways = Arc::new(RwLock::new(None));
     let mut tunnel_settings = default_tunnel_settings();
     tunnel_settings
         .gateway_selection_algorithm_config
         .enable_geo_location = true;
-    let (mut gw_provider, handle) = GatewayProvider::new(
+    let (gw_provider, handle) = GatewayProvider::new(
         MockGatewayCache::new(gateways),
         MockGeoIpClient::new(),
         tunnel_settings,
         WireguardKeysDb::Ephemeral(Default::default()),
         shutdown_token.child_token(),
     );
-    // No gateways come out of the stream when there are no gateways to select from
+    // The selection is an error when there are no gateways to select from
     assert!(
-        tokio::time::timeout(Duration::from_millis(100), gw_provider.next())
+        tokio::time::timeout(Duration::from_millis(100), gw_provider.next_selection())
             .await
             .unwrap()
             .unwrap()
@@ -261,16 +261,16 @@ async fn geo_location_disabled() {
     tunnel_settings
         .gateway_selection_algorithm_config
         .enable_geo_location = false;
-    let (mut gw_provider, handle) = GatewayProvider::new(
+    let (gw_provider, handle) = GatewayProvider::new(
         MockGatewayCache::new(gateways),
         MockGeoIpClient::new(),
         tunnel_settings,
         WireguardKeysDb::Ephemeral(Default::default()),
         shutdown_token.child_token(),
     );
-    // No gateways come out of the stream when there are no gateways to select from
+    // The selection is an error when there are no gateways to select from
     assert!(
-        tokio::time::timeout(Duration::from_millis(100), gw_provider.next())
+        tokio::time::timeout(Duration::from_millis(100), gw_provider.next_selection())
             .await
             .unwrap()
             .unwrap()
@@ -281,7 +281,7 @@ async fn geo_location_disabled() {
 }
 
 #[tokio::test]
-async fn set_and_stream() {
+async fn set_settings_and_select() {
     let shutdown_token = CancellationToken::new();
     let possible_gateways = [
         "2zHiExNRKiCXVKS35SNKtK4apGfZELMpA1jJ2gVevJoz",
@@ -293,7 +293,7 @@ async fn set_and_stream() {
     tunnel_settings
         .gateway_selection_algorithm_config
         .enable_geo_location = true;
-    let (mut gw_provider, handle) = GatewayProvider::new(
+    let (gw_provider, handle) = GatewayProvider::new(
         MockGatewayCache::new(gateways),
         MockGeoIpClient::new(),
         tunnel_settings,
@@ -304,9 +304,9 @@ async fn set_and_stream() {
         .set_tunnel_settings(default_tunnel_settings(), false)
         .await
         .unwrap();
-    // check we have "infinite" stream
+    // check that the selections never run out
     for _ in 0..100 {
-        gw_provider.next().await.unwrap().unwrap();
+        gw_provider.next_selection().await.unwrap().unwrap();
     }
 
     shutdown_token.cancel();
@@ -316,10 +316,10 @@ async fn set_and_stream() {
 /// Regression test for the intermittent `NoGatewaysAvailable` race.
 ///
 /// `set_tunnel_settings` (triggered on every connect press via
-/// `set_gateway_independence`) swaps in a brand-new, empty selection stream and
-/// asks the algorithm to recompute. If `tentative_gateways` is queried before
-/// the first fresh selection lands in that stream, it must wait for it rather
-/// than immediately reporting `NoGatewaysAvailable`
+/// `set_gateway_independence`) empties the selection algorithm's cache and makes
+/// it recompute. If `tentative_gateways` is queried before the first fresh
+/// selection lands in the cache, it must wait for it rather than immediately
+/// reporting `NoGatewaysAvailable`
 #[tokio::test]
 async fn tentative_gateways_waits_for_fresh_selection_after_reset() {
     let shutdown_token = CancellationToken::new();
@@ -343,7 +343,7 @@ async fn tentative_gateways_waits_for_fresh_selection_after_reset() {
         shutdown_token.child_token(),
     );
 
-    // Reset the stream (as set_gateway_independence does on every connect press)
+    // Reset the selections (as set_gateway_independence does on every connect press)
     // and immediately query, before the freshly computed selection is ready.
     gw_provider
         .set_tunnel_settings(tunnel_settings, false)
@@ -356,6 +356,136 @@ async fn tentative_gateways_waits_for_fresh_selection_after_reset() {
         "tentative_gateways must wait for the freshly computed selection instead \
          of returning NoGatewaysAvailable; got {tentative:?}"
     );
+
+    shutdown_token.cancel();
+    handle.await.unwrap();
+}
+
+/// The tentative gateways shown to the user before connecting are the ones the
+/// connection then uses.
+#[tokio::test]
+async fn tentative_gateways_matches_next_selection() {
+    let shutdown_token = CancellationToken::new();
+    let possible_gateways = [
+        "2zHiExNRKiCXVKS35SNKtK4apGfZELMpA1jJ2gVevJoz",
+        "38zcSsvjXsAX7C28ko2H3Lt55X4TYxfZYkPADxKXZHUj",
+    ]
+    .map(gateway_id_to_gateway);
+    let gateways = Arc::new(RwLock::new(Some(possible_gateways.to_vec())));
+    let tunnel_settings = default_tunnel_settings();
+    let cache = MockGatewayCache::new_with_lookup_delay(gateways, Duration::from_millis(50));
+    let (gw_provider, handle) = GatewayProvider::new(
+        cache,
+        MockGeoIpClient::new(),
+        tunnel_settings.clone(),
+        WireguardKeysDb::Ephemeral(Default::default()),
+        shutdown_token.child_token(),
+    );
+
+    for _ in 0..3 {
+        gw_provider
+            .set_tunnel_settings(tunnel_settings.clone(), false)
+            .await
+            .unwrap();
+        let TentativeGateways::Selected { entry, exit } = gw_provider.tentative_gateways().await
+        else {
+            panic!("expected tentative gateways to be selected");
+        };
+        let selected = gw_provider.next_selection().await.unwrap().unwrap();
+        assert_eq!(
+            entry.identity_key,
+            selected.entry_gateway().identity.to_string()
+        );
+        assert_eq!(
+            exit.identity_key,
+            selected.exit_gateway().identity.to_string()
+        );
+    }
+
+    shutdown_token.cancel();
+    handle.await.unwrap();
+}
+
+#[tokio::test]
+async fn tentative_gateways_reports_selection_errors() {
+    let shutdown_token = CancellationToken::new();
+    // every gateway in the same family, so no independent pair exists under the default criteria
+    let gateways = Arc::new(RwLock::new(Some(vec![
+        gw_full(GW_A, 1, "AS100", "10.0.0.0/24"),
+        gw_full(GW_B, 1, "AS200", "10.1.0.0/24"),
+        gw_full(GW_C, 1, "AS300", "10.2.0.0/24"),
+    ])));
+    let mut tunnel_settings = default_tunnel_settings();
+    tunnel_settings.gateway_independence = GatewayIndependence::default();
+    let (gw_provider, handle) = GatewayProvider::new(
+        MockGatewayCache::new(gateways.clone()),
+        MockGeoIpClient::new(),
+        tunnel_settings.clone(),
+        WireguardKeysDb::Ephemeral(Default::default()),
+        shutdown_token.child_token(),
+    );
+
+    gw_provider
+        .set_tunnel_settings(tunnel_settings.clone(), false)
+        .await
+        .unwrap();
+    let tentative = gw_provider.tentative_gateways().await;
+    assert!(
+        matches!(
+            tentative,
+            TentativeGateways::NeedsRelaxedIndependenceCriteria
+        ),
+        "got {tentative:?}"
+    );
+
+    *gateways.write().await = Some(vec![]);
+    gw_provider
+        .set_tunnel_settings(tunnel_settings, false)
+        .await
+        .unwrap();
+    let tentative = gw_provider.tentative_gateways().await;
+    assert!(
+        matches!(tentative, TentativeGateways::NoGatewaysAvailable),
+        "got {tentative:?}"
+    );
+
+    shutdown_token.cancel();
+    handle.await.unwrap();
+}
+
+/// Blacklisting a gateway discards the selections that were computed before,
+/// so the blacklisted gateway isn't selected anymore.
+#[tokio::test]
+async fn blacklisted_gateway_is_no_longer_selected() {
+    let shutdown_token = CancellationToken::new();
+    let possible_gateways = [GW_A, GW_B, GW_C].map(gateway_id_to_gateway);
+    let blacklisted = possible_gateways[2].clone();
+    let gateways = Arc::new(RwLock::new(Some(possible_gateways.to_vec())));
+    let tunnel_settings = default_tunnel_settings();
+    let (gw_provider, handle) = GatewayProvider::new(
+        MockGatewayCache::new(gateways),
+        MockGeoIpClient::new(),
+        tunnel_settings.clone(),
+        WireguardKeysDb::Ephemeral(Default::default()),
+        shutdown_token.child_token(),
+    );
+    gw_provider
+        .set_tunnel_settings(tunnel_settings, false)
+        .await
+        .unwrap();
+    // let the selections, most of them using the gateway about to be blacklisted, pile up
+    gw_provider.next_selection().await.unwrap().unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    gw_provider
+        .add_blacklisted_gateway(blacklisted.identity, BlacklistReason::ConnectionFailed)
+        .await;
+
+    for _ in 0..20 {
+        let selected = gw_provider.next_selection().await.unwrap().unwrap();
+        assert_ne!(selected.entry_gateway().identity, blacklisted.identity);
+        assert_ne!(selected.exit_gateway().identity, blacklisted.identity);
+    }
 
     shutdown_token.cancel();
     handle.await.unwrap();
