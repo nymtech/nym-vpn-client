@@ -2,7 +2,7 @@
 // which the Nym docs MCP route searches alongside the nym shards (search_code and
 // search_docs). The docs shard is the repository's own Markdown files. The store,
 // its roles and its CI setup are described in the nym repository's
-// documentation/MCP-STORE.md.
+// documentation/MCP-SERVER.md.
 //
 // Run from .github/indexer:
 //   node index.mts --dry-run       walk, chunk and check the gates; write nothing
@@ -25,6 +25,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { chunkPages } from '@nymproject/retrieval-indexer/chunker';
+import { parseProbeFile } from '@nymproject/retrieval-indexer/checks';
 import { chunkCodeFile } from '@nymproject/retrieval-indexer/code-chunker';
 import { voyageProvider } from '@nymproject/retrieval-indexer/embed';
 import { indexShard, storeConnection } from '@nymproject/retrieval-indexer/store';
@@ -49,10 +50,8 @@ const MAX_SHRINK = 0.2;
 const PROBE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'mcp-probes.json');
 
 function assertRootsHaveProbes(): void {
-  const { probes, store } = JSON.parse(readFileSync(PROBE_FILE, 'utf-8')) as {
-    probes: { path?: { repo: string; path: string } }[];
-    store?: { roots: string[] };
-  };
+  // The pinned runner's parser, so a block that mcp-checks would refuse fails here first.
+  const { probes, store } = parseProbeFile(readFileSync(PROBE_FILE, 'utf-8'), 'mcp-probes.json');
   const paths = probes.filter((p) => p.path?.repo === `nymtech/${REPO}`).map((p) => p.path!.path);
   const under = (p: string, root: string) => p === root || p.startsWith(`${root}/`);
   const unprobed = ROOTS.filter((root) => !paths.some((p) => under(p, root)));
@@ -60,6 +59,8 @@ function assertRootsHaveProbes(): void {
   const problems = [
     unprobed.length ? `add a path probe for ${unprobed.join(', ')}` : '',
     orphaned.length ? `these probes point outside ROOTS: ${orphaned.join(', ')}` : '',
+    store?.repo === REPO && store.github === `nymtech/${REPO}` ? '' : `set "store.repo" to "${REPO}" and "store.github" to "nymtech/${REPO}"`,
+    store && 'release' in store.tracks ? '' : 'set "store.tracks" to {"release": "latest"}: the write indexes the newest release',
     JSON.stringify(store?.roots) === JSON.stringify(ROOTS) ? '' : `set "store.roots" to ${JSON.stringify(ROOTS)}`,
   ].filter(Boolean);
   if (problems.length) throw new Error(`mcp-probes.json: ${problems.join('; ')}`);
