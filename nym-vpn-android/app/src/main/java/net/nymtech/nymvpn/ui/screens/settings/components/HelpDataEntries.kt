@@ -4,7 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -40,19 +40,19 @@ fun helpDataEntries(onSupportClick: () -> Unit, onPrivacyClick: () -> Unit, onLe
 	add(
 		SettingsRow(
 			section = SettingsSection.HELP_DATA,
-			title = stringResource(R.string.settings_logs_title),
+			title = stringResource(R.string.privacy_title),
 			item = SelectionItem(
 				leading = {
 					SettingsIcon(
-						Icons.Outlined.Lock,
-						stringResource(R.string.settings_logs_title),
+						Icons.Outlined.PrivacyTip,
+						stringResource(R.string.privacy_title),
 					)
 				},
 				trailing = {
 					SettingsArrowIcon()
 				},
 				title = {
-					SettingsTitle(stringResource(R.string.settings_logs_title))
+					SettingsTitle(stringResource(R.string.privacy_title))
 				},
 				onClick = onPrivacyClick,
 			),
