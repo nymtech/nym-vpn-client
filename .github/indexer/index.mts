@@ -44,11 +44,15 @@ const DOCS_MODEL = 'voyage-3-large';
 // intended large removal through.
 const MAX_SHRINK = 0.2;
 // The probe file that the post-write step and retrieval-indexer's mcp-checks run
-// against the live MCP server. Each root needs a path probe.
+// against the live MCP server. Each root needs a path probe, and its `store.roots`
+// must equal ROOTS: the store checks count the chunks under each one.
 const PROBE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'mcp-probes.json');
 
 function assertRootsHaveProbes(): void {
-  const { probes } = JSON.parse(readFileSync(PROBE_FILE, 'utf-8')) as { probes: { path?: { repo: string; path: string } }[] };
+  const { probes, store } = JSON.parse(readFileSync(PROBE_FILE, 'utf-8')) as {
+    probes: { path?: { repo: string; path: string } }[];
+    store?: { roots: string[] };
+  };
   const paths = probes.filter((p) => p.path?.repo === `nymtech/${REPO}`).map((p) => p.path!.path);
   const under = (p: string, root: string) => p === root || p.startsWith(`${root}/`);
   const unprobed = ROOTS.filter((root) => !paths.some((p) => under(p, root)));
@@ -56,6 +60,7 @@ function assertRootsHaveProbes(): void {
   const problems = [
     unprobed.length ? `add a path probe for ${unprobed.join(', ')}` : '',
     orphaned.length ? `these probes point outside ROOTS: ${orphaned.join(', ')}` : '',
+    JSON.stringify(store?.roots) === JSON.stringify(ROOTS) ? '' : `set "store.roots" to ${JSON.stringify(ROOTS)}`,
   ].filter(Boolean);
   if (problems.length) throw new Error(`mcp-probes.json: ${problems.join('; ')}`);
 }

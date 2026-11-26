@@ -1,6 +1,7 @@
 {
   "version": 1,
   "name": "nym-vpn-client",
+  "store": { "repo": "nym-vpn-client", "github": "nymtech/nym-vpn-client", "tracks": { "release": "latest" }, "roots": ["nym-vpn-core", "nym-vpn-app", "nym-vpn-android", "nym-vpn-apple", "wireguard"] },
   "probes": [
     { "group": "Index coverage", "label": "nym-vpn-core: the tunnel state machine", "tool": "search_code", "args": { "query": "TunnelSettings tunnel_type_used ResolverConfig", "topK": 8 }, "path": { "repo": "nymtech/nym-vpn-client", "path": "nym-vpn-core" } },
     { "group": "Index coverage", "label": "nym-vpn-app: the desktop app's daemon commands", "tool": "search_code", "args": { "query": "tauri command daemon_status feature_flags VpndClient", "topK": 8 }, "path": { "repo": "nymtech/nym-vpn-client", "path": "nym-vpn-app" } },
