@@ -262,7 +262,6 @@
 	<string name="settings_notifications_title">اعلان‌ها</string>
 	<string name="settings_power_managment_title">مدیریت مصرف انرژی</string>
 	<string name="settings_shortcuts_title">میانبرهای برنامه</string>
-	<string name="settings_logs_title">لاگ‌ها &amp; و داده‌ها</string>
 	<string name="settings_your_account_title">حساب شما</string>
 	<string name="settings_section_account">حساب</string>
 	<string name="settings_section_protection">محافظت</string>

@@ -258,7 +258,6 @@
 	<string name="settings_notifications_title">Thông báo</string>
 	<string name="settings_power_managment_title">Quản lý năng lượng</string>
 	<string name="settings_shortcuts_title">Phím tắt ứng dụng</string>
-	<string name="settings_logs_title">Nhật ký &amp; dữ liệu</string>
 	<string name="settings_your_account_title">Tài khoản của bạn</string>
 	<string name="settings_section_account">Tài khoản</string>
 	<string name="settings_section_protection">Bảo vệ</string>

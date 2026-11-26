@@ -262,7 +262,6 @@
 	<string name="settings_notifications_title">Notificações</string>
 	<string name="settings_power_managment_title">Gerenciamento de energia</string>
 	<string name="settings_shortcuts_title">Atalhos de aplicativos</string>
-	<string name="settings_logs_title">Registros &amp; dados</string>
 	<string name="settings_your_account_title">Sua conta</string>
 	<string name="settings_section_account">Conta</string>
 	<string name="settings_section_protection">Proteção</string>

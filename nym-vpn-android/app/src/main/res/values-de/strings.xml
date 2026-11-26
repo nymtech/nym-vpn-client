@@ -262,7 +262,6 @@
 	<string name="settings_notifications_title">Benachrichtigungen</string>
 	<string name="settings_power_managment_title">Akkunutzung der App</string>
 	<string name="settings_shortcuts_title">App-Verknüpfungen</string>
-	<string name="settings_logs_title">Logs &amp; Daten</string>
 	<string name="settings_your_account_title">Dein Konto</string>
 	<string name="settings_section_account">Konto</string>
 	<string name="settings_section_protection">Schutz</string>

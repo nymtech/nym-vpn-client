@@ -266,7 +266,6 @@
 	<string name="settings_notifications_title">Уведомления</string>
 	<string name="settings_power_managment_title">Управление энергопотреблением</string>
 	<string name="settings_shortcuts_title">Ярлыки приложений</string>
-	<string name="settings_logs_title">Логи &amp; данные</string>
 	<string name="settings_your_account_title">Ваш аккаунт</string>
 	<string name="settings_section_account">Аккаунт</string>
 	<string name="settings_section_protection">Защита</string>

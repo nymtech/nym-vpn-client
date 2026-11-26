@@ -260,7 +260,6 @@
 	<string name="settings_notifications_title">বিজ্ঞপ্তি</string>
 	<string name="settings_power_managment_title">বিদ্যুৎ ব্যবস্থাপনা</string>
 	<string name="settings_shortcuts_title">অ্যাপ শর্টকাট</string>
-	<string name="settings_logs_title">লগস &amp; ডেটা</string>
 	<string name="settings_your_account_title">আপনার অ্যাকাউন্ট</string>
 	<string name="settings_section_account">অ্যাকাউন্ট</string>
 	<string name="settings_section_protection">সুরক্ষা</string>

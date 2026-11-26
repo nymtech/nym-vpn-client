@@ -259,7 +259,6 @@
 	<string name="settings_notifications_title">Pemberitahuan</string>
 	<string name="settings_power_managment_title">Pengelolaan daya</string>
 	<string name="settings_shortcuts_title">Pintasan aplikasi</string>
-	<string name="settings_logs_title">Catatan &amp; data</string>
 	<string name="settings_your_account_title">Akun Anda</string>
 	<string name="settings_section_account">Akun</string>
 	<string name="settings_section_protection">Perlindungan</string>

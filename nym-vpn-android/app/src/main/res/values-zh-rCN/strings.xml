@@ -260,7 +260,6 @@
 	<string name="settings_notifications_title">通知</string>
 	<string name="settings_power_managment_title">电量管理</string>
 	<string name="settings_shortcuts_title">应用快捷方式</string>
-	<string name="settings_logs_title">日志和数据</string>
 	<string name="settings_your_account_title">您的账号</string>
 	<string name="settings_section_account">账号</string>
 	<string name="settings_section_protection">保护</string>

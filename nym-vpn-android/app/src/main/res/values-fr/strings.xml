@@ -260,7 +260,6 @@
 	<string name="settings_notifications_title">Notifications</string>
 	<string name="settings_power_managment_title">Gestion de l\'alimentation</string>
 	<string name="settings_shortcuts_title">Raccourcis de l\'application</string>
-	<string name="settings_logs_title">Logs &amp; données</string>
 	<string name="settings_your_account_title">Votre compte</string>
 	<string name="settings_section_account">Compte</string>
 	<string name="settings_section_protection">Protection</string>

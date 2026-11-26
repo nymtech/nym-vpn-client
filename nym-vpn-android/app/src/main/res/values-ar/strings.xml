@@ -270,7 +270,6 @@
 	<string name="settings_notifications_title">الإشعارات</string>
 	<string name="settings_power_managment_title">إدارة الطاقة</string>
 	<string name="settings_shortcuts_title">اختصارات التطبيق</string>
-	<string name="settings_logs_title">السجلّات &amp; والبيانات</string>
 	<string name="settings_your_account_title">حسابك</string>
 	<string name="settings_section_account">حساب</string>
 	<string name="settings_section_protection">الحماية</string>

@@ -264,7 +264,6 @@
 	<string name="settings_notifications_title">Сповіщення</string>
 	<string name="settings_power_managment_title">Керування живленням</string>
 	<string name="settings_shortcuts_title">Ярлик додатку</string>
-	<string name="settings_logs_title">Журнали &amp; та дані</string>
 	<string name="settings_your_account_title">Ваш обліковий запис</string>
 	<string name="settings_section_account">Обліковий запис</string>
 	<string name="settings_section_protection">Захист</string>

@@ -260,7 +260,6 @@
 	<string name="settings_notifications_title">Bildirimler</string>
 	<string name="settings_power_managment_title">Güç yönetimi</string>
 	<string name="settings_shortcuts_title">Uygulama kısayolları</string>
-	<string name="settings_logs_title">Günlükler ve veri</string>
 	<string name="settings_your_account_title">Hesabınız</string>
 	<string name="settings_section_account">Hesap</string>
 	<string name="settings_section_protection">Koruma</string>
