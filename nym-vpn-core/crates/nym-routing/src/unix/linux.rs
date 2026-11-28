@@ -59,12 +59,43 @@ static SUPPRESS_RULE_V6: LazyLock<RuleMessage> = LazyLock::new(|| {
     v6_rule
 });
 
-fn all_rules(fwmark: u32, table: u32) -> [RuleMessage; 4] {
+/// Routing table ID used by Tailscale's `tailscaled`.
+///
+/// `tailscaled` keeps tailnet and advertised subnet routes in this table, but its own policy
+/// rules run at a lower priority than our catch-all tunnel rule. Consulting this table with
+/// `suppress_prefixlength 0` keeps Tailscale working while still ignoring any default route
+/// (such as a Tailscale exit node) in table 52.
+const TAILSCALE_TABLE_ID: u32 = 52;
+
+static TAILSCALE_SUPPRESS_RULE_V4: LazyLock<RuleMessage> = LazyLock::new(|| {
+    let mut rule = RuleMessage::default();
+    rule.header = RuleHeader {
+        family: AddressFamily::Inet,
+        action: RuleAction::ToTable,
+        ..RuleHeader::default()
+    };
+    rule.attributes = vec![
+        RuleAttribute::SuppressPrefixLen(0),
+        RuleAttribute::Table(TAILSCALE_TABLE_ID),
+    ];
+    rule
+});
+static TAILSCALE_SUPPRESS_RULE_V6: LazyLock<RuleMessage> = LazyLock::new(|| {
+    let mut v6_rule = TAILSCALE_SUPPRESS_RULE_V4.clone();
+    v6_rule.header.family = AddressFamily::Inet6;
+    v6_rule
+});
+
+fn all_rules(fwmark: u32, table: u32) -> [RuleMessage; 6] {
     [
         no_fwmark_rule_v4(fwmark, table),
         no_fwmark_rule_v6(fwmark, table),
         SUPPRESS_RULE_V4.clone(),
         SUPPRESS_RULE_V6.clone(),
+        // Rules without an explicit priority are assigned descending priorities in creation
+        // order, so the Tailscale rules must be created last to be consulted first.
+        TAILSCALE_SUPPRESS_RULE_V4.clone(),
+        TAILSCALE_SUPPRESS_RULE_V6.clone(),
     ]
 }
 
@@ -210,42 +241,14 @@ impl RouteManagerImpl {
     async fn clear_routing_rules(&mut self) -> Result<()> {
         let rules = self.get_rules().await?;
         for rule in all_rules(self.fwmark, self.table_id) {
-            let mut matching_rule = None;
-
             // `RTM_DELRULE` is way too picky about which rules are considered the same.
-            // So iterate over all rules and ignore irrelevant attributes.
+            // So iterate over all rules and ignore kernel-populated metadata attributes
+            // (such as priority and protocol) while still matching all selectors strictly.
             for found_rule in &rules {
-                // Match header
-                if found_rule.header.family != rule.header.family {
-                    continue;
-                }
-                if found_rule.header.action != rule.header.action {
-                    continue;
-                }
-
-                let found_rule_flags = found_rule.header.flags;
-                let rule_flags = rule.header.flags;
-                if (found_rule_flags & rule_flags) != rule_flags {
-                    continue;
-                }
-
-                // Match NLAs
-                let mut contains_nlas = true;
-                for nla in &rule.attributes {
-                    if !found_rule.attributes.contains(nla) {
-                        contains_nlas = false;
-                        break;
-                    }
-                }
-                if contains_nlas {
+                if rule_matches(found_rule, &rule) {
                     tracing::trace!("Existing routing rule matched: {:?}", found_rule);
-                    matching_rule = Some(found_rule);
-                    break;
+                    self.delete_rule_if_exists(found_rule.clone()).await?;
                 }
-            }
-
-            if let Some(rule) = matching_rule {
-                self.delete_rule_if_exists((*rule).clone()).await?;
             }
         }
         Ok(())
@@ -1017,8 +1020,52 @@ fn route_in_main_table(route: &RouteMessage) -> bool {
     table_id == u32::from(RouteHeader::RT_TABLE_MAIN)
 }
 
+/// Returns whether a rule returned by `RTM_GETRULE` (`found_rule`) matches a template `rule`
+/// created by [`all_rules`].
+fn rule_matches(found_rule: &RuleMessage, rule: &RuleMessage) -> bool {
+    if found_rule.header.family != rule.header.family
+        || found_rule.header.action != rule.header.action
+        || found_rule.header.src_len != rule.header.src_len
+        || found_rule.header.dst_len != rule.header.dst_len
+        || found_rule.header.flags.contains(RuleFlags::Invert)
+            != rule.header.flags.contains(RuleFlags::Invert)
+        || (found_rule.header.flags & rule.header.flags) != rule.header.flags
+    {
+        return false;
+    }
+
+    if !rule
+        .attributes
+        .iter()
+        .all(|nla| found_rule.attributes.contains(nla))
+    {
+        return false;
+    }
+
+    // Reject rules that carry extra selector attributes not present on the template rule.
+    !found_rule.attributes.iter().any(|nla| {
+        matches!(
+            nla,
+            RuleAttribute::Source(_)
+                | RuleAttribute::Destination(_)
+                | RuleAttribute::FwMark(_)
+                | RuleAttribute::Iifname(_)
+                | RuleAttribute::Oifname(_)
+                | RuleAttribute::UidRange(_)
+                | RuleAttribute::IpProtocol(_)
+                | RuleAttribute::SourcePortRange(_)
+                | RuleAttribute::DestinationPortRange(_)
+        ) && !rule.attributes.contains(nla)
+    })
+}
+
 #[cfg(test)]
 mod test {
+    use rtnetlink::packet_route::{
+        IpProtocol,
+        rule::{RulePortRange, RuleUidRange},
+    };
+
     use super::*;
 
     /// Tests if dropping inside a tokio runtime panics
@@ -1043,5 +1090,88 @@ mod test {
                 .expect("Failed to initialize route manager")
         });
         std::mem::drop(manager);
+    }
+
+    #[test]
+    fn test_rule_matches_tailscale_suppress_only() {
+        let template: &RuleMessage = &TAILSCALE_SUPPRESS_RULE_V4;
+
+        // Rule as returned by the kernel for our own TAILSCALE_SUPPRESS_RULE_V4.
+        let mut own_rule = template.clone();
+        own_rule.header.table = TAILSCALE_TABLE_ID as u8;
+        own_rule.attributes.push(RuleAttribute::Priority(5207));
+        assert!(rule_matches(&own_rule, template));
+
+        // Tailscale's own rule (5270: from all lookup 52) has SuppressPrefixLen(u32::MAX), not 0.
+        let mut ts_default_rule = RuleMessage::default();
+        ts_default_rule.header = RuleHeader {
+            family: AddressFamily::Inet,
+            table: TAILSCALE_TABLE_ID as u8,
+            action: RuleAction::ToTable,
+            ..RuleHeader::default()
+        };
+        ts_default_rule.attributes = vec![
+            RuleAttribute::Table(TAILSCALE_TABLE_ID),
+            RuleAttribute::SuppressPrefixLen(u32::MAX),
+            RuleAttribute::Priority(5270),
+        ];
+        assert!(!rule_matches(&ts_default_rule, template));
+
+        // Pre-existing user rule (e.g. `to 100.64.0.0/10 lookup 52`) must never match.
+        let mut user_dst_rule = RuleMessage::default();
+        user_dst_rule.header = RuleHeader {
+            family: AddressFamily::Inet,
+            dst_len: 10,
+            table: TAILSCALE_TABLE_ID as u8,
+            action: RuleAction::ToTable,
+            ..RuleHeader::default()
+        };
+        user_dst_rule.attributes = vec![
+            RuleAttribute::Table(TAILSCALE_TABLE_ID),
+            RuleAttribute::Destination(IpAddr::V4(Ipv4Addr::new(100, 64, 0, 0))),
+            RuleAttribute::SuppressPrefixLen(0),
+            RuleAttribute::Priority(100),
+        ];
+        assert!(!rule_matches(&user_dst_rule, template));
+
+        // Inverted rule must not match a non-inverted template.
+        let mut inverted_rule = own_rule.clone();
+        inverted_rule.header.flags = RuleFlags::Invert;
+        assert!(!rule_matches(&inverted_rule, template));
+
+        // Rule with extra FwMark selector must not match.
+        let mut fwmark_rule = own_rule.clone();
+        fwmark_rule.attributes.push(RuleAttribute::FwMark(0x80000));
+        assert!(!rule_matches(&fwmark_rule, template));
+
+        // Rules with extra UID-range, IP-protocol or port selectors must not match either.
+        for extra in [
+            RuleAttribute::UidRange(RuleUidRange {
+                start: 1000,
+                end: 2000,
+            }),
+            RuleAttribute::IpProtocol(IpProtocol::Tcp),
+            RuleAttribute::SourcePortRange(RulePortRange {
+                start: 1024,
+                end: 65535,
+            }),
+            RuleAttribute::DestinationPortRange(RulePortRange {
+                start: 41641,
+                end: 41641,
+            }),
+        ] {
+            let mut selector_rule = own_rule.clone();
+            selector_rule.attributes.push(extra);
+            assert!(!rule_matches(&selector_rule, template));
+        }
+    }
+
+    #[test]
+    fn test_rule_matches_no_fwmark_with_kernel_fwmask() {
+        let template = no_fwmark_rule_v4(0x14d, 333);
+        let mut found = template.clone();
+        found.attributes.push(RuleAttribute::FwMask(u32::MAX));
+        found.attributes.push(RuleAttribute::Priority(5209));
+        assert!(rule_matches(&found, &template));
     }
 }
