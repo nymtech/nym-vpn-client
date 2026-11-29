@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- iOS, macOS: Data, privacy & logs is reordered to match desktop and Android, and Run diagnostics now sits on it and starts the run as soon as the diagnostic screen opens (https://github.com/nymtech/nym-vpn-client/pull/7242)
+- iOS: "Your troubleshooting detail" is now "Your debug logs" (https://github.com/nymtech/nym-vpn-client/pull/7242)
+- iOS, macOS: Logs is now "View & share logs", with a line saying logs stay on this device, and its "Export all" button reads "Share logs", as on Android and desktop (https://github.com/nymtech/nym-vpn-client/pull/7242)
+
 ## [2026.17.0] - TBD
 
 ### Added
@@ -21,10 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Home screen shows the new connection marker: step-by-step connecting rings, a mode face for dVPN and Mixnet, and a blocked state when the kill switch holds traffic offline (https://github.com/nymtech/nym-vpn-client/pull/7093)
 - Settings are now grouped into labeled sections with a search field to find any setting by its name, description or section ([#7171](https://github.com/nymtech/nym-vpn-client/pull/7171))
-- _pending changelog_
-- iOS, macOS: Data, privacy & logs is reordered to match desktop and Android, and Run diagnostics now sits on it and starts the run as soon as the diagnostic screen opens (https://github.com/nymtech/nym-vpn-client/pull/7242)
-- iOS: Debug logging is now "Your debug logs" in Data, privacy & logs, with an info sheet explaining what it does (https://github.com/nymtech/nym-vpn-client/pull/7138)
-- iOS, macOS: Logs is now "View & share logs", with a line saying logs stay on this device, and its "Export all" button reads "Share logs", as on Android and desktop (https://github.com/nymtech/nym-vpn-client/pull/7242)
+- iOS: Debug logging is now "Your troubleshooting detail" in Data, privacy & logs, with an info sheet explaining what it does (https://github.com/nymtech/nym-vpn-client/pull/7138)
 - iOS, macOS: Free pass errors come from the core instead of matching API responses in the app (https://github.com/nymtech/nym-vpn-client/pull/7197)
 - macOS: Split tunneling shows one warning above the app list instead of several notes (https://github.com/nymtech/nym-vpn-client/pull/7228)
 
