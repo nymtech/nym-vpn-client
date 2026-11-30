@@ -83,6 +83,14 @@ impl TryFrom<proto::AccountCommandError> for AccountCommandError {
             proto::account_command_error::ErrorDetail::PairingDerivingSharedSecret(err) => {
                 Self::PairingDerivingSharedSecret(err)
             }
+            proto::account_command_error::ErrorDetail::RateLimited(_) => Self::RateLimited,
+            proto::account_command_error::ErrorDetail::FreepassInvalid(_) => Self::FreepassInvalid,
+            proto::account_command_error::ErrorDetail::FreepassAlreadyRedeemed(_) => {
+                Self::FreepassAlreadyRedeemed
+            }
+            proto::account_command_error::ErrorDetail::RecurringSubscriptionActive(_) => {
+                Self::RecurringSubscriptionActive
+            }
         })
     }
 }
@@ -105,6 +113,7 @@ impl TryFrom<proto::VpnApiError> for VpnApiError {
             proto::vpn_api_error::ErrorDetail::Response(vpn_api_error_response) => {
                 Self::Response(vpn_api_error_response.into())
             }
+            proto::vpn_api_error::ErrorDetail::Other(msg) => Self::Other(msg),
         })
     }
 }
@@ -231,6 +240,24 @@ impl From<AccountCommandError> for proto::AccountCommandError {
                     message,
                 )),
             },
+            AccountCommandError::RateLimited => proto::AccountCommandError {
+                error_detail: Some(proto::account_command_error::ErrorDetail::RateLimited(true)),
+            },
+            AccountCommandError::FreepassInvalid => proto::AccountCommandError {
+                error_detail: Some(proto::account_command_error::ErrorDetail::FreepassInvalid(
+                    true,
+                )),
+            },
+            AccountCommandError::FreepassAlreadyRedeemed => proto::AccountCommandError {
+                error_detail: Some(
+                    proto::account_command_error::ErrorDetail::FreepassAlreadyRedeemed(true),
+                ),
+            },
+            AccountCommandError::RecurringSubscriptionActive => proto::AccountCommandError {
+                error_detail: Some(
+                    proto::account_command_error::ErrorDetail::RecurringSubscriptionActive(true),
+                ),
+            },
             // Reported as an `Unauthenticated` status instead.
             error @ AccountCommandError::UserPresenceRequired => proto::AccountCommandError {
                 error_detail: Some(proto::account_command_error::ErrorDetail::Internal(
@@ -292,6 +319,7 @@ impl From<VpnApiError> for proto::VpnApiError {
             VpnApiError::Response(vpn_api_error_response) => {
                 proto::vpn_api_error::ErrorDetail::Response(vpn_api_error_response.into())
             }
+            VpnApiError::Other(msg) => proto::vpn_api_error::ErrorDetail::Other(msg),
         };
         Self {
             error_detail: Some(error_detail),

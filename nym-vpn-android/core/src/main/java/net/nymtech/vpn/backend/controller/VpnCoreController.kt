@@ -145,7 +145,12 @@ class VpnCoreController(
 	suspend fun reconnect(): ConnectResult = coreMutex.withLock { reconnectLocked() }
 
 	suspend fun connectLocked(): ConnectResult {
-		if (android.net.VpnService.prepare(service) != null) {
+		// prepare() throws IllegalStateException when a system always-on (lockdown) VPN profile is active.
+		val prepareIntent = runCatching { android.net.VpnService.prepare(service) }.getOrElse { t ->
+			Timber.tag(TAG).w(t, "VpnPrepareFailed")
+			return ConnectResult.Failed("VPN unavailable: blocked by system", t::class.java.name)
+		}
+		if (prepareIntent != null) {
 			return ConnectResult.PermissionRequired("VPN permission not granted")
 		}
 
@@ -446,6 +451,7 @@ class VpnCoreController(
 			is CoreVpnConfigUpdate.SetStealthMode -> requireCoreSender {
 				it.setFrontingMode(if (update.value) FrontingMode.ALWAYS else FrontingMode.ON_RETRY)
 			}
+			is CoreVpnConfigUpdate.SetTransportPreference -> requireCoreSender { it.setTransportPreference(update.value) }
 			is CoreVpnConfigUpdate.SetNodeFamiliesNotificationsEnabled ->
 				requireCoreSender { it.setGatewayIndependenceNotifications(update.value) }
 			is CoreVpnConfigUpdate.SetGeoExclusionEnabled -> requireCoreSender { it.setGeoExclusionEnabled(update.value) }
@@ -482,6 +488,7 @@ private fun VpnServiceConfig.asCoreVpnConfig(localPrefs: LocalVpnPrefs): CoreVpn
 	sentry = localPrefs.sentry,
 	adBlockingEnabled = enableAdBlocking,
 	stealthMode = frontingMode == FrontingMode.ALWAYS,
+	transportPreference = transportPreference,
 	nodeFamiliesNotificationsEnabled = gatewayIndependence.enableNotifications,
 	geoExclusionEnabled = geoExclusion.enabled,
 	geoExclusionPort = geoExclusion.listenPort.toInt(),

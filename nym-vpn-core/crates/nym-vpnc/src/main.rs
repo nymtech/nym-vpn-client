@@ -96,7 +96,13 @@ pub enum Command {
         subcommand: commands::ad_block::Command,
     },
 
-    /// DNS
+    /// Connect automatically when the daemon starts
+    AutoConnect {
+        #[command(subcommand)]
+        subcommand: commands::auto_connect::Command,
+    },
+
+    /// Default and Custom DNS settings
     Dns {
         #[command(subcommand)]
         subcommand: commands::dns::Command,
@@ -209,6 +215,7 @@ impl Command {
             Command::Tunnel { subcommand } => subcommand.execute(rpc_client.await?).await,
             Command::Lan { subcommand } => subcommand.execute(rpc_client.await?).await,
             Command::AdBlock { subcommand } => subcommand.execute(rpc_client.await?).await,
+            Command::AutoConnect { subcommand } => subcommand.execute(rpc_client.await?).await,
             Command::Dns { subcommand } => subcommand.execute(rpc_client.await?).await,
             Command::Network { subcommand } => subcommand.execute(rpc_client.await?).await,
             Command::Account { subcommand } => subcommand.execute(rpc_client.await?).await,

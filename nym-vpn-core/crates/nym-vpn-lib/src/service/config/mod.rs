@@ -4,6 +4,7 @@
 mod circumvention;
 mod config_manager;
 mod custom_dns;
+mod default_dns;
 mod entry_exit;
 mod gateway_independence;
 mod gateway_selection_algorithm;
@@ -20,6 +21,7 @@ mod v12;
 mod v13;
 mod v14;
 mod v15;
+mod v16;
 mod v2;
 mod v3;
 mod v4;
@@ -49,6 +51,7 @@ use tokio::{
 use crate::service::config::{
     circumvention::v9::FrontingMode,
     custom_dns::v15::CustomDnsSettings,
+    default_dns::v16::DefaultDnsSettings,
     entry_exit::v3::{EntryPoint, ExitPoint},
     gateway_independence::v11::GatewayIndependence,
     gateway_selection_algorithm::v12::GatewaySelectionAlgorithmConfig,
@@ -120,12 +123,13 @@ enum VpnServiceConfigVersion {
     V13,
     V14,
     V15,
+    V16,
 }
 
 impl VpnServiceConfigVersion {
     /// Returns the latest version of the config file.
     pub fn latest() -> Self {
-        VpnServiceConfigVersion::V15
+        VpnServiceConfigVersion::V16
     }
 }
 
@@ -147,6 +151,7 @@ impl fmt::Display for VpnServiceConfigVersion {
             VpnServiceConfigVersion::V13 => "v13",
             VpnServiceConfigVersion::V14 => "v14",
             VpnServiceConfigVersion::V15 => "v15",
+            VpnServiceConfigVersion::V16 => "v16",
         })
     }
 }
@@ -170,6 +175,7 @@ enum VpnServiceConfigExt {
     V13(v13::VpnServiceConfig),
     V14(v14::VpnServiceConfig),
     V15(v15::VpnServiceConfig),
+    V16(v16::VpnServiceConfig),
 }
 
 impl VpnServiceConfigExt {
@@ -190,6 +196,7 @@ impl VpnServiceConfigExt {
             VpnServiceConfigExt::V13(_) => VpnServiceConfigVersion::V13,
             VpnServiceConfigExt::V14(_) => VpnServiceConfigVersion::V14,
             VpnServiceConfigExt::V15(_) => VpnServiceConfigVersion::V15,
+            VpnServiceConfigExt::V16(_) => VpnServiceConfigVersion::V16,
         }
     }
 }
@@ -214,6 +221,7 @@ impl TryFrom<VpnServiceConfigExt> for nym_vpn_lib_types::VpnServiceConfig {
             VpnServiceConfigExt::V13(v13) => nym_vpn_lib_types::VpnServiceConfig::try_from(v13),
             VpnServiceConfigExt::V14(v14) => nym_vpn_lib_types::VpnServiceConfig::try_from(v14),
             VpnServiceConfigExt::V15(v15) => nym_vpn_lib_types::VpnServiceConfig::try_from(v15),
+            VpnServiceConfigExt::V16(v16) => nym_vpn_lib_types::VpnServiceConfig::try_from(v16),
         }
     }
 }
@@ -227,6 +235,7 @@ impl TryFrom<&nym_vpn_lib_types::VpnServiceConfig> for VpnServiceConfigExt {
         let exit_point = ExitPoint::try_from(&value.exit_point)?;
 
         let custom_dns = CustomDnsSettings::from(&value.custom_dns);
+        let default_dns = DefaultDnsSettings::from(&value.default_dns);
 
         let mixnet_traffic = MixnetTrafficConfig::from(&value.mixnet_traffic);
 
@@ -242,7 +251,7 @@ impl TryFrom<&nym_vpn_lib_types::VpnServiceConfig> for VpnServiceConfigExt {
 
         let gateway_independence = GatewayIndependence::from(&value.gateway_independence);
 
-        let v15 = v15::VpnServiceConfig {
+        let v16 = v16::VpnServiceConfig {
             entry_point,
             exit_point,
             allow_lan: value.allow_lan,
@@ -252,19 +261,22 @@ impl TryFrom<&nym_vpn_lib_types::VpnServiceConfig> for VpnServiceConfigExt {
             enable_ad_blocking: value.enable_ad_blocking,
             enable_conflict_detection: value.enable_conflict_detection,
             fronting_mode,
+            transport_preference: value.transport_preference.map(Into::into),
             netstack: value.netstack,
             min_gateway_vpn_performance: value.min_gateway_vpn_performance,
             residential_exit: value.residential_exit,
             custom_dns,
+            default_dns,
             mixnet_traffic,
             network_stats,
             split_tunnel,
             geo_exclusion,
             gateway_selection_algorithm_config,
             gateway_independence,
+            auto_connect: value.auto_connect,
         };
 
-        Ok(VpnServiceConfigExt::V15(v15))
+        Ok(VpnServiceConfigExt::V16(v16))
     }
 }
 

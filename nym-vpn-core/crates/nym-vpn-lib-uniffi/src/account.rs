@@ -25,9 +25,8 @@ use nym_vpn_api_client::types::Platform;
 use nym_vpn_lib::storage::VpnClientOnDiskStorage;
 use nym_vpn_lib_types::{
     AccountControllerState, AutologinResponse, DeeplinkClient, DeeplinkKind, GetDeeplinkParams,
-    NymVpnSubscription, QrPairingConfirmation, QrUrl, RegisterAccountRequest,
-    RegisterAccountResponse, StorableAccount, StoreAccountRequest, StoredAccountMode, TunnelEvent,
-    UserAgent, VpnAccountSummary,
+    QrPairingConfirmation, QrUrl, RegisterAccountRequest, RegisterAccountResponse, StorableAccount,
+    StoreAccountRequest, StoredAccountMode, TunnelEvent, UserAgent, VpnAccountSummary,
 };
 
 struct State {
@@ -333,31 +332,9 @@ impl NymAccountController {
             .map_err(VpnError::from)
     }
 
-    /// Redeems a free pass code on the signed-in account and returns the subscription it grants.
-    /// The account state is refreshed afterwards.
-    pub async fn apply_freepass(&self, code: String) -> Result<NymVpnSubscription, VpnError> {
-        let subscription = self.account_command_sender.apply_freepass(code).await?;
-        if let Err(err) = self
-            .account_command_sender
-            .refresh_account_state(true)
-            .await
-        {
-            tracing::warn!("Failed to refresh account after applying free pass: {err}");
-        }
-        Ok(subscription)
-    }
-
-    /// Creates the stored account on the API with the free pass applied. The account state is
-    /// refreshed afterwards.
+    /// Redeems a free pass code on the signed-in account, then refreshes the account state.
     pub async fn redeem_freepass(&self, code: String) -> Result<(), VpnError> {
-        let account = self
-            .account_command_sender
-            .get_stored_account()
-            .await?
-            .ok_or(VpnError::NoAccountStored)?;
-        self.account_command_sender
-            .redeem_freepass(account, code)
-            .await?;
+        self.account_command_sender.apply_freepass(code).await?;
         if let Err(err) = self
             .account_command_sender
             .refresh_account_state(true)
@@ -397,10 +374,10 @@ impl NymAccountController {
         Ok(())
     }
 
-    /// Generate the account mnemonic locally and store it.
-    pub async fn create_account(&self) -> Result<(), VpnError> {
+    /// Generate the account mnemonic locally and store it, after redeeming the free pass if given.
+    pub async fn create_account(&self, freepass: Option<String>) -> Result<(), VpnError> {
         self.account_command_sender
-            .create_account_command()
+            .create_account_command(freepass)
             .await
             .map_err(VpnError::from)
     }

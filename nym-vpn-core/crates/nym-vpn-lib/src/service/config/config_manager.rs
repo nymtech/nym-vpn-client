@@ -186,10 +186,40 @@ impl VpnServiceConfigManager {
         }
     }
 
+    pub async fn set_transport_preference(
+        &mut self,
+        transport_preference: Option<nym_vpn_lib_types::BridgeTransport>,
+    ) {
+        if self.config.transport_preference != transport_preference {
+            self.config.transport_preference = transport_preference;
+            self.save_config_and_send_event().await;
+        }
+    }
+
     pub async fn set_residential_exit(&mut self, residential_only: bool) {
         if self.config.residential_exit != residential_only {
             self.config.residential_exit = residential_only;
             self.save_config_and_send_event().await;
+        }
+    }
+
+    pub async fn set_auto_connect(&mut self, auto_connect: bool) -> bool {
+        if self.config.auto_connect == auto_connect {
+            false
+        } else {
+            self.config.auto_connect = auto_connect;
+            self.save_config_and_send_event().await;
+            true
+        }
+    }
+
+    pub async fn set_enable_quad9(&mut self, enable_quad9: bool) -> bool {
+        if self.config.default_dns.enable_quad9 == enable_quad9 {
+            false
+        } else {
+            self.config.default_dns.enable_quad9 = enable_quad9;
+            self.save_config_and_send_event().await;
+            true
         }
     }
 
@@ -579,12 +609,14 @@ impl VpnServiceConfigManager {
                 #[cfg(any(target_os = "android", target_os = "ios"))]
                 multihop_mode: WireguardMultihopMode::Netstack,
                 bridge_mode: self.config.bridge_mode,
+                transport_preference: self.config.transport_preference,
             },
             gateway_performance_options: gateway_options,
             mixnet_client_config: Some(mixnet_client_config),
             entry_point: Box::new(self.config.entry_point.clone()),
             exit_point: Box::new(self.config.exit_point.clone()),
             dns,
+            default_dns: self.config.default_dns,
             split_tunnel,
             geo_exclusion_settings,
             gateway_selection_algorithm_config: self

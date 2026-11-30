@@ -71,6 +71,8 @@ public enum VPNErrorReason: LocalizedError {
                 self = .vpnApi(details: String("\(code): \(message)"))
             case let .Response(errorResponse):
                 self = .vpnApi(details: errorResponse.message)
+            case let .Other(details):
+                self = .vpnApi(details: details)
             }
         case .VpnApiTimeout:
             self = .vpnApiTimeout
@@ -114,6 +116,14 @@ public enum VPNErrorReason: LocalizedError {
             self = .accountControllerError(details: "pairing process has no shared secret yet")
         case let .PairingDerivingSharedSecret(details: details):
             self = .accountControllerError(details: "failed to derive pairing shared secret: \(details)")
+        case .RateLimited:
+            self = .accountControllerError(details: "rate limited")
+        case .FreepassInvalid:
+            self = .accountControllerError(details: "invalid free pass")
+        case .FreepassAlreadyRedeemed:
+            self = .accountControllerError(details: "free pass already redeemed")
+        case .RecurringSubscriptionActive:
+            self = .accountControllerError(details: "recurring subscription active")
         case let .InitLogs(details: details):
             self = .initLogs(details: details)
         case let .DeeplinkError(details: details):
