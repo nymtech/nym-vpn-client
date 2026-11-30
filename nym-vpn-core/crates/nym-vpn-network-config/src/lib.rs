@@ -629,34 +629,37 @@ mod tests {
         };
         let details = NymNetworkDetails::new_mainnet();
         let known = details.nym_api_urls();
+        let fronted = known.iter().position(|k| k.front_hosts.is_some()).unwrap();
         let mut discovery = Discovery::default_mainnet();
 
         // new entries first, in discovery order; a known entry keeps its discovery position and
         // gets its front hosts back when discovery lists it without them
-        assert!(known[1].front_hosts.is_some());
         discovery.networking.nym_api_urls = vec![
             url("https://a.test/api/"),
-            url(&known[1].url),
+            url(&known[fronted].url),
             url("https://b.test/api/"),
         ];
         let network = Network::new_from_discovery(discovery.clone(), details.clone()).unwrap();
         let urls = network.nym_api_urls().unwrap();
         assert_eq!(urls[0], discovery.networking.nym_api_urls[0]);
-        assert_eq!(urls[1], known[1]);
+        assert_eq!(urls[1], known[fronted]);
         assert_eq!(urls[2], discovery.networking.nym_api_urls[2]);
         let tail: Vec<_> = known
             .iter()
-            .filter(|k| k.url != known[1].url)
+            .filter(|k| k.url != known[fronted].url)
             .cloned()
             .collect();
         assert_eq!(urls[3..], tail);
 
         // a url listed twice by discovery is kept once, at its first position, with its front hosts
-        discovery.networking.nym_api_urls =
-            vec![url(&known[1].url), url(&known[0].url), known[1].clone()];
+        discovery.networking.nym_api_urls = vec![
+            url(&known[fronted].url),
+            url(&known[0].url),
+            known[fronted].clone(),
+        ];
         let network = Network::new_from_discovery(discovery.clone(), details.clone()).unwrap();
         let urls = network.nym_api_urls().unwrap();
-        assert_eq!(urls[0], known[1]);
+        assert_eq!(urls[0], known[fronted]);
         assert_eq!(urls[1], url(&known[0].url));
         assert_eq!(urls.len(), known.len());
 
