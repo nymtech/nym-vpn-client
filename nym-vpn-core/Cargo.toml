@@ -295,42 +295,42 @@ nym-windows = { path = "crates/nym-windows" }
 test-rpc = { path = "crates/test/test-rpc" }
 
 # For normal development
-nym-authenticator-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-# nym-authenticator-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-# nym-api-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-bandwidth-controller = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-bandwidth-fetcher = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-bin-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-client-core = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-compact-ecash = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-config = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-contracts-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-credential-proxy-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul", default-features = false }
-# nym-credential-storage = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-credentials = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-credentials-interface = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-crypto = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-ecash-time = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-gateway-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-http-api-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-# nym-http-api-client-macro = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-lp = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-lp-data = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-network-defaults = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-ip-packet-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-ip-packet-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-pemstore = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-registration-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-registration-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-sdk = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-serde-helpers = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-statistics-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-topology = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-upgrade-mode-check = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-validator-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-wireguard-private-metadata-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-wireguard-private-metadata-shared = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
-nym-wireguard-types = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.22-istanbul" }
+nym-authenticator-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+# nym-authenticator-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+# nym-api-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-bandwidth-controller = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-bandwidth-fetcher = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-bin-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-client-core = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-compact-ecash = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-config = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-contracts-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-credential-proxy-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta", default-features = false }
+# nym-credential-storage = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-credentials = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-credentials-interface = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-crypto = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-ecash-time = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-gateway-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-http-api-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+# nym-http-api-client-macro = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-lp = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-lp-data = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-network-defaults = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-ip-packet-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-ip-packet-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-pemstore = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-registration-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-registration-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-sdk = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-serde-helpers = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-statistics-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-topology = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-upgrade-mode-check = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-validator-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-wireguard-private-metadata-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-wireguard-private-metadata-shared = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-wireguard-types = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
 
 nym-bridges = { git = "https://github.com/nymtech/nym-bridges", rev = "b6c34b84b2d8e95864c21ab03ace554b5e675e72" }
 nym-bridges-types = { git = "https://github.com/nymtech/nym-bridges", rev = "b6c34b84b2d8e95864c21ab03ace554b5e675e72" }
