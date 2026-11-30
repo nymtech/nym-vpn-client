@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Data, privacy & logs: the Settings entry is renamed from "Logs & data", the screen is reordered to match iOS and desktop, and Run diagnostics now sits on it and starts the run as soon as the diagnostic screen opens (https://github.com/nymtech/nym-vpn-client/pull/7244)
+- Data, privacy & logs: logging is now one choice, Off, Basic or Debug, next to the other data choices. The Logs screen keeps Share logs, Save, Delete and the live view (https://github.com/nymtech/nym-vpn-client/pull/7244)
+
+### Fixed
+
+- Diagnostics: a failed run now says "Failed to run diagnostics. Please try again." instead of showing raw error text, including when a run ends without a report (https://github.com/nymtech/nym-vpn-client/pull/7244)
+
 ## [2026.17.0] - TBD
 
 ### Added
