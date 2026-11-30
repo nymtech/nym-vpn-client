@@ -45,6 +45,8 @@ import net.nymtech.nymvpn.ui.common.events.UiEvent
 import net.nymtech.nymvpn.ui.common.labels.GroupLabel
 import net.nymtech.nymvpn.ui.common.navigation.LocalNavController
 import net.nymtech.nymvpn.ui.common.snackbar.AlertController
+import net.nymtech.nymvpn.ui.common.snackbar.AlertMessage
+import net.nymtech.nymvpn.ui.common.snackbar.AlertType
 import net.nymtech.nymvpn.ui.common.textbox.CustomTextField
 import net.nymtech.nymvpn.ui.routeName
 import net.nymtech.nymvpn.ui.screens.scan.RedeemCodeSheet
@@ -81,6 +83,7 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 
 	var loggingOut by remember { mutableStateOf(false) }
 	var showLogoutDialog by remember { mutableStateOf(false) }
+	val logoutFailedText = stringResource(R.string.log_out_failed)
 	var showPrivateDnsDialog by remember { mutableStateOf(false) }
 	var showRedeemCodeSheet by rememberSaveable { mutableStateOf(false) }
 	val cameraAvailable = remember(context) { isQrCameraAvailable(context) }
@@ -111,7 +114,13 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 		onConfirm = {
 			loggingOut = true
 			AlertController.dismiss()
-			appViewModel.logout {
+			appViewModel.logout(
+				onFailure = {
+					loggingOut = false
+					showLogoutDialog = false
+					AlertController.show(AlertMessage(type = AlertType.Error, title = logoutFailedText))
+				},
+			) {
 				navController.navigate(Route.Main()) {
 					popUpTo(0) { inclusive = true }
 					launchSingleTop = true

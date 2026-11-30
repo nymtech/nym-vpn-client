@@ -77,6 +77,9 @@ import net.nymtech.nymvpn.ui.screens.settings.components.SubscriptionUiState
 import net.nymtech.nymvpn.ui.theme.LocalNymColors
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
+import net.nymtech.nymvpn.ui.common.snackbar.AlertController
+import net.nymtech.nymvpn.ui.common.snackbar.AlertMessage
+import net.nymtech.nymvpn.ui.common.snackbar.AlertType
 import net.nymtech.nymvpn.util.StringValue
 import nym_vpn_lib_types.AccountControllerErrorStateReason
 import nym_vpn_lib_types.AccountControllerState
@@ -95,6 +98,7 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 	var loggingOut by remember { mutableStateOf(false) }
 	var showLogoutDialog by remember { mutableStateOf(false) }
 	val supportURL = stringResource(R.string.contact_url)
+	val logoutFailedText = stringResource(R.string.log_out_failed)
 
 	val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -115,7 +119,13 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 		},
 		onConfirm = {
 			loggingOut = true
-			appViewModel.logout {
+			appViewModel.logout(
+				onFailure = {
+					loggingOut = false
+					showLogoutDialog = false
+					AlertController.show(AlertMessage(type = AlertType.Error, title = logoutFailedText))
+				},
+			) {
 				navController.navigate(Route.Main()) {
 					popUpTo(0) { inclusive = true }
 					launchSingleTop = true

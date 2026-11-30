@@ -178,7 +178,7 @@ constructor(
 		_configurationChange.value = false
 	}
 
-	fun logout(onComplete: (() -> Unit)? = null) = viewModelScope.launch(Dispatchers.IO) {
+	fun logout(onFailure: (() -> Unit)? = null, onComplete: (() -> Unit)? = null) = viewModelScope.launch(Dispatchers.IO) {
 		Timber.tag(TAG).i("LogoutRequested")
 		runCatching {
 			if (backendManager.getState() != Tunnel.State.Down) {
@@ -189,22 +189,15 @@ constructor(
 				}
 				if (disconnected == null) Timber.tag(TAG).w("LogoutDisconnectTimeout")
 			}
-			performLogout(onComplete)
+			backendManager.removeMnemonic()
+		}.onSuccess {
 			Timber.tag(TAG).i("LogoutSuccess")
+			runCatching { backendManager.refreshAccount() }
+				.onFailure { Timber.tag(TAG).w(it, "RefreshAccountFailed") }
+			withContext(Dispatchers.Main) { onComplete?.invoke() }
 		}.onFailure {
 			Timber.tag(TAG).e(it, "LogoutFailed")
-			SnackbarController.showMessage(StringValue.StringResource(R.string.log_out_failed))
-			withContext(Dispatchers.Main) {
-				onComplete?.invoke()
-			}
-		}
-	}
-
-	private suspend fun performLogout(onComplete: (() -> Unit)? = null) {
-		backendManager.removeMnemonic()
-		backendManager.refreshAccount()
-		withContext(Dispatchers.Main) {
-			onComplete?.invoke()
+			withContext(Dispatchers.Main) { onFailure?.invoke() }
 		}
 	}
 

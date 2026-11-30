@@ -276,6 +276,8 @@ class VpnCoreController(
 	}
 
 	fun onTunnelEvent(event: TunnelEvent) {
+		if (event is TunnelEvent.NewState) coreTunnelState.value = event.v1
+		if (released) return
 		when (event) {
 			is TunnelEvent.NewState -> handleTunnelState(event)
 			is TunnelEvent.MixnetState -> handleMixnetEvent(event)
@@ -293,7 +295,6 @@ class VpnCoreController(
 	}
 
 	private fun handleTunnelState(event: TunnelEvent.NewState) {
-		coreTunnelState.value = event.v1
 		val coarse = event.asTunnelState()
 		Timber.tag(TAG).d("handleTunnelState raw=%s coarse=%s", event.v1, coarse)
 		if (coarse != state) publishState(coarse)
