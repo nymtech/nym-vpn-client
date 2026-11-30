@@ -1,6 +1,7 @@
 package net.nymtech.nymvpn.ui.screens.main.bottomsheet.auth.components
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -54,7 +55,7 @@ fun SettingsSection(
 					)
 				},
 				title = {
-					Row(verticalAlignment = Alignment.CenterVertically) {
+					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 						Text(
 							stringResource(R.string.optin_connection_title),
 							style = MaterialTheme.typography.bodyMedium,
@@ -97,7 +98,7 @@ fun SettingsSection(
 					)
 				},
 				title = {
-					Row(verticalAlignment = Alignment.CenterVertically) {
+					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 						Text(
 							stringResource(R.string.optin_monitoring_title),
 							style = MaterialTheme.typography.bodyMedium,
