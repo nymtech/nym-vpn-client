@@ -3,10 +3,11 @@ use std::str::FromStr;
 use bip39::Mnemonic;
 use nym_crypto::asymmetric::ed25519;
 use nym_http_api_client::{Url, UserAgent};
+use nym_vpn_account::VpnAccount;
 use nym_vpn_api_client::{
     VpnApiClient,
     response::NymVpnAccountSummaryWithDeviceResponse,
-    types::{Device, VpnAccount, VpnAccountMode},
+    types::{Device, VpnAccountMode},
 };
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
@@ -101,7 +102,7 @@ async fn account_summary_with_device_round_trips_data_unavailable() {
     );
 
     let summary: NymVpnAccountSummaryWithDeviceResponse = client
-        .get_account_summary_with_device(&account, &device)
+        .get_account_summary_with_device(&account.id(), &device)
         .await
         .expect("get_account_summary_with_device");
 

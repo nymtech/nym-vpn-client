@@ -11,14 +11,20 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+aes-gcm = { workspace = true, features = ["zeroize"] }
 async-trait.workspace = true
 bip39 = { workspace = true, features = ["zeroize"] }
+bs58.workspace = true
+base64-url.workspace = true
+futures.workspace = true
+hkdf.workspace = true
 nym-crypto = { workspace = true, features = ["rand", "asymmetric", "serde"] }
-nym-pemstore.workspace = true
+nym-pemstore = { workspace = true, features = ["encryption"] }
 rand = { workspace = true, features = ["chacha"] }
 rand08.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+sha2.workspace = true
 sqlx = { workspace = true, features = [
     "runtime-tokio",
     "sqlite",
@@ -28,11 +34,27 @@ sqlx = { workspace = true, features = [
 ] }
 thiserror.workspace = true
 time = { workspace = true, features = ["serde"] }
-tokio = { workspace = true, features = ["sync", "fs"] }
+tokio = { workspace = true, features = ["sync", "fs", "rt"] }
+tokio-util = { workspace = true, features = ["io-util"] }
 tracing.workspace = true
+typed-builder.workspace = true
 zeroize.workspace = true
 
-nym-vpn-lib-types = { workspace = true, features = ["serde"] }
+nym-vpn-lib-types = { workspace = true, features = ["nym-type-conversions", "serde"] }
+nym-validator-client.workspace = true
+nym-credentials-interface.workspace = true
+nym-vpn-account.workspace = true
+
+[target.'cfg(any(target_os = "android", target_os = "ios", target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
+nym-secure-enclave.workspace = true
+
+# SQLCipher crypto: Apple platforms use CommonCrypto, Linux links the system OpenSSL, other
+# platforms build OpenSSL from source. Apple switches to OpenSSL if OPENSSL_DIR is set at build time.
+[target.'cfg(any(target_os = "linux", target_vendor = "apple"))'.dependencies]
+nym-sqlcipher = { workspace = true, features = ["bundled"] }
+
+[target.'cfg(not(any(target_os = "linux", target_vendor = "apple")))'.dependencies]
+nym-sqlcipher = { workspace = true, features = ["vendored-openssl"] }
 
 [build-dependencies]
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
@@ -49,3 +71,4 @@ anyhow = { workspace = true }
 bip39 = { workspace = true, features = ["rand"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["sync", "macros", "rt-multi-thread"] }
+tracing-test.workspace = true

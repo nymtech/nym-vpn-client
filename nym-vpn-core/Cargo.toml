@@ -30,6 +30,7 @@ members = [
     "crates/nym-favorites",
     "crates/nym-file-updater",
     "crates/nym-qr-pairing-requests",
+    "crates/nym-vpn-account",
     "crates/nym-vpn-account-controller",
     "crates/nym-vpn-api-client",
     "crates/nym-vpn-credential-fetcher",
@@ -282,8 +283,10 @@ nym-offline-monitor = { path = "crates/nym-offline-monitor" }
 nym-platform-metadata = { path = "crates/nym-platform-metadata" }
 nym-qr-pairing-requests = { path = "crates/nym-qr-pairing-requests" }
 nym-routing = { path = "crates/nym-routing" }
+nym-secure-enclave = { path = "crates/nym-secure-enclave" }
 nym-statistics = { path = "crates/nym-statistics" }
 nym-statistics-api-client = { path = "crates/nym-statistics-api-client" }
+nym-vpn-account = { path = "crates/nym-vpn-account" }
 nym-vpn-account-controller = { path = "crates/nym-vpn-account-controller" }
 nym-vpn-api-client = { path = "crates/nym-vpn-api-client" }
 nym-vpn-credential-fetcher = { path = "crates/nym-vpn-credential-fetcher" }
@@ -325,6 +328,7 @@ nym-registration-client = { git = "https://github.com/nymtech/nym", branch = "vp
 nym-registration-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
 nym-sdk = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
 nym-serde-helpers = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
+nym-sqlcipher = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
 nym-statistics-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
 nym-topology = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
 nym-upgrade-mode-check = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
@@ -365,6 +369,7 @@ nym-bridges-types = { git = "https://github.com/nymtech/nym-bridges", rev = "b6c
 #nym-registration-common = { path = "../../nym/common/registration" }
 #nym-sdk = { path = "../../nym/sdk/rust/nym-sdk" }
 #nym-statistics-common = { path = "../../nym/common/statistics" }
+#nym-sqlcipher = { path = "../../nym/common/sqlcipher" }
 #nym-topology = { path = "../../nym/common/topology" }
 #nym-upgrade-mode-check = { path = "../../nym/common/upgrade-mode-check" }
 #nym-validator-client = { path = "../../nym/common/client-libs/validator-client" }

@@ -83,6 +83,18 @@ internal class VpnServiceApiImpl(private val core: VpnCoreController, override v
 
 	override suspend fun getStoredMnemonic(): String = core.requireCoreSender { it.getStoredMnemonic() }
 
+	override suspend fun awaitCoreInitialized() {
+		core.awaitInitialized()
+	}
+
+	override suspend fun unlockKeychain(reason: String) {
+		core.requireCoreSender { it.unlockKeychain(reason) }
+	}
+
+	override suspend fun lockKeychain() {
+		core.requireCoreSender { it.lockKeychain() }
+	}
+
 	override suspend fun createAccount(freepass: String?): CreateAccountResult {
 		Timber.tag(TAG).d("createAccount requested")
 		return core.withCoreSenderResult(FreepassError, { CreateAccountResult.Failed(CreateAccountError.from(it)) }) {

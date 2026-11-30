@@ -8,12 +8,16 @@ use nym_vpn_lib_types::VpnAccountSummary;
 pub mod ephemeral;
 pub mod on_disk;
 
-/// Storage for the account summary cache, kept alongside the mnemonic and device keys.
+/// Cached account summary, kept separately from the account information as it is refreshed
+/// frequently and holds no secrets.
 #[async_trait::async_trait]
 pub trait AccountSummaryStorage {
     type StorageError: Error + Send + Sync + 'static;
 
-    async fn load_summary(&self) -> Result<Option<VpnAccountSummary>, Self::StorageError>; // None means no error, but nothing
-    async fn store_summary(&self, account: VpnAccountSummary) -> Result<(), Self::StorageError>;
+    /// Returns `None` when no summary is stored.
+    async fn load_summary(&self) -> Result<Option<VpnAccountSummary>, Self::StorageError>;
+
+    async fn store_summary(&self, summary: &VpnAccountSummary) -> Result<(), Self::StorageError>;
+
     async fn remove_summary(&self) -> Result<(), Self::StorageError>;
 }

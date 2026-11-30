@@ -6,16 +6,20 @@ use std::{sync::OnceLock, time::Duration};
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
 use nym_offline_monitor::{Connectivity, ConnectivityMonitor};
+use nym_vpn_account::VpnAccount;
 use nym_vpn_account_controller::{
     AccountCommandSender, AccountController, AccountControllerChannels, AccountControllerClients,
     AccountControllerConfig, AccountStateReceiver, NyxdClient,
 };
-use nym_vpn_api_client::{VpnApiClient, types::VpnAccount};
-use nym_vpn_lib_types::{AccountControllerState, Mnemonic, StorableAccount, StoredAccountMode};
+use nym_vpn_api_client::VpnApiClient;
+use nym_vpn_lib_types::{
+    AccountControllerState, Mnemonic, StorableAccount, StoredAccountMode, VpnAccountSummary,
+};
 use nym_vpn_network_config::Network;
 use nym_vpn_store::{
-    account::{AccountInformationStorage, ephemeral::InMemoryAccountStorageError},
+    account::StoredAccountInformation,
     keys::device::{DeviceKeyStore, DeviceKeys},
+    mnemonic::{MnemonicStorage, StoredMnemonic, ephemeral::InMemoryMnemonicStorageError},
 };
 use wiremock::{Mock, MockServer};
 
@@ -89,10 +93,7 @@ pub struct MockConnectivityHandle {
 
 impl MockConnectivityHandle {
     pub fn new() -> Self {
-        let connectivity_channel = watch::channel(Connectivity::Status {
-            ipv4: true,
-            ipv6: true,
-        });
+        let connectivity_channel = watch::channel(Connectivity::online());
         let current_state = *connectivity_channel.1.borrow();
         Self {
             current_state,
@@ -117,7 +118,8 @@ impl ConnectivityMonitor for MockConnectivityHandle {
 #[derive(Default)]
 pub struct MockEphemeralStorage {
     key_store: nym_vpn_store::keys::device::InMemEphemeralKeys,
-    mnemonic_storage: nym_vpn_store::account::ephemeral::InMemoryAccountStorage,
+    mnemonic_storage: nym_vpn_store::mnemonic::ephemeral::InMemoryMnemonicStorage,
+    account_storage: nym_vpn_store::account::ephemeral::InMemoryAccountStorage,
     summary_storage: nym_vpn_store::account_summary::ephemeral::InMemoryAccountSummaryStorage,
 }
 
@@ -149,19 +151,45 @@ impl DeviceKeyStore for MockEphemeralStorage {
 }
 
 #[async_trait::async_trait]
-impl AccountInformationStorage for MockEphemeralStorage {
-    type StorageError = InMemoryAccountStorageError;
+impl MnemonicStorage for MockEphemeralStorage {
+    type StorageError = InMemoryMnemonicStorageError;
 
-    async fn load_account(&self) -> Result<Option<StorableAccount>, Self::StorageError> {
-        self.mnemonic_storage.load_account().await
+    async fn load_mnemonic(&self) -> Result<Option<StoredMnemonic>, Self::StorageError> {
+        self.mnemonic_storage.load_mnemonic().await
     }
 
-    async fn store_account(&self, account: StorableAccount) -> Result<(), Self::StorageError> {
-        self.mnemonic_storage.store_account(account).await
+    async fn store_mnemonic(&self, mnemonic: StoredMnemonic) -> Result<(), Self::StorageError> {
+        self.mnemonic_storage.store_mnemonic(mnemonic).await
+    }
+
+    async fn remove_mnemonic(&self) -> Result<(), Self::StorageError> {
+        self.mnemonic_storage.remove_mnemonic().await
+    }
+
+    async fn is_mnemonic_stored(&self) -> Result<bool, Self::StorageError> {
+        self.mnemonic_storage.is_mnemonic_stored().await
+    }
+}
+
+#[async_trait::async_trait]
+impl nym_vpn_store::account::AccountInformationStorage for MockEphemeralStorage {
+    type StorageError = std::convert::Infallible;
+
+    async fn load_account(&self) -> Result<Option<StoredAccountInformation>, Self::StorageError> {
+        self.account_storage.load_account().await
+    }
+
+    async fn store_account(
+        &self,
+        account_information: StoredAccountInformation,
+    ) -> Result<(), Self::StorageError> {
+        self.account_storage
+            .store_account(account_information)
+            .await
     }
 
     async fn remove_account(&self) -> Result<(), Self::StorageError> {
-        self.mnemonic_storage.remove_account().await
+        self.account_storage.remove_account().await
     }
 }
 
@@ -169,17 +197,12 @@ impl AccountInformationStorage for MockEphemeralStorage {
 impl nym_vpn_store::account_summary::AccountSummaryStorage for MockEphemeralStorage {
     type StorageError = std::convert::Infallible;
 
-    async fn load_summary(
-        &self,
-    ) -> Result<Option<nym_vpn_lib_types::VpnAccountSummary>, Self::StorageError> {
+    async fn load_summary(&self) -> Result<Option<VpnAccountSummary>, Self::StorageError> {
         self.summary_storage.load_summary().await
     }
 
-    async fn store_summary(
-        &self,
-        account: nym_vpn_lib_types::VpnAccountSummary,
-    ) -> Result<(), Self::StorageError> {
-        self.summary_storage.store_summary(account).await
+    async fn store_summary(&self, summary: &VpnAccountSummary) -> Result<(), Self::StorageError> {
+        self.summary_storage.store_summary(summary).await
     }
 
     async fn remove_summary(&self) -> Result<(), Self::StorageError> {
@@ -252,6 +275,7 @@ impl TestBench {
             data_dir: tempdir.path().to_owned(),
             storage_paths: nym_sdk::mixnet::StoragePaths::new_from_dir(tempdir.path())?,
             network_env,
+            database_key: nym_vpn_store::master_key::DatabaseKey::generate(&mut rand::rng()),
         };
 
         let credential_proxy = MockCredentialProxy::new()?;
@@ -342,10 +366,7 @@ impl TestBench {
         self.connectivity
             .connectivity_channel
             .0
-            .send(Connectivity::Status {
-                ipv4: false,
-                ipv6: false,
-            })?;
+            .send(Connectivity::offline())?;
         Ok(())
     }
 
@@ -354,10 +375,7 @@ impl TestBench {
         self.connectivity
             .connectivity_channel
             .0
-            .send(Connectivity::Status {
-                ipv4: true,
-                ipv6: true,
-            })?;
+            .send(Connectivity::online())?;
         Ok(())
     }
 
