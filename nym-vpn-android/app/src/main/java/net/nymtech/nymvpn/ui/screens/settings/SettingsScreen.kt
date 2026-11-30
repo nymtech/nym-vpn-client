@@ -45,8 +45,6 @@ import net.nymtech.nymvpn.ui.common.events.UiEvent
 import net.nymtech.nymvpn.ui.common.labels.GroupLabel
 import net.nymtech.nymvpn.ui.common.navigation.LocalNavController
 import net.nymtech.nymvpn.ui.common.snackbar.AlertController
-import net.nymtech.nymvpn.ui.common.snackbar.AlertMessage
-import net.nymtech.nymvpn.ui.common.snackbar.AlertType
 import net.nymtech.nymvpn.ui.common.textbox.CustomTextField
 import net.nymtech.nymvpn.ui.routeName
 import net.nymtech.nymvpn.ui.screens.scan.RedeemCodeSheet
@@ -118,7 +116,7 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 				onFailure = {
 					loggingOut = false
 					showLogoutDialog = false
-					AlertController.show(AlertMessage(type = AlertType.Error, title = logoutFailedText))
+					Toast.makeText(context, logoutFailedText, Toast.LENGTH_SHORT).show()
 				},
 			) {
 				navController.navigate(Route.Main()) {

@@ -84,7 +84,8 @@ class VpnCoreController(
 	// Wake-up signal only: can lag behind the core, so decisions use queryCoreState().
 	private val coreTunnelState = MutableStateFlow<TunnelState?>(null)
 
-	@Volatile
+	// Guards released so no Android side effect runs once release() returns.
+	private val releaseLock = Any()
 	private var released = false
 
 	@get:Synchronized
@@ -202,12 +203,14 @@ class VpnCoreController(
 		}
 
 		// A destroyed service must not touch the network binding or notification shared with its replacement.
-		if (!released) {
-			tun.closeInterfaceSafely()
-			publishState(Tunnel.State.Down)
+		synchronized(releaseLock) {
+			if (!released) {
+				tun.closeInterfaceSafely()
+				publishState(Tunnel.State.Down)
 
-			foreground.stopForegroundSafely()
-			foreground.cancelForegroundNotificationSafely()
+				foreground.stopForegroundSafely()
+				foreground.cancelForegroundNotificationSafely()
+			}
 		}
 
 		ConnectResult.Ok
@@ -244,7 +247,7 @@ class VpnCoreController(
 		throw e
 	} catch (e: Exception) {
 		Timber.tag(TAG).w("GetTunnelStateFailed %s", e::class.java.simpleName)
-		coreTunnelState.value
+		null
 	}
 
 	suspend fun reconnectLocked(): ConnectResult = runCatching {
@@ -262,9 +265,7 @@ class VpnCoreController(
 		ConnectResult.Failed("Reconnect failed", t::class.java.name)
 	}
 
-	fun release() {
-		released = true
-	}
+	fun release() = synchronized(releaseLock) { released = true }
 
 	suspend fun disconnectCore() = coreMutex.withLock { tryWithCoreSender { it.disconnectTunnel() } }
 
@@ -277,20 +278,22 @@ class VpnCoreController(
 
 	fun onTunnelEvent(event: TunnelEvent) {
 		if (event is TunnelEvent.NewState) coreTunnelState.value = event.v1
-		if (released) return
-		when (event) {
-			is TunnelEvent.NewState -> handleTunnelState(event)
-			is TunnelEvent.MixnetState -> handleMixnetEvent(event)
-			is TunnelEvent.AccountState -> events.tryEmit(AccountStateChanged(event.v1))
-			is TunnelEvent.ConfigChanged -> {
-				currentEntry = event.v1.entryPoint
-				currentExit = event.v1.exitPoint
-				events.tryEmit(Log("TunnelEvent config_changed"))
-				service.updateForegroundNotification(state, lastRetryAttempt)
+		synchronized(releaseLock) {
+			if (released) return
+			when (event) {
+				is TunnelEvent.NewState -> handleTunnelState(event)
+				is TunnelEvent.MixnetState -> handleMixnetEvent(event)
+				is TunnelEvent.AccountState -> events.tryEmit(AccountStateChanged(event.v1))
+				is TunnelEvent.ConfigChanged -> {
+					currentEntry = event.v1.entryPoint
+					currentExit = event.v1.exitPoint
+					events.tryEmit(Log("TunnelEvent config_changed"))
+					service.updateForegroundNotification(state, lastRetryAttempt)
+				}
+				is TunnelEvent.DiagnosticsSuggested -> events.tryEmit(Log("TunnelEvent diagnostics_suggested"))
+				is TunnelEvent.ConflictDetected -> events.tryEmit(Log("TunnelEvent conflict_detected: ${event.v1}"))
+				is TunnelEvent.Pairing -> events.tryEmit(Pairing(event.v1.sessionId, event.v1.result))
 			}
-			is TunnelEvent.DiagnosticsSuggested -> events.tryEmit(Log("TunnelEvent diagnostics_suggested"))
-			is TunnelEvent.ConflictDetected -> events.tryEmit(Log("TunnelEvent conflict_detected: ${event.v1}"))
-			is TunnelEvent.Pairing -> events.tryEmit(Pairing(event.v1.sessionId, event.v1.result))
 		}
 	}
 

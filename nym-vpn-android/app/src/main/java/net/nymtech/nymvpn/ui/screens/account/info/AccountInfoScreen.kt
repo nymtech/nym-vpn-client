@@ -1,5 +1,6 @@
 package net.nymtech.nymvpn.ui.screens.account.info
 
+import android.widget.Toast
 import android.content.ClipData
 import android.content.res.Configuration
 import androidx.compose.foundation.background
@@ -77,9 +78,6 @@ import net.nymtech.nymvpn.ui.screens.settings.components.SubscriptionUiState
 import net.nymtech.nymvpn.ui.theme.LocalNymColors
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
-import net.nymtech.nymvpn.ui.common.snackbar.AlertController
-import net.nymtech.nymvpn.ui.common.snackbar.AlertMessage
-import net.nymtech.nymvpn.ui.common.snackbar.AlertType
 import net.nymtech.nymvpn.util.StringValue
 import nym_vpn_lib_types.AccountControllerErrorStateReason
 import nym_vpn_lib_types.AccountControllerState
@@ -123,7 +121,7 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 				onFailure = {
 					loggingOut = false
 					showLogoutDialog = false
-					AlertController.show(AlertMessage(type = AlertType.Error, title = logoutFailedText))
+					Toast.makeText(context, logoutFailedText, Toast.LENGTH_SHORT).show()
 				},
 			) {
 				navController.navigate(Route.Main()) {
