@@ -13,7 +13,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@nymproject/retrieval-indexer": "github:nymtech/retrieval-indexer#v0.6.0",
+    "@nymproject/retrieval-indexer": "github:nymtech/retrieval-indexer#v0.6.1",
     "pg": "^8.23.1"
   },
   "devDependencies": {
