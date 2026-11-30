@@ -193,6 +193,7 @@ constructor(
 			Timber.tag(TAG).i("LogoutSuccess")
 		}.onFailure {
 			Timber.tag(TAG).e(it, "LogoutFailed")
+			SnackbarController.showMessage(StringValue.StringResource(R.string.log_out_failed))
 			withContext(Dispatchers.Main) {
 				onComplete?.invoke()
 			}

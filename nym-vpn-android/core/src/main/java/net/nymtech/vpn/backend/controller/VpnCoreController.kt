@@ -7,9 +7,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import net.nymtech.vpn.backend.Tunnel
 import net.nymtech.vpn.config.CoreVpnConfigRepository
 import net.nymtech.vpn.config.CoreVpnConfigUpdate
@@ -54,6 +57,8 @@ class VpnCoreController(
 	companion object {
 		private const val TAG = "core-vpn"
 		private const val CORE_LOG_FILE = "libnymvpn.log"
+		private const val CORE_DISCONNECT_TIMEOUT_MS = 10_000L
+		private const val CORE_STATE_POLL_MS = 250L
 	}
 
 	private val configRepo: CoreVpnConfigRepository by lazy(LazyThreadSafetyMode.NONE) {
@@ -75,6 +80,12 @@ class VpnCoreController(
 	var currentExit: ExitPoint? = null
 
 	private var lastRetryAttempt: UInt? = null
+
+	// Wake-up signal only: can lag behind the core, so decisions use queryCoreState().
+	private val coreTunnelState = MutableStateFlow<TunnelState?>(null)
+
+	@Volatile
+	private var released = false
 
 	@get:Synchronized
 	@set:Synchronized
@@ -183,21 +194,57 @@ class VpnCoreController(
 		}
 	}
 
+	// disconnectTunnel() only requests the disconnect; the core rejects forgetAccount() until Disconnected.
 	suspend fun disconnectLocked(): ConnectResult = runCatching {
 		if (initialized.isCompleted) {
 			requireCoreSender { it.disconnectTunnel() }
+			awaitCoreDisconnected()
 		}
 
-		tun.closeInterfaceSafely()
-		publishState(Tunnel.State.Down)
+		// A destroyed service must not touch the network binding or notification shared with its replacement.
+		if (!released) {
+			tun.closeInterfaceSafely()
+			publishState(Tunnel.State.Down)
 
-		foreground.stopForegroundSafely()
-		foreground.cancelForegroundNotificationSafely()
+			foreground.stopForegroundSafely()
+			foreground.cancelForegroundNotificationSafely()
+		}
 
 		ConnectResult.Ok
 	}.getOrElse { t ->
 		Timber.tag(TAG).e(t, "DisconnectFailed")
 		ConnectResult.Failed("Disconnect failed", t::class.java.name)
+	}
+
+	private suspend fun awaitCoreDisconnected() {
+		awaitCoreState("disconnect") { it is TunnelState.Disconnected }
+	}
+
+	suspend fun awaitCoreNotDisconnecting() {
+		if (!initialized.isCompleted) return
+		awaitCoreState("disconnecting") { it !is TunnelState.Disconnecting }
+	}
+
+	// getTunnelState() reads the state machine directly; pushed events can lag behind it.
+	private suspend fun awaitCoreState(reason: String, done: (TunnelState?) -> Boolean) {
+		val reached = withTimeoutOrNull(CORE_DISCONNECT_TIMEOUT_MS) {
+			while (!done(queryCoreState())) {
+				val seen = coreTunnelState.value
+				withTimeoutOrNull(CORE_STATE_POLL_MS) { coreTunnelState.first { it !== seen } }
+			}
+		}
+		if (reached == null) {
+			Timber.tag(TAG).w("CoreStateAwaitTimeout reason=%s state=%s", reason, coreTunnelState.value?.let { it::class.java.simpleName })
+		}
+	}
+
+	private suspend fun queryCoreState(): TunnelState? = try {
+		requireCoreSender { it.getTunnelState() }
+	} catch (e: CancellationException) {
+		throw e
+	} catch (e: Exception) {
+		Timber.tag(TAG).w("GetTunnelStateFailed %s", e::class.java.simpleName)
+		coreTunnelState.value
 	}
 
 	suspend fun reconnectLocked(): ConnectResult = runCatching {
@@ -214,6 +261,12 @@ class VpnCoreController(
 		Timber.tag(TAG).e(t, "ReconnectFailed")
 		ConnectResult.Failed("Reconnect failed", t::class.java.name)
 	}
+
+	fun release() {
+		released = true
+	}
+
+	suspend fun disconnectCore() = coreMutex.withLock { tryWithCoreSender { it.disconnectTunnel() } }
 
 	suspend fun disconnectBestEffort(reason: String) {
 		coreMutex.withLock {
@@ -240,6 +293,7 @@ class VpnCoreController(
 	}
 
 	private fun handleTunnelState(event: TunnelEvent.NewState) {
+		coreTunnelState.value = event.v1
 		val coarse = event.asTunnelState()
 		Timber.tag(TAG).d("handleTunnelState raw=%s coarse=%s", event.v1, coarse)
 		if (coarse != state) publishState(coarse)
