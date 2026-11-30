@@ -56,6 +56,7 @@ use nym_vpn_lib_types::{
     GatewayLightInfo, MixnetConnectionData, NymAddress, TunnelConnectionData, TunnelType,
     WireguardConnectionData, WireguardNode,
 };
+use nym_vpn_store::master_key::StorageKeys;
 
 #[cfg(target_os = "android")]
 use super::dns_options_resolver::DnsOptionsResolver;
@@ -269,6 +270,7 @@ impl TunnelMonitorHandle {
 #[derive(Debug, Clone)]
 pub struct TunnelParameters {
     pub nym_config: NymConfig,
+    pub storage_keys: StorageKeys,
     pub tunnel_settings: TunnelSettings,
     pub tunnel_constants: TunnelConstants,
     pub selected_gateways: Option<SelectedGateways>,
@@ -544,6 +546,10 @@ impl TunnelMonitor {
                     .network_data_dir
                     .clone(),
             )
+            .database_key(Some(
+                self.tunnel_parameters.storage_keys.database_key.clone(),
+            ))
+            .keys_secret(Some(self.tunnel_parameters.storage_keys.key_secret.clone()))
             .mixnet_client_config(mixnet_client_config)
             .mixnet_client_startup_timeout(REGISTRATION_CLIENT_STARTUP_TIMEOUT)
             .mode(mode)

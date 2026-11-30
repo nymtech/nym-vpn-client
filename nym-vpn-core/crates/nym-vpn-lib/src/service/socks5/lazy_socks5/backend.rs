@@ -261,10 +261,13 @@ impl LazySocks5 {
         }
 
         // Create storage paths for SOCKS5 identity
-        let socks5_storage_paths = StoragePaths::new_from_dir(&socks5_data_path).map_err(|e| {
-            error!("Failed to create socks5 storage paths: {}", e);
-            LazySocks5Error::Internal(format!("Failed to create socks5 storage paths: {}", e))
-        })?;
+        let socks5_storage_paths = StoragePaths::new_from_dir(&socks5_data_path)
+            .map_err(|e| {
+                error!("Failed to create socks5 storage paths: {}", e);
+                LazySocks5Error::Internal(format!("Failed to create socks5 storage paths: {}", e))
+            })?
+            .with_database_key(Some(shared.config.storage_keys.database_key.clone()))
+            .with_key_secret(Some(shared.config.storage_keys.key_secret.clone()));
 
         // BC note : We are NOT overriding the credential store, because it's not supposed to be shared anymore
         // Credential requests go through the channel for it now

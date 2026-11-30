@@ -58,6 +58,9 @@ pub enum Error {
     #[error("failed to setup bandwidth controller storage paths")]
     BandwidthControllerStorage(#[source] Box<nym_sdk::Error>),
 
+    #[error("failed to load master key")]
+    LoadMasterKey(#[source] nym_vpn_store::master_key::MasterKeyStorageError),
+
     #[error("failed to create gateway client")]
     CreateGatewayClient(#[source] crate::gateway_directory::Error),
 

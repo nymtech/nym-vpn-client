@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use nym_crypto::asymmetric::ed25519;
-use nym_pemstore::{KeyPairPath, traits::PemStorableKeyPair};
+use nym_pemstore::{KeyPairPath, KeySecret, traits::PemStorableKeyPair};
 use rand::SeedableRng;
 
 use crate::keys::device::{DeviceKeyStore, DeviceKeys};
@@ -33,10 +33,18 @@ pub enum OnDiskKeysError {
         paths: KeyPairPath,
         error: std::io::Error,
     },
+
+    #[error("unable to check whether keys are encrypted")]
+    UnableToCheckEncryption {
+        paths: KeyPairPath,
+        error: std::io::Error,
+    },
 }
 
+/// Stores device keys in PEM files, with the private key encrypted with the database key.
 pub struct OnDiskKeys {
     paths: DeviceKeysPaths,
+    secret: KeySecret,
 }
 
 pub struct DeviceKeysPaths {
@@ -74,14 +82,17 @@ impl DeviceKeysPaths {
 }
 
 impl OnDiskKeys {
-    pub fn new(paths: DeviceKeysPaths) -> Self {
-        OnDiskKeys { paths }
+    pub fn new(paths: DeviceKeysPaths, secret: KeySecret) -> Self {
+        OnDiskKeys { paths, secret }
     }
 
     fn load_device_keypair(&self) -> Result<Option<ed25519::KeyPair>, OnDiskKeysError> {
         let device_paths = self.paths.device_key_pair_path();
-        match self.load_keypair(device_paths, "device") {
-            Ok(keys) => Ok(Some(keys)),
+        match self.load_keypair(device_paths.clone(), "device") {
+            Ok(keypair) => {
+                self.encrypt_plaintext_keypair(&keypair, device_paths, "device")?;
+                Ok(Some(keypair))
+            }
             Err(OnDiskKeysError::UnableToLoadKeys { error, .. })
                 if error.kind() == std::io::ErrorKind::NotFound =>
             {
@@ -91,15 +102,39 @@ impl OnDiskKeys {
         }
     }
 
+    /// Re-stores a keypair whose private key was stored before encryption was introduced.
+    fn encrypt_plaintext_keypair<T: PemStorableKeyPair>(
+        &self,
+        keypair: &T,
+        paths: KeyPairPath,
+        name: &str,
+    ) -> Result<(), OnDiskKeysError> {
+        let is_encrypted =
+            nym_pemstore::is_encrypted(&paths.private_key_path).map_err(|error| {
+                OnDiskKeysError::UnableToCheckEncryption {
+                    paths: paths.clone(),
+                    error,
+                }
+            })?;
+        if is_encrypted {
+            Ok(())
+        } else {
+            tracing::info!("Encrypting {name} keys");
+            self.store_keypair(keypair, paths, name)
+        }
+    }
+
     fn load_keypair<T: PemStorableKeyPair>(
         &self,
         paths: KeyPairPath,
         name: impl Into<String>,
     ) -> Result<T, OnDiskKeysError> {
-        nym_pemstore::load_keypair(&paths).map_err(|error| OnDiskKeysError::UnableToLoadKeys {
-            paths,
-            name: name.into(),
-            error,
+        nym_pemstore::load_keypair_with(&paths, Some(&self.secret)).map_err(|error| {
+            OnDiskKeysError::UnableToLoadKeys {
+                paths,
+                name: name.into(),
+                error,
+            }
         })
     }
 
@@ -109,7 +144,7 @@ impl OnDiskKeys {
         paths: KeyPairPath,
         name: impl Into<String>,
     ) -> Result<(), OnDiskKeysError> {
-        nym_pemstore::store_keypair(keypair, &paths).map_err(|error| {
+        nym_pemstore::store_keypair_with(keypair, &paths, Some(&self.secret)).map_err(|error| {
             OnDiskKeysError::UnableToStoreKeys {
                 paths,
                 name: name.into(),
@@ -193,5 +228,65 @@ impl DeviceKeyStore for OnDiskKeys {
             })
             .ok();
         self.remove_keys().await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nym_pemstore::RawKey;
+
+    use super::*;
+
+    fn on_disk_keys(dir: &Path) -> OnDiskKeys {
+        OnDiskKeys::new(
+            DeviceKeysPaths::new(dir),
+            KeySecret::from(RawKey::from_bytes(&[0x42; 32])),
+        )
+    }
+
+    fn public_key(keys: &DeviceKeys) -> String {
+        keys.device_keypair().public_key().to_base58_string()
+    }
+
+    #[tokio::test]
+    async fn stores_private_key_encrypted() {
+        let tempdir = tempfile::tempdir().unwrap();
+        let store = on_disk_keys(tempdir.path());
+        let keys = DeviceKeys::generate_new(&mut rand::rng());
+
+        store.store_keys(&keys).unwrap();
+
+        let paths = DeviceKeysPaths::new(tempdir.path());
+        assert!(nym_pemstore::is_encrypted(paths.private_device_key()).unwrap());
+        assert!(!nym_pemstore::is_encrypted(paths.public_device_key()).unwrap());
+
+        let loaded = on_disk_keys(tempdir.path()).load_keys().unwrap().unwrap();
+        assert_eq!(public_key(&loaded), public_key(&keys));
+    }
+
+    #[tokio::test]
+    async fn encrypts_plaintext_keys_on_load() {
+        let tempdir = tempfile::tempdir().unwrap();
+        let paths = DeviceKeysPaths::new(tempdir.path());
+        let keys = DeviceKeys::generate_new(&mut rand::rng());
+        nym_pemstore::store_keypair(
+            keys.device_keypair().as_ref(),
+            &paths.device_key_pair_path(),
+        )
+        .unwrap();
+
+        let loaded = on_disk_keys(tempdir.path()).load_keys().unwrap().unwrap();
+
+        assert_eq!(public_key(&loaded), public_key(&keys));
+        assert!(nym_pemstore::is_encrypted(paths.private_device_key()).unwrap());
+    }
+
+    #[tokio::test]
+    async fn missing_keys_load_as_none() {
+        let tempdir = tempfile::tempdir().unwrap();
+
+        let loaded = on_disk_keys(tempdir.path()).load_keys().unwrap();
+
+        assert!(loaded.is_none());
     }
 }

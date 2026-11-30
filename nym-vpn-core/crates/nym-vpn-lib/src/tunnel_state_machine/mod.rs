@@ -76,6 +76,7 @@ use nym_statistics::StatisticsSender;
 use nym_vpn_account_controller::{AccountCommandSender, AccountStateReceiver};
 use nym_vpn_api_client::SkewManager;
 use nym_vpn_network_config::{DiscoveryRefresherCommand, Network};
+use nym_vpn_store::master_key::StorageKeys;
 use tokio::{
     sync::{mpsc, watch},
     task::JoinHandle,
@@ -729,6 +730,7 @@ pub struct SharedState {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     split_tunnel: nym_split_tunnel::SplitTunnelHandle,
     nym_config: NymConfig,
+    storage_keys: StorageKeys,
     tunnel_settings: TunnelSettings,
     tunnel_constants: TunnelConstants,
     status_listener_handle: Option<JoinHandle<()>>,
@@ -1271,6 +1273,7 @@ pub struct TunnelStateMachineArguments {
     pub command_receiver: mpsc::UnboundedReceiver<TunnelCommand>,
     pub event_sender: mpsc::UnboundedSender<TunnelEvent>,
     pub nym_config: NymConfig,
+    pub storage_keys: StorageKeys,
     pub tunnel_settings: TunnelSettings,
     pub tunnel_constants: TunnelConstants,
     pub account_command_tx: AccountCommandSender,
@@ -1386,6 +1389,7 @@ impl TunnelStateMachine {
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             split_tunnel: args.split_tunnel,
             nym_config: args.nym_config,
+            storage_keys: args.storage_keys,
             tunnel_settings: args.tunnel_settings,
             tunnel_constants: args.tunnel_constants,
             status_listener_handle: None,
@@ -1874,6 +1878,9 @@ impl account::Error {
                 AcError::ErrorState(AccountControllerErrorStateReason::MaxDeviceReached) => {
                     Some(ErrorStateReason::MaxDevicesReached)
                 }
+                AcError::ErrorState(AccountControllerErrorStateReason::DeviceNotRegistered) => {
+                    Some(ErrorStateReason::DeviceNotRegistered)
+                }
                 AcError::ErrorState(AccountControllerErrorStateReason::Internal {
                     context,
                     details,
@@ -1892,6 +1899,7 @@ impl account::Error {
                 }) => Some(ErrorStateReason::Internal(format!(
                     "Account API failure: {context} {details}"
                 ))),
+                e => Some(ErrorStateReason::Internal(e.to_string())),
             },
         }
     }

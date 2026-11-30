@@ -60,7 +60,7 @@ pub struct RegisterAccountResponse {
 
 #[derive(Clone, Debug, thiserror::Error, PartialEq, Eq)]
 #[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Error))]
-pub enum AccountCommandError {
+pub enum AccountControllerError {
     // Internal error that should not happen
     #[error("internal error: {0}")]
     Internal(String),
@@ -128,8 +128,14 @@ pub enum AccountCommandError {
     #[error("shared secret could not be derived for pairing process: {0}")]
     PairingDerivingSharedSecret(String),
 
+    #[error("failed to create ecash keypair: {0}")]
+    CreateEcashKeyPair(String),
+
     #[error("deeplink error: {0}")]
     DeeplinkError(String),
+
+    #[error("account controller is in error state. Reason : {0}")]
+    ErrorState(controller_error::AccountControllerErrorStateReason),
 
     #[error("user presence required")]
     UserPresenceRequired,
@@ -151,24 +157,9 @@ pub enum AccountCommandError {
     RecurringSubscriptionActive,
 }
 
-impl AccountCommandError {
+impl AccountControllerError {
     pub fn internal(message: impl ToString) -> Self {
-        AccountCommandError::Internal(message.to_string())
-    }
-
-    pub fn storage(message: impl ToString) -> Self {
-        AccountCommandError::Storage(message.to_string())
-    }
-
-    pub fn unexpected_response(message: impl std::fmt::Debug) -> Self {
-        AccountCommandError::UnexpectedVpnApiResponse(format!("{message:?}"))
-    }
-}
-
-#[cfg(feature = "nym-type-conversions")]
-impl From<nym_validator_client::nyxd::error::NyxdError> for AccountCommandError {
-    fn from(e: nym_validator_client::nyxd::error::NyxdError) -> Self {
-        AccountCommandError::NyxdQueryFailure(e.to_string())
+        AccountControllerError::Internal(message.to_string())
     }
 }
 
@@ -237,23 +228,23 @@ impl From<&nym_vpn_api_client::error::VpnApiClientError> for VpnApiError {
 }
 
 #[cfg(feature = "nym-type-conversions")]
-impl From<nym_vpn_api_client::error::VpnApiClientError> for AccountCommandError {
+impl From<nym_vpn_api_client::error::VpnApiClientError> for AccountControllerError {
     fn from(err: nym_vpn_api_client::error::VpnApiClientError) -> Self {
         use nym_vpn_api_client::response::NymErrorResponse;
         if err.is_rate_limited() {
-            return AccountCommandError::RateLimited;
+            return AccountControllerError::RateLimited;
         }
         // TODO: Another example of losing information about the original error cause
         match NymErrorResponse::try_from(err) {
-            Ok(err) if err.is_freepass_invalid() => AccountCommandError::FreepassInvalid,
+            Ok(err) if err.is_freepass_invalid() => AccountControllerError::FreepassInvalid,
             Ok(err) if err.is_freepass_already_redeemed() => {
-                AccountCommandError::FreepassAlreadyRedeemed
+                AccountControllerError::FreepassAlreadyRedeemed
             }
             Ok(err) if err.is_recurring_subscription_active() => {
-                AccountCommandError::RecurringSubscriptionActive
+                AccountControllerError::RecurringSubscriptionActive
             }
-            Ok(err) => AccountCommandError::VpnApi(VpnApiError::Response(err.into())),
-            Err(e) => AccountCommandError::Internal(e.to_string()),
+            Ok(err) => AccountControllerError::VpnApi(VpnApiError::Response(err.into())),
+            Err(e) => AccountControllerError::Internal(e.to_string()),
         }
     }
 }

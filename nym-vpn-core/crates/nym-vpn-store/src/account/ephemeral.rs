@@ -1,96 +1,83 @@
-// Copyright 2024 - Nym Technologies SA <contact@nymtech.net>
+// Copyright 2026 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use super::{AccountInformationStorage, StoredAccount};
-use nym_vpn_lib_types::StorableAccount;
+use std::convert::Infallible;
+
 use tokio::sync::Mutex;
+
+use super::{AccountInformationStorage, StoredAccountInformation};
 
 #[derive(Default)]
 pub struct InMemoryAccountStorage {
-    account: Mutex<Option<StoredAccount>>,
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum InMemoryAccountStorageError {
-    #[error("no passphrase stored")]
-    NoMnemonicStored,
-
-    #[error("passphrase already stored")]
-    MnemonicAlreadyStored,
+    state: Mutex<Option<StoredAccountInformation>>,
 }
 
 #[async_trait::async_trait]
 impl AccountInformationStorage for InMemoryAccountStorage {
-    type StorageError = InMemoryAccountStorageError;
+    type StorageError = Infallible;
+
+    async fn load_account(&self) -> Result<Option<StoredAccountInformation>, Self::StorageError> {
+        Ok(self.state.lock().await.clone())
+    }
 
     async fn store_account(
         &self,
-        account: StorableAccount,
-    ) -> Result<(), InMemoryAccountStorageError> {
-        let name = "default".to_string();
-        let nonce = 0;
-        let stored_account = StoredAccount {
-            name,
-            mnemonic: account.mnemonic,
-            mode: account.mode,
-            nonce,
-        };
-        let mut handle = self.account.lock().await;
-
-        // Store the mnemonic if it's currently None
-        if handle.is_none() {
-            *handle = Some(stored_account);
-            Ok(())
-        } else {
-            Err(InMemoryAccountStorageError::MnemonicAlreadyStored)
-        }
+        state: StoredAccountInformation,
+    ) -> Result<(), Self::StorageError> {
+        *self.state.lock().await = Some(state);
+        Ok(())
     }
 
-    async fn load_account(&self) -> Result<Option<StorableAccount>, InMemoryAccountStorageError> {
-        Ok(self
-            .account
-            .lock()
-            .await
-            .as_ref()
-            .map(|stored| StorableAccount {
-                mnemonic: stored.mnemonic.clone(),
-                mode: stored.mode,
-            }))
-    }
-
-    async fn remove_account(&self) -> Result<(), InMemoryAccountStorageError> {
-        let mut handle = self.account.lock().await;
-
-        if handle.is_some() {
-            *handle = None;
-            Ok(())
-        } else {
-            Err(InMemoryAccountStorageError::NoMnemonicStored)
-        }
+    async fn remove_account(&self) -> Result<(), Self::StorageError> {
+        *self.state.lock().await = None;
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
+
+    use nym_credentials_interface::KeyPairUser;
+    use nym_vpn_lib_types::StoredAccountMode;
+
+    use crate::account::StoredAccountIdentity;
+
     use super::*;
-    use crate::account::test_fixtures::account_fixture;
 
-    #[tokio::test]
-    async fn store_and_load_account() {
-        let account = account_fixture();
-
-        let storage = InMemoryAccountStorage::default();
-        storage.store_account(account.clone()).await.unwrap();
-
-        let loaded_mnemonic = storage.load_account().await.unwrap();
-        assert_eq!(loaded_mnemonic, Some(account));
+    fn logged_in() -> StoredAccountInformation {
+        StoredAccountInformation {
+            account_identity: StoredAccountIdentity {
+                id: "juno1cma4czt2jnydvrvz3lrc9jvcmhpjxtds95s3c6".to_owned(),
+                mode: StoredAccountMode::Api,
+                pub_key: "".to_owned(),
+                signature_base64: "".to_owned(),
+            },
+            ecash_keypair: KeyPairUser::new(),
+        }
     }
 
     #[tokio::test]
-    async fn load_non_existing_mnemonic_returns_none() {
+    async fn load_defaults_to_none() {
         let storage = InMemoryAccountStorage::default();
 
-        let loaded_mnemonic = storage.load_account().await.unwrap();
-        assert_eq!(loaded_mnemonic, None);
+        assert_eq!(storage.load_account().await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn store_and_load() {
+        let storage = InMemoryAccountStorage::default();
+        let state = logged_in();
+        storage.store_account(state.clone()).await.unwrap();
+
+        assert_eq!(storage.load_account().await.unwrap(), Some(state));
+    }
+
+    #[tokio::test]
+    async fn remove_resets_to_none() {
+        let storage = InMemoryAccountStorage::default();
+        storage.store_account(logged_in()).await.unwrap();
+        storage.remove_account().await.unwrap();
+
+        assert_eq!(storage.load_account().await.unwrap(), None);
     }
 }
