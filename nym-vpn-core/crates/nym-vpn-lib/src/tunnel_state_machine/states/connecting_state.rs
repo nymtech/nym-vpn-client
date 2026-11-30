@@ -1253,7 +1253,7 @@ fn reconnect_decision(next_attempt: u32, pinned_gateways: bool) -> ReconnectDeci
         ReconnectDecision::Abort
     } else {
         ReconnectDecision::Retry {
-            reset_gateways: next_attempt.is_multiple_of(2),
+            reset_gateways: !pinned_gateways && next_attempt.is_multiple_of(2),
         }
     }
 }
@@ -1315,15 +1315,17 @@ mod test {
     }
 
     #[test]
-    fn reconnect_never_aborts_for_pinned_gateways() {
+    fn reconnect_never_aborts_or_reselects_for_pinned_gateways() {
         assert!(matches!(
             reconnect_decision(MAX_RECONNECT_ATTEMPTS, true),
             ReconnectDecision::Retry { .. }
         ));
-        assert!(matches!(
-            reconnect_decision(MAX_RECONNECT_ATTEMPTS + 100, true),
-            ReconnectDecision::Retry { .. }
-        ));
+        assert_eq!(
+            reconnect_decision(MAX_RECONNECT_ATTEMPTS + 101, true),
+            ReconnectDecision::Retry {
+                reset_gateways: false
+            }
+        );
     }
 
     #[test]
