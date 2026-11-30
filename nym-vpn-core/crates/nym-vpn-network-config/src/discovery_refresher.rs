@@ -67,7 +67,14 @@ impl DiscoveryRefresher {
                     current_connectivity = connectivity;
                 }
                 _ = interval.tick(), if !self.paused && current_connectivity.is_online() => {
-                    match self.network_cache.fetch_if_stale().await {
+                    let fetched = tokio::select! {
+                        result = self.network_cache.fetch_if_stale() => result,
+                        _ = self.cancel_token.cancelled() => {
+                            tracing::debug!("Discovery refresher cancelled");
+                            break;
+                        }
+                    };
+                    match fetched {
                         Ok(()) => {
                             match self.network_cache.network() {
                                 Ok(new_network) => {
