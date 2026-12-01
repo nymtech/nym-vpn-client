@@ -38,15 +38,15 @@ const NONCE_LEN: usize = 12;
 pub struct Provider(NCRYPT_PROV_HANDLE);
 
 impl Provider {
-    /// Returns `None` when the machine has no TPM.
-    pub fn open() -> Result<Option<Self>> {
-        let mut handle = NCRYPT_PROV_HANDLE::default();
-        match unsafe { NCryptOpenStorageProvider(&mut handle, MS_PLATFORM_CRYPTO_PROVIDER, 0) } {
-            Ok(()) => Ok(Some(Self(handle))),
-            Err(err) if err.code() == NTE_DEVICE_NOT_FOUND || err.code() == TBS_E_TPM_NOT_FOUND => {
-                Ok(None)
-            }
-            Err(err) => Err(other_error("open TPM provider", err)),
+    pub fn open() -> Result<Self> {
+        Self::open_raw().map_err(|err| other_error("open TPM provider", err))
+    }
+
+    /// Returns `false` only when the machine has no TPM. A TPM that fails to open is present.
+    pub fn is_present() -> bool {
+        match Self::open_raw() {
+            Ok(_) => true,
+            Err(err) => err.code() != NTE_DEVICE_NOT_FOUND && err.code() != TBS_E_TPM_NOT_FOUND,
         }
     }
 
@@ -107,6 +107,12 @@ impl Provider {
             .map_err(|err| map_create_error("finalize TPM key", err))?;
 
         Ok(key)
+    }
+
+    fn open_raw() -> windows::core::Result<Self> {
+        let mut handle = NCRYPT_PROV_HANDLE::default();
+        unsafe { NCryptOpenStorageProvider(&mut handle, MS_PLATFORM_CRYPTO_PROVIDER, 0) }?;
+        Ok(Self(handle))
     }
 }
 

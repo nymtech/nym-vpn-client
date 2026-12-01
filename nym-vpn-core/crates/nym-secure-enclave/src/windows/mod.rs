@@ -10,12 +10,23 @@ use crate::{Result, SecureEnclaveError, SecureEnclaveKey, SecureEnclaveProvider}
 use dpapi::DpapiCipher;
 use tpm::TpmCipher;
 
-/// Stores keys in the TPM, falling back to DPAPI when the machine has no usable TPM.
+/// Stores keys in the TPM, or uses DPAPI when the machine has no TPM.
 ///
 /// Keys belong to the current user, which is SYSTEM for the daemon. User presence is not
 /// supported, so [`SecureEnclaveProvider::unlock`] and [`SecureEnclaveProvider::lock`] do nothing.
-#[derive(Default)]
-pub struct WindowsSecureEnclaveProvider;
+pub struct WindowsSecureEnclaveProvider {
+    tpm_present: bool,
+}
+
+impl Default for WindowsSecureEnclaveProvider {
+    fn default() -> Self {
+        let tpm_present = tpm::Provider::is_present();
+        if !tpm_present {
+            tracing::warn!("TPM is not present, using DPAPI");
+        }
+        Self { tpm_present }
+    }
+}
 
 #[async_trait::async_trait]
 impl SecureEnclaveProvider for WindowsSecureEnclaveProvider {
@@ -27,41 +38,35 @@ impl SecureEnclaveProvider for WindowsSecureEnclaveProvider {
                 "user presence is not supported on Windows".to_owned(),
             ))
         } else {
-            let alias = alias.to_owned();
-            run_blocking(move || {
-                let tpm_key = create_tpm_key(&alias)?;
-                Ok(WindowsSecureEnclaveKey::new(&alias, tpm_key))
-            })
-            .await
+            let tpm_key = if self.tpm_present {
+                let alias = alias.to_owned();
+                Some(run_blocking(move || tpm::Provider::open()?.create_key(&alias)).await?)
+            } else {
+                None
+            };
+            Ok(WindowsSecureEnclaveKey::new(alias, tpm_key))
         }
     }
 
     async fn delete_key(&self, alias: &str) -> Result<()> {
-        let alias = alias.to_owned();
-        run_blocking(move || match tpm::Provider::open()? {
-            Some(provider) => provider.open_key(&alias)?.delete(),
-            None => Ok(()),
-        })
-        .await
+        if self.tpm_present {
+            let alias = alias.to_owned();
+            run_blocking(move || tpm::Provider::open()?.open_key(&alias)?.delete()).await
+        } else {
+            // DPAPI keys are derived from the user's master key and the alias, so nothing is
+            // stored to delete. Data encrypted with the key remains decryptable.
+            Ok(())
+        }
     }
 
     async fn get_key(&self, alias: &str) -> Result<Self::Key> {
-        let alias = alias.to_owned();
-        run_blocking(move || {
-            let tpm_key = match tpm::Provider::open() {
-                Ok(Some(provider)) => Some(provider.open_key(&alias)?),
-                Ok(None) => {
-                    tracing::warn!("TPM is not present, using DPAPI");
-                    None
-                }
-                Err(err) => {
-                    tracing::warn!("TPM is unavailable, using DPAPI: {err}");
-                    None
-                }
-            };
-            Ok(WindowsSecureEnclaveKey::new(&alias, tpm_key))
-        })
-        .await
+        let tpm_key = if self.tpm_present {
+            let alias = alias.to_owned();
+            Some(run_blocking(move || tpm::Provider::open()?.open_key(&alias)).await?)
+        } else {
+            None
+        };
+        Ok(WindowsSecureEnclaveKey::new(alias, tpm_key))
     }
 
     async fn unlock(&self, _reason: &str) -> Result<()> {
@@ -83,7 +88,7 @@ trait KeyCipher: Send + Sync {
     fn decrypt(&self, data: &[u8]) -> Result<Vec<u8>>;
 }
 
-/// Encrypts with the TPM key, or with DPAPI when the machine has no usable TPM, and decrypts
+/// Encrypts with the TPM key, or with DPAPI when the machine has no TPM, and decrypts
 /// with the backend that encrypted the data.
 pub struct WindowsSecureEnclaveKey {
     cipher: Arc<dyn KeyCipher>,
@@ -133,29 +138,6 @@ impl SecureEnclaveKey for WindowsSecureEnclaveKey {
     }
 }
 
-/// Creates the key in the TPM. Returns `None` if the TPM cannot be used, so that DPAPI is used
-/// instead.
-fn create_tpm_key(alias: &str) -> Result<Option<tpm::Key>> {
-    match tpm::Provider::open() {
-        Ok(Some(provider)) => provider.create_key(alias).map(Some).or_else(|err| {
-            if err == SecureEnclaveError::KeyAlreadyExists {
-                Err(err)
-            } else {
-                tracing::warn!("Failed to create TPM key, using DPAPI: {err}");
-                Ok(None)
-            }
-        }),
-        Ok(None) => {
-            tracing::warn!("TPM is not present, using DPAPI");
-            Ok(None)
-        }
-        Err(err) => {
-            tracing::warn!("TPM is unavailable, using DPAPI: {err}");
-            Ok(None)
-        }
-    }
-}
-
 async fn run_blocking<T, F>(f: F) -> Result<T>
 where
     T: Send + 'static,
@@ -186,7 +168,7 @@ mod tests {
 
     #[tokio::test]
     async fn key_round_trips() {
-        let provider = WindowsSecureEnclaveProvider;
+        let provider = WindowsSecureEnclaveProvider::default();
         let alias = test_alias();
         let data = vec![0x5a; 1024];
 
@@ -206,9 +188,9 @@ mod tests {
 
     #[tokio::test]
     async fn encrypts_with_tpm_when_available() {
-        let provider = WindowsSecureEnclaveProvider;
+        let provider = WindowsSecureEnclaveProvider::default();
         let alias = test_alias();
-        let expected_tag = if matches!(tpm::Provider::open(), Ok(Some(_))) {
+        let expected_tag = if provider.tpm_present {
             tpm::TPM_TAG
         } else {
             dpapi::DPAPI_TAG
@@ -223,7 +205,7 @@ mod tests {
 
     #[tokio::test]
     async fn decrypts_data_encrypted_with_dpapi() {
-        let provider = WindowsSecureEnclaveProvider;
+        let provider = WindowsSecureEnclaveProvider::default();
         let alias = test_alias();
         let mut encrypted = vec![dpapi::DPAPI_TAG];
         encrypted.extend(
@@ -241,7 +223,7 @@ mod tests {
 
     #[tokio::test]
     async fn rejects_user_presence() {
-        let provider = WindowsSecureEnclaveProvider;
+        let provider = WindowsSecureEnclaveProvider::default();
 
         assert!(provider.create_key(&test_alias(), true).await.is_err());
     }
