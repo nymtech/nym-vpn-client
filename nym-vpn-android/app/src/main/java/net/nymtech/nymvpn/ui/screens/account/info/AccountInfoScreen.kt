@@ -118,17 +118,18 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 		onConfirm = {
 			loggingOut = true
 			appViewModel.logout(
+				onComplete = {
+					navController.navigate(Route.Main()) {
+						popUpTo(0) { inclusive = true }
+						launchSingleTop = true
+					}
+				},
 				onFailure = {
 					loggingOut = false
 					showLogoutDialog = false
 					Toast.makeText(context, logoutFailedText, Toast.LENGTH_SHORT).show()
 				},
-			) {
-				navController.navigate(Route.Main()) {
-					popUpTo(0) { inclusive = true }
-					launchSingleTop = true
-				}
-			}
+			)
 		},
 	)
 

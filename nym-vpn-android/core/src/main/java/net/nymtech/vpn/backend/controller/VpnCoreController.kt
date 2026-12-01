@@ -200,9 +200,12 @@ class VpnCoreController(
 
 	// disconnectTunnel() only requests the disconnect; the core rejects forgetAccount() until Disconnected.
 	suspend fun disconnectLocked(): ConnectResult = runCatching {
+		// NonCancellable: a cancelled caller must not skip the local teardown below.
 		if (initialized.isCompleted) {
-			requireCoreSender { it.disconnectTunnel() }
-			awaitCoreDisconnected()
+			withContext(NonCancellable) {
+				requireCoreSender { it.disconnectTunnel() }
+				awaitCoreDisconnected()
+			}
 		}
 
 		// A destroyed service must not touch the network binding or notification shared with its replacement.
@@ -222,8 +225,9 @@ class VpnCoreController(
 		ConnectResult.Failed("Disconnect failed", t::class.java.name)
 	}
 
+	// Offline(reconnect = false) only becomes Disconnected once connectivity returns.
 	private suspend fun awaitCoreDisconnected() {
-		awaitCoreState("disconnect") { it is TunnelState.Disconnected }
+		awaitCoreState("disconnect") { it is TunnelState.Disconnected || (it is TunnelState.Offline && !it.reconnect) }
 	}
 
 	suspend fun awaitCoreNotDisconnecting() {
@@ -268,7 +272,11 @@ class VpnCoreController(
 		ConnectResult.Failed("Reconnect failed", t::class.java.name)
 	}
 
-	fun release() = synchronized(releaseLock) { released = true }
+	// Publish Down first: the app keeps the last state it received across a service restart.
+	fun release() = synchronized(releaseLock) {
+		publishState(Tunnel.State.Down)
+		released = true
+	}
 
 	suspend fun disconnectCore() = coreMutex.withLock { tryWithCoreSender { it.disconnectTunnel() } }
 

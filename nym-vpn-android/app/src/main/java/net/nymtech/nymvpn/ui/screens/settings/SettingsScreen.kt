@@ -113,17 +113,18 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 			loggingOut = true
 			AlertController.dismiss()
 			appViewModel.logout(
+				onComplete = {
+					navController.navigate(Route.Main()) {
+						popUpTo(0) { inclusive = true }
+						launchSingleTop = true
+					}
+				},
 				onFailure = {
 					loggingOut = false
 					showLogoutDialog = false
 					Toast.makeText(context, logoutFailedText, Toast.LENGTH_SHORT).show()
 				},
-			) {
-				navController.navigate(Route.Main()) {
-					popUpTo(0) { inclusive = true }
-					launchSingleTop = true
-				}
-			}
+			)
 		},
 	)
 

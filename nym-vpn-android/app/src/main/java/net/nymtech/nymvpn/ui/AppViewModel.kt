@@ -178,7 +178,7 @@ constructor(
 		_configurationChange.value = false
 	}
 
-	fun logout(onFailure: (() -> Unit)? = null, onComplete: (() -> Unit)? = null) = viewModelScope.launch(Dispatchers.IO) {
+	fun logout(onComplete: (() -> Unit)? = null, onFailure: (() -> Unit)? = null) = viewModelScope.launch(Dispatchers.IO) {
 		Timber.tag(TAG).i("LogoutRequested")
 		runCatching {
 			if (backendManager.getState() != Tunnel.State.Down) {
