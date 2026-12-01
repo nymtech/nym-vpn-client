@@ -4,11 +4,9 @@
 mod dpapi;
 mod tpm;
 
-use std::sync::Arc;
-
 use crate::{Result, SecureEnclaveError, SecureEnclaveKey, SecureEnclaveProvider};
-use dpapi::DpapiCipher;
-use tpm::TpmCipher;
+use dpapi::DpapiKey;
+use tpm::TpmKey;
 
 /// Stores keys in the TPM, or uses DPAPI when the machine has no TPM.
 ///
@@ -78,64 +76,42 @@ impl SecureEnclaveProvider for WindowsSecureEnclaveProvider {
     }
 }
 
-/// Encrypts and decrypts data with a key held by one of the backends.
-trait KeyCipher: Send + Sync {
-    /// Marks the data encrypted by this cipher.
-    fn tag(&self) -> u8;
-
-    fn encrypt(&self, data: &[u8]) -> Result<Vec<u8>>;
-
-    fn decrypt(&self, data: &[u8]) -> Result<Vec<u8>>;
-}
-
-/// Encrypts with the TPM key, or with DPAPI when the machine has no TPM, and decrypts
-/// with the backend that encrypted the data.
+/// Encrypts with the TPM key, or with DPAPI when the machine has no TPM.
 pub struct WindowsSecureEnclaveKey {
-    cipher: Arc<dyn KeyCipher>,
-    /// Decrypts data encrypted with DPAPI before the TPM key was created.
-    dpapi: Arc<DpapiCipher>,
+    inner: Box<dyn SecureEnclaveKey>,
 }
 
 impl WindowsSecureEnclaveKey {
-    /// The `alias` is the DPAPI entropy, binding the data to the key.
     fn new(alias: &str, tpm_key: Option<tpm::Key>) -> Self {
-        let dpapi = Arc::new(DpapiCipher::new(alias.as_bytes()));
-        let cipher: Arc<dyn KeyCipher> = match tpm_key {
-            Some(tpm_key) => Arc::new(TpmCipher::from(tpm_key)),
-            None => dpapi.clone(),
+        let inner: Box<dyn SecureEnclaveKey> = match tpm_key {
+            Some(tpm_key) => Box::new(TpmKey::new(tpm_key)),
+            None => Box::new(DpapiKey::new(alias)),
         };
-        Self { cipher, dpapi }
+        Self { inner }
     }
 }
 
 #[async_trait::async_trait]
 impl SecureEnclaveKey for WindowsSecureEnclaveKey {
     async fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
-        let cipher = self.cipher.clone();
-        let bytes = bytes.to_owned();
-        run_blocking(move || {
-            let ciphertext = cipher.encrypt(&bytes)?;
-            let mut output = Vec::with_capacity(1 + ciphertext.len());
-            output.push(cipher.tag());
-            output.extend_from_slice(&ciphertext);
-            Ok(output)
-        })
-        .await
+        self.inner.encrypt(bytes).await
     }
 
     async fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
-        let cipher = self.cipher.clone();
-        let dpapi = self.dpapi.clone();
-        let bytes = bytes.to_owned();
-        run_blocking(move || match bytes.split_first() {
-            Some((&tag, data)) if tag == cipher.tag() => cipher.decrypt(data),
-            Some((&tag, data)) if tag == dpapi.tag() => dpapi.decrypt(data),
-            _ => Err(SecureEnclaveError::Other(
-                "unknown encrypted data format".to_owned(),
-            )),
-        })
-        .await
+        self.inner.decrypt(bytes).await
     }
+}
+
+/// Prefixes the ciphertext with the tag of the backend that encrypted it.
+fn tagged(tag: u8, ciphertext: &[u8]) -> Vec<u8> {
+    let mut output = Vec::with_capacity(1 + ciphertext.len());
+    output.push(tag);
+    output.extend_from_slice(ciphertext);
+    output
+}
+
+fn unknown_format() -> SecureEnclaveError {
+    SecureEnclaveError::Other("unknown encrypted data format".to_owned())
 }
 
 async fn run_blocking<T, F>(f: F) -> Result<T>
@@ -156,14 +132,14 @@ mod tests {
         format!("net.nymtech.vpn.test-{:016x}", rand::random::<u64>())
     }
 
-    #[test]
-    fn dpapi_round_trips() {
-        let cipher = DpapiCipher::new(b"entropy");
-        let encrypted = cipher.encrypt(b"secret").unwrap();
+    #[tokio::test]
+    async fn dpapi_round_trips() {
+        let key = DpapiKey::new("entropy");
+        let encrypted = key.encrypt(b"secret").await.unwrap();
 
         assert_ne!(encrypted, b"secret");
-        assert_eq!(cipher.decrypt(&encrypted).unwrap(), b"secret");
-        assert!(DpapiCipher::new(b"other").decrypt(&encrypted).is_err());
+        assert_eq!(key.decrypt(&encrypted).await.unwrap(), b"secret");
+        assert!(DpapiKey::new("other").decrypt(&encrypted).await.is_err());
     }
 
     #[tokio::test]
@@ -201,24 +177,6 @@ mod tests {
         provider.delete_key(&alias).await.unwrap();
 
         assert_eq!(encrypted[0], expected_tag);
-    }
-
-    #[tokio::test]
-    async fn decrypts_data_encrypted_with_dpapi() {
-        let provider = WindowsSecureEnclaveProvider::default();
-        let alias = test_alias();
-        let mut encrypted = vec![dpapi::DPAPI_TAG];
-        encrypted.extend(
-            DpapiCipher::new(alias.as_bytes())
-                .encrypt(b"secret")
-                .unwrap(),
-        );
-
-        let key = provider.create_key(&alias, false).await.unwrap();
-        let decrypted = key.decrypt(&encrypted).await;
-        provider.delete_key(&alias).await.unwrap();
-
-        assert_eq!(decrypted.unwrap(), b"secret");
     }
 
     #[tokio::test]

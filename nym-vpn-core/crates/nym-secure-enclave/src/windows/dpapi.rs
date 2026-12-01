@@ -1,6 +1,8 @@
 // Copyright 2026 Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
+use std::sync::Arc;
+
 use windows::{
     Win32::{
         Foundation::{HLOCAL, LocalFree},
@@ -12,41 +14,51 @@ use windows::{
 };
 use zeroize::Zeroize;
 
-use super::KeyCipher;
-use crate::{Result, SecureEnclaveError};
+use super::{run_blocking, tagged, unknown_format};
+use crate::{Result, SecureEnclaveError, SecureEnclaveKey};
 
 /// Marks data encrypted with DPAPI.
 pub const DPAPI_TAG: u8 = 2;
 
-/// Encrypts data with DPAPI for the current user, using the `entropy` given on creation.
-pub struct DpapiCipher {
-    entropy: Vec<u8>,
+/// Encrypts data with DPAPI for the current user, using the alias as entropy.
+pub struct DpapiKey {
+    entropy: Arc<[u8]>,
 }
 
-impl DpapiCipher {
-    pub fn new(entropy: &[u8]) -> Self {
+impl DpapiKey {
+    pub fn new(alias: &str) -> Self {
         Self {
-            entropy: entropy.to_owned(),
+            entropy: Arc::from(alias.as_bytes()),
         }
     }
 }
 
-impl KeyCipher for DpapiCipher {
-    fn tag(&self) -> u8 {
-        DPAPI_TAG
+#[async_trait::async_trait]
+impl SecureEnclaveKey for DpapiKey {
+    async fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
+        let entropy = self.entropy.clone();
+        let bytes = bytes.to_owned();
+        run_blocking(move || {
+            let ciphertext = encrypt(&bytes, &entropy)?;
+            Ok(tagged(DPAPI_TAG, &ciphertext))
+        })
+        .await
     }
 
-    fn encrypt(&self, data: &[u8]) -> Result<Vec<u8>> {
-        protect(data, &self.entropy)
-    }
-
-    fn decrypt(&self, data: &[u8]) -> Result<Vec<u8>> {
-        unprotect(data, &self.entropy)
+    async fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
+        match bytes.split_first() {
+            Some((&DPAPI_TAG, data)) => {
+                let entropy = self.entropy.clone();
+                let data = data.to_owned();
+                run_blocking(move || decrypt(&data, &entropy)).await
+            }
+            _ => Err(unknown_format()),
+        }
     }
 }
 
 /// Encrypts the data with DPAPI for the current user. The `entropy` is required for decryption.
-fn protect(data: &[u8], entropy: &[u8]) -> Result<Vec<u8>> {
+fn encrypt(data: &[u8], entropy: &[u8]) -> Result<Vec<u8>> {
     let input = blob(data)?;
     let entropy = blob(entropy)?;
     let mut output = CRYPT_INTEGER_BLOB::default();
@@ -67,7 +79,7 @@ fn protect(data: &[u8], entropy: &[u8]) -> Result<Vec<u8>> {
     Ok(take_output(output))
 }
 
-fn unprotect(data: &[u8], entropy: &[u8]) -> Result<Vec<u8>> {
+fn decrypt(data: &[u8], entropy: &[u8]) -> Result<Vec<u8>> {
     let input = blob(data)?;
     let entropy = blob(entropy)?;
     let mut output = CRYPT_INTEGER_BLOB::default();

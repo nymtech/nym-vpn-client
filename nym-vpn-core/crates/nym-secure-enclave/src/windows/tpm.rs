@@ -5,7 +5,7 @@ use aes_gcm::{
     Aes256Gcm, Nonce,
     aead::{Aead, KeyInit},
 };
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, MutexGuard};
 use windows::{
     Win32::{
         Foundation::{
@@ -24,8 +24,8 @@ use windows::{
 
 use zeroize::Zeroizing;
 
-use super::KeyCipher;
-use crate::{Result, SecureEnclaveError};
+use super::{run_blocking, tagged, unknown_format};
+use crate::{Result, SecureEnclaveError, SecureEnclaveKey};
 
 /// Marks data encrypted with a key wrapped by the TPM.
 pub const TPM_TAG: u8 = 1;
@@ -239,36 +239,45 @@ impl Drop for Key {
 }
 
 /// Encrypts data with the TPM key. Operations on the key are serialized.
-pub struct TpmCipher(Mutex<Key>);
+pub struct TpmKey {
+    key: Arc<Mutex<Key>>,
+}
 
-impl From<Key> for TpmCipher {
-    fn from(key: Key) -> Self {
-        Self(Mutex::new(key))
+impl TpmKey {
+    pub fn new(key: Key) -> Self {
+        Self {
+            key: Arc::new(Mutex::new(key)),
+        }
     }
 }
 
-impl TpmCipher {
-    fn with_key<T>(&self, f: impl FnOnce(&Key) -> Result<T>) -> Result<T> {
-        let key = self
-            .0
-            .lock()
-            .map_err(|_| SecureEnclaveError::Other("TPM key lock is poisoned".to_owned()))?;
-        f(&key)
+#[async_trait::async_trait]
+impl SecureEnclaveKey for TpmKey {
+    async fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
+        let key = self.key.clone();
+        let bytes = bytes.to_owned();
+        run_blocking(move || {
+            let ciphertext = lock(&key)?.encrypt(&bytes)?;
+            Ok(tagged(TPM_TAG, &ciphertext))
+        })
+        .await
+    }
+
+    async fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
+        match bytes.split_first() {
+            Some((&TPM_TAG, data)) => {
+                let key = self.key.clone();
+                let data = data.to_owned();
+                run_blocking(move || lock(&key)?.decrypt(&data)).await
+            }
+            _ => Err(unknown_format()),
+        }
     }
 }
 
-impl KeyCipher for TpmCipher {
-    fn tag(&self) -> u8 {
-        TPM_TAG
-    }
-
-    fn encrypt(&self, data: &[u8]) -> Result<Vec<u8>> {
-        self.with_key(|key| key.encrypt(data))
-    }
-
-    fn decrypt(&self, data: &[u8]) -> Result<Vec<u8>> {
-        self.with_key(|key| key.decrypt(data))
-    }
+fn lock(key: &Mutex<Key>) -> Result<MutexGuard<'_, Key>> {
+    key.lock()
+        .map_err(|_| SecureEnclaveError::Other("TPM key lock is poisoned".to_owned()))
 }
 
 fn oaep_padding() -> BCRYPT_OAEP_PADDING_INFO {
