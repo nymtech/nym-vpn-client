@@ -61,15 +61,17 @@ impl KeychainError {
 /// Access to a keychain item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeychainAccess {
-    /// Accessible after the first unlock, so the tunnel can start while the device is locked.
-    AfterFirstUnlock,
+    /// Accessible after the first unlock.
+    /// Items created with this attribute do not migrate to other devices during backup.
+    AfterFirstUnlockThisDeviceOnly,
+
     /// Readable only with the authentication obtained by [`LocalAuthentication::authorize`], and
     /// only while the device is unlocked.
+    /// Items created with this attribute do not migrate to other devices during backup.
     UserPresence,
 }
 
-/// Generic password item in the data protection keychain. It is never synced or included in
-/// backups.
+/// Generic password item in the data protection keychain. It is never synced or migrated to other devices.
 #[derive(Clone)]
 pub struct KeychainItem {
     service: CFRetained<CFString>,
@@ -170,7 +172,7 @@ impl KeychainItem {
         T: Send + 'static,
     {
         match self.access {
-            KeychainAccess::AfterFirstUnlock => f(self, &non_interactive_context()),
+            KeychainAccess::AfterFirstUnlockThisDeviceOnly => f(self, &non_interactive_context()),
             KeychainAccess::UserPresence => {
                 let item = self.clone();
                 let result = self
@@ -270,7 +272,7 @@ impl KeychainItem {
 impl KeychainAccess {
     fn attribute(self) -> KeychainResult<AccessAttribute> {
         match self {
-            Self::AfterFirstUnlock => Ok(AccessAttribute::Accessible(unsafe {
+            Self::AfterFirstUnlockThisDeviceOnly => Ok(AccessAttribute::Accessible(unsafe {
                 kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             })),
             Self::UserPresence => {
@@ -333,7 +335,7 @@ mod tests {
         let item = Keychain::new(LocalAuthentication::default(), None).item(
             "net.nymtech.vpn.tests.keychain-item",
             "test",
-            KeychainAccess::AfterFirstUnlock,
+            KeychainAccess::AfterFirstUnlockThisDeviceOnly,
         );
 
         item.delete().unwrap();

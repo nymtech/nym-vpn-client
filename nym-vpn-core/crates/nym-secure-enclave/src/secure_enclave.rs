@@ -47,7 +47,6 @@ pub struct SecureEnclaveConfig {
 
     /// Keychain access group of the keys, or the default access group of the process if `None`.
     #[cfg(any(target_os = "macos", target_os = "ios"))]
-    #[builder(default)]
     keychain_access_group: Option<&'static str>,
 }
 
