@@ -186,9 +186,8 @@ extension ConnectionManager {
     }
 
     // nym-vpnd owns the data-sharing choices. The toggle moves at once; if nym-vpnd doesn't take the change,
-    // it shows nym-vpnd's value again, or the previous value when nym-vpnd can't be read either.
+    // the toggle shows nym-vpnd's value, read now or on the next connect.
     public func setNetworkStatistics(_ enabled: Bool) {
-        let previous = appSettings.isStatisticsEnabled
         appSettings.isStatisticsEnabled = enabled
         dataSharingChangeCount += 1
         guard !isMockModeEnabled else { return }
@@ -206,14 +205,13 @@ extension ConnectionManager {
             } catch {
                 let daemonValue = try? await grpcManager.isNetworkStatisticsEnabled()
                 // A later toggle wins over this failed one.
-                guard appSettings.isStatisticsEnabled == sent else { return }
-                setIfChanged(\.isStatisticsEnabled, to: daemonValue ?? previous)
+                guard appSettings.isStatisticsEnabled == sent, let daemonValue else { return }
+                setIfChanged(\.isStatisticsEnabled, to: daemonValue)
             }
         }
     }
 
     public func setErrorReporting(_ enabled: Bool) {
-        let previous = appSettings.isErrorReportingOn
         appSettings.isErrorReportingOn = enabled
         dataSharingChangeCount += 1
         guard !isMockModeEnabled else { return }
@@ -230,15 +228,13 @@ extension ConnectionManager {
                 }
             } catch {
                 let daemonValue = try? await grpcManager.isErrorReportingEnabled()
-                guard appSettings.isErrorReportingOn == sent else { return }
-                setIfChanged(\.isErrorReportingOn, to: daemonValue ?? previous)
+                guard appSettings.isErrorReportingOn == sent, let daemonValue else { return }
+                setIfChanged(\.isErrorReportingOn, to: daemonValue)
             }
         }
     }
 
     func fetchDataSharingChoices() async {
-        // Until the opt-outs are delivered, the daemon's value is the one being replaced.
-        guard await sendOptOutsOnceAfterUpgrade() else { return }
         let changesBeforeRead = dataSharingChangeCount
         let sendsAtStart = dataSharingSendsInFlight
         let statistics = try? await grpcManager.isNetworkStatisticsEnabled()
@@ -249,25 +245,6 @@ extension ConnectionManager {
         }
         if let errorReporting {
             setIfChanged(\.isErrorReportingOn, to: errorReporting)
-        }
-    }
-
-    // Up to 2026.16 the app's choices never reached nym-vpnd, whose statistics default was on.
-    // Once, send each choice the app holds as off. This never turns anything on.
-    private func sendOptOutsOnceAfterUpgrade() async -> Bool {
-        guard !appSettings.didSendDataSharingOptOuts else { return true }
-        do {
-            if try await grpcManager.isNetworkStatisticsEnabled(), !appSettings.isStatisticsEnabled {
-                try await grpcManager.updateNetworkStatisticsIfNeeded(with: false)
-            }
-            if try await grpcManager.isErrorReportingEnabled(), !appSettings.isErrorReportingOn {
-                try await grpcManager.updateErrorReportingIfNeeded(with: false)
-            }
-            appSettings.didSendDataSharingOptOuts = true
-            return true
-        } catch {
-            // Not marked as sent: the next connect tries again.
-            return false
         }
     }
 

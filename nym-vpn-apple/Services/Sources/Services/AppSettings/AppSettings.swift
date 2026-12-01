@@ -106,11 +106,6 @@ import ConnectionTypes
     @AppStorage(AppSettingKey.statistics.rawValue)
     public var isStatisticsEnabled = false
 
-#if os(macOS)
-    @AppStorage(AppSettingKey.didSendDataSharingOptOuts.rawValue)
-    public var didSendDataSharingOptOuts = false
-#endif
-
     @AppStorage(AppSettingKey.statisticsConnectionCount.rawValue)
     public var statisticsConnectionCount = 0
 
@@ -301,7 +296,6 @@ public enum AppSettingKey: String {
     case accountSummaryLastFetchedAt
     case oneClickDisplayMode
     case serverFamilyReminders
-    case didSendDataSharingOptOuts
 }
 
 extension Array: @retroactive RawRepresentable where Element: Codable {
