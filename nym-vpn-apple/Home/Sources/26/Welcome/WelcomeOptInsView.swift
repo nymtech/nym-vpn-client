@@ -1,6 +1,10 @@
 import SwiftUI
 import AppSettings
 import Constants
+#if os(macOS)
+import ConnectionManager
+import GRPCManager
+#endif
 import ImpactGenerator
 import Theme
 import UIComponents
@@ -14,6 +18,10 @@ public struct WelcomeOptInsView: View {
     private var isErrorReportingOn = false
 
     @EnvironmentObject private var appSettings: AppSettings
+#if os(macOS)
+    @EnvironmentObject private var connectionManager: ConnectionManager
+    @EnvironmentObject private var grpcManager: GRPCManager
+#endif
 
     @State private var infoContent: TelemetryInfoContent?
 
@@ -83,20 +91,44 @@ private extension WelcomeOptInsView {
         }
     }
 
+    @ViewBuilder
     var cards: some View {
+#if os(macOS)
+        // nym-vpnd owns these choices: ask only once it is up, and send each change to it.
+        if grpcManager.isServing {
+            optInCards(
+                statistics: Binding(
+                    get: { isStatisticsEnabled },
+                    set: { connectionManager.setNetworkStatistics($0) }
+                ),
+                errorReporting: Binding(
+                    get: { isErrorReportingOn },
+                    set: { connectionManager.setErrorReporting($0) }
+                )
+            )
+        } else {
+            ProgressView()
+        }
+#else
+        optInCards(statistics: $isStatisticsEnabled, errorReporting: $isErrorReportingOn)
+#endif
+    }
+
+    func optInCards(statistics: Binding<Bool>, errorReporting: Binding<Bool>) -> some View {
         VStack(spacing: NymSpacing.small) {
             TelemetryOptInCard(
                 icon: "chart.bar",
                 title: "welcomeOptIns.connection.title".localizedString,
                 subtitle: "welcomeOptIns.connection.subtitle".localizedString,
-                isOn: $isStatisticsEnabled,
+                isOn: statistics,
                 onInfo: { infoContent = connectionInfo() }
             )
             TelemetryOptInCard(
                 icon: "ladybug",
                 title: "welcomeOptIns.monitoring.title".localizedString,
                 subtitle: "welcomeOptIns.monitoring.subtitle".localizedString,
-                isOn: $isErrorReportingOn,
+                note: TelemetryOptInCard.errorReportingRestartNote,
+                isOn: errorReporting,
                 onInfo: { infoContent = monitoringInfo() }
             )
         }
@@ -132,6 +164,10 @@ private extension WelcomeOptInsView {
 #Preview {
     WelcomeOptInsView(onContinue: {})
         .environmentObject(AppSettings.shared)
+#if os(macOS)
+        .environmentObject(ConnectionManager.shared)
+        .environmentObject(GRPCManager.shared)
+#endif
         .background(Color.Nym.surface)
 }
 #endif

@@ -4,6 +4,7 @@ import ImpactGenerator
 #if os(iOS)
 import ConfigurationManager
 #elseif os(macOS)
+import ConnectionManager
 import GRPCManager
 #endif
 import Theme
@@ -14,6 +15,9 @@ public struct PrivacyAndDataView: View {
     @EnvironmentObject private var impactGenerator: ImpactGenerator
 #if os(macOS)
     @EnvironmentObject private var grpcManager: GRPCManager
+    @EnvironmentObject private var connectionManager: ConnectionManager
+    /// Set after a grace period, so the connect at launch doesn't flash "Daemon not running".
+    @State private var isDaemonUnreachable = false
 #endif
     @Binding private var path: NavigationPath
     @State private var infoContent: TelemetryInfoContent?
@@ -30,10 +34,14 @@ public struct PrivacyAndDataView: View {
                 diagnosticToolSection()
                 Spacer()
                     .frame(height: 24)
-                statisticsSection()
-                Spacer()
-                    .frame(height: 24)
-                errorReportingSection()
+#if os(macOS)
+                daemonDataSharingSection()
+#else
+                dataSharingSection(
+                    statistics: $appSettings.isStatisticsEnabled,
+                    errorReporting: $appSettings.isErrorReportingOn
+                )
+#endif
             }
             .frame(maxWidth: MagicNumbers.maxWidth)
             .padding(.horizontal, 16)
@@ -51,6 +59,15 @@ public struct PrivacyAndDataView: View {
                 infoContent = nil
             }
         }
+#if os(macOS)
+        .task(id: grpcManager.isServing) {
+            isDaemonUnreachable = false
+            guard !grpcManager.isServing else { return }
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, !grpcManager.isServing else { return }
+            isDaemonUnreachable = true
+        }
+#endif
     }
 
     public init(path: Binding<NavigationPath>) {
@@ -127,34 +144,25 @@ private extension PrivacyAndDataView {
         )
     }
 
-    func statisticsSection() -> some View {
+    @ViewBuilder
+    func dataSharingSection(statistics: Binding<Bool>, errorReporting: Binding<Bool>) -> some View {
         TelemetryOptInCard(
             icon: "chart.bar",
             title: "welcomeOptIns.connection.title".localizedString,
             subtitle: "welcomeOptIns.connection.subtitle".localizedString,
-            isOn: $appSettings.isStatisticsEnabled,
+            isOn: statistics,
             onInfo: { infoContent = connectionInfo() }
         )
-#if os(macOS)
-        .onChange(of: appSettings.isStatisticsEnabled) {
-            enableMacOSNetworkStatsIfNeeded(with: appSettings.isStatisticsEnabled)
-        }
-#endif
-    }
-
-    func errorReportingSection() -> some View {
+        Spacer()
+            .frame(height: 24)
         TelemetryOptInCard(
             icon: "ladybug",
             title: "welcomeOptIns.monitoring.title".localizedString,
             subtitle: "welcomeOptIns.monitoring.subtitle".localizedString,
-            isOn: $appSettings.isErrorReportingOn,
+            note: TelemetryOptInCard.errorReportingRestartNote,
+            isOn: errorReporting,
             onInfo: { infoContent = monitoringInfo() }
         )
-#if os(macOS)
-        .onChange(of: appSettings.isErrorReportingOn) {
-            enableMacOSErrorReportingIfNeeded(with: appSettings.isErrorReportingOn)
-        }
-#endif
     }
 
     func connectionInfo() -> TelemetryInfoContent {
@@ -194,17 +202,35 @@ private extension PrivacyAndDataView {
 }
 
 #if os(macOS)
-// MARK: - macOS actions
+// MARK: - Data sharing (macOS) -
+// nym-vpnd owns these choices: show them only while it is connected.
 private extension PrivacyAndDataView {
-    func enableMacOSErrorReportingIfNeeded(with isOn: Bool) {
-        Task {
-            try? await grpcManager.updateErrorReportingIfNeeded(with: isOn)
-        }
-    }
-
-    func enableMacOSNetworkStatsIfNeeded(with isOn: Bool) {
-        Task {
-            try? await grpcManager.updateNetworkStatisticsIfNeeded(with: isOn)
+    @ViewBuilder
+    func daemonDataSharingSection() -> some View {
+        if grpcManager.isServing {
+            dataSharingSection(
+                statistics: Binding(
+                    get: { appSettings.isStatisticsEnabled },
+                    set: { connectionManager.setNetworkStatistics($0) }
+                ),
+                errorReporting: Binding(
+                    get: { appSettings.isErrorReportingOn },
+                    set: { connectionManager.setErrorReporting($0) }
+                )
+            )
+        } else if isDaemonUnreachable {
+            SettingsListItem(
+                viewModel: SettingsListItemViewModel(
+                    accessory: .arrow,
+                    title: "daemonInstall.title".localizedString,
+                    systemImageName: "exclamationmark.triangle",
+                    position: SettingsListItemPosition(isFirst: true, isLast: true),
+                    action: {
+                        impactGenerator.softImpact()
+                        path.append(SettingLink.daemonEnable)
+                    }
+                )
+            )
         }
     }
 }

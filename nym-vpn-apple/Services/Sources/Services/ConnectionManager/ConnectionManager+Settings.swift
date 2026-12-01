@@ -184,5 +184,37 @@ extension ConnectionManager {
         connectionConfig.splitTunnelConfig = config
         Task { try? await grpcManager.setSplitTunnelConfig(config) }
     }
+
+    // nym-vpnd owns the data-sharing choices. If a change doesn't reach it, show its value again.
+    public func setNetworkStatistics(_ enabled: Bool) {
+        appSettings.isStatisticsEnabled = enabled
+        Task {
+            do {
+                try await grpcManager.updateNetworkStatisticsIfNeeded(with: enabled)
+            } catch {
+                await fetchDataSharingChoices()
+            }
+        }
+    }
+
+    public func setErrorReporting(_ enabled: Bool) {
+        appSettings.isErrorReportingOn = enabled
+        Task {
+            do {
+                try await grpcManager.updateErrorReportingIfNeeded(with: enabled)
+            } catch {
+                await fetchDataSharingChoices()
+            }
+        }
+    }
+
+    func fetchDataSharingChoices() async {
+        if let isEnabled = try? await grpcManager.isNetworkStatisticsEnabled() {
+            appSettings.isStatisticsEnabled = isEnabled
+        }
+        if let isEnabled = try? await grpcManager.isErrorReportingEnabled() {
+            appSettings.isErrorReportingOn = isEnabled
+        }
+    }
 #endif
 }

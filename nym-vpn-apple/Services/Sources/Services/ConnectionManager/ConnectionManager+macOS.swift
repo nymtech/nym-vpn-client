@@ -120,6 +120,7 @@ extension ConnectionManager {
         }
         appSettings.customDns = daemonConfig.customDns.dnsServers.map(\.address)
         appSettings.isCustomDnsEnabled = daemonConfig.customDns.isEnabled && !daemonConfig.customDns.dnsServers.isEmpty
+        await fetchDataSharingChoices()
     }
 }
 
