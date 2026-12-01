@@ -56,7 +56,7 @@ fun TelemetryToggleCard(
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			Column(modifier = Modifier.weight(1f)) {
-				Row(verticalAlignment = Alignment.CenterVertically) {
+				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 					Text(
 						text = title,
 						modifier = Modifier.weight(1f, fill = false),
