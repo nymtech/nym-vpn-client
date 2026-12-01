@@ -45,11 +45,11 @@ fun ConnectionStatus(connectionState: ConnectionState, lockdown: Boolean, vpnMod
 	// blocked: a live session waiting for the network while the system holds traffic
 	val isBlocked = connectionState == ConnectionState.WaitingForConnection && lockdown
 	val isConnected = connectionState == ConnectionState.Connected
-	// A mode switch updates vpnMode at once, but the tunnel stays up in the previous mode until it
-	// has disconnected. Hold the face on that mode until the new connection starts.
-	val heldFaceMode = remember { arrayOf(vpnMode) }
-	if (!isConnected && connectionState != ConnectionState.Disconnecting) heldFaceMode[0] = vpnMode
-	val faceMode = heldFaceMode[0]
+	// on a mode switch vpnMode changes at once, but the tunnel runs in the old mode until it has
+	// disconnected, so the face and label keep that mode until the new connection starts
+	val holdsFaceMode = isConnected || connectionState == ConnectionState.Disconnecting
+	val heldFaceMode = remember(holdsFaceMode) { vpnMode }
+	val faceMode = if (holdsFaceMode) heldFaceMode else vpnMode
 
 	Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
 		Box(contentAlignment = Alignment.Center) {
@@ -63,7 +63,7 @@ fun ConnectionStatus(connectionState: ConnectionState, lockdown: Boolean, vpnMod
 				modifier = Modifier.size(FACE_SIZE.dp),
 			)
 		}
-		ConnectionStatusText(connectionState = connectionState, isBlocked = isBlocked, vpnMode = vpnMode, connectionTime = connectionTime)
+		ConnectionStatusText(connectionState = connectionState, isBlocked = isBlocked, vpnMode = faceMode, connectionTime = connectionTime)
 	}
 }
 
