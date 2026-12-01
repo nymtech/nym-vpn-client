@@ -7239,7 +7239,6 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "block2",
- "futures-util",
  "libc",
  "objc2",
  "objc2-core-foundation",

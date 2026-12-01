@@ -4,7 +4,6 @@
 #[cfg(target_os = "android")]
 use std::sync::Arc;
 
-use futures_util::TryFutureExt;
 use typed_builder::TypedBuilder;
 
 #[cfg(target_os = "linux")]
@@ -15,7 +14,7 @@ use super::WindowsSecureEnclaveProvider;
 use super::{AndroidKeyStoreProvider, AndroidSecureEnclaveProvider};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use super::{AppleSecureEnclaveProvider, LocalAuthentication};
-use super::{Result, SecureEnclaveError, SecureEnclaveProvider};
+use super::{Result, SecureEnclaveProvider};
 
 #[cfg(target_os = "android")]
 type PlatformProvider = AndroidKeyStoreProvider;
@@ -103,22 +102,5 @@ impl SecureEnclave {
     /// Revoke the authentication obtained with [`Self::unlock`].
     pub async fn lock(&self) -> Result<()> {
         self.inner.lock().await
-    }
-
-    #[tracing::instrument(skip(self))]
-    pub async fn get_or_create_key(
-        &self,
-        alias: &str,
-        user_presence: bool,
-    ) -> Result<PlatformSecureEnclaveKey> {
-        self.get_key(alias)
-            .or_else(|err| async {
-                if err == SecureEnclaveError::KeyNotFound {
-                    self.create_key(alias, user_presence).await
-                } else {
-                    Err(err)
-                }
-            })
-            .await
     }
 }
