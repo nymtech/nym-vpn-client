@@ -44,23 +44,26 @@ fun ConnectionStatus(connectionState: ConnectionState, lockdown: Boolean, vpnMod
 	val animationsOff = remember(context, resumes) { areAnimationsOff(context) }
 	// blocked: a live session waiting for the network while the system holds traffic
 	val isBlocked = connectionState == ConnectionState.WaitingForConnection && lockdown
-	val isUnprotected = connectionState == ConnectionState.Disconnected ||
-		connectionState == ConnectionState.Offline ||
-		(connectionState == ConnectionState.WaitingForConnection && !isBlocked)
+	val isConnected = connectionState == ConnectionState.Connected
+	// on a mode switch vpnMode changes at once, but the tunnel runs in the old mode until it has
+	// disconnected, so the face and label keep that mode until the new connection starts
+	val holdsFaceMode = isConnected || connectionState == ConnectionState.Disconnecting
+	val heldFaceMode = remember(holdsFaceMode) { vpnMode }
+	val faceMode = if (holdsFaceMode) heldFaceMode else vpnMode
 
 	Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
 		Box(contentAlignment = Alignment.Center) {
 			ConnectionRings(connectionState = connectionState, isBlocked = isBlocked, vpnMode = vpnMode, animationsOff = animationsOff)
 			MarkerFace(
-				vpnMode = vpnMode,
-				lit = !isUnprotected,
-				playing = connectionState == ConnectionState.Connected && !animationsOff,
+				vpnMode = faceMode,
+				lit = isConnected,
+				playing = isConnected && !animationsOff,
 				litColor = MaterialTheme.colorScheme.onPrimaryContainer,
 				unlitColor = LocalNymColors.current.markerTrack,
 				modifier = Modifier.size(FACE_SIZE.dp),
 			)
 		}
-		ConnectionStatusText(connectionState = connectionState, isBlocked = isBlocked, vpnMode = vpnMode, connectionTime = connectionTime)
+		ConnectionStatusText(connectionState = connectionState, isBlocked = isBlocked, vpnMode = faceMode, connectionTime = connectionTime)
 	}
 }
 
