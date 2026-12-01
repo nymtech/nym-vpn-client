@@ -93,13 +93,11 @@ pub trait SecureEnclaveProvider {
     /// Get object standing in-place of key that can be used to perform encryption or decryption.
     async fn get_key(&self, alias: &str) -> Result<Self::Key>;
 
-    /// Authenticate the user once, so that keys requiring user presence can be used without
-    /// prompting until [`Self::lock`] is called. The `reason` is shown to the user when
-    /// authenticating the device owner.
+    /// Authenticate the user once, so that keys requiring user presence can be accessed.
+    /// The `reason` is shown to the user when authenticating the device owner.
     async fn unlock(&self, reason: &str) -> Result<()>;
 
-    /// Revoke the authentication obtained with [`Self::unlock`]. Keys requiring user presence
-    /// prompt the user on every use again.
+    /// Revoke the authentication obtained with [`Self::unlock`].
     async fn lock(&self) -> Result<()>;
 }
 
