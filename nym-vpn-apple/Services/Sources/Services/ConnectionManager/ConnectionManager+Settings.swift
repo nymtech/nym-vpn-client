@@ -190,14 +190,23 @@ extension ConnectionManager {
     public func setNetworkStatistics(_ enabled: Bool) {
         let previous = appSettings.isStatisticsEnabled
         appSettings.isStatisticsEnabled = enabled
+        dataSharingChangeCount += 1
         guard !isMockModeEnabled else { return }
+        dataSharingSendsInFlight += 1
         Task {
+            defer { dataSharingSendsInFlight -= 1 }
+            var sent = enabled
             do {
-                try await grpcManager.updateNetworkStatisticsIfNeeded(with: enabled)
+                try await grpcManager.updateNetworkStatisticsIfNeeded(with: sent)
+                // Quick toggles can land out of order: keep sending until the last one landed matches the toggle.
+                while appSettings.isStatisticsEnabled != sent {
+                    sent = appSettings.isStatisticsEnabled
+                    try await grpcManager.updateNetworkStatisticsIfNeeded(with: sent)
+                }
             } catch {
                 let daemonValue = try? await grpcManager.isNetworkStatisticsEnabled()
                 // A later toggle wins over this failed one.
-                guard appSettings.isStatisticsEnabled == enabled else { return }
+                guard appSettings.isStatisticsEnabled == sent else { return }
                 setIfChanged(\.isStatisticsEnabled, to: daemonValue ?? previous)
             }
         }
@@ -206,13 +215,22 @@ extension ConnectionManager {
     public func setErrorReporting(_ enabled: Bool) {
         let previous = appSettings.isErrorReportingOn
         appSettings.isErrorReportingOn = enabled
+        dataSharingChangeCount += 1
         guard !isMockModeEnabled else { return }
+        dataSharingSendsInFlight += 1
         Task {
+            defer { dataSharingSendsInFlight -= 1 }
+            var sent = enabled
             do {
-                try await grpcManager.updateErrorReportingIfNeeded(with: enabled)
+                try await grpcManager.updateErrorReportingIfNeeded(with: sent)
+                // Quick toggles can land out of order: keep sending until the last one landed matches the toggle.
+                while appSettings.isErrorReportingOn != sent {
+                    sent = appSettings.isErrorReportingOn
+                    try await grpcManager.updateErrorReportingIfNeeded(with: sent)
+                }
             } catch {
                 let daemonValue = try? await grpcManager.isErrorReportingEnabled()
-                guard appSettings.isErrorReportingOn == enabled else { return }
+                guard appSettings.isErrorReportingOn == sent else { return }
                 setIfChanged(\.isErrorReportingOn, to: daemonValue ?? previous)
             }
         }
@@ -221,15 +239,15 @@ extension ConnectionManager {
     func fetchDataSharingChoices() async {
         // Until the opt-outs are delivered, the daemon's value is the one being replaced.
         guard await sendOptOutsOnceAfterUpgrade() else { return }
-        let statisticsBeforeRead = appSettings.isStatisticsEnabled
-        let errorReportingBeforeRead = appSettings.isErrorReportingOn
+        let changesBeforeRead = dataSharingChangeCount
+        let sendsAtStart = dataSharingSendsInFlight
         let statistics = try? await grpcManager.isNetworkStatisticsEnabled()
         let errorReporting = try? await grpcManager.isErrorReportingEnabled()
-        // Keep a toggle the user changed while the read was in flight.
-        if let statistics, appSettings.isStatisticsEnabled == statisticsBeforeRead {
+        guard sendsAtStart == 0, dataSharingSendsInFlight == 0, dataSharingChangeCount == changesBeforeRead else { return }
+        if let statistics {
             setIfChanged(\.isStatisticsEnabled, to: statistics)
         }
-        if let errorReporting, appSettings.isErrorReportingOn == errorReportingBeforeRead {
+        if let errorReporting {
             setIfChanged(\.isErrorReportingOn, to: errorReporting)
         }
     }

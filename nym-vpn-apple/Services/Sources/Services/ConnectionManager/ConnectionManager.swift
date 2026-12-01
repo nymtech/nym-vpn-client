@@ -26,6 +26,9 @@ import GRPCManager
     let tunnelsManager: TunnelsManager
 #if os(macOS)
     let grpcManager: GRPCManager
+    // A daemon read must not overwrite a data-sharing toggle changed or still being sent while it ran.
+    var dataSharingChangeCount = 0
+    var dataSharingSendsInFlight = 0
 #endif
 
     var cancellables = Set<AnyCancellable>()
