@@ -34,7 +34,8 @@ pub struct NetworkStatisticsConfig {
 }
 
 impl Default for NetworkStatisticsConfig {
-    /// Off until the user opts in: apps show the daemon's value as the user's choice.
+    /// Off until the user opts in. The macOS app shows this value as the user's choice;
+    /// the other apps send their own stored choice.
     fn default() -> Self {
         NetworkStatisticsConfig {
             enabled: false,
