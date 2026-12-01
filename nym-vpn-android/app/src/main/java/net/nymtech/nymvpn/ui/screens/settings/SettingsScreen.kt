@@ -81,6 +81,7 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 
 	var loggingOut by remember { mutableStateOf(false) }
 	var showLogoutDialog by remember { mutableStateOf(false) }
+	val logoutFailedText = stringResource(R.string.log_out_failed)
 	var showPrivateDnsDialog by remember { mutableStateOf(false) }
 	var showRedeemCodeSheet by rememberSaveable { mutableStateOf(false) }
 	val cameraAvailable = remember(context) { isQrCameraAvailable(context) }
@@ -111,12 +112,19 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 		onConfirm = {
 			loggingOut = true
 			AlertController.dismiss()
-			appViewModel.logout {
-				navController.navigate(Route.Main()) {
-					popUpTo(0) { inclusive = true }
-					launchSingleTop = true
-				}
-			}
+			appViewModel.logout(
+				onComplete = {
+					navController.navigate(Route.Main()) {
+						popUpTo(0) { inclusive = true }
+						launchSingleTop = true
+					}
+				},
+				onFailure = {
+					loggingOut = false
+					showLogoutDialog = false
+					Toast.makeText(context, logoutFailedText, Toast.LENGTH_SHORT).show()
+				},
+			)
 		},
 	)
 

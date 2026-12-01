@@ -1,5 +1,6 @@
 package net.nymtech.nymvpn.ui.screens.account.info
 
+import android.widget.Toast
 import android.content.ClipData
 import android.content.res.Configuration
 import androidx.compose.foundation.background
@@ -95,6 +96,7 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 	var loggingOut by remember { mutableStateOf(false) }
 	var showLogoutDialog by remember { mutableStateOf(false) }
 	val supportURL = stringResource(R.string.contact_url)
+	val logoutFailedText = stringResource(R.string.log_out_failed)
 
 	val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -115,12 +117,19 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 		},
 		onConfirm = {
 			loggingOut = true
-			appViewModel.logout {
-				navController.navigate(Route.Main()) {
-					popUpTo(0) { inclusive = true }
-					launchSingleTop = true
-				}
-			}
+			appViewModel.logout(
+				onComplete = {
+					navController.navigate(Route.Main()) {
+						popUpTo(0) { inclusive = true }
+						launchSingleTop = true
+					}
+				},
+				onFailure = {
+					loggingOut = false
+					showLogoutDialog = false
+					Toast.makeText(context, logoutFailedText, Toast.LENGTH_SHORT).show()
+				},
+			)
 		},
 	)
 

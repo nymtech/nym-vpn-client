@@ -72,10 +72,12 @@ internal class VpnServiceApiImpl(private val core: VpnCoreController, override v
 	}
 
 	override suspend fun removeMnemonic() {
+		core.awaitCoreNotDisconnecting()
 		core.requireCoreSender { it.forgetAccount() }
 	}
 
 	override suspend fun deleteAccount() {
+		core.awaitCoreNotDisconnecting()
 		core.requireCoreSender { it.deleteAccount() }
 	}
 
