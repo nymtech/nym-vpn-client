@@ -219,7 +219,8 @@ extension ConnectionManager {
     }
 
     func fetchDataSharingChoices() async {
-        await sendOptOutsOnceAfterUpgrade()
+        // Until the opt-outs are delivered, the daemon's value is the one being replaced.
+        guard await sendOptOutsOnceAfterUpgrade() else { return }
         let statisticsBeforeRead = appSettings.isStatisticsEnabled
         let errorReportingBeforeRead = appSettings.isErrorReportingOn
         let statistics = try? await grpcManager.isNetworkStatisticsEnabled()
@@ -235,8 +236,8 @@ extension ConnectionManager {
 
     // Up to 2026.16 the app's choices never reached nym-vpnd, whose statistics default was on.
     // Once, send each choice the app holds as off. This never turns anything on.
-    private func sendOptOutsOnceAfterUpgrade() async {
-        guard !appSettings.didSendDataSharingOptOuts else { return }
+    private func sendOptOutsOnceAfterUpgrade() async -> Bool {
+        guard !appSettings.didSendDataSharingOptOuts else { return true }
         do {
             if try await grpcManager.isNetworkStatisticsEnabled(), !appSettings.isStatisticsEnabled {
                 try await grpcManager.updateNetworkStatisticsIfNeeded(with: false)
@@ -245,8 +246,10 @@ extension ConnectionManager {
                 try await grpcManager.updateErrorReportingIfNeeded(with: false)
             }
             appSettings.didSendDataSharingOptOuts = true
+            return true
         } catch {
             // Not marked as sent: the next connect tries again.
+            return false
         }
     }
 
