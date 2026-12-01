@@ -8,7 +8,9 @@ use aes_gcm::{
 use std::sync::Mutex;
 use windows::{
     Win32::{
-        Foundation::{NTE_BAD_KEYSET, NTE_EXISTS, NTE_NOT_FOUND},
+        Foundation::{
+            NTE_BAD_KEYSET, NTE_DEVICE_NOT_FOUND, NTE_EXISTS, NTE_NOT_FOUND, TBS_E_TPM_NOT_FOUND,
+        },
         Security::Cryptography::{
             BCRYPT_OAEP_PADDING_INFO, BCRYPT_RSA_ALGORITHM, BCRYPT_SHA256_ALGORITHM, CERT_KEY_SPEC,
             MS_PLATFORM_CRYPTO_PROVIDER, NCRYPT_FLAGS, NCRYPT_KEY_HANDLE, NCRYPT_LENGTH_PROPERTY,
@@ -36,11 +38,16 @@ const NONCE_LEN: usize = 12;
 pub struct Provider(NCRYPT_PROV_HANDLE);
 
 impl Provider {
-    /// Fails when the machine has no usable TPM.
-    pub fn open() -> windows::core::Result<Self> {
+    /// Returns `None` when the machine has no TPM.
+    pub fn open() -> Result<Option<Self>> {
         let mut handle = NCRYPT_PROV_HANDLE::default();
-        unsafe { NCryptOpenStorageProvider(&mut handle, MS_PLATFORM_CRYPTO_PROVIDER, 0) }?;
-        Ok(Self(handle))
+        match unsafe { NCryptOpenStorageProvider(&mut handle, MS_PLATFORM_CRYPTO_PROVIDER, 0) } {
+            Ok(()) => Ok(Some(Self(handle))),
+            Err(err) if err.code() == NTE_DEVICE_NOT_FOUND || err.code() == TBS_E_TPM_NOT_FOUND => {
+                Ok(None)
+            }
+            Err(err) => Err(other_error("open TPM provider", err)),
+        }
     }
 
     pub fn open_key(self, name: &str) -> Result<Key> {

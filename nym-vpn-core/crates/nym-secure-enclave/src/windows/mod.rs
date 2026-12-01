@@ -38,9 +38,9 @@ impl SecureEnclaveProvider for WindowsSecureEnclaveProvider {
 
     async fn delete_key(&self, alias: &str) -> Result<()> {
         let alias = alias.to_owned();
-        run_blocking(move || match tpm::Provider::open() {
-            Ok(provider) => provider.open_key(&alias)?.delete(),
-            Err(_) => Ok(()),
+        run_blocking(move || match tpm::Provider::open()? {
+            Some(provider) => provider.open_key(&alias)?.delete(),
+            None => Ok(()),
         })
         .await
     }
@@ -49,7 +49,11 @@ impl SecureEnclaveProvider for WindowsSecureEnclaveProvider {
         let alias = alias.to_owned();
         run_blocking(move || {
             let tpm_key = match tpm::Provider::open() {
-                Ok(provider) => Some(provider.open_key(&alias)?),
+                Ok(Some(provider)) => Some(provider.open_key(&alias)?),
+                Ok(None) => {
+                    tracing::warn!("TPM is not present, using DPAPI");
+                    None
+                }
                 Err(err) => {
                     tracing::warn!("TPM is unavailable, using DPAPI: {err}");
                     None
@@ -133,14 +137,18 @@ impl SecureEnclaveKey for WindowsSecureEnclaveKey {
 /// instead.
 fn create_tpm_key(alias: &str) -> Result<Option<tpm::Key>> {
     match tpm::Provider::open() {
-        Ok(provider) => match provider.create_key(alias) {
-            Ok(key) => Ok(Some(key)),
-            Err(SecureEnclaveError::KeyAlreadyExists) => Err(SecureEnclaveError::KeyAlreadyExists),
-            Err(err) => {
+        Ok(Some(provider)) => provider.create_key(alias).map(Some).or_else(|err| {
+            if err == SecureEnclaveError::KeyAlreadyExists {
+                Err(err)
+            } else {
                 tracing::warn!("Failed to create TPM key, using DPAPI: {err}");
                 Ok(None)
             }
-        },
+        }),
+        Ok(None) => {
+            tracing::warn!("TPM is not present, using DPAPI");
+            Ok(None)
+        }
         Err(err) => {
             tracing::warn!("TPM is unavailable, using DPAPI: {err}");
             Ok(None)
@@ -200,7 +208,7 @@ mod tests {
     async fn encrypts_with_tpm_when_available() {
         let provider = WindowsSecureEnclaveProvider;
         let alias = test_alias();
-        let expected_tag = if tpm::Provider::open().is_ok() {
+        let expected_tag = if matches!(tpm::Provider::open(), Ok(Some(_))) {
             tpm::TPM_TAG
         } else {
             dpapi::DPAPI_TAG
