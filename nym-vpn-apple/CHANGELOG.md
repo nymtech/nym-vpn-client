@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- _pending changelog_
-
 ## [2026.17.0] - TBD
 
 ### Added
@@ -33,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode
 - iOS: The VPN connection's error reporting follows the "Your app errors & crashes" setting (https://github.com/nymtech/nym-vpn-client/pull/7138)
+- macOS: The data-sharing toggles show and change the VPN service's own settings, so switching statistics or error reporting off now stops it sending them. Choices already off are applied once after updating (https://github.com/nymtech/nym-vpn-client/pull/7278)
 
 ## [2026.16.0] - 2026-11-18
 
