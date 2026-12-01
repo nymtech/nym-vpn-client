@@ -166,7 +166,10 @@ class VpnCoreController(
 			return ConnectResult.PermissionRequired("VPN permission not granted")
 		}
 
-		foreground.promoteMinimal("connect")
+		synchronized(releaseLock) {
+			if (released) return ConnectResult.NotReady("Service released")
+			foreground.promoteMinimal("connect")
+		}
 
 		runCatching {
 			val prefs = configRepo.getLocalPrefs()
