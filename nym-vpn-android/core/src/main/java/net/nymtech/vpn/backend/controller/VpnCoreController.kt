@@ -225,7 +225,7 @@ class VpnCoreController(
 
 	suspend fun awaitCoreNotDisconnecting() {
 		if (!initialized.isCompleted) return
-		awaitCoreState("disconnecting") { it !is TunnelState.Disconnecting }
+		awaitCoreState("disconnecting") { it != null && it !is TunnelState.Disconnecting }
 	}
 
 	// getTunnelState() reads the state machine directly; pushed events can lag behind it.
@@ -329,7 +329,8 @@ class VpnCoreController(
 		}
 	}
 
-	fun publishState(newState: Tunnel.State) {
+	private fun publishState(newState: Tunnel.State) = synchronized(releaseLock) {
+		if (released) return
 		state = newState
 		events.tryEmit(StateChanged(newState))
 		service.updateForegroundNotification(newState)
