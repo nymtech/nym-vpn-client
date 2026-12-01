@@ -79,7 +79,7 @@ private extension ArcProgressView {
 
     var face: some View {
         MarkerFace(
-            mode: holdsFaceMode ? (heldFaceMode ?? mode) : mode,
+            mode: faceMode,
             lit: state == .connected,
             playing: state == .connected,
             litColor: Color.Nym.textPrimary,
@@ -200,7 +200,7 @@ private extension ArcProgressView {
     }
 
     /// A mode switch updates `mode` at once, but the tunnel stays up in the previous mode until it
-    /// has disconnected. The face holds that mode until the new connection starts.
+    /// has disconnected. The face and label hold that mode until the new connection starts.
     var holdsFaceMode: Bool {
         switch state {
         case .connected, .canceling:
@@ -208,6 +208,10 @@ private extension ArcProgressView {
         case .disconnected, .offline, .blocked, .step, .awaitingGatewayConsent, .failed:
             return false
         }
+    }
+
+    var faceMode: ArcProgressMode {
+        holdsFaceMode ? (heldFaceMode ?? mode) : mode
     }
 
     var fillColor: Color {
@@ -264,7 +268,7 @@ private extension ArcProgressView {
         case .blocked:
             return "arcProgress.blocked".localizedString
         case .connected:
-            switch mode {
+            switch faceMode {
             case .fast:
                 return "arcProgress.fastModeProtection".localizedString
             case .anonymous:
