@@ -24,10 +24,12 @@ public struct WelcomeOptInsView: View {
 #endif
 
     @State private var infoContent: TelemetryInfoContent?
+    @State private var didShowChoices = false
 
-    private let onContinue: () -> Void
+    /// Called with whether the choices were shown; on macOS they wait for nym-vpnd.
+    private let onContinue: (_ didShowChoices: Bool) -> Void
 
-    public init(onContinue: @escaping () -> Void) {
+    public init(onContinue: @escaping (_ didShowChoices: Bool) -> Void) {
         self.onContinue = onContinue
     }
 
@@ -45,10 +47,13 @@ public struct WelcomeOptInsView: View {
         .padding(.horizontal, NymSpacing.component)
         .padding(.vertical, AuthLayout.verticalPadding)
         .frame(maxWidth: .infinity)
+#if os(iOS)
         // SentryManager observes this publisher; AppStorage alone would not reach it until relaunch.
+        // On macOS the change goes through AppSettings, which publishes it already.
         .onChange(of: isErrorReportingOn) {
             appSettings.isErrorReportingOnPublisher = isErrorReportingOn
         }
+#endif
         .sheet(item: $infoContent) { content in
             TelemetryInfoSheet(content: content) {
                 infoContent = nil
@@ -95,7 +100,7 @@ private extension WelcomeOptInsView {
     var cards: some View {
 #if os(macOS)
         // nym-vpnd owns these choices: ask only once it is up, and send each change to it.
-        if grpcManager.isServing {
+        if grpcManager.isServing || connectionManager.isMockModeEnabled {
             optInCards(
                 statistics: Binding(
                     get: { isStatisticsEnabled },
@@ -132,6 +137,7 @@ private extension WelcomeOptInsView {
                 onInfo: { infoContent = monitoringInfo() }
             )
         }
+        .onAppear { didShowChoices = true }
     }
 
     func connectionInfo() -> TelemetryInfoContent {
@@ -155,14 +161,14 @@ private extension WelcomeOptInsView {
     var continueButton: some View {
         NymButton("welcome.continue".localizedString, style: .primary) {
             ImpactGenerator.shared.softImpact()
-            onContinue()
+            onContinue(didShowChoices)
         }
     }
 }
 
 #if DEBUG
 #Preview {
-    WelcomeOptInsView(onContinue: {})
+    WelcomeOptInsView(onContinue: { _ in })
         .environmentObject(AppSettings.shared)
 #if os(macOS)
         .environmentObject(ConnectionManager.shared)

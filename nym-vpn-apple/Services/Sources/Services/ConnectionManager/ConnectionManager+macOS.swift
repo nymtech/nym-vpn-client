@@ -101,7 +101,10 @@ extension ConnectionManager {
 
     @MainActor func fetchDaemonConfig() async {
         let transportPreferenceBeforeFetch = appSettings.transportPreference
-        guard let daemonConfig = await grpcManager.config() else { return }
+        guard let daemonConfig = await grpcManager.config() else {
+            await fetchDataSharingChoices()
+            return
+        }
 
         let preservedCustomAppPaths = connectionConfig.splitTunnelConfig.customAppPaths
         connectionConfig = daemonConfig

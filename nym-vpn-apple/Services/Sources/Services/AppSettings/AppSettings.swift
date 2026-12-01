@@ -102,9 +102,14 @@ import ConnectionTypes
         didSet { serverFamilyRemindersEnabledPublisher = serverFamilyRemindersEnabled }
     }
 
-    // iOS passes this into the tunnel config at connect. macOS pushes it to nym-vpnd. Same default.
+    // iOS passes this into the tunnel config at connect. macOS shows nym-vpnd's value. Same default.
     @AppStorage(AppSettingKey.statistics.rawValue)
     public var isStatisticsEnabled = false
+
+#if os(macOS)
+    @AppStorage(AppSettingKey.didSendDataSharingOptOuts.rawValue)
+    public var didSendDataSharingOptOuts = false
+#endif
 
     @AppStorage(AppSettingKey.statisticsConnectionCount.rawValue)
     public var statisticsConnectionCount = 0
@@ -296,6 +301,7 @@ public enum AppSettingKey: String {
     case accountSummaryLastFetchedAt
     case oneClickDisplayMode
     case serverFamilyReminders
+    case didSendDataSharingOptOuts
 }
 
 extension Array: @retroactive RawRepresentable where Element: Codable {

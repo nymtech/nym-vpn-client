@@ -185,35 +185,75 @@ extension ConnectionManager {
         Task { try? await grpcManager.setSplitTunnelConfig(config) }
     }
 
-    // nym-vpnd owns the data-sharing choices. If a change doesn't reach it, show its value again.
+    // nym-vpnd owns the data-sharing choices. The toggle moves at once; if nym-vpnd doesn't take the change,
+    // it shows nym-vpnd's value again, or the previous value when nym-vpnd can't be read either.
     public func setNetworkStatistics(_ enabled: Bool) {
+        let previous = appSettings.isStatisticsEnabled
         appSettings.isStatisticsEnabled = enabled
+        guard !isMockModeEnabled else { return }
         Task {
             do {
                 try await grpcManager.updateNetworkStatisticsIfNeeded(with: enabled)
             } catch {
-                await fetchDataSharingChoices()
+                let daemonValue = try? await grpcManager.isNetworkStatisticsEnabled()
+                // A later toggle wins over this failed one.
+                guard appSettings.isStatisticsEnabled == enabled else { return }
+                setIfChanged(\.isStatisticsEnabled, to: daemonValue ?? previous)
             }
         }
     }
 
     public func setErrorReporting(_ enabled: Bool) {
+        let previous = appSettings.isErrorReportingOn
         appSettings.isErrorReportingOn = enabled
+        guard !isMockModeEnabled else { return }
         Task {
             do {
                 try await grpcManager.updateErrorReportingIfNeeded(with: enabled)
             } catch {
-                await fetchDataSharingChoices()
+                let daemonValue = try? await grpcManager.isErrorReportingEnabled()
+                guard appSettings.isErrorReportingOn == enabled else { return }
+                setIfChanged(\.isErrorReportingOn, to: daemonValue ?? previous)
             }
         }
     }
 
     func fetchDataSharingChoices() async {
-        if let isEnabled = try? await grpcManager.isNetworkStatisticsEnabled() {
-            appSettings.isStatisticsEnabled = isEnabled
+        await sendOptOutsOnceAfterUpgrade()
+        let statisticsBeforeRead = appSettings.isStatisticsEnabled
+        let errorReportingBeforeRead = appSettings.isErrorReportingOn
+        let statistics = try? await grpcManager.isNetworkStatisticsEnabled()
+        let errorReporting = try? await grpcManager.isErrorReportingEnabled()
+        // Keep a toggle the user changed while the read was in flight.
+        if let statistics, appSettings.isStatisticsEnabled == statisticsBeforeRead {
+            setIfChanged(\.isStatisticsEnabled, to: statistics)
         }
-        if let isEnabled = try? await grpcManager.isErrorReportingEnabled() {
-            appSettings.isErrorReportingOn = isEnabled
+        if let errorReporting, appSettings.isErrorReportingOn == errorReportingBeforeRead {
+            setIfChanged(\.isErrorReportingOn, to: errorReporting)
+        }
+    }
+
+    // Up to 2026.16 the app's choices never reached nym-vpnd, whose statistics default was on.
+    // Once, send each choice the app holds as off. This never turns anything on.
+    private func sendOptOutsOnceAfterUpgrade() async {
+        guard !appSettings.didSendDataSharingOptOuts else { return }
+        do {
+            if try await grpcManager.isNetworkStatisticsEnabled(), !appSettings.isStatisticsEnabled {
+                try await grpcManager.updateNetworkStatisticsIfNeeded(with: false)
+            }
+            if try await grpcManager.isErrorReportingEnabled(), !appSettings.isErrorReportingOn {
+                try await grpcManager.updateErrorReportingIfNeeded(with: false)
+            }
+            appSettings.didSendDataSharingOptOuts = true
+        } catch {
+            // Not marked as sent: the next connect tries again.
+        }
+    }
+
+    // Assigning an unchanged value still republishes, which restarts the app's Sentry SDK.
+    private func setIfChanged(_ keyPath: ReferenceWritableKeyPath<AppSettings, Bool>, to value: Bool) {
+        if appSettings[keyPath: keyPath] != value {
+            appSettings[keyPath: keyPath] = value
         }
     }
 #endif

@@ -208,8 +208,11 @@ import GRPCManager
         return content.isOneClick
     }
 
-    func technicalOptInsContinueTapped() {
-        appSettings.welcomeScreenDidDisplay = true
+    func technicalOptInsContinueTapped(didShowChoices: Bool) {
+        // If the choices never appeared (macOS, nym-vpnd not up), ask again next launch.
+        if didShowChoices {
+            appSettings.welcomeScreenDidDisplay = true
+        }
         handleSessionEvent(.technicalOptInsContinued)
     }
 

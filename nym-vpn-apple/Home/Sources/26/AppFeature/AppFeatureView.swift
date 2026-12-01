@@ -412,7 +412,7 @@ private extension AppFeatureView {
             switch viewModel.drawerTag {
             case .technicalOptIns:
                 WelcomeOptInsView(
-                    onContinue: { viewModel.technicalOptInsContinueTapped() }
+                    onContinue: { viewModel.technicalOptInsContinueTapped(didShowChoices: $0) }
                 )
                 .transition(.slideFade(from: .trailing))
             case .welcome:

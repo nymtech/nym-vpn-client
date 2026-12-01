@@ -207,7 +207,7 @@ private extension PrivacyAndDataView {
 private extension PrivacyAndDataView {
     @ViewBuilder
     func daemonDataSharingSection() -> some View {
-        if grpcManager.isServing {
+        if grpcManager.isServing || connectionManager.isMockModeEnabled {
             dataSharingSection(
                 statistics: Binding(
                     get: { appSettings.isStatisticsEnabled },
