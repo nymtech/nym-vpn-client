@@ -5,10 +5,13 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -88,11 +91,21 @@ fun WelcomeView(onLoginClick: () -> Unit, onSignUpClick: () -> Unit, modifier: M
 			OutlineStyledButton(
 				onClick = onScanCodeClick,
 				content = {
-					Text(
-						stringResource(R.string.auth_welcome_scan_button),
-						style = MaterialTheme.typography.titleMedium,
-						color = MaterialTheme.colorScheme.onPrimaryContainer,
-					)
+					Row(
+						horizontalArrangement = Arrangement.spacedBy(8.dp),
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						Icon(
+							imageVector = Icons.Outlined.QrCodeScanner,
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.onPrimaryContainer,
+						)
+						Text(
+							stringResource(R.string.auth_welcome_scan_button),
+							style = MaterialTheme.typography.titleMedium,
+							color = MaterialTheme.colorScheme.onPrimaryContainer,
+						)
+					}
 				},
 				modifier = Modifier
 					.fillMaxWidth()

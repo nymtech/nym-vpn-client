@@ -30,7 +30,7 @@ function ExitAddress() {
 
   return (
     <div
-      className="cursor-default text-center select-text"
+      className="mt-1.5 cursor-default text-center select-text"
       data-testid="exit-address"
     >
       <p className="text-text-primary text-base">

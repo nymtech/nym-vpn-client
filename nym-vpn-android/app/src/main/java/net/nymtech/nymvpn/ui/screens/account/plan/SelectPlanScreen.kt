@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -247,11 +248,21 @@ fun SelectPlanScreen(
 			OutlineStyledButton(
 				onClick = onScanCodeClick,
 				content = {
-					Text(
-						stringResource(R.string.auth_welcome_scan_button),
-						style = MaterialTheme.typography.titleMedium,
-						color = MaterialTheme.colorScheme.onPrimaryContainer,
-					)
+					Row(
+						horizontalArrangement = Arrangement.spacedBy(8.dp),
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						Icon(
+							imageVector = Icons.Outlined.QrCodeScanner,
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.onPrimaryContainer,
+						)
+						Text(
+							stringResource(R.string.auth_welcome_scan_button),
+							style = MaterialTheme.typography.titleMedium,
+							color = MaterialTheme.colorScheme.onPrimaryContainer,
+						)
+					}
 				},
 				modifier = Modifier
 					.fillMaxWidth()
