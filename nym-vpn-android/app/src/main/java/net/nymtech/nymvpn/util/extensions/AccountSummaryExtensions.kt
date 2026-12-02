@@ -93,6 +93,7 @@ fun VpnAccountSummary.toSubscriptionUiState(): SubscriptionUiState {
 		isRecurring = isRecurring,
 		validUntilDate = expiryDateStr,
 		expiryState = expiryState,
+		hadSubscription = innerSubscription != null,
 	)
 }
 

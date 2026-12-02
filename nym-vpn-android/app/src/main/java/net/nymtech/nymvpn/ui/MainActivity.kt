@@ -307,7 +307,7 @@ class MainActivity : AppCompatActivity() {
 								composable<Route.AppIcon> { AppIconScreen(appState) }
 								composable<Route.Language> { LanguageScreen(appState, appViewModel) }
 								composable<Route.Developer> { DeveloperScreen(appState, appViewModel) }
-								composable<Route.SelectPlan> { SelectPlanScreen(appViewModel) }
+								composable<Route.SelectPlan> { SelectPlanScreen(appState, appViewModel) }
 
 								composable<Route.Generating> {
 									GeneratingScreen()
