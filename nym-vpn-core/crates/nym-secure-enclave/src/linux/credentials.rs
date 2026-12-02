@@ -93,9 +93,12 @@ impl SystemdCredentials {
             .await
             .map_err(|err| io_error("connect to systemd-creds", err))?;
 
-        let mut request = Zeroizing::new(Vec::with_capacity(size_hint + MESSAGE_OVERHEAD));
-        serde_json::to_writer(&mut *request, &Request { method, parameters })
-            .map_err(|err| SecureEnclaveError::Other(format!("failed to encode request: {err}")))?;
+        let request_body = Request { method, parameters };
+        let mut counter = ByteCounter::default();
+        serde_json::to_writer(&mut counter, &request_body).map_err(encode_error)?;
+
+        let mut request = Zeroizing::new(Vec::with_capacity(counter.0 + 1));
+        serde_json::to_writer(&mut *request, &request_body).map_err(encode_error)?;
         request.push(0);
         stream
             .write_all(&request)
@@ -188,6 +191,34 @@ fn grow(data: &[u8]) -> Zeroizing<Vec<u8>> {
     let mut grown = Zeroizing::new(Vec::with_capacity(data.len().max(1) * 2));
     grown.extend_from_slice(data);
     grown
+}
+
+/// Counts the bytes written to it without storing them.
+///
+/// Used to size the request buffer up front, so that serializing into it never reallocates and
+/// leaves a copy of the plaintext in freed memory that `Zeroizing` would not wipe.
+///
+/// `serde_json` streams the JSON to the writer without buffering it: each token is a separate
+/// `write()`. JSON punctuation and field names come from static literals, string values are passed
+/// as slices of the original string split around characters that need escaping, and escape
+/// sequences come from a small stack buffer. Counting therefore copies nothing, and since both
+/// passes emit the same bytes, the count is exact.
+#[derive(Default)]
+struct ByteCounter(usize);
+
+impl std::io::Write for ByteCounter {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0 += buf.len();
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn encode_error(err: serde_json::Error) -> SecureEnclaveError {
+    SecureEnclaveError::Other(format!("failed to encode request: {err}"))
 }
 
 fn invalid_reply(err: serde_json::Error) -> SecureEnclaveError {
