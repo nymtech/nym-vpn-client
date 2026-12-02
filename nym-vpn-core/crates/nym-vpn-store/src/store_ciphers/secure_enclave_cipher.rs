@@ -34,10 +34,15 @@ impl SecureEnclaveCipher {
     async fn get_key(&self) -> Result<&PlatformSecureEnclaveKey> {
         self.cached_key
             .get_or_try_init(|| async {
-                self.secure_enclave
-                    .get_or_create_key(&self.options.key_alias, self.options.user_presence)
-                    .await
-                    .map_err(StoreCipherError::from)
+                match self.secure_enclave.get_key(&self.options.key_alias).await {
+                    Err(SecureEnclaveError::KeyNotFound) => {
+                        self.secure_enclave
+                            .create_key(&self.options.key_alias, self.options.user_presence)
+                            .await
+                    }
+                    result => result,
+                }
+                .map_err(StoreCipherError::from)
             })
             .await
     }

@@ -25,7 +25,7 @@ pub const KEYCHAIN_ACCESS_GROUP: Option<&str> = None;
 #[cfg(target_os = "ios")]
 const MNEMONIC_ACCESS: KeychainAccess = KeychainAccess::UserPresence;
 #[cfg(target_os = "macos")]
-const MNEMONIC_ACCESS: KeychainAccess = KeychainAccess::AfterFirstUnlock;
+const MNEMONIC_ACCESS: KeychainAccess = KeychainAccess::AfterFirstUnlockThisDeviceOnly;
 
 /// Keychain services of the items, each stored per network.
 const MASTER_KEY_KEYCHAIN_SERVICE: &str = "net.nymtech.vpn.master-key";
@@ -41,7 +41,7 @@ pub async fn master_key(config: &StorageConfig) -> Result<MasterKey, MasterKeySt
     KeychainMasterKeyStorage::new(keychain_item(
         config,
         MASTER_KEY_KEYCHAIN_SERVICE,
-        KeychainAccess::AfterFirstUnlock,
+        KeychainAccess::AfterFirstUnlockThisDeviceOnly,
     ))
     .load_or_create()
     .await
@@ -62,7 +62,7 @@ pub fn account_storage(
     Ok(PlatformAccountStorage::new(keychain_item(
         config,
         ACCOUNT_INFO_KEYCHAIN_SERVICE,
-        KeychainAccess::AfterFirstUnlock,
+        KeychainAccess::AfterFirstUnlockThisDeviceOnly,
     )))
 }
 
@@ -71,7 +71,7 @@ pub fn device_keys(config: &StorageConfig, _key_secret: KeySecret) -> PlatformDe
     PlatformDeviceKeys::new(keychain_item(
         config,
         DEVICE_KEYS_KEYCHAIN_SERVICE,
-        KeychainAccess::AfterFirstUnlock,
+        KeychainAccess::AfterFirstUnlockThisDeviceOnly,
     ))
     .with_plaintext_migration(DeviceKeysPaths::new(&config.base_data_directory))
 }

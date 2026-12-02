@@ -138,7 +138,7 @@ mod tests {
         Keychain::new(LocalAuthentication::default(), None).item(
             TEST_SERVICE,
             account,
-            KeychainAccess::AfterFirstUnlock,
+            KeychainAccess::AfterFirstUnlockThisDeviceOnly,
         )
     }
 
