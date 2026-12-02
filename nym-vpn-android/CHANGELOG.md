@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Connect after redeeming a free pass or signing in with a QR code, with a checkbox to opt out (https://github.com/nymtech/nym-vpn-client/pull/7236)
+- Anti-censorship: pin the bridge transport to QUIC, TLS or SSH, or let the app pick automatically (https://github.com/nymtech/nym-vpn-client/pull/7131)
 
 ### Changed
 - Home screen shows the new connection marker: step-by-step connecting rings, a mode face for dVPN and Mixnet, and a blocked state when "Block connections without VPN" holds traffic offline (https://github.com/nymtech/nym-vpn-client/pull/7092)
@@ -20,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode
 - Prevent crash on connect when another VPN is set as always-on; show a warning instead (https://github.com/nymtech/nym-vpn-client/pull/7181)                                 
-- Logging out while connected no longer fails silently: the app waits until the VPN has fully disconnected, and shows an error if logout fails (https://github.com/nymtech/nym-vpn-client/pull/7274)
+- Logging out while connected no longer fails silently: the app disconnects the VPN first, and shows an error if logout fails (https://github.com/nymtech/nym-vpn-client/pull/7274)
 
 ## [2026.16.0] - 2026-11-18
 
