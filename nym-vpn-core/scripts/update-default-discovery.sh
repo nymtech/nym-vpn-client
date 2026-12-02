@@ -8,5 +8,6 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../crates/nym-vpn-network-config/default"
 for network in mainnet sandbox canary; do
-    curl -fsS -o "${network}_discovery.json" "https://nymvpn.com/api/public/v1/.wellknown/$network/discovery.json"
+    curl -fsS -o "${network}_discovery.json.tmp" "https://nymvpn.com/api/public/v1/.wellknown/$network/discovery.json"
+    mv "${network}_discovery.json.tmp" "${network}_discovery.json"
 done
