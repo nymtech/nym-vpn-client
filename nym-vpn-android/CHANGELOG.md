@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Prevent crash on connect when another VPN is set as always-on; show a warning instead (https://github.com/nymtech/nym-vpn-client/pull/7181)                                 
 - Anti-censorship: Bridge transport sits under "Disguise your traffic", above "Disguise your Nym connection", as on desktop (https://github.com/nymtech/nym-vpn-client/pull/7300)
 - The "Scan QR code" buttons on Welcome and the plan screen show a QR icon, as on iOS (https://github.com/nymtech/nym-vpn-client/pull/7301)
+- Choosing a first plan asks to confirm "Get a subscription" instead of "Renew" (https://github.com/nymtech/nym-vpn-client/pull/7302)
 
 ## [2026.16.0] - 2026-11-18
 
