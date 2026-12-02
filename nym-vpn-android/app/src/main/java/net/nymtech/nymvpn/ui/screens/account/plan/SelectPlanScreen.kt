@@ -59,6 +59,7 @@ import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.manager.billing.TrialEligibility
 import net.nymtech.nymvpn.manager.billing.isEligible
 import net.nymtech.nymvpn.manager.billing.isPlayDistribution
+import net.nymtech.nymvpn.ui.AppUiState
 import net.nymtech.nymvpn.ui.AppViewModel
 import net.nymtech.nymvpn.ui.Route
 import net.nymtech.nymvpn.ui.common.buttons.MainStyledButton
@@ -82,7 +83,7 @@ import net.nymtech.qrscanner.isQrCameraAvailable
 import nym_vpn_lib_types.DeeplinkKind
 
 @Composable
-fun SelectPlanScreen(appViewModel: AppViewModel, viewModel: SelectPlanViewModel = hiltViewModel()) {
+fun SelectPlanScreen(appUiState: AppUiState, appViewModel: AppViewModel, viewModel: SelectPlanViewModel = hiltViewModel()) {
 	val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 	val autologinState by appViewModel.autologinState.collectAsStateWithLifecycle()
 	var showSheet by remember { mutableStateOf(false) }
@@ -91,8 +92,14 @@ fun SelectPlanScreen(appViewModel: AppViewModel, viewModel: SelectPlanViewModel 
 	val cameraAvailable = remember(context) { isQrCameraAvailable(context) }
 	var showRedeemCodeSheet by rememberSaveable { mutableStateOf(false) }
 	val deviceAuth = rememberDeviceAuth { action, cryptoObject ->
-		// same checkout as renew; only the prompt title differs, since a first-run user has nothing to renew
-		if (action == DeviceAuthAction.GET_SUBSCRIPTION) appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
+		if (action == DeviceAuthAction.GET_SUBSCRIPTION || action == DeviceAuthAction.RENEW_SUBSCRIPTION) {
+			appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
+		}
+	}
+	val checkoutAuthAction = if (appUiState.subscription?.isExpiredPlan == true) {
+		DeviceAuthAction.RENEW_SUBSCRIPTION
+	} else {
+		DeviceAuthAction.GET_SUBSCRIPTION
 	}
 
 	when (val autologin = autologinState) {
@@ -132,7 +139,7 @@ fun SelectPlanScreen(appViewModel: AppViewModel, viewModel: SelectPlanViewModel 
 					showSheet = true
 				}
 				isPlayDistribution -> viewModel.connectBilling()
-				else -> deviceAuth.request(DeviceAuthAction.GET_SUBSCRIPTION)
+				else -> deviceAuth.request(checkoutAuthAction)
 			}
 		},
 		onDismissSheet = { showSheet = false },
