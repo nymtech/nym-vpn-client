@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Split tunneling shows one warning above the app list instead of two notes (https://github.com/nymtech/nym-vpn-client/pull/7230)
 - Settings are now grouped into labeled sections with a search field to find any setting by its name, description or section (https://github.com/nymtech/nym-vpn-client/pull/7170)
 - Anti-censorship: the automatic bridge transport option reads "Auto" instead of "Default", as on iOS and macOS (https://github.com/nymtech/nym-vpn-client/pull/7299)
+- Settings are now grouped into labeled sections. Settings search stays hidden until it also finds settings on subpages (https://github.com/nymtech/nym-vpn-client/pull/7170, https://github.com/nymtech/nym-vpn-client/pull/7305)
 
 ### Fixed
 - Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode
