@@ -430,7 +430,7 @@
 	<string name="censorship_stealth_link">https://nym.com/features/stealth-api-connect</string>
 	<string name="censorship_transport_title">Bridge transport</string>
 	<string name="censorship_transport_description">Choose which protocol a bridge connection uses.</string>
-	<string name="censorship_transport_auto_title">Default</string>
+	<string name="censorship_transport_auto_title">Auto</string>
 	<string name="censorship_transport_auto_description">Tries QUIC first, then falls back to TLS or SSH if it fails.</string>
 	<string name="censorship_transport_quic_title">QUIC</string>
 	<string name="censorship_transport_quic_description">Always use QUIC.</string>
