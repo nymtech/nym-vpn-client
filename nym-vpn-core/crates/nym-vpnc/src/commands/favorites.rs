@@ -80,7 +80,7 @@ impl Command {
         match self {
             Command::Get => {
                 let favorites = favorites_manager.get_favorites();
-                Rows::new()
+                Rows::default()
                     .list("Entry", favorites.entry.iter().map(display_favorite))
                     .list("Exit", favorites.exit.iter().map(display_favorite))
                     .print();

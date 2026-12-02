@@ -94,7 +94,7 @@ impl Command {
                 let account_mode = rpc_client.get_account_mode().await?;
                 let account_state = rpc_client.get_account_state().await?;
 
-                let mut rows = Rows::new();
+                let mut rows = Rows::default();
                 rows.row("Identity", account_id.as_deref().unwrap_or("unset"));
                 if canonical_account_id != account_id {
                     rows.row(
@@ -142,7 +142,7 @@ impl Command {
             Command::Links { locale } => {
                 let account_links = rpc_client.get_account_links(locale).await?;
 
-                let mut rows = Rows::new();
+                let mut rows = Rows::default();
                 rows.row("Sign up", account_links.sign_up)
                     .row("Sign in", account_links.sign_in);
                 if let Some(account_url) = account_links.account {
@@ -154,7 +154,7 @@ impl Command {
             Command::Balance => {
                 let response = rpc_client.account_balance().await?;
                 let balance = response.result?;
-                Rows::new().list("Balance", balance).print();
+                Rows::default().list("Balance", balance).print();
                 Ok(())
             }
             Command::ObtainTicketbooks { source: _ } => {

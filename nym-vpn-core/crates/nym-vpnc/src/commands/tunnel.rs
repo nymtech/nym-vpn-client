@@ -197,7 +197,7 @@ fn print_config(config: &VpnServiceConfig) {
     let mixnet_traffic = &config.mixnet_traffic;
     let gateway_independence = &config.gateway_independence;
 
-    Rows::new()
+    Rows::default()
         .row("IPv6", display_on_off(!config.disable_ipv6))
         .row("Two-hop", display_on_off(config.enable_two_hop))
         .row("Netstack", display_on_off(config.netstack))

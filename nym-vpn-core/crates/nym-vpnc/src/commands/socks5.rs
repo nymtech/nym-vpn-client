@@ -57,7 +57,7 @@ impl Command {
             }
             Command::Status => {
                 let status = rpc_client.get_socks5_status().await?;
-                let mut rows = Rows::new();
+                let mut rows = Rows::default();
                 rows.row("State", display_socks5_state(&status.state))
                     .row(
                         "SOCKS5 address",

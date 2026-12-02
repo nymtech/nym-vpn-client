@@ -61,7 +61,7 @@ impl Command {
                 } else {
                     geo_exclusion.excluded_countries.join(", ")
                 };
-                Rows::new()
+                Rows::default()
                     .row("Geo exclusion", display_on_off(geo_exclusion.enabled))
                     .row("Listen port", geo_exclusion.listen_port)
                     .row("Excluded countries", excluded_countries)

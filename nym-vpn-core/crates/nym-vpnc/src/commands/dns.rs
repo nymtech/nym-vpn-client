@@ -118,7 +118,7 @@ impl CustomCommand {
         match self {
             CustomCommand::Get => {
                 let config = rpc_client.get_config().await?;
-                Rows::new()
+                Rows::default()
                     .row("Custom DNS", display_on_off(config.custom_dns.enabled))
                     .list(
                         "Servers",
@@ -159,7 +159,7 @@ impl DefaultCommand {
             DefaultCommand::Get => {
                 let config = rpc_client.get_config().await?;
                 let default_dns = rpc_client.get_default_dns().await?;
-                Rows::new()
+                Rows::default()
                     .row("Quad9", display_on_off(config.default_dns.enable_quad9))
                     .list("Servers", default_dns.iter().map(display_dns_server))
                     .print();

@@ -70,7 +70,7 @@ impl Command {
         match self {
             Command::Get => {
                 let is_supported = rpc_client.is_split_tunnel_supported().await?;
-                let mut rows = Rows::new();
+                let mut rows = Rows::default();
                 rows.row("Supported", display_yes_no(is_supported));
 
                 #[cfg(any(target_os = "macos", target_os = "windows"))]

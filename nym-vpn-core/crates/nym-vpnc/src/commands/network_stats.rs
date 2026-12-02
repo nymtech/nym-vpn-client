@@ -44,7 +44,7 @@ impl Command {
             Command::Get => {
                 let config = rpc_client.get_config().await?;
                 let identity = rpc_client.network_stats_get_seed().await?;
-                Rows::new()
+                Rows::default()
                     .row(
                         "Network statistics",
                         display_on_off(config.network_stats.enabled),
@@ -101,7 +101,7 @@ impl SeedCommand {
         match self {
             SeedCommand::Get => {
                 let identity = rpc_client.network_stats_get_seed().await?;
-                Rows::new()
+                Rows::default()
                     .row("Seed", identity.seed)
                     .row("ID", identity.id)
                     .print();

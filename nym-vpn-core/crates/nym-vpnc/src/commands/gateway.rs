@@ -163,7 +163,7 @@ impl Args {
         match self.command {
             Command::Get => {
                 let config = rpc_client.get_config().await?;
-                Rows::new()
+                Rows::default()
                     .row("Entry", display_entry_point(&config.entry_point))
                     .row("Exit", display_exit_point(&config.exit_point))
                     .row("Residential exit", display_on_off(config.residential_exit))

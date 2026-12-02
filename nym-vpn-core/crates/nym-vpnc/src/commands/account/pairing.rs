@@ -32,7 +32,7 @@ impl Command {
         match self {
             Command::Start => {
                 let response = rpc_client.start_pairing().await?;
-                Rows::new()
+                Rows::default()
                     .row("Pairing session", response.session_id)
                     .row("URL", response.url)
                     .print();

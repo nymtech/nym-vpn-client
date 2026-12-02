@@ -432,7 +432,7 @@ impl Command {
         let chain = &network.chain_details;
         let contracts = &network.contracts;
 
-        let mut rows = Rows::new();
+        let mut rows = Rows::default();
         rows.section("Daemon")
             .row("  Version", &service_info.version)
             .row(

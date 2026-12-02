@@ -58,10 +58,6 @@ enum Line {
 }
 
 impl Rows {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     /// Adds a `label: value` row. Indent the label to nest it under a section.
     pub fn row(&mut self, label: impl Into<String>, value: impl fmt::Display) -> &mut Self {
         self.lines.push(Line::Row {
@@ -137,7 +133,7 @@ mod tests {
 
     #[test]
     fn rows_align_values() {
-        let mut rows = Rows::new();
+        let mut rows = Rows::default();
         rows.row("IPv6", "on")
             .blank()
             .section("Traffic")

@@ -23,7 +23,7 @@ pub fn print_summary(summary: Option<&VpnAccountSummary>) {
         display_date_time(summary.last_synced_utc)
     };
 
-    let mut rows = Rows::new();
+    let mut rows = Rows::default();
     rows.row("Account", &summary.account_addr);
     if let Some(canonical_account_addr) = summary
         .canonical_account_addr
@@ -55,7 +55,7 @@ pub fn print_summary(summary: Option<&VpnAccountSummary>) {
 }
 
 pub fn print_available_tickets(tickets: &AvailableTickets) {
-    Rows::new()
+    Rows::default()
         .row(
             "Mixnet entry",
             display_tickets(tickets.mixnet_entry_tickets, &tickets.mixnet_entry_data_si),
@@ -81,7 +81,7 @@ pub fn print_usage(usage: &[NymVpnUsage]) {
         return;
     }
 
-    let mut rows = Rows::new();
+    let mut rows = Rows::default();
     for (i, usage) in usage.iter().enumerate() {
         if i > 0 {
             rows.blank();
