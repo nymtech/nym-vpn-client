@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use aes_gcm::{
-    Aes256Gcm, Nonce,
+    Aes256Gcm, Key as AesKey, Nonce,
     aead::{Aead, KeyInit},
 };
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -181,13 +181,16 @@ impl Key {
     /// The output is the length of the wrapped key as u16 LE, the wrapped key, the nonce and the
     /// ciphertext.
     pub fn encrypt(&self, data: &[u8]) -> Result<Vec<u8>> {
-        let aes_key = Zeroizing::new(rand::random::<[u8; AES_KEY_LEN]>());
+        let mut aes_key = Zeroizing::new(vec![0u8; AES_KEY_LEN]);
+        rand::fill(aes_key.as_mut_slice());
         let nonce: [u8; NONCE_LEN] = rand::random();
 
-        let ciphertext = Aes256Gcm::new((&*aes_key).into())
+        let aes_key_ref = <&AesKey<Aes256Gcm>>::try_from(aes_key.as_slice())
+            .map_err(|_| SecureEnclaveError::Other("invalid AES key length".to_owned()))?;
+        let ciphertext = Aes256Gcm::new(aes_key_ref)
             .encrypt(&Nonce::from(nonce), data)
             .map_err(|_| SecureEnclaveError::Other("failed to encrypt data".to_owned()))?;
-        let wrapped_key = self.rsa_encrypt(&*aes_key)?;
+        let wrapped_key = self.rsa_encrypt(&aes_key)?;
         let wrapped_key_len = u16::try_from(wrapped_key.len())
             .map_err(|_| SecureEnclaveError::Other("wrapped key is too long".to_owned()))?;
 
@@ -213,7 +216,7 @@ impl Key {
         let aes_key: &[u8; AES_KEY_LEN] =
             aes_key.as_slice().try_into().map_err(|_| invalid_data())?;
 
-        Aes256Gcm::new(aes_key.into())
+        Aes256Gcm::new(<&AesKey<Aes256Gcm>>::from(aes_key))
             .decrypt(&Nonce::from(*nonce), ciphertext)
             .map_err(|_| SecureEnclaveError::Other("failed to decrypt data".to_owned()))
     }
@@ -294,7 +297,7 @@ impl TpmKey {
 impl SecureEnclaveKey for TpmKey {
     async fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
         let key = self.key.clone();
-        let bytes = bytes.to_owned();
+        let bytes = Zeroizing::new(bytes.to_owned());
         run_blocking(move || lock(&key)?.encrypt(&bytes)).await
     }
 

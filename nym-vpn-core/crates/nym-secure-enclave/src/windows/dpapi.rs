@@ -12,7 +12,7 @@ use windows::{
     },
     core::PCWSTR,
 };
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 use super::run_blocking;
 use crate::{Result, SecureEnclaveError, SecureEnclaveKey};
@@ -53,7 +53,7 @@ impl DpapiKey {
 impl SecureEnclaveKey for DpapiKey {
     async fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
         let entropy = self.entropy.clone();
-        let bytes = bytes.to_owned();
+        let bytes = Zeroizing::new(bytes.to_owned());
         run_blocking(move || encrypt(&bytes, &entropy)).await
     }
 

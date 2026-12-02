@@ -226,7 +226,6 @@ pub fn decrypt_data(private_key: &SecKey, cipher_text: &[u8]) -> SecResult<Vec<u
     let plain_text = unsafe { private_key.decrypted_data(key_algorithm(), &cipher_text, &mut err) };
     unsafe { wrap_cf_error(err)? };
 
-    // WARN: it does not seem there is a way to zero out returned CFData as it's immutable.
     let data = plain_text.ok_or(SecError::Internal(
         "unexpected null returned from SecKey::decrypted_data()",
     ))?;
