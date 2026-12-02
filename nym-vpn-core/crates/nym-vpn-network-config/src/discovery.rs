@@ -127,6 +127,7 @@ mod tests {
         fetcher::Fetcher,
         system_messages::Properties,
     };
+    use pretty_assertions::assert_eq;
 
     use std::collections::HashMap;
 
