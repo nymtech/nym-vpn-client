@@ -509,6 +509,7 @@
 	<!-- Account screen -->
 	<string name="account_info_manage_button">Manage your subscription</string>
 	<string name="account_info_renew_auth_title">Renew your subscription</string>
+	<string name="account_info_get_subscription_auth_title">Get a subscription</string>
 	<string name="account_info_link_auth_subtitle">Confirm it\'s you to add a social login</string>
 	<string name="account_info_manage_auth_subtitle">Confirm it\'s you to get your access code</string>
 	<string name="account_info_id_title">Account ID</string>
