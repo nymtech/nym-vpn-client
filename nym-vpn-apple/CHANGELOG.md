@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - iOS: Reusable QR scanner in UIComponents for on-device scanning (https://github.com/nymtech/nym-vpn-client/pull/7122)
 - macOS: Redeem a free pass from Settings, whether signed in or out (https://github.com/nymtech/nym-vpn-client/pull/7178)
 - macOS: Pair a device from Account & Devices by showing a QR code and confirming the PIN (https://github.com/nymtech/nym-vpn-client/pull/7178)
+- Anti-censorship: pin the bridge transport to QUIC, TLS or SSH, or let NymVPN pick automatically (https://github.com/nymtech/nym-vpn-client/pull/7132)
 
 ### Changed
 
