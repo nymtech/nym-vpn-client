@@ -78,12 +78,11 @@ impl fmt::Display for SystemMessages {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
 pub struct SystemMessage {
     pub name: String,
-    #[serde(default, with = "iso8601_or_empty")]
+    #[serde(rename = "displayFrom", default, with = "iso8601_or_empty")]
     pub display_from: Option<OffsetDateTime>,
-    #[serde(default, with = "iso8601_or_empty")]
+    #[serde(rename = "displayUntil", default, with = "iso8601_or_empty")]
     pub display_until: Option<OffsetDateTime>,
     pub message: String,
     pub properties: Option<Properties>,
