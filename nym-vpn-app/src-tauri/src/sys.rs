@@ -4,6 +4,12 @@ use std::{env, process::Command};
 use tracing::{debug, error, info, warn};
 use ts_rs::TS;
 
+#[cfg(any(target_os = "linux", target_os = "openbsd"))]
+use std::{fs, path::PathBuf};
+
+#[cfg(any(target_os = "linux", target_os = "openbsd"))]
+use crate::fs::path::APP_DATA_DIR;
+
 #[derive(Debug, Clone, Serialize, TS, strum::AsRefStr)]
 #[serde(rename_all = "kebab-case")]
 #[ts(export, export_to = "tauri.ts")]
@@ -84,6 +90,7 @@ impl OsInfo {
                 env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
             }
         }
+        colrv1_font_workaround();
     }
 
     #[cfg(any(target_os = "linux", target_os = "openbsd"))]
@@ -130,6 +137,91 @@ fn gpu_info() -> Option<GpuType> {
     }
     info!("unknown GPU type: {}", info);
     Some(GpuType::Unknown(Some(info.to_string())))
+}
+
+/// The fontconfig file written by [`colrv1_font_workaround`] inside the app data dir.
+#[cfg(any(target_os = "linux", target_os = "openbsd"))]
+const FONTCONFIG_FILE_NAME: &str = "fonts.conf";
+
+/// Env var holding the base config chosen by [`colrv1_font_workaround`], so an
+/// exec-style restart can recover it once `FONTCONFIG_FILE` already points at
+/// the generated file.
+#[cfg(any(target_os = "linux", target_os = "openbsd"))]
+const FONTCONFIG_BASE_ENV: &str = "NYM_VPN_FONTCONFIG_BASE";
+
+/// Linux only
+///
+/// WebKitGTK's bundled Skia aborts with an out-of-bounds vector access in
+/// `colrv1_configure_skpaint` when it rasterizes a COLRv1-format color font —
+/// e.g. Fedora's default emoji font `Noto-COLRv1.ttf` — which kills the
+/// WebKitWebProcess and leaves the window blank. Point `FONTCONFIG_FILE` at a
+/// generated config that keeps the effective system font configuration but
+/// rejects COLRv1 font files; CBDT/COLRv0 color fonts are unaffected.
+///
+/// See e.g. https://github.com/Niko1221/Strata/issues/4533 for the same
+/// failure in another WebKitGTK-based app.
+#[cfg(any(target_os = "linux", target_os = "openbsd"))]
+fn colrv1_font_workaround() {
+    let Some(data_dir) = APP_DATA_DIR.as_deref() else {
+        warn!("app data dir unavailable, cannot apply COLRv1 font workaround");
+        return;
+    };
+    let conf_path = data_dir.join(FONTCONFIG_FILE_NAME);
+
+    // Chain the effective base config so system and user fonts keep resolving.
+    // If FONTCONFIG_FILE is already set (e.g. by an AppImage runtime), include
+    // that file instead of the default — unless it already points back at our
+    // generated config, e.g. after an exec-style restart; in that case recover
+    // the base chosen at first launch from FONTCONFIG_BASE_ENV. Otherwise
+    // include the relative default name: fontconfig resolves it via
+    // FONTCONFIG_PATH and then the standard config dirs, so a user-supplied
+    // default config keeps working. The generated file is not on that search
+    // path, so the include cannot resolve to itself.
+    let base = env::var_os("FONTCONFIG_FILE")
+        .map(PathBuf::from)
+        .filter(|path| *path != conf_path)
+        .or_else(|| env::var_os(FONTCONFIG_BASE_ENV).map(PathBuf::from))
+        .unwrap_or_else(|| PathBuf::from(FONTCONFIG_FILE_NAME));
+
+    let conf = format!(
+        concat!(
+            "<?xml version=\"1.0\"?>\n",
+            "<!DOCTYPE fontconfig SYSTEM \"urn:fontconfig:fonts.dtd\">\n",
+            "<fontconfig>\n",
+            "  <include ignore_missing=\"yes\">{base}</include>\n",
+            "  <selectfont>\n",
+            "    <rejectfont>\n",
+            "      <glob>*COLRv1*</glob>\n",
+            "    </rejectfont>\n",
+            "  </selectfont>\n",
+            "</fontconfig>\n"
+        ),
+        base = xml_escape(&base.display().to_string())
+    );
+
+    // Write via a sibling temp file + rename: a concurrent fontconfig reader
+    // (e.g. a WebKit process of an already running instance) must never see a
+    // truncated file and lose the COLRv1 rejection.
+    let tmp_path = conf_path.with_extension("tmp");
+    if let Err(e) = fs::write(&tmp_path, conf).and_then(|_| fs::rename(&tmp_path, &conf_path)) {
+        error!("failed to write {}: {}", conf_path.display(), e);
+        return;
+    }
+    info!(
+        "excluding COLRv1 fonts from the app fontconfig via {}",
+        conf_path.display()
+    );
+    unsafe {
+        env::set_var(FONTCONFIG_BASE_ENV, &base);
+        env::set_var("FONTCONFIG_FILE", &conf_path);
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "openbsd"))]
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 impl std::fmt::Display for OsInfo {
