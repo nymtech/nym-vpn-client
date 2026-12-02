@@ -204,10 +204,10 @@
     },
     "transport-preference": {
       "label": "Bridge transport",
-      "description": "Choose which transport your bridge connection uses. Auto tries QUIC first and falls back to TLS or SSH if it fails.",
+      "description": "Choose which transport your bridge connection uses. Default tries QUIC first and falls back to TLS or SSH if it fails.",
       "options": {
         "auto": {
-          "label": "Auto"
+          "label": "Default"
         },
         "quic": {
           "label": "QUIC"
