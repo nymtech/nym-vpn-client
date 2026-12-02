@@ -2,6 +2,4 @@ Masuk atau tukarkan tiket gratis menggunakan kode QR, lalu terhubung secara otom
 
 Pengaturan anti-sensor baru: tetapkan transportasi jembatan ke QUIC, TLS, atau SSH, atau biarkan aplikasi yang memilih.
 
-Terhubung otomatis begitu VPN dimulai.
-
 Layar beranda yang didesain ulang dengan langkah-langkah penghubungan yang lebih jelas serta mode aktif yang ditonjolkan.

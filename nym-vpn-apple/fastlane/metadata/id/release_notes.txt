@@ -4,8 +4,6 @@ Masuk dengan memindai kode QR dari perangkat lain yang sudah masuk.
 
 Pengaturan anti-sensor baru: tetapkan protokol transportasi jembatan ke QUIC, TLS, atau SSH, atau biarkan NymVPN yang memilih.
 
-Terhubung secara otomatis begitu VPN dimulai.
-
 Layar beranda yang didesain ulang dengan langkah-langkah penghubungan yang lebih jelas serta mode aktif yang ditonjolkan.
 
 Pengaturan yang dikelompokkan dan dapat dicari, ditambah opsi pemecahan masalah dan pencatatan yang lebih jelas.

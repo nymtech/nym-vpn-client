@@ -4,8 +4,6 @@ Melde dich an, indem du einen QR-Code von einem anderen Gerät scannst, auf dem 
 
 Neue Maßnahmen gegen Zensur: Lege den Bridge-Transport auf QUIC, TLS oder SSH fest oder lass NymVPN entscheiden.
 
-Automatische Verbindung, sobald das VPN startet.
-
 Neugestalteter Startbildschirm mit übersichtlicheren Verbindungsschritten und hervorgehobenem Aktivmodus.
 
 Gruppierte, durchsuchbare Einstellungen sowie übersichtlichere Optionen zur Fehlerbehebung und Protokollierung.

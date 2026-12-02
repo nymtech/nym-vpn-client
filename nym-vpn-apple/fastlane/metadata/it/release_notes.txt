@@ -4,8 +4,6 @@ Accedi scansionando un codice QR da un altro dispositivo su cui hai già effettu
 
 Nuovi controlli anti-censura: imposta il protocollo di trasporto del bridge su QUIC, TLS o SSH, oppure lascia che sia NymVPN a scegliere.
 
-Connettiti automaticamente non appena parte il VPN.
-
 Schermata iniziale riprogettata con passaggi di connessione più chiari e la modalità attiva in evidenza.
 
 Impostazioni raggruppate e ricercabili, oltre a opzioni più chiare per la risoluzione dei problemi e la registrazione dei dati.

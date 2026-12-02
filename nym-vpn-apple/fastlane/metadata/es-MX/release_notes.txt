@@ -4,8 +4,6 @@ Inicia sesión escaneando un código QR desde otro dispositivo en el que ya haya
 
 Nuevos controles contra la censura: fija el transporte del puente en QUIC, TLS o SSH, o deja que NymVPN elija.
 
-Se conecta automáticamente en cuanto empieza el VPN.
-
 Pantalla de inicio rediseñada con pasos de conexión más claros y el modo activo resaltado.
 
 Configuraciones agrupadas y con función de búsqueda, además de opciones más claras para la resolución de problemas y el registro de eventos.
