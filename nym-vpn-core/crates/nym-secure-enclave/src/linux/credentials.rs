@@ -25,10 +25,6 @@ const DECRYPT_METHOD: &str = "io.systemd.Credentials.Decrypt";
 /// Encrypted credentials are bound to the system rather than to a user.
 const SYSTEM_SCOPE: &str = "system";
 
-/// Binds the credentials to both the TPM and the host key when the TPM is available, otherwise to
-/// the host key only.
-const AUTO_KEY: &str = "auto";
-
 /// Room for the varlink message around the parameters.
 const MESSAGE_OVERHEAD: usize = 256;
 
@@ -55,7 +51,6 @@ impl SystemdCredentials {
             name,
             data: &data,
             scope: SYSTEM_SCOPE,
-            with_key: AUTO_KEY,
         };
         let reply = self.call(ENCRYPT_METHOD, &parameters, data.len()).await?;
         let reply: Reply<EncryptReply<'_>> = parse_reply(&reply)?;
@@ -140,7 +135,6 @@ struct EncryptParameters<'a> {
     name: &'a str,
     data: &'a str,
     scope: &'a str,
-    with_key: &'a str,
 }
 
 #[derive(Serialize)]
