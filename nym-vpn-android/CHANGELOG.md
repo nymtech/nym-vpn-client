@@ -7,8 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2026.17.0] - TBD
-
 ### Added
 - Connect after redeeming a free pass or signing in with a QR code, with a checkbox to opt out (https://github.com/nymtech/nym-vpn-client/pull/7236)
 
@@ -23,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode
 - Prevent crash on connect when another VPN is set as always-on; show a warning instead (https://github.com/nymtech/nym-vpn-client/pull/7181)
+- Choosing a plan asks to confirm "Get a subscription"; "Renew" is kept only for an expired plan (https://github.com/nymtech/nym-vpn-client/pull/7302)
 - Logging out while connected no longer fails silently: the app waits until the VPN has fully disconnected, and shows an error if logout fails (https://github.com/nymtech/nym-vpn-client/pull/7274)
 - Anti-censorship: Bridge transport sits under "Disguise your traffic", above "Disguise your Nym connection", as on desktop (https://github.com/nymtech/nym-vpn-client/pull/7300)
 
