@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 
 ROOT = os.environ.get("GITHUB_WORKSPACE", os.getcwd())
@@ -148,6 +149,17 @@ def gather(allow_fallback):
     return out
 
 
+def api_error_detail(e):
+    """'HTTP 400 <type>: <message>' from an Anthropic API error response. urllib's own str(e) is only
+    'Bad Request', which hides the cause (e.g. an exhausted credit balance)."""
+    try:
+        err = json.loads(e.read().decode("utf-8", "replace")).get("error") or {}
+        detail = ": ".join(p for p in (err.get("type"), err.get("message")) if p)
+    except (ValueError, AttributeError, OSError):
+        detail = ""
+    return f"HTTP {e.code} {detail or e.reason}"[:300]
+
+
 def call_anthropic(sources):
     body = {
         "model": MODEL, "max_tokens": 1500,
@@ -165,8 +177,11 @@ def call_anthropic(sources):
     req = urllib.request.Request(
         "https://api.anthropic.com/v1/messages",
         data=json.dumps(body).encode("utf-8"), headers=headers)
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        data = json.load(resp)
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            data = json.load(resp)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"Anthropic API call failed: {api_error_detail(e)}")
     text = "".join(b.get("text", "") for b in data["content"])
     s, e = text.find("{"), text.rfind("}")
     if s < 0 or e < 0:
