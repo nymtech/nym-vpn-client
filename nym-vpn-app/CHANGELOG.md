@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - While connected, the home screen shows "Your Nym IP is" and the exit gateway's public address under the connection timer (https://github.com/nymtech/nym-vpn-client/pull/7095)
+- Anti-censorship: pin the bridge transport to QUIC, TLS or SSH, or let the app pick automatically (https://github.com/nymtech/nym-vpn-client/pull/7130)
 
 ### Changed
 
