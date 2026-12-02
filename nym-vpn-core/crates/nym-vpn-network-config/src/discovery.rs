@@ -180,6 +180,15 @@ mod tests {
         assert_valid_dns_fallbacks(&Discovery::default_mainnet().networking.dns_fallbacks);
     }
 
+    // A device that never fetched discovery runs on this file, so it must offer TLS and SSH too
+    #[test]
+    fn test_default_mainnet_enables_bridge_transports() {
+        let flags = Discovery::default_mainnet()
+            .feature_flags
+            .expect("default mainnet discovery has feature flags");
+        assert_eq!(flags.bridge_transports_enabled(), Some(true));
+    }
+
     #[tokio::test]
     async fn test_mainnet_live_discovery_has_valid_dns_fallbacks() {
         let fetcher = Fetcher::new(Discovery::default_mainnet(), None).unwrap();
