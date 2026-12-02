@@ -7232,6 +7232,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "nym-secure-enclave"
+version = "2026.18.0-beta.1"
+dependencies = [
+ "aes-gcm 0.11.1",
+ "async-trait",
+ "base64 0.22.1",
+ "block2",
+ "libc",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-local-authentication",
+ "objc2-security",
+ "rand 0.10.3",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "typed-builder",
+ "uniffi",
+ "windows 0.62.2",
+ "zeroize",
+]
+
+[[package]]
 name = "nym-serde-helpers"
 version = "2.0.1"
 source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.23-jakarta#346383464dc834217c29d06fa718cf91bd2de954"
@@ -8456,6 +8483,18 @@ dependencies = [
  "bitflags 2.13.2",
  "objc2",
  "objc2-core-foundation",
+]
+
+[[package]]
+name = "objc2-local-authentication"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e48e0b8b339e0d9d2ed4416b7f93f9d4daadff7d4dd797f89867cde11aeac607"
+dependencies = [
+ "block2",
+ "objc2",
+ "objc2-foundation",
+ "objc2-security",
 ]
 
 [[package]]
