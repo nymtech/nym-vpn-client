@@ -8121,6 +8121,7 @@ dependencies = [
  "nym-sdk",
  "nym-validator-client",
  "nym-vpn-api-client",
+ "pretty_assertions",
  "semver",
  "serde",
  "serde_json",
