@@ -608,7 +608,10 @@ impl NymVpnService {
             let builder = builder
                 .auth(local_auth)
                 .keychain_access_group(crate::storage::KEYCHAIN_ACCESS_GROUP);
-            Arc::new(builder.build())
+            // TODO: handle SecureEnclaveError::BackendUnavailable when TPM is not supported
+            #[cfg(target_os = "windows")]
+            let builder = builder.backend(nym_secure_enclave::KeyStorageBackend::Tpm);
+            Arc::new(builder.build().map_err(Error::CreateSecureEnclave)?)
         };
 
         let storage_config =
