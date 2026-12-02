@@ -1,14 +1,17 @@
 name: cd-retrieval-store
 
 # Writes the nym-vpn-client code and docs shards to the public retrieval store that the Nym
-# docs MCP route searches (nym repository: documentation/MCP-STORE.md). The
+# docs MCP route searches (nym repository: documentation/MCP-SERVER.md). The
 # indexer lives in .github/indexer.
 #
 # The shards hold the newest published release, with links at its tag: a run
 # on a published nym-vpn-v* release, or a dispatch (tag input, default the
 # latest release). A run for a tag that is not the newest release writes
 # nothing, so a late run cannot put older code over newer code. The indexer
-# runs from the workflow's own branch and indexes the tag's checkout.
+# runs from the workflow's own ref and indexes the tag's checkout. A release
+# event runs this file as it is at the tagged commit, so a release whose commit
+# does not hold this file starts no write: dispatch one from develop. The store
+# checks of retrieval-indexer's mcp-checks report a release that is not written.
 on:
   release:
     types: [published]
