@@ -91,7 +91,8 @@ fun SelectPlanScreen(appViewModel: AppViewModel, viewModel: SelectPlanViewModel 
 	val cameraAvailable = remember(context) { isQrCameraAvailable(context) }
 	var showRedeemCodeSheet by rememberSaveable { mutableStateOf(false) }
 	val deviceAuth = rememberDeviceAuth { action, cryptoObject ->
-		if (action == DeviceAuthAction.RENEW_SUBSCRIPTION) appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
+		// same checkout as renew; only the prompt title differs, since a first-run user has nothing to renew
+		if (action == DeviceAuthAction.GET_SUBSCRIPTION) appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
 	}
 
 	when (val autologin = autologinState) {
@@ -131,7 +132,7 @@ fun SelectPlanScreen(appViewModel: AppViewModel, viewModel: SelectPlanViewModel 
 					showSheet = true
 				}
 				isPlayDistribution -> viewModel.connectBilling()
-				else -> deviceAuth.request(DeviceAuthAction.RENEW_SUBSCRIPTION)
+				else -> deviceAuth.request(DeviceAuthAction.GET_SUBSCRIPTION)
 			}
 		},
 		onDismissSheet = { showSheet = false },

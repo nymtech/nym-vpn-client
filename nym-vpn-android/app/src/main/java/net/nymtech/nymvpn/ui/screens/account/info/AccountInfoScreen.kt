@@ -170,7 +170,7 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 			DeviceAuthAction.RENEW_SUBSCRIPTION -> appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
 			DeviceAuthAction.LINK_SOCIAL -> uiState.accountLinkUrl?.let { context.openWebUrl(it) }
 			DeviceAuthAction.PAIR_DEVICE -> pairDeviceViewModel.start(cryptoObject)
-			DeviceAuthAction.REVEAL_PASSPHRASE, DeviceAuthAction.DELETE_ACCOUNT -> Unit
+			DeviceAuthAction.REVEAL_PASSPHRASE, DeviceAuthAction.DELETE_ACCOUNT, DeviceAuthAction.GET_SUBSCRIPTION -> Unit
 		}
 	}
 
