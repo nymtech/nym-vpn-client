@@ -6,6 +6,6 @@ Nuovi controlli anti-censura: imposta il protocollo di trasporto del bridge su Q
 
 Schermata iniziale riprogettata con passaggi di connessione più chiari e la modalità attiva in evidenza.
 
-Impostazioni raggruppate e ricercabili, oltre a opzioni più chiare per la risoluzione dei problemi e la registrazione dei dati.
+Impostazioni organizzate per categorie. Opzioni più chiare per la risoluzione dei problemi.
 
 Correzione del blocco degli annunci e connessioni più affidabili quando si selezionano determinati gateway.

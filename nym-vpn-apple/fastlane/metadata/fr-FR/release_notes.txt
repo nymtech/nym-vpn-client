@@ -6,6 +6,6 @@ Nouvelles options anti-censure : fixe le protocole de transport du pont sur QUIC
 
 Un écran d'accueil repensé, avec des étapes de connexion plus claires et le mode actif mis en avant.
 
-Des paramètres regroupés et consultables, ainsi que des options de dépannage et de journalisation plus claires.
+Paramètres classés par catégories. Options de dépannage plus claires.
 
 Correction du problème avec les bloqueurs de pub et connexions plus fiables quand on choisit certaines passerelles.

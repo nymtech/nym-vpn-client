@@ -6,6 +6,6 @@ Nuevos controles contra la censura: fija el transporte del puente en QUIC, TLS o
 
 Pantalla de inicio rediseñada con pasos de conexión más claros y el modo activo resaltado.
 
-Configuraciones agrupadas y con función de búsqueda, además de opciones más claras para la resolución de problemas y el registro de eventos.
+Configuraciones organizadas por categorías. Opciones más claras para la resolución de problemas.
 
 Solución para el bloqueador de anuncios y conexiones más fiables cuando se seleccionan determinadas puertas de enlace.

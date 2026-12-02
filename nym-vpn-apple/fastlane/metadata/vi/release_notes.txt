@@ -6,6 +6,6 @@ Các biện pháp kiểm soát chống kiểm duyệt mới: cố định giao t
 
 Màn hình chính đã được thiết kế lại với các bước kết nối rõ ràng hơn và chế độ hoạt động được làm nổi bật.
 
-Các tùy chọn được phân nhóm và có thể tìm kiếm, cùng với các tùy chọn khắc phục sự cố và ghi nhật ký rõ ràng hơn.
+Các cài đặt được sắp xếp theo danh mục. Các tùy chọn khắc phục sự cố rõ ràng hơn.
 
 Sửa lỗi trình chặn quảng cáo và cải thiện độ ổn định của kết nối khi chọn các cổng cụ thể.

@@ -6,6 +6,6 @@ Neue Maßnahmen gegen Zensur: Lege den Bridge-Transport auf QUIC, TLS oder SSH f
 
 Neugestalteter Startbildschirm mit übersichtlicheren Verbindungsschritten und hervorgehobenem Aktivmodus.
 
-Gruppierte, durchsuchbare Einstellungen sowie übersichtlichere Optionen zur Fehlerbehebung und Protokollierung.
+Die Einstellungen sind in Kategorien unterteilt. Übersichtlichere Optionen zur Fehlerbehebung.
 
 Korrektur für Ad-Blocker und zuverlässigere Verbindungen, wenn bestimmte Gateways ausgewählt werden.

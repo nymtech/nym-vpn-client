@@ -6,6 +6,6 @@ Pengaturan anti-sensor baru: tetapkan protokol transportasi jembatan ke QUIC, TL
 
 Layar beranda yang didesain ulang dengan langkah-langkah penghubungan yang lebih jelas serta mode aktif yang ditonjolkan.
 
-Pengaturan yang dikelompokkan dan dapat dicari, ditambah opsi pemecahan masalah dan pencatatan yang lebih jelas.
+Pengaturan yang dikelompokkan ke dalam kategori. Opsi pemecahan masalah yang lebih jelas.
 
 Perbaikan pada pemblokir iklan dan koneksi yang lebih andal saat gateway tertentu dipilih.
