@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- While connected, the home screen shows "Your Nym IP is" and the exit gateway's public address under the connection timer (https://github.com/nymtech/nym-vpn-client/pull/7095)
+
 ### Changed
 
 - Settings are now grouped into labeled sections with a search field that finds any setting, Log out and Quit included, by its name, its description or its section (https://github.com/nymtech/nym-vpn-client/pull/7169)
