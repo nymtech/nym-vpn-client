@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Home screen shows the new connection marker: step-by-step connecting rings, a mode face for dVPN and Mixnet, and a blocked state when the kill switch holds traffic offline (https://github.com/nymtech/nym-vpn-client/pull/7093)
-- Settings are now grouped into labeled sections with a search field to find any setting by its name, description or section ([#7171](https://github.com/nymtech/nym-vpn-client/pull/7171))
+- Settings are now grouped into labeled sections. Settings search stays hidden until it also finds settings on subpages ([#7171](https://github.com/nymtech/nym-vpn-client/pull/7171), [#7306](https://github.com/nymtech/nym-vpn-client/pull/7306))
 - iOS: Debug logging is now "Your troubleshooting detail" in Data, privacy & logs, with an info sheet explaining what it does (https://github.com/nymtech/nym-vpn-client/pull/7138)
 - iOS, macOS: Free pass errors come from the core instead of matching API responses in the app (https://github.com/nymtech/nym-vpn-client/pull/7197)
 - macOS: Split tunneling shows one warning above the app list instead of several notes (https://github.com/nymtech/nym-vpn-client/pull/7228)
@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode
 - iOS: The VPN connection's error reporting follows the "Your app errors & crashes" setting (https://github.com/nymtech/nym-vpn-client/pull/7138)
+- macOS: The data-sharing toggles show the VPN service's own settings, and the choices made during onboarding are sent to it (https://github.com/nymtech/nym-vpn-client/pull/7278)
 
 ## [2026.16.0] - 2026-11-18
 

@@ -17,12 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Free pass errors come from the core instead of matching API responses in the app (https://github.com/nymtech/nym-vpn-client/pull/7197)
 - QR sign-in: take PIN code from event stream instead of return value of library call (https://github.com/nymtech/nym-vpn-client/pull/7193)
 - Split tunneling shows one warning above the app list instead of two notes (https://github.com/nymtech/nym-vpn-client/pull/7230)
-- Settings are now grouped into labeled sections with a search field to find any setting by its name, description or section (https://github.com/nymtech/nym-vpn-client/pull/7170)
+- Settings are now grouped into labeled sections. Settings search stays hidden until it also finds settings on subpages (https://github.com/nymtech/nym-vpn-client/pull/7170, https://github.com/nymtech/nym-vpn-client/pull/7305)
 
 ### Fixed
 - Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode
 - Prevent crash on connect when another VPN is set as always-on; show a warning instead (https://github.com/nymtech/nym-vpn-client/pull/7181)                                 
 - Choosing a plan asks to confirm "Get a subscription"; "Renew" is kept only for an expired plan (https://github.com/nymtech/nym-vpn-client/pull/7302)
+- Anti-censorship: Bridge transport sits under "Disguise your traffic", above "Disguise your Nym connection", as on desktop (https://github.com/nymtech/nym-vpn-client/pull/7300)
 
 ## [2026.16.0] - 2026-11-18
 
