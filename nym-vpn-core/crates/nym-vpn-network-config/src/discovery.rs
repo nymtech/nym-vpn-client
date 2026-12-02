@@ -194,7 +194,12 @@ mod tests {
             .fetch_discovery(&discovery.network_name)
             .await
             .unwrap();
-        assert_eq!(discovery, fetched);
+
+        let mut expected = serde_json::to_value(&discovery).unwrap();
+        let mut actual = serde_json::to_value(&fetched).unwrap();
+        expected.sort_all_objects();
+        actual.sort_all_objects();
+        assert_eq!(expected, actual);
     }
 
     #[test]
