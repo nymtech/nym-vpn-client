@@ -131,6 +131,9 @@
     "statistics_api": "https://nym-statistics-api.nymtech.cc"
   },
   "feature_flags": {
+    "bridge_transports": {
+      "enabled": "true"
+    },
     "domain_fronting": {
       "enabled": "true"
     },
