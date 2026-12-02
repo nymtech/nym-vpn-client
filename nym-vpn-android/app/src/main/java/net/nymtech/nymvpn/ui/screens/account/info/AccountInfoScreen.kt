@@ -198,10 +198,11 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 		onRenewClick = {
 			if (isPlayDistribution) {
 				navController.goFromRoot(Route.SelectPlan)
-			} else if (appUiState.subscription?.isExpiredPlan == true) {
-				deviceAuth.request(DeviceAuthAction.RENEW_SUBSCRIPTION)
 			} else {
-				deviceAuth.request(DeviceAuthAction.GET_SUBSCRIPTION)
+				// Get only when there was never a plan; warning, pending and expired plans renew
+				val subscription = appUiState.subscription
+				val hasNoPlan = subscription == null || (subscription.expiryState == ExpiryState.EXPIRED && !subscription.hadSubscription)
+				deviceAuth.request(if (hasNoPlan) DeviceAuthAction.GET_SUBSCRIPTION else DeviceAuthAction.RENEW_SUBSCRIPTION)
 			}
 		},
 		onLinkAccountClick = { deviceAuth.request(DeviceAuthAction.LINK_SOCIAL) },
