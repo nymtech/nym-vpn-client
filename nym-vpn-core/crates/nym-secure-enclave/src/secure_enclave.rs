@@ -8,12 +8,12 @@ use typed_builder::TypedBuilder;
 
 #[cfg(target_os = "linux")]
 use super::LinuxSecureEnclaveProvider;
-#[cfg(target_os = "windows")]
-use super::WindowsSecureEnclaveProvider;
 #[cfg(target_os = "android")]
 use super::{AndroidKeyStoreProvider, AndroidSecureEnclaveProvider};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use super::{AppleSecureEnclaveProvider, LocalAuthentication};
+#[cfg(target_os = "windows")]
+use super::{KeyStorageBackend, WindowsSecureEnclaveProvider};
 use super::{Result, SecureEnclaveProvider};
 
 #[cfg(target_os = "android")]
@@ -34,7 +34,7 @@ pub struct SecureEnclave {
 
 /// Configuration of [`SecureEnclave`], built with [`SecureEnclave::builder`].
 #[derive(TypedBuilder)]
-#[builder(build_method(into = SecureEnclave))]
+#[builder(build_method(into = Result<SecureEnclave>))]
 pub struct SecureEnclaveConfig {
     /// Keystore implemented by the app.
     #[cfg(target_os = "android")]
@@ -47,26 +47,28 @@ pub struct SecureEnclaveConfig {
     /// Keychain access group of the keys, or the default access group of the process if `None`.
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     keychain_access_group: Option<&'static str>,
+
+    /// Backend storing the keys. Building fails with
+    /// [`SecureEnclaveError::BackendUnavailable`](crate::SecureEnclaveError::BackendUnavailable)
+    /// when the backend is not supported on this machine.
+    #[cfg(target_os = "windows")]
+    backend: KeyStorageBackend,
 }
 
-impl From<SecureEnclaveConfig> for SecureEnclave {
+impl From<SecureEnclaveConfig> for Result<SecureEnclave> {
     fn from(
-        #[cfg_attr(
-            any(target_os = "windows", target_os = "linux"),
-            expect(unused_variables)
-        )]
-        config: SecureEnclaveConfig,
+        #[cfg_attr(target_os = "linux", expect(unused_variables))] config: SecureEnclaveConfig,
     ) -> Self {
-        Self {
+        Ok(SecureEnclave {
             #[cfg(target_os = "android")]
             inner: AndroidKeyStoreProvider::new(config.provider),
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             inner: AppleSecureEnclaveProvider::new(config.auth, config.keychain_access_group),
             #[cfg(target_os = "windows")]
-            inner: WindowsSecureEnclaveProvider::default(),
+            inner: WindowsSecureEnclaveProvider::new(config.backend)?,
             #[cfg(target_os = "linux")]
             inner: LinuxSecureEnclaveProvider,
-        }
+        })
     }
 }
 

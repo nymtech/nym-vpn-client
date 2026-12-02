@@ -19,6 +19,8 @@ mod secure_enclave;
 mod windows;
 
 #[cfg(target_os = "windows")]
+pub use self::windows::KeyStorageBackend;
+#[cfg(target_os = "windows")]
 use self::windows::WindowsSecureEnclaveProvider;
 #[cfg(target_os = "android")]
 use android::AndroidKeyStoreProvider;
@@ -63,6 +65,10 @@ pub enum SecureEnclaveError {
 
     #[error("Secure enclave is locked")]
     Locked,
+
+    #[cfg(target_os = "windows")]
+    #[error("Secure enclave backend is unavailable")]
+    BackendUnavailable,
 
     #[error("Other error: {0}")]
     Other(String),

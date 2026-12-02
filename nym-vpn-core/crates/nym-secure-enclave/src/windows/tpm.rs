@@ -27,15 +27,45 @@ use windows::{
 
 use zeroize::Zeroizing;
 
-use super::{run_blocking, tagged, unknown_format};
+use super::run_blocking;
 use crate::{Result, SecureEnclaveError, SecureEnclaveKey};
-
-/// Marks data encrypted with a key wrapped by the TPM.
-pub const TPM_TAG: u8 = 1;
 
 const RSA_KEY_BITS: u32 = 2048;
 const AES_KEY_LEN: usize = 32;
 const NONCE_LEN: usize = 12;
+
+/// Stores keys in TPM 2.0.
+pub struct TpmKeyStorage;
+
+impl TpmKeyStorage {
+    /// Fails with [`SecureEnclaveError::BackendUnavailable`] when TPM 2.0 is not supported on
+    /// this machine.
+    pub fn new() -> Result<Self> {
+        if Provider::is_supported() {
+            Ok(Self)
+        } else {
+            tracing::warn!("TPM 2.0 is not supported");
+            Err(SecureEnclaveError::BackendUnavailable)
+        }
+    }
+
+    pub async fn create_key(&self, alias: &str) -> Result<TpmKey> {
+        let alias = alias.to_owned();
+        let key = run_blocking(move || Provider::open()?.create_key(&alias)).await?;
+        Ok(TpmKey::new(key))
+    }
+
+    pub async fn delete_key(&self, alias: &str) -> Result<()> {
+        let alias = alias.to_owned();
+        run_blocking(move || Provider::open()?.open_key(&alias)?.delete()).await
+    }
+
+    pub async fn get_key(&self, alias: &str) -> Result<TpmKey> {
+        let alias = alias.to_owned();
+        let key = run_blocking(move || Provider::open()?.open_key(&alias)).await?;
+        Ok(TpmKey::new(key))
+    }
+}
 
 /// Platform Crypto Provider, storing keys in the TPM.
 pub struct Provider(NCRYPT_PROV_HANDLE);
@@ -265,22 +295,13 @@ impl SecureEnclaveKey for TpmKey {
     async fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
         let key = self.key.clone();
         let bytes = bytes.to_owned();
-        run_blocking(move || {
-            let ciphertext = lock(&key)?.encrypt(&bytes)?;
-            Ok(tagged(TPM_TAG, &ciphertext))
-        })
-        .await
+        run_blocking(move || lock(&key)?.encrypt(&bytes)).await
     }
 
     async fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
-        match bytes.split_first() {
-            Some((&TPM_TAG, data)) => {
-                let key = self.key.clone();
-                let data = data.to_owned();
-                run_blocking(move || lock(&key)?.decrypt(&data)).await
-            }
-            _ => Err(unknown_format()),
-        }
+        let key = self.key.clone();
+        let bytes = bytes.to_owned();
+        run_blocking(move || lock(&key)?.decrypt(&bytes)).await
     }
 }
 

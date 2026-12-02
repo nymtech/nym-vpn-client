@@ -5,24 +5,35 @@ mod dpapi;
 mod tpm;
 
 use crate::{Result, SecureEnclaveError, SecureEnclaveKey, SecureEnclaveProvider};
-use dpapi::DpapiKey;
-use tpm::TpmKey;
+use dpapi::{DpapiKey, DpapiKeyStorage};
+use tpm::{TpmKey, TpmKeyStorage};
 
-/// Stores keys in the TPM, or uses DPAPI when the machine has no TPM or has TPM 1.2.
+/// Backend storing the keys on Windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyStorageBackend {
+    /// Keys are stored in TPM 2.0.
+    Tpm,
+    /// Keys are derived by DPAPI from the user's master key.
+    Dpapi,
+}
+
+/// Stores keys in the TPM or uses DPAPI, as selected by the caller.
 ///
 /// Keys belong to the current user, which is SYSTEM for the daemon. User presence is not
 /// supported, so [`SecureEnclaveProvider::unlock`] and [`SecureEnclaveProvider::lock`] do nothing.
 pub struct WindowsSecureEnclaveProvider {
-    tpm_supported: bool,
+    storage: KeyStorage,
 }
 
-impl Default for WindowsSecureEnclaveProvider {
-    fn default() -> Self {
-        let tpm_supported = tpm::Provider::is_supported();
-        if !tpm_supported {
-            tracing::warn!("TPM 2.0 is not supported, using DPAPI");
-        }
-        Self { tpm_supported }
+impl WindowsSecureEnclaveProvider {
+    /// Fails with [`SecureEnclaveError::BackendUnavailable`] when TPM 2.0 is requested but not
+    /// supported on this machine.
+    pub fn new(backend: KeyStorageBackend) -> Result<Self> {
+        let storage = match backend {
+            KeyStorageBackend::Tpm => KeyStorage::Tpm(TpmKeyStorage::new()?),
+            KeyStorageBackend::Dpapi => KeyStorage::Dpapi(DpapiKeyStorage),
+        };
+        Ok(Self { storage })
     }
 }
 
@@ -36,35 +47,16 @@ impl SecureEnclaveProvider for WindowsSecureEnclaveProvider {
                 "user presence is not supported on Windows".to_owned(),
             ))
         } else {
-            let tpm_key = if self.tpm_supported {
-                let alias = alias.to_owned();
-                Some(run_blocking(move || tpm::Provider::open()?.create_key(&alias)).await?)
-            } else {
-                None
-            };
-            Ok(WindowsSecureEnclaveKey::new(alias, tpm_key))
+            self.storage.create_key(alias).await
         }
     }
 
     async fn delete_key(&self, alias: &str) -> Result<()> {
-        if self.tpm_supported {
-            let alias = alias.to_owned();
-            run_blocking(move || tpm::Provider::open()?.open_key(&alias)?.delete()).await
-        } else {
-            // DPAPI keys are derived from the user's master key and the alias, so nothing is
-            // stored to delete. Data encrypted with the key remains decryptable.
-            Ok(())
-        }
+        self.storage.delete_key(alias).await
     }
 
     async fn get_key(&self, alias: &str) -> Result<Self::Key> {
-        let tpm_key = if self.tpm_supported {
-            let alias = alias.to_owned();
-            Some(run_blocking(move || tpm::Provider::open()?.open_key(&alias)).await?)
-        } else {
-            None
-        };
-        Ok(WindowsSecureEnclaveKey::new(alias, tpm_key))
+        self.storage.get_key(alias).await
     }
 
     async fn unlock(&self, _reason: &str) -> Result<()> {
@@ -76,42 +68,62 @@ impl SecureEnclaveProvider for WindowsSecureEnclaveProvider {
     }
 }
 
-/// Encrypts with the TPM key, or with DPAPI when the TPM is not supported.
+/// Encrypts with the key of the selected backend.
 pub struct WindowsSecureEnclaveKey {
-    inner: Box<dyn SecureEnclaveKey>,
-}
-
-impl WindowsSecureEnclaveKey {
-    fn new(alias: &str, tpm_key: Option<tpm::Key>) -> Self {
-        let inner: Box<dyn SecureEnclaveKey> = match tpm_key {
-            Some(tpm_key) => Box::new(TpmKey::new(tpm_key)),
-            None => Box::new(DpapiKey::new(alias)),
-        };
-        Self { inner }
-    }
+    inner: Key,
 }
 
 #[async_trait::async_trait]
 impl SecureEnclaveKey for WindowsSecureEnclaveKey {
     async fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
-        self.inner.encrypt(bytes).await
+        match &self.inner {
+            Key::Tpm(key) => key.encrypt(bytes).await,
+            Key::Dpapi(key) => key.encrypt(bytes).await,
+        }
     }
 
     async fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
-        self.inner.decrypt(bytes).await
+        match &self.inner {
+            Key::Tpm(key) => key.decrypt(bytes).await,
+            Key::Dpapi(key) => key.decrypt(bytes).await,
+        }
     }
 }
 
-/// Prefixes the ciphertext with the tag of the backend that encrypted it.
-fn tagged(tag: u8, ciphertext: &[u8]) -> Vec<u8> {
-    let mut output = Vec::with_capacity(1 + ciphertext.len());
-    output.push(tag);
-    output.extend_from_slice(ciphertext);
-    output
+enum Key {
+    Tpm(TpmKey),
+    Dpapi(DpapiKey),
 }
 
-fn unknown_format() -> SecureEnclaveError {
-    SecureEnclaveError::Other("unknown encrypted data format".to_owned())
+/// Backend storing the keys, selected by [`KeyStorageBackend`].
+enum KeyStorage {
+    Tpm(TpmKeyStorage),
+    Dpapi(DpapiKeyStorage),
+}
+
+impl KeyStorage {
+    async fn create_key(&self, alias: &str) -> Result<WindowsSecureEnclaveKey> {
+        let inner = match self {
+            Self::Tpm(storage) => Key::Tpm(storage.create_key(alias).await?),
+            Self::Dpapi(storage) => Key::Dpapi(storage.create_key(alias).await?),
+        };
+        Ok(WindowsSecureEnclaveKey { inner })
+    }
+
+    async fn delete_key(&self, alias: &str) -> Result<()> {
+        match self {
+            Self::Tpm(storage) => storage.delete_key(alias).await,
+            Self::Dpapi(storage) => storage.delete_key(alias).await,
+        }
+    }
+
+    async fn get_key(&self, alias: &str) -> Result<WindowsSecureEnclaveKey> {
+        let inner = match self {
+            Self::Tpm(storage) => Key::Tpm(storage.get_key(alias).await?),
+            Self::Dpapi(storage) => Key::Dpapi(storage.get_key(alias).await?),
+        };
+        Ok(WindowsSecureEnclaveKey { inner })
+    }
 }
 
 async fn run_blocking<T, F>(f: F) -> Result<T>
@@ -127,6 +139,15 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dpapi::DpapiKey;
+
+    fn available_backend() -> KeyStorageBackend {
+        if tpm::Provider::is_supported() {
+            KeyStorageBackend::Tpm
+        } else {
+            KeyStorageBackend::Dpapi
+        }
+    }
 
     fn test_alias() -> String {
         format!("net.nymtech.vpn.test-{:016x}", rand::random::<u64>())
@@ -144,7 +165,13 @@ mod tests {
 
     #[tokio::test]
     async fn key_round_trips() {
-        let provider = WindowsSecureEnclaveProvider::default();
+        for backend in [available_backend(), KeyStorageBackend::Dpapi] {
+            assert_key_round_trips(backend).await;
+        }
+    }
+
+    async fn assert_key_round_trips(backend: KeyStorageBackend) {
+        let provider = WindowsSecureEnclaveProvider::new(backend).unwrap();
         let alias = test_alias();
         let data = vec![0x5a; 1024];
 
@@ -163,25 +190,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn encrypts_with_tpm_when_available() {
-        let provider = WindowsSecureEnclaveProvider::default();
-        let alias = test_alias();
-        let expected_tag = if provider.tpm_supported {
-            tpm::TPM_TAG
-        } else {
-            dpapi::DPAPI_TAG
-        };
-
-        let key = provider.create_key(&alias, false).await.unwrap();
-        let encrypted = key.encrypt(b"secret").await.unwrap();
-        provider.delete_key(&alias).await.unwrap();
-
-        assert_eq!(encrypted[0], expected_tag);
-    }
-
-    #[tokio::test]
     async fn rejects_user_presence() {
-        let provider = WindowsSecureEnclaveProvider::default();
+        let provider = WindowsSecureEnclaveProvider::new(available_backend()).unwrap();
 
         assert!(provider.create_key(&test_alias(), true).await.is_err());
     }

@@ -14,11 +14,27 @@ use windows::{
 };
 use zeroize::Zeroize;
 
-use super::{run_blocking, tagged, unknown_format};
+use super::run_blocking;
 use crate::{Result, SecureEnclaveError, SecureEnclaveKey};
 
-/// Marks data encrypted with DPAPI.
-pub const DPAPI_TAG: u8 = 2;
+/// Derives keys with DPAPI, so nothing is stored.
+pub struct DpapiKeyStorage;
+
+impl DpapiKeyStorage {
+    pub async fn create_key(&self, alias: &str) -> Result<DpapiKey> {
+        Ok(DpapiKey::new(alias))
+    }
+
+    pub async fn delete_key(&self, _alias: &str) -> Result<()> {
+        // DPAPI keys are derived from the user's master key and the alias, so nothing is
+        // stored to delete. Data encrypted with the key remains decryptable.
+        Ok(())
+    }
+
+    pub async fn get_key(&self, alias: &str) -> Result<DpapiKey> {
+        Ok(DpapiKey::new(alias))
+    }
+}
 
 /// Encrypts data with DPAPI for the current user, using the alias as entropy.
 pub struct DpapiKey {
@@ -38,22 +54,13 @@ impl SecureEnclaveKey for DpapiKey {
     async fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
         let entropy = self.entropy.clone();
         let bytes = bytes.to_owned();
-        run_blocking(move || {
-            let ciphertext = encrypt(&bytes, &entropy)?;
-            Ok(tagged(DPAPI_TAG, &ciphertext))
-        })
-        .await
+        run_blocking(move || encrypt(&bytes, &entropy)).await
     }
 
     async fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
-        match bytes.split_first() {
-            Some((&DPAPI_TAG, data)) => {
-                let entropy = self.entropy.clone();
-                let data = data.to_owned();
-                run_blocking(move || decrypt(&data, &entropy)).await
-            }
-            _ => Err(unknown_format()),
-        }
+        let entropy = self.entropy.clone();
+        let bytes = bytes.to_owned();
+        run_blocking(move || decrypt(&bytes, &entropy)).await
     }
 }
 
