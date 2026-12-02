@@ -54,7 +54,7 @@ jobs:
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: rustfmt, clippy
-          targets: aarch64-apple-ios aarch64-apple-ios-sim
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim
 
       - name: Install Protoc
         uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3.0.0
