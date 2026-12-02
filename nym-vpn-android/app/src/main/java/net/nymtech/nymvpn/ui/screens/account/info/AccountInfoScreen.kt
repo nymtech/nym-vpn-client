@@ -167,10 +167,10 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 	val deviceAuth = rememberDeviceAuth { action, cryptoObject ->
 		when (action) {
 			DeviceAuthAction.MANAGE_SUBSCRIPTION -> appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_VIEW, cryptoObject)
-			DeviceAuthAction.RENEW_SUBSCRIPTION -> appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
+			DeviceAuthAction.GET_SUBSCRIPTION, DeviceAuthAction.RENEW_SUBSCRIPTION -> appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
 			DeviceAuthAction.LINK_SOCIAL -> uiState.accountLinkUrl?.let { context.openWebUrl(it) }
 			DeviceAuthAction.PAIR_DEVICE -> pairDeviceViewModel.start(cryptoObject)
-			DeviceAuthAction.REVEAL_PASSPHRASE, DeviceAuthAction.DELETE_ACCOUNT, DeviceAuthAction.GET_SUBSCRIPTION -> Unit
+			DeviceAuthAction.REVEAL_PASSPHRASE, DeviceAuthAction.DELETE_ACCOUNT -> Unit
 		}
 	}
 
@@ -196,7 +196,13 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 			}
 		},
 		onRenewClick = {
-			if (isPlayDistribution) navController.goFromRoot(Route.SelectPlan) else deviceAuth.request(DeviceAuthAction.RENEW_SUBSCRIPTION)
+			if (isPlayDistribution) {
+				navController.goFromRoot(Route.SelectPlan)
+			} else if (appUiState.subscription?.isExpiredPlan == true) {
+				deviceAuth.request(DeviceAuthAction.RENEW_SUBSCRIPTION)
+			} else {
+				deviceAuth.request(DeviceAuthAction.GET_SUBSCRIPTION)
+			}
 		},
 		onLinkAccountClick = { deviceAuth.request(DeviceAuthAction.LINK_SOCIAL) },
 		onPairDeviceClick = { deviceAuth.request(DeviceAuthAction.PAIR_DEVICE) },
