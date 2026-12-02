@@ -1,7 +1,6 @@
 Sign in by scanning a QR code from a device you're already signed in on.
 Redeem a free pass by scanning or typing a code from Welcome, the plan screen or Settings.
-Auto-connect the tunnel on startup once your account is set.
 New home screen connection view with step-by-step rings, dVPN and Mixnet mode faces, and a clear blocked state when the kill switch holds traffic offline.
 Settings now have labeled sections and a search field to find anything fast.
-Debug logging is now "Your troubleshooting detail," with a clear explanation of what it does.
-More reliable connections and cleaner error reporting.
+Debug logging is now called "Your troubleshooting detail", with a clear explanation of what it does.
+More reliable connections and sign-in.
