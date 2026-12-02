@@ -35,14 +35,18 @@ const AES_KEY_LEN: usize = 32;
 const NONCE_LEN: usize = 12;
 
 /// Stores keys in TPM 2.0.
-pub struct TpmKeyStorage;
+pub struct TpmKeyStorage {
+    provider: Arc<Provider>,
+}
 
 impl TpmKeyStorage {
     /// Fails with [`SecureEnclaveError::BackendUnavailable`] when TPM 2.0 is not supported on
     /// this machine.
     pub fn new() -> Result<Self> {
         if Provider::is_supported() {
-            Ok(Self)
+            Ok(Self {
+                provider: Arc::new(Provider::open()?),
+            })
         } else {
             tracing::warn!("TPM 2.0 is not supported");
             Err(SecureEnclaveError::BackendUnavailable)
@@ -51,18 +55,21 @@ impl TpmKeyStorage {
 
     pub async fn create_key(&self, alias: &str) -> Result<TpmKey> {
         let alias = alias.to_owned();
-        let key = run_blocking(move || Provider::open()?.create_key(&alias)).await?;
+        let provider = self.provider.clone();
+        let key = run_blocking(move || provider.create_key(&alias)).await?;
         Ok(TpmKey::new(key))
     }
 
     pub async fn delete_key(&self, alias: &str) -> Result<()> {
         let alias = alias.to_owned();
-        run_blocking(move || Provider::open()?.open_key(&alias)?.delete()).await
+        let provider = self.provider.clone();
+        run_blocking(move || provider.open_key(&alias)?.delete()).await
     }
 
     pub async fn get_key(&self, alias: &str) -> Result<TpmKey> {
         let alias = alias.to_owned();
-        let key = run_blocking(move || Provider::open()?.open_key(&alias)).await?;
+        let provider = self.provider.clone();
+        let key = run_blocking(move || provider.open_key(&alias)).await?;
         Ok(TpmKey::new(key))
     }
 }
@@ -89,7 +96,7 @@ impl Provider {
         }
     }
 
-    pub fn open_key(self, name: &str) -> Result<Key> {
+    pub fn open_key(self: &Arc<Self>, name: &str) -> Result<Key> {
         let mut handle = NCRYPT_KEY_HANDLE::default();
         unsafe {
             NCryptOpenKey(
@@ -109,12 +116,12 @@ impl Provider {
         })?;
         Ok(Key {
             handle,
-            _provider: self,
+            _provider: self.clone(),
         })
     }
 
     /// Creates a non-exportable RSA key for wrapping the keys encrypting the data.
-    pub fn create_key(self, name: &str) -> Result<Key> {
+    pub fn create_key(self: &Arc<Self>, name: &str) -> Result<Key> {
         let mut handle = NCRYPT_KEY_HANDLE::default();
         unsafe {
             NCryptCreatePersistedKey(
@@ -129,7 +136,7 @@ impl Provider {
         .map_err(|err| map_create_error("create TPM key", err))?;
         let key = Key {
             handle,
-            _provider: self,
+            _provider: self.clone(),
         };
 
         unsafe {
@@ -164,7 +171,7 @@ impl Drop for Provider {
 /// Key in the TPM, keeping its provider open.
 pub struct Key {
     handle: NCRYPT_KEY_HANDLE,
-    _provider: Provider,
+    _provider: Arc<Provider>,
 }
 
 impl Key {
