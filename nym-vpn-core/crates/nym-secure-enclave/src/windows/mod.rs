@@ -8,21 +8,21 @@ use crate::{Result, SecureEnclaveError, SecureEnclaveKey, SecureEnclaveProvider}
 use dpapi::DpapiKey;
 use tpm::TpmKey;
 
-/// Stores keys in the TPM, or uses DPAPI when the machine has no TPM.
+/// Stores keys in the TPM, or uses DPAPI when the machine has no TPM or has TPM 1.2.
 ///
 /// Keys belong to the current user, which is SYSTEM for the daemon. User presence is not
 /// supported, so [`SecureEnclaveProvider::unlock`] and [`SecureEnclaveProvider::lock`] do nothing.
 pub struct WindowsSecureEnclaveProvider {
-    tpm_present: bool,
+    tpm_supported: bool,
 }
 
 impl Default for WindowsSecureEnclaveProvider {
     fn default() -> Self {
-        let tpm_present = tpm::Provider::is_present();
-        if !tpm_present {
-            tracing::warn!("TPM is not present, using DPAPI");
+        let tpm_supported = tpm::Provider::is_supported();
+        if !tpm_supported {
+            tracing::warn!("TPM 2.0 is not supported, using DPAPI");
         }
-        Self { tpm_present }
+        Self { tpm_supported }
     }
 }
 
@@ -36,7 +36,7 @@ impl SecureEnclaveProvider for WindowsSecureEnclaveProvider {
                 "user presence is not supported on Windows".to_owned(),
             ))
         } else {
-            let tpm_key = if self.tpm_present {
+            let tpm_key = if self.tpm_supported {
                 let alias = alias.to_owned();
                 Some(run_blocking(move || tpm::Provider::open()?.create_key(&alias)).await?)
             } else {
@@ -47,7 +47,7 @@ impl SecureEnclaveProvider for WindowsSecureEnclaveProvider {
     }
 
     async fn delete_key(&self, alias: &str) -> Result<()> {
-        if self.tpm_present {
+        if self.tpm_supported {
             let alias = alias.to_owned();
             run_blocking(move || tpm::Provider::open()?.open_key(&alias)?.delete()).await
         } else {
@@ -58,7 +58,7 @@ impl SecureEnclaveProvider for WindowsSecureEnclaveProvider {
     }
 
     async fn get_key(&self, alias: &str) -> Result<Self::Key> {
-        let tpm_key = if self.tpm_present {
+        let tpm_key = if self.tpm_supported {
             let alias = alias.to_owned();
             Some(run_blocking(move || tpm::Provider::open()?.open_key(&alias)).await?)
         } else {
@@ -76,7 +76,7 @@ impl SecureEnclaveProvider for WindowsSecureEnclaveProvider {
     }
 }
 
-/// Encrypts with the TPM key, or with DPAPI when the machine has no TPM.
+/// Encrypts with the TPM key, or with DPAPI when the TPM is not supported.
 pub struct WindowsSecureEnclaveKey {
     inner: Box<dyn SecureEnclaveKey>,
 }
@@ -166,7 +166,7 @@ mod tests {
     async fn encrypts_with_tpm_when_available() {
         let provider = WindowsSecureEnclaveProvider::default();
         let alias = test_alias();
-        let expected_tag = if provider.tpm_present {
+        let expected_tag = if provider.tpm_supported {
             tpm::TPM_TAG
         } else {
             dpapi::DPAPI_TAG

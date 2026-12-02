@@ -18,6 +18,9 @@ use windows::{
             NCryptDecrypt, NCryptDeleteKey, NCryptEncrypt, NCryptFinalizeKey, NCryptFreeObject,
             NCryptOpenKey, NCryptOpenStorageProvider, NCryptSetProperty,
         },
+        System::TpmBaseServices::{
+            TBS_SUCCESS, TPM_DEVICE_INFO, TPM_VERSION_12, Tbsi_GetDeviceInfo,
+        },
     },
     core::HSTRING,
 };
@@ -42,11 +45,17 @@ impl Provider {
         Self::open_raw().map_err(|err| other_error("open TPM provider", err))
     }
 
-    /// Returns `false` only when the machine has no TPM. A TPM that fails to open is present.
-    pub fn is_present() -> bool {
-        match Self::open_raw() {
-            Ok(_) => true,
-            Err(err) => err.code() != NTE_DEVICE_NOT_FOUND && err.code() != TBS_E_TPM_NOT_FOUND,
+    /// Returns `false` when the machine has no TPM or has TPM 1.2, which only supports OAEP with
+    /// SHA-1. A TPM that fails to open is supported.
+    pub fn is_supported() -> bool {
+        if tpm_version() == Some(TPM_VERSION_12) {
+            tracing::warn!("TPM 1.2 is not supported");
+            false
+        } else {
+            match Self::open_raw() {
+                Ok(_) => true,
+                Err(err) => err.code() != NTE_DEVICE_NOT_FOUND && err.code() != TBS_E_TPM_NOT_FOUND,
+            }
         }
     }
 
@@ -278,6 +287,13 @@ impl SecureEnclaveKey for TpmKey {
 fn lock(key: &Mutex<Key>) -> Result<MutexGuard<'_, Key>> {
     key.lock()
         .map_err(|_| SecureEnclaveError::Other("TPM key lock is poisoned".to_owned()))
+}
+
+fn tpm_version() -> Option<u32> {
+    let mut info = TPM_DEVICE_INFO::default();
+    let result =
+        unsafe { Tbsi_GetDeviceInfo(size_of::<TPM_DEVICE_INFO>() as u32, (&raw mut info).cast()) };
+    (result == TBS_SUCCESS).then_some(info.tpmVersion)
 }
 
 fn oaep_padding() -> BCRYPT_OAEP_PADDING_INFO {

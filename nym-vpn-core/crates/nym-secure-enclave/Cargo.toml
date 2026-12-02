@@ -62,6 +62,7 @@ rand.workspace = true
 windows = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Security_Cryptography",
+    "Win32_System_TpmBaseServices",
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
