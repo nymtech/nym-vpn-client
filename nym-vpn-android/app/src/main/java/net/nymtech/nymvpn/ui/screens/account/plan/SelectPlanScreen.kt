@@ -63,6 +63,7 @@ import net.nymtech.nymvpn.ui.AppViewModel
 import net.nymtech.nymvpn.ui.Route
 import net.nymtech.nymvpn.ui.common.buttons.MainStyledButton
 import net.nymtech.nymvpn.ui.common.buttons.OutlineStyledButton
+import net.nymtech.nymvpn.ui.common.buttons.ScanQrCodeLabel
 import net.nymtech.nymvpn.ui.common.deviceauth.DeviceAuthAction
 import net.nymtech.nymvpn.ui.common.deviceauth.rememberDeviceAuth
 import net.nymtech.nymvpn.ui.common.navigation.LocalNavController
@@ -246,13 +247,7 @@ fun SelectPlanScreen(
 			)
 			OutlineStyledButton(
 				onClick = onScanCodeClick,
-				content = {
-					Text(
-						stringResource(R.string.auth_welcome_scan_button),
-						style = MaterialTheme.typography.titleMedium,
-						color = MaterialTheme.colorScheme.onPrimaryContainer,
-					)
-				},
+				content = { ScanQrCodeLabel() },
 				modifier = Modifier
 					.fillMaxWidth()
 					.height(56.dp.scaledHeight()),

@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.ui.common.buttons.MainStyledButton
 import net.nymtech.nymvpn.ui.common.buttons.OutlineStyledButton
+import net.nymtech.nymvpn.ui.common.buttons.ScanQrCodeLabel
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
 import net.nymtech.nymvpn.util.extensions.scaledHeight
@@ -87,13 +88,7 @@ fun WelcomeView(onLoginClick: () -> Unit, onSignUpClick: () -> Unit, modifier: M
 		if (onScanCodeClick != null) {
 			OutlineStyledButton(
 				onClick = onScanCodeClick,
-				content = {
-					Text(
-						stringResource(R.string.auth_welcome_scan_button),
-						style = MaterialTheme.typography.titleMedium,
-						color = MaterialTheme.colorScheme.onPrimaryContainer,
-					)
-				},
+				content = { ScanQrCodeLabel() },
 				modifier = Modifier
 					.fillMaxWidth()
 					.height(48.dp.scaledHeight()),
