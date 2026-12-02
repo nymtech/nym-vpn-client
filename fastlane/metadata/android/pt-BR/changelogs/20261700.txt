@@ -2,4 +2,6 @@ Faça login ou resgate um passe gratuito com um código QR e, em seguida, conect
 
 Novos controles contra a censura: define o transporte da ponte como QUIC, TLS ou SSH, ou deixa o aplicativo escolher.
 
-Tela inicial redesenhada, com etapas de conexão mais claras e o modo ativo em destaque.
+Tela inicial redesenhada, com etapas de conexão mais claras.
+
+Configurações organizadas em categorias. Correções no bloqueador de anúncios, no logout e na confiabilidade da conexão.

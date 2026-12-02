@@ -2,4 +2,6 @@ Accedi o riscatta un pass gratuito tramite codice QR, poi ti connetterai automat
 
 Nuovi controlli anti-censura: imposta il trasporto del bridge su QUIC, TLS o SSH, oppure lascia che sia l'app a scegliere.
 
-Schermata iniziale riprogettata con passaggi di connessione più chiari e la modalità attiva in evidenza.
+Schermata iniziale riprogettata con passaggi di connessione più chiari.
+
+Impostazioni organizzate per categorie. Correzioni al blocco degli annunci, all'uscita dall'account e all'affidabilità della connessione.

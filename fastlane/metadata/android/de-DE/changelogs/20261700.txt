@@ -2,4 +2,6 @@ Melde dich an oder löse einen kostenlosen Pass per QR-Code ein, dann wirst du a
 
 Neue Einstellungen gegen Zensur: Lege den Bridge-Transport auf QUIC, TLS oder SSH fest oder lass die App entscheiden.
 
-Neugestalteter Startbildschirm mit übersichtlicheren Verbindungsschritten und hervorgehobenem Aktivmodus.
+Neugestalteter Startbildschirm mit übersichtlicheren Verbindungsschritten.
+
+Die Einstellungen sind in Kategorien unterteilt. Korrekturen am Werbeblocker, beim Abmelden und bei der Verbindungsstabilität.
