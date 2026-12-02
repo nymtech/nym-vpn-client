@@ -193,9 +193,7 @@ mod tests {
             .fetch_discovery(&discovery.network_name)
             .await
             .unwrap();
-
-        // Only compare the base fields
-        assert_eq!(discovery.network_name, fetched.network_name);
+        assert_eq!(discovery, fetched);
     }
 
     #[test]
