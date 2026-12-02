@@ -1,0 +1,13 @@
+“Hoş Geldiniz” sayfasından, plan ekranından veya Ayarlar bölümünden bir kodu tarayarak ya da girerek ücretsiz geçiş hakkınızı kullanın.
+
+Oturum açmış başka bir cihazdan bir QR kodunu tarayarak oturum açın.
+
+Yeni sansür önleme ayarları: Köprü aktarımını QUIC, TLS veya SSH olarak sabitleyin ya da NymVPN’ın seçmesine izin verin.
+
+VPN başladığı anda otomatik olarak bağlan.
+
+Daha net bağlantı adımları ve öne çıkarılmış aktif mod ile yeniden tasarlanmış ana ekran.
+
+Gruplandırılmış, aranabilir ayarlar; ayrıca daha net sorun giderme ve günlük kaydı seçenekleri.
+
+Belirli ağ geçitleri seçildiğinde reklam engelleyiciyle ilgili düzeltme ve daha güvenilir bağlantılar.

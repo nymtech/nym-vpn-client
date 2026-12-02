@@ -1,0 +1,7 @@
+Giriş yapın veya QR kodu ile ücretsiz geçiş kartınızı kullanın, ardından otomatik olarak bağlanın.
+
+Yeni sansür önleme ayarları: Köprü aktarımını QUIC, TLS veya SSH olarak sabitleyin ya da seçimi uygulamaya bırakın.
+
+VPN başladığı anda otomatik olarak bağlan.
+
+Daha net bağlantı adımları ve öne çıkarılmış aktif mod ile yeniden tasarlanmış ana ekran.

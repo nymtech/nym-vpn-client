@@ -1,0 +1,13 @@
+Resgate um passe grátis escaneando ou digitando um código, na tela “Bem-vindo”, na tela do plano ou em “Configurações”.
+
+Faça login escaneando um código QR de outro dispositivo que já esteja conectado.
+
+Novos controles anticensura: define o protocolo de transporte da ponte como QUIC, TLS ou SSH, ou deixa que NymVPN escolha.
+
+Conectar automaticamente assim que o VPN começar.
+
+Tela inicial redesenhada, com etapas de conexão mais claras e o modo ativo em destaque.
+
+Configurações agrupadas e pesquisáveis, além de opções mais claras de solução de problemas e registro de eventos.
+
+Correção do bloqueador de anúncios e conexões mais confiáveis quando gateways específicos são selecionados.

@@ -1,0 +1,13 @@
+Löse einen Gratis-Pass ein, indem du einen Code scannst oder eingibst – entweder auf der Startseite, im Plan-Bildschirm oder in den Einstellungen.
+
+Melde dich an, indem du einen QR-Code von einem anderen Gerät scannst, auf dem du bereits angemeldet bist.
+
+Neue Maßnahmen gegen Zensur: Lege den Bridge-Transport auf QUIC, TLS oder SSH fest oder lass NymVPN entscheiden.
+
+Automatische Verbindung, sobald das VPN startet.
+
+Neugestalteter Startbildschirm mit übersichtlicheren Verbindungsschritten und hervorgehobenem Aktivmodus.
+
+Gruppierte, durchsuchbare Einstellungen sowie übersichtlichere Optionen zur Fehlerbehebung und Protokollierung.
+
+Korrektur für Ad-Blocker und zuverlässigere Verbindungen, wenn bestimmte Gateways ausgewählt werden.

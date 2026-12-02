@@ -1,0 +1,7 @@
+Connecte-toi ou utilise un pass gratuit avec un code QR, puis connecte-toi automatiquement.
+
+Nouvelles options anti-censure : fixe le protocole de transfert du pont sur QUIC, TLS ou SSH, ou laisse l'appli choisir.
+
+Connexion automatique dès que le VPN démarre.
+
+Un écran d'accueil repensé, avec des étapes de connexion plus claires et le mode actif mis en avant.

@@ -1,0 +1,7 @@
+Accedi o riscatta un pass gratuito tramite codice QR, poi ti connetterai automaticamente.
+
+Nuovi controlli anti-censura: imposta il trasporto del bridge su QUIC, TLS o SSH, oppure lascia che sia l'app a scegliere.
+
+Connettiti automaticamente non appena parte il VPN.
+
+Schermata iniziale riprogettata con passaggi di connessione più chiari e la modalità attiva in evidenza.
