@@ -73,6 +73,15 @@ must survive ~60% translation expansion under the 500-char limit.
 - Apple (iOS App Store / TestFlight): more room (about 7 lines max), still concise.
 - Return ONLY JSON, no prose or code fences: {"android": ["line", ...], "apple": ["line", ...]}"""
 
+SHORTEN = """You shorten Google Play "What's new" lines for the NymVPN Android app so the list fits \
+the store's 500-character limit once translated.
+
+Rules:
+- Keep EVERY line, in the same order. Never drop a line, merge two lines or add anything new.
+- Shorten each line by cutting clauses and secondary detail; keep what the user gets.
+- Keep the plain, benefit-oriented voice and the product terms as they are.
+- Return ONLY JSON, no prose or code fences: {"android": ["line", ...]}"""
+
 
 def _section_body(text, header_regex):
     m = re.search(rf"{header_regex}\n(.*?)(?=\n## \[|\Z)", text, re.S)
@@ -148,14 +157,15 @@ def gather(allow_fallback):
     return out
 
 
-def call_anthropic(sources):
+def call_anthropic(sources, system=SYSTEM, user=None):
+    if user is None:
+        user = ("Changelog entries for this release:\n"
+                f"Android (android + core):\n- " + "\n- ".join(sources["android"]) +
+                "\n\nApple (apple + core):\n- " + "\n- ".join(sources["apple"]))
     body = {
         "model": MODEL, "max_tokens": 1500,
-        "system": SYSTEM + (f"\n\n{STYLE}" if STYLE else ""),
-        "messages": [{"role": "user", "content":
-            "Changelog entries for this release:\n"
-            f"Android (android + core):\n- " + "\n- ".join(sources["android"]) +
-            "\n\nApple (apple + core):\n- " + "\n- ".join(sources["apple"])}],
+        "system": system + (f"\n\n{STYLE}" if STYLE else ""),
+        "messages": [{"role": "user", "content": user}],
     }
     headers = {"x-api-key": os.environ["ANTHROPIC_API_KEY"],
                "anthropic-version": "2023-06-01", "content-type": "application/json"}
@@ -172,6 +182,15 @@ def call_anthropic(sources):
     if s < 0 or e < 0:
         sys.exit(f"Could not parse JSON from model:\n{text}")
     return json.loads(text[s:e + 1])
+
+
+def shorten_android(lines, budget):
+    """The same Android lines, rewritten to total at most `budget` characters. Called by
+    translate.py's auto-fit when a translation runs over Play's limit."""
+    user = (f"Shorten these {len(lines)} lines to at most {budget} characters in total "
+            f"(now {sum(map(len, lines))}):\n- " + "\n- ".join(lines))
+    out = call_anthropic(None, system=SHORTEN, user=user).get("android", [])
+    return [l.strip() for l in out if l.strip()]
 
 
 def main():

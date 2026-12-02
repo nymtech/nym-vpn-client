@@ -14,11 +14,13 @@ Writes (paths from locales.json, relative to repo root / cwd):
 Translation: DeepL Pro, one request per (locale, platform), each bullet sent as a separate
 text so structure is preserved. German uses informal "du" (formality=prefer_less).
 
-Auto-fit (never fails): if any Android locale (incl. en-US) exceeds the char limit, drop the
-lowest-ranked (last) English bullet and re-translate ALL locales. This keeps every locale
-showing the same set of bullets. Repeats until everything fits or one bullet remains.
+Auto-fit (never fails): if any Android locale (incl. en-US) exceeds the char limit, the model
+shortens every English bullet (author_store.shorten_android) and ALL locales are re-translated,
+up to AUTO_FIT_TRIES times. A bullet is never dropped. If a locale is still over, the files are
+written anyway with an ::error:: naming it, for the proofread PR to trim. The shortened English
+is written back to out/android.en.txt so the PR shows the source of the translations.
 
-Env: DEEPL_AUTH_KEY (required).
+Env: DEEPL_AUTH_KEY (required); ANTHROPIC_API_KEY (auto-fit only, as for author_store.py).
 """
 import json
 import os
@@ -26,6 +28,8 @@ import re
 import sys
 import urllib.parse
 import urllib.request
+
+import author_store
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
@@ -40,6 +44,7 @@ KEEP_PATTERNS = [
 ]
 DEEPL_URL = "https://api.deepl.com/v2/translate"
 KEY = os.environ["DEEPL_AUTH_KEY"]
+AUTO_FIT_TRIES = 3
 
 
 def protect(texts):
@@ -143,26 +148,60 @@ def write_files(rendered, platform, version):
     return written
 
 
+def shorten(bullets, longest, limit):
+    """The same bullets, shortened by the model, or None if that isn't possible.
+
+    Translations grow roughly in proportion to the English, so the English budget is scaled by
+    the longest locale's overshoot, with a 10% margin."""
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        print("::warning::[auto-fit] ANTHROPIC_API_KEY not set; can't shorten the English")
+        return None
+    budget = int(sum(map(len, bullets)) * limit / longest * 0.9)
+    try:
+        shorter = author_store.shorten_android(bullets, budget)
+    except (Exception, SystemExit) as e:  # call_anthropic sys.exit()s on a bad reply
+        print(f"::warning::[auto-fit] shortening failed: {e}")
+        return None
+    if len(shorter) != len(bullets):
+        print(f"::warning::[auto-fit] model returned {len(shorter)} bullets for {len(bullets)}; "
+              "not used")
+        return None
+    if len(join(shorter)) >= len(join(bullets)):
+        print("::warning::[auto-fit] model didn't shorten the English")
+        return None
+    return shorter
+
+
 def main():
     version = version_code()
     limit = CONFIG["android_char_limit"]
     generated = []
 
-    # --- Android with auto-fit ---
-    bullets = read_bullets("android.en.txt")
-    while True:
-        rendered = render_all(bullets, "android")
+    # --- Android with auto-fit: shorten every bullet, never drop one ---
+    source = read_bullets("android.en.txt")
+    bullets = source
+    rendered = render_all(bullets, "android")
+    for _ in range(AUTO_FIT_TRIES):
         longest = max(len(t) for t in rendered.values())
-        if longest <= limit or len(bullets) <= 1:
+        if longest <= limit:
             break
-        dropped = bullets.pop()
-        print(f"[auto-fit] longest={longest} > {limit}; dropped bullet: {dropped!r}")
+        shorter = shorten(bullets, longest, limit)
+        if shorter is None:
+            break
+        print(f"[auto-fit] longest={longest} > {limit}; English shortened "
+              f"{len(join(bullets))} -> {len(join(shorter))} chars, all {len(shorter)} bullets kept")
+        bullets = shorter
+        rendered = render_all(bullets, "android")
+    if bullets != source:
+        with open(os.path.join(OUT, "android.en.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(bullets))
     over = {loc: len(t) for loc, t in rendered.items() if len(t) > limit}
     print(f"Android versionCode {version} — {len(rendered)} locales (limit {limit}):")
     generated += write_files(rendered, "android", version)
     if over:
-        print(f"::warning:: Android still over limit after dropping to {len(bullets)} "
-              f"bullet(s): {over}")
+        print(f"::error::Android store notes over the {limit}-char limit in "
+              + ", ".join(f"{loc} ({n})" for loc, n in over.items())
+              + f". All {len(bullets)} bullets kept; trim these in the store-notes PR.")
 
     # --- Apple (no hard limit) ---
     apple_bullets = read_bullets("apple.en.txt")

@@ -63,6 +63,10 @@ Latin via protect-and-restore; informal register; Android auto-fit ≤500), runs
 guard (below), and opens **one** `needs-proofread` PR with the fastlane metadata. DeepL is round-1 —
 **never auto-merge.**
 
+**Auto-fit shortens, never drops.** When a translation is over Play's 500 characters, the model
+shortens every English line and all locales are re-translated (up to 3 rounds). If a locale is still
+over, the PR opens anyway with a comment, the run fails, and the proofreader trims that locale.
+
 ### 3. Beta TestFlight notes — `release-testflight-notes.yml` → `publish-nym-vpn-ios.yml`
 TestFlight is a **beta (public test)** asset, so its "what's new" is **human-reviewed before Beta 1**.
 When a release branch is cut, `release-testflight-notes.yml` drafts the Apple consumer note from the
