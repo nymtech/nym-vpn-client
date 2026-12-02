@@ -76,11 +76,7 @@ fun CensorshipScreen(
 				.fillMaxWidth()
 				.padding(top = 24.dp),
 		)
-		StealthApiSection(
-			isEnabled = stealthModeEnabled,
-			onEnable = onStealthModeEnable,
-			modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-		)
+		// the transport pin belongs to Disguise your traffic, so it sits right under it
 		if (bridgeMode != BridgeMode.OFF) {
 			TransportPreferenceSection(
 				bridgeMode = bridgeMode,
@@ -89,6 +85,11 @@ fun CensorshipScreen(
 				modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
 			)
 		}
+		StealthApiSection(
+			isEnabled = stealthModeEnabled,
+			onEnable = onStealthModeEnable,
+			modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+		)
 	}
 }
 
