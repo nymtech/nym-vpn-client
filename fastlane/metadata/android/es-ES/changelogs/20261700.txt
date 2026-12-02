@@ -1,0 +1,7 @@
+Inicia sesión o canjea un pase gratuito con un código QR y, a continuación, te conectarás automáticamente.
+
+Nuevos controles contra la censura: fija el transporte del puente en QUIC, TLS o SSH, o deja que la app elija.
+
+Pantalla de inicio rediseñada con pasos de conexión más claros.
+
+Configuraciones organizadas por categorías. Correcciones en el bloqueador de anuncios, el cierre de sesión y la fiabilidad de la conexión.

@@ -1,0 +1,11 @@
+Riscatta un pass gratuito scansionando o digitando un codice dalla schermata “Benvenuto”, dalla schermata del piano o dalle Impostazioni.
+
+Accedi scansionando un codice QR da un altro dispositivo su cui hai già effettuato l'accesso.
+
+Nuovi controlli anti-censura: imposta il protocollo di trasporto del bridge su QUIC, TLS o SSH, oppure lascia che sia NymVPN a scegliere.
+
+Schermata iniziale riprogettata con passaggi di connessione più chiari e la modalità attiva in evidenza.
+
+Impostazioni organizzate per categorie. Opzioni più chiare per la risoluzione dei problemi.
+
+Correzione del blocco degli annunci e connessioni più affidabili quando si selezionano determinati gateway.

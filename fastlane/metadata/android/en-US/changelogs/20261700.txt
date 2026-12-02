@@ -1,0 +1,7 @@
+Sign in or redeem a free pass with a QR code, then connect automatically.
+
+New anti-censorship controls: pin the bridge transport to QUIC, TLS or SSH, or let the app choose.
+
+Redesigned home screen, clearer connecting steps.
+
+Categories for settings. Fixes to the ad-blocker, logout and connection reliability.

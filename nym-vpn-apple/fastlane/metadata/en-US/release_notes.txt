@@ -1,0 +1,11 @@
+Redeem a free pass by scanning or typing a code, from Welcome, the plan screen or Settings.
+
+Sign in by scanning a QR code from another signed-in device.
+
+New anti-censorship controls: pin the bridge transport to QUIC, TLS or SSH, or let NymVPN choose.
+
+Redesigned home screen with clearer connecting steps and the active mode highlighted.
+
+Categories for settings. Clearer troubleshooting options.
+
+Ad-blocker fix and more reliable connections when specific gateways are selected.

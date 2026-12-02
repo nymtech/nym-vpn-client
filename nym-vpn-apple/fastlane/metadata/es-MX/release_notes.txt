@@ -1,0 +1,11 @@
+Canjea un pase gratuito escaneando o introduciendo un código desde «Bienvenida», la pantalla del plan o «Ajustes».
+
+Inicia sesión escaneando un código QR desde otro dispositivo en el que ya hayas iniciado sesión.
+
+Nuevos controles contra la censura: fija el transporte del puente en QUIC, TLS o SSH, o deja que NymVPN elija.
+
+Pantalla de inicio rediseñada con pasos de conexión más claros y el modo activo resaltado.
+
+Configuraciones organizadas por categorías. Opciones más claras para la resolución de problemas.
+
+Solución para el bloqueador de anuncios y conexiones más fiables cuando se seleccionan determinadas puertas de enlace.

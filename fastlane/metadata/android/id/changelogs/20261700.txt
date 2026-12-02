@@ -1,0 +1,7 @@
+Masuk atau tukarkan tiket gratis menggunakan kode QR, lalu terhubung secara otomatis.
+
+Pengaturan anti-sensor baru: tetapkan transportasi jembatan ke QUIC, TLS, atau SSH, atau biarkan aplikasi yang memilih.
+
+Layar beranda yang didesain ulang dengan langkah-langkah penghubungan yang lebih jelas.
+
+Pengaturan yang dikelompokkan ke dalam kategori. Perbaikan pada pemblokir iklan, proses keluar, dan keandalan koneksi.

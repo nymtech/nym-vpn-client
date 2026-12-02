@@ -1,0 +1,11 @@
+Tukarkan tiket gratis dengan memindai atau mengetikkan kode, baik dari halaman Selamat Datang, layar paket, maupun Pengaturan.
+
+Masuk dengan memindai kode QR dari perangkat lain yang sudah masuk.
+
+Pengaturan anti-sensor baru: tetapkan protokol transportasi jembatan ke QUIC, TLS, atau SSH, atau biarkan NymVPN yang memilih.
+
+Layar beranda yang didesain ulang dengan langkah-langkah penghubungan yang lebih jelas serta mode aktif yang ditonjolkan.
+
+Pengaturan yang dikelompokkan ke dalam kategori. Opsi pemecahan masalah yang lebih jelas.
+
+Perbaikan pada pemblokir iklan dan koneksi yang lebih andal saat gateway tertentu dipilih.

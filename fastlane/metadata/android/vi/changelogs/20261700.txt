@@ -1,0 +1,7 @@
+Đăng nhập hoặc đổi mã QR để nhận vé miễn phí, sau đó kết nối tự động.
+
+Các biện pháp kiểm soát chống kiểm duyệt mới: cố định giao thức truyền tải cầu nối thành QUIC, TLS hoặc SSH, hoặc để ứng dụng tự chọn.
+
+Màn hình chính đã được thiết kế lại với các bước kết nối rõ ràng hơn.
+
+Các cài đặt được sắp xếp theo danh mục. Các bản sửa lỗi liên quan đến trình chặn quảng cáo, chức năng đăng xuất và độ ổn định kết nối.

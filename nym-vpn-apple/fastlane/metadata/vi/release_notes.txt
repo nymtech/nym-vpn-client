@@ -1,0 +1,11 @@
+Quét hoặc nhập mã để đổi lấy vé miễn phí từ mục “Chào mừng”, màn hình gói dịch vụ hoặc mục “Cài đặt”.
+
+Đăng nhập bằng cách quét mã QR từ một thiết bị khác đã đăng nhập.
+
+Các biện pháp kiểm soát chống kiểm duyệt mới: cố định giao thức truyền tải cầu nối thành QUIC, TLS hoặc SSH, hoặc để NymVPN tự chọn.
+
+Màn hình chính đã được thiết kế lại với các bước kết nối rõ ràng hơn và chế độ hoạt động được làm nổi bật.
+
+Các cài đặt được sắp xếp theo danh mục. Các tùy chọn khắc phục sự cố rõ ràng hơn.
+
+Sửa lỗi trình chặn quảng cáo và cải thiện độ ổn định của kết nối khi chọn các cổng cụ thể.

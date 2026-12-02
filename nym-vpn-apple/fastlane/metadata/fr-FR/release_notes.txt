@@ -1,0 +1,11 @@
+Pour obtenir un pass gratuit, scanne ou saisis un code depuis l'écran « Bienvenue », l'écran « Abonnement » ou les « Paramètres ».
+
+Connecte-toi en scannant un code QR depuis un autre appareil déjà connecté.
+
+Nouvelles options anti-censure : fixe le protocole de transport du pont sur QUIC, TLS ou SSH, ou laisse NymVPN choisir.
+
+Un écran d'accueil repensé, avec des étapes de connexion plus claires et le mode actif mis en avant.
+
+Paramètres classés par catégories. Options de dépannage plus claires.
+
+Correction du problème avec les bloqueurs de pub et connexions plus fiables quand on choisit certaines passerelles.

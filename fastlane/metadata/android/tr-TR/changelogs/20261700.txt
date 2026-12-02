@@ -1,0 +1,7 @@
+Giriş yapın veya QR kodu ile ücretsiz geçiş kartınızı kullanın, ardından otomatik olarak bağlanın.
+
+Yeni sansür önleme ayarları: Köprü aktarımını QUIC, TLS veya SSH olarak sabitleyin ya da seçimi uygulamaya bırakın.
+
+Daha net bağlantı adımlarıyla yeniden tasarlanmış ana ekran.
+
+Ayarlar kategorilere göre düzenlenmiştir. Reklam engelleyici, oturum kapatma ve bağlantı güvenilirliği ile ilgili düzeltmeler.
