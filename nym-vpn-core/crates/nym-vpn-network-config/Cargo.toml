@@ -23,7 +23,7 @@ nym-offline-monitor.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
-time = { workspace = true, features = ["serde"] }
+time = { workspace = true, features = ["serde", "serde-well-known"] }
 tokio = { workspace = true, features = ["time", "macros"] }
 tokio-util.workspace = true
 tracing.workspace = true
