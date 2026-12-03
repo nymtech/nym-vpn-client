@@ -101,7 +101,7 @@ winreg = "0.56"
 procfs = "0.18.0"
 freedesktop-desktop-entry = "0.8"
 freedesktop-icons = "0.4"
-notify = "8.2"
+notify = "9.0"
 # StatusNotifierItem-based tray. We avoid Tauri's tray-icon backend on Linux because
 # libayatana-appindicator eats left-click and turns it into "open menu" — there's no way
 # to bind toggle-window to a left click. ksni speaks SNI directly and exposes the
