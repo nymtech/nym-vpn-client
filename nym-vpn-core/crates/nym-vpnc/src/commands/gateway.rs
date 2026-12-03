@@ -38,6 +38,7 @@ pub enum Command {
     /// 2. Set both entry and exit gateways
     ///
     /// nym-vpnc gateway set --entry-country US --exit-country CA
+    #[command(arg_required_else_help = true)]
     Set(Box<SetArgs>),
 
     /// List available gateways (mixnet-entry, mixnet-exit, wg)

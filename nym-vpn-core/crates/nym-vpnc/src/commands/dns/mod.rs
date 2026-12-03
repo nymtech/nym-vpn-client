@@ -1,7 +1,7 @@
 // Copyright 2025 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use clap::builder::ValueParserFactory;
 use nym_vpn_proto::rpc_client::RpcClient;
 
@@ -68,7 +68,7 @@ pub enum CustomCommand {
     ///   nym-vpnc dns custom set --tls 1.1.1.1 --hostname cloudflare-dns.com --plain 9.9.9.9
     ///   nym-vpnc dns custom set --https 8.8.8.8 --hostname dns.google --query /dns-query
     ///   nym-vpnc dns custom set --url tls://dns.google --url https://8.8.8.8/dns-query#dns.google
-    #[command(verbatim_doc_comment)]
+    #[command(verbatim_doc_comment, arg_required_else_help = true)]
     Set {
         #[command(flatten)]
         servers: DnsServerArgs,
@@ -143,11 +143,6 @@ impl CustomCommand {
                 Ok(())
             }
             CustomCommand::Set { servers } => {
-                if servers.dns_servers.is_empty() {
-                    bail!(
-                        "Use `nym-vpnc dns custom clear` instead if you intend to remove all custom DNS."
-                    );
-                }
                 let dns_servers = servers.resolve().await?;
                 rpc_client.set_custom_dns(dns_servers).await?;
                 Ok(())
