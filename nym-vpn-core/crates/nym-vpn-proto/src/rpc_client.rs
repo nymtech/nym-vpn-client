@@ -1197,7 +1197,7 @@ pub enum Error {
 
     #[cfg(target_os = "linux")]
     #[error(
-        "Authentication is required to access the daemon. Consider adding your user to the nym-vpn group: usermod -aG nym-vpn \"$USER\" (needs root permissions)"
+        "Authentication is required to access the daemon. Authenticate with your password when prompted, or add your user to the nym-vpn group to connect without a prompt: usermod -aG nym-vpn \"$USER\" (needs root permissions)"
     )]
     AuthenticationRequired,
 
