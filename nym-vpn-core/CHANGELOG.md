@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- [Windows] Fixed connection failures in dVPN mode with bridges enabled, where more than eight relay endpoints exceeded the firewall's filter capacity (https://github.com/nymtech/nym-vpn-client/pull/7391)
 - When a specific entry gateway and exit gateway are selected, the tunnel state machine retries indefinitely instead of stopping after three failed attempts (https://github.com/nymtech/nym-vpn-client/pull/7227)
 - [Linux, macOS] Refuse starting `nym-vpnd` if something else is accepting connection on `nym-vpn.sock` to prevent overwriting active UDS socket file. Note: only debug macOS builds use UDS, release builds use XPC that already handles that properly. (https://github.com/nymtech/nym-vpn-client/pull/7200)
 - [Linux] The `nym-vpnd` deb package no longer depends on `polkit-1-auth-agent`, so installing it on a system without a desktop doesn't pull in a graphical polkit agent. The dependency moved to the `nym-vpn-app` deb package. On a headless install, run `nym-vpnc` as root or add your user to the `nym-vpn` group (https://github.com/nymtech/nym-vpn-client/pull/7175)
