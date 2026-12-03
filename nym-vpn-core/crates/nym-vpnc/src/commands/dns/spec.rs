@@ -40,7 +40,7 @@ impl DnsServerSpec {
         let resolved =
             preferred_address(&addresses).ok_or_else(|| anyhow!("'{domain}' has no IP address"))?;
         println!("Resolved {domain} to {resolved}");
-        set_address(&mut server, resolved);
+        server.set_address(resolved);
         Ok(server)
     }
 }
@@ -51,16 +51,6 @@ fn preferred_address(addresses: &[IpAddr]) -> Option<IpAddr> {
         .find(|address| address.is_ipv4())
         .or_else(|| addresses.first())
         .copied()
-}
-
-fn set_address(server: &mut DnsServer, new_address: IpAddr) {
-    match server {
-        DnsServer::Plain { address, .. }
-        | DnsServer::Tls { address, .. }
-        | DnsServer::Https { address, .. }
-        | DnsServer::Quic { address, .. }
-        | DnsServer::Http3 { address, .. } => *address = new_address,
-    }
 }
 
 #[cfg(test)]

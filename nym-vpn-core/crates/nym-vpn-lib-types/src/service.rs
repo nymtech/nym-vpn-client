@@ -713,6 +713,16 @@ impl DnsServer {
         }
     }
 
+    pub fn set_address(&mut self, new_address: IpAddr) {
+        match self {
+            Self::Plain { address, .. }
+            | Self::Tls { address, .. }
+            | Self::Https { address, .. }
+            | Self::Quic { address, .. }
+            | Self::Http3 { address, .. } => *address = new_address,
+        }
+    }
+
     /// Returns server name in the given DNS configuration if present, otherwise `None`
     pub fn server_name(&self) -> Option<&String> {
         match self {
