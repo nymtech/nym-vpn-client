@@ -1,7 +1,11 @@
-Resta connesso anche dove le VPN sono bloccate: le nuove modalità bridge Off / Auto / On ti mantengono online quando la tua rete tenta di bloccare la connessione, cambiando automaticamente metodo di connessione per aggirare il blocco.
+Riscatta un pass gratuito scansionando o digitando un codice dalla schermata “Benvenuto”, dalla schermata del piano o dalle Impostazioni.
 
-Anche in questa versione:
-• Consuma meno batteria durante la connessione
-• Stato della connessione più preciso
-• Attivazione del blocco pubblicità più fluida
-• Promemoria di rinnovo più chiari e terminologia più coerente in tutta l'app
+Accedi scansionando un codice QR da un altro dispositivo su cui hai già effettuato l'accesso.
+
+Nuovi controlli anti-censura: imposta il protocollo di trasporto del bridge su QUIC, TLS o SSH, oppure lascia che sia NymVPN a scegliere.
+
+Schermata iniziale riprogettata con passaggi di connessione più chiari e la modalità attiva in evidenza.
+
+Impostazioni organizzate per categorie. Opzioni più chiare per la risoluzione dei problemi.
+
+Correzione del blocco degli annunci e connessioni più affidabili quando si selezionano determinati gateway.

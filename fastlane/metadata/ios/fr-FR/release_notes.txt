@@ -1,7 +1,11 @@
-Restez connecté là où les VPN sont bloqués : les nouveaux modes de pont Off / Auto / On vous maintiennent en ligne lorsque votre réseau tente de bloquer la connexion, en changeant automatiquement de canal de connexion pour passer.
+Pour obtenir un pass gratuit, scanne ou saisis un code depuis l'écran « Bienvenue », l'écran « Abonnement » ou les « Paramètres ».
 
-Également dans cette version :
-• Consomme moins de batterie
-• État de connexion plus précis
-• Changement du bloqueur de publicités plus fluide
-• Rappels de renouvellement plus clairs et formulation plus cohérente dans toute l'application
+Connecte-toi en scannant un code QR depuis un autre appareil déjà connecté.
+
+Nouvelles options anti-censure : fixe le protocole de transport du pont sur QUIC, TLS ou SSH, ou laisse NymVPN choisir.
+
+Un écran d'accueil repensé, avec des étapes de connexion plus claires et le mode actif mis en avant.
+
+Paramètres classés par catégories. Options de dépannage plus claires.
+
+Correction du problème avec les bloqueurs de pub et connexions plus fiables quand on choisit certaines passerelles.

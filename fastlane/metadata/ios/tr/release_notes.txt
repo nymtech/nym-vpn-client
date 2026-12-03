@@ -1,7 +1,11 @@
-VPN'lerin engellendiği yerlerde bağlantıda kalın: yeni Off / Auto / On köprü modları, ağınız bağlantıyı engellemeye çalıştığında bağlantı yöntemini otomatik olarak değiştirerek çevrimiçi kalmanızı sağlar.
+“Hoş Geldiniz” sayfasından, plan ekranından veya Ayarlar bölümünden bir kodu tarayarak ya da girerek ücretsiz geçiş hakkınızı kullanın.
 
-Bu sürümde ayrıca:
-• Bağlıyken daha az pil tüketir
-• Daha doğru bağlantı durumu
-• Reklam engelleyici geçişi daha akıcı
-• Daha anlaşılır yenileme hatırlatmaları ve uygulama genelinde daha tutarlı ifadeler
+Oturum açmış başka bir cihazdan bir QR kodunu tarayarak oturum açın.
+
+Yeni sansür önleme ayarları: Köprü aktarımını QUIC, TLS veya SSH olarak sabitleyin ya da NymVPN’ın seçmesine izin verin.
+
+Daha net bağlantı adımları ve öne çıkarılmış aktif mod ile yeniden tasarlanmış ana ekran.
+
+Ayarlar kategorilere göre düzenlenmiştir. Daha net sorun giderme seçenekleri.
+
+Belirli ağ geçitleri seçildiğinde reklam engelleyiciyle ilgili düzeltme ve daha güvenilir bağlantılar.
