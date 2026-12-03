@@ -739,26 +739,22 @@ impl DnsServer {
         self.server_name().is_some_and(|v| v.is_empty())
     }
 
-    /// Replaces port 0 with `None` so that the default port is used
-    pub fn normalize_port(&mut self) {
-        let port = match self {
-            Self::Plain { port, .. }
-            | Self::Tls { port, .. }
-            | Self::Https { port, .. }
-            | Self::Quic { port, .. }
-            | Self::Http3 { port, .. } => port,
+    /// Replaces port 0 with `None` so that the default port is used, and prepends `/` to the query path if it's missing
+    pub fn normalize(&mut self) {
+        let (port, query_path) = match self {
+            Self::Plain { port, .. } | Self::Tls { port, .. } | Self::Quic { port, .. } => {
+                (port, None)
+            }
+            Self::Https {
+                port, query_path, ..
+            }
+            | Self::Http3 {
+                port, query_path, ..
+            } => (port, query_path.as_mut()),
         };
         if *port == Some(0) {
             *port = None;
         }
-    }
-
-    /// Prepends `/` to the query path if it's missing
-    pub fn normalize_query_path(&mut self) {
-        let query_path = match self {
-            Self::Https { query_path, .. } | Self::Http3 { query_path, .. } => query_path.as_mut(),
-            Self::Plain { .. } | Self::Tls { .. } | Self::Quic { .. } => None,
-        };
         if let Some(path) = query_path
             && !path.starts_with('/')
         {
@@ -952,7 +948,7 @@ mod tests {
 
         for (input, expected) in [(None, None), (Some(0), None), (Some(5353), Some(5353))] {
             for (mut server, expected) in make_all(input).into_iter().zip(make_all(expected)) {
-                server.normalize_port();
+                server.normalize();
                 assert_eq!(server, expected);
             }
         }
@@ -968,7 +964,7 @@ mod tests {
                 (Some("/dns-query"), Some("/dns-query")),
             ] {
                 let mut server = make(input);
-                server.normalize_query_path();
+                server.normalize();
                 assert_eq!(server, make(expected));
             }
         }
