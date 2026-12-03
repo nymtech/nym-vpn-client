@@ -54,8 +54,6 @@ pub struct LazySocks5Config {
     pub gateway_cache_handle: Option<GatewayCacheHandle>,
     /// Network details for the mixnet client (mainnet/testnet/sandbox)
     pub network_details: Option<NymNetworkDetails>,
-    /// VPN exit gateway identity to exclude during random Network Requester selection (for privacy)
-    pub vpn_exit_gateway_identity: Option<String>,
     /// Bandwidth controller handle, used as the mixnet client's ticket provider.
     pub bandwidth_command_tx: BandwidthControllerRequestSender,
 }
@@ -415,7 +413,6 @@ mod tests {
             network_requester_rotation_interval: None,
             gateway_cache_handle: None,
             network_details: None,
-            vpn_exit_gateway_identity: None,
             bandwidth_command_tx: BandwidthControllerRequestSender::new(
                 tokio::sync::mpsc::unbounded_channel().0,
             ),

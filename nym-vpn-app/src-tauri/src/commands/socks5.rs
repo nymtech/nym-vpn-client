@@ -2,7 +2,6 @@ use tauri::State;
 use tracing::{info, instrument};
 
 use crate::error::BackendError;
-use crate::vpnd::client::Node;
 use crate::vpnd::client::VpndClient;
 use crate::vpnd::socks5::{HttpRpcSettings, Socks5Settings, Socks5Status};
 
@@ -12,10 +11,9 @@ pub async fn enable_socks5(
     vpnd: State<'_, VpndClient>,
     socks5_settings: Socks5Settings,
     http_rpc_settings: HttpRpcSettings,
-    exit: Node,
 ) -> Result<(), BackendError> {
-    info!("Enabling SOCKS5 proxy with exit_node: {exit}");
-    vpnd.enable_socks5(socks5_settings, http_rpc_settings, exit)
+    info!("Enabling SOCKS5 proxy");
+    vpnd.enable_socks5(socks5_settings, http_rpc_settings)
         .await?;
     Ok(())
 }

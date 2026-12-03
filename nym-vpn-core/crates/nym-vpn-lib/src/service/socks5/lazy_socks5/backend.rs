@@ -414,7 +414,13 @@ impl LazySocks5 {
         // Filter nodes that have a network requester address
         // Exclude VPN exit gateway for privacy (avoid correlation between VPN and SOCKS5 traffic)
         // Filter by SOCKS5 score: prefer High, fallback to Medium (exclude Low/Offline)
-        let vpn_exit_identity = shared.config.vpn_exit_gateway_identity.as_ref();
+        let vpn_exit_gateway_identity = match &*shared.tunnel_state.borrow() {
+            TunnelState::Connected { connection_data } => {
+                Some(connection_data.exit_gateway.id.clone())
+            }
+            _ => None,
+        };
+        let vpn_exit_identity = vpn_exit_gateway_identity.as_ref();
         let mut high_score_nodes = Vec::new();
         let mut medium_score_nodes = Vec::new();
         let mut excluded_by_score = 0;

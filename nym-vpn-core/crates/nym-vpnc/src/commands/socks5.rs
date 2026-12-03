@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use anyhow::{Result, anyhow};
-use nym_vpn_lib_types::{
-    ExitPoint, HttpRpcSettings, NodeIdentity, Recipient, Socks5Settings, Socks5State,
-};
+use nym_vpn_lib_types::{HttpRpcSettings, Socks5Settings, Socks5State};
 use nym_vpn_proto::rpc_client::RpcClient;
 use std::net::SocketAddr;
 
@@ -16,7 +14,7 @@ pub enum Command {
     ///
     /// For example:
     ///
-    /// nym-vpnc socks5 enable --socks5-address=127.0.0.1:1080 --rpc-address=127.0.0.1:8545 --exit-country=GB
+    /// nym-vpnc socks5 enable --socks5-address=127.0.0.1:1080 --rpc-address=127.0.0.1:8545
     Enable(Box<EnableArgs>),
 
     /// Disable custom DNS
@@ -45,9 +43,8 @@ impl Command {
                 let http_rpc_settings = HttpRpcSettings {
                     listen_address: args.rpc_address,
                 };
-                let exit_point = args.exit_point()?;
                 rpc_client
-                    .enable_socks5(socks5_settings, http_rpc_settings, exit_point)
+                    .enable_socks5(socks5_settings, http_rpc_settings)
                     .await?;
                 Ok(())
             }
@@ -79,7 +76,6 @@ impl Command {
 }
 
 #[derive(Debug, Clone, clap::Args)]
-#[command(group = clap::ArgGroup::new("exit").multiple(false))]
 pub struct EnableArgs {
     /// SOCKS5 listen address
     #[arg(long)]
@@ -88,57 +84,6 @@ pub struct EnableArgs {
     /// HTTPS proxy address
     #[arg(long)]
     pub rpc_address: Option<SocketAddr>,
-
-    /// Mixnet recipient address of the IPR connecting to, if specified directly. This is only
-    /// useful when connecting to standalone IPRs.
-    #[arg(long, group = "exit", hide = true)]
-    pub exit_ipr_address: Option<String>,
-
-    /// Mixnet public ID of the exit gateway.
-    #[arg(long, group = "exit")]
-    pub exit_id: Option<String>,
-
-    /// Auto-select exit gateway by country ISO.
-    #[arg(long, group = "exit")]
-    pub exit_country: Option<celes::Country>,
-
-    /// Auto-select exit gateway by region.
-    #[arg(long, group = "exit")]
-    pub exit_region: Option<String>,
-
-    /// Auto-select exit gateway randomly.
-    #[arg(long, action = clap::ArgAction::SetTrue, group = "exit")]
-    pub exit_random: bool,
-}
-
-impl EnableArgs {
-    pub fn exit_point(&self) -> Result<ExitPoint> {
-        if let Some(ref exit_router_address) = self.exit_ipr_address {
-            Ok(ExitPoint::Address {
-                address: Box::new(
-                    Recipient::try_from_base58_string(exit_router_address)
-                        .map_err(|_| anyhow!("Failed to parse exit node address"))?,
-                ),
-            })
-        } else if let Some(ref exit_router_id) = self.exit_id {
-            Ok(ExitPoint::Gateway {
-                identity: NodeIdentity::from_base58_string(exit_router_id.clone())
-                    .map_err(|_| anyhow!("Failed to parse gateway id"))?,
-            })
-        } else if let Some(ref exit_gateway_country) = self.exit_country {
-            Ok(ExitPoint::Country {
-                two_letter_iso_country_code: exit_gateway_country.alpha2.to_string(),
-            })
-        } else if let Some(ref exit_gateway_region) = self.exit_region {
-            Ok(ExitPoint::Region {
-                region: exit_gateway_region.to_string(),
-            })
-        } else if self.exit_random {
-            Ok(ExitPoint::Random)
-        } else {
-            Err(anyhow!("No exit point specified"))
-        }
-    }
 }
 
 fn display_socks5_state(state: &Socks5State) -> &'static str {

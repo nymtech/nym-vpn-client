@@ -33,7 +33,7 @@ use nym_authorization_service::AuthorizationService;
 use nym_authorization_service::Client;
 use nym_common::trace_err_chain;
 use nym_favorites::RecentsManager;
-use nym_gateway_directory::{GatewayFilter, GatewayFilters, GatewayList};
+use nym_gateway_directory::{GatewayFilter, GatewayFilters};
 use nym_statistics::{
     StatisticsCommandsSender, StatisticsController, StatisticsControllerError, StatisticsSender,
 };
@@ -82,7 +82,7 @@ use crate::tunnel_provider::OSTunProvider;
 #[cfg(target_os = "linux")]
 use crate::tunnel_state_machine::LinuxSplitTunnelConfiguration;
 use crate::{
-    NodeIdentity, UserAgent, VpnTopologyService, VpnTopologyServiceHandle,
+    UserAgent, VpnTopologyService, VpnTopologyServiceHandle,
     config::GlobalConfig,
     default_dns_servers::DefaultDnsServers,
     gateway_directory::{
@@ -1469,16 +1469,13 @@ impl NymVpnService {
                 let _ = tx.send(identity);
             }
             VpnServiceCommand::EnableSocks5(tx, enable_socks5_request) => {
-                let result = self.handle_enable_socks5(enable_socks5_request).await;
-                let _ = tx.send(result);
+                self.handle_enable_socks5(enable_socks5_request, tx);
             }
             VpnServiceCommand::DisableSocks5(tx, ()) => {
-                let result = self.handle_disable_socks5().await;
-                let _ = tx.send(result);
+                self.handle_disable_socks5(tx);
             }
             VpnServiceCommand::GetSocks5Status(tx, ()) => {
-                let result = self.handle_get_socks5_status().await;
-                let _ = tx.send(result);
+                self.handle_get_socks5_status(tx);
             }
             VpnServiceCommand::RunDiagnostic(tx, params) => {
                 self.handle_run_diagnostic(params, tx);
@@ -1885,244 +1882,12 @@ impl NymVpnService {
         });
     }
 
-    fn socks5_lookup(
+    fn handle_enable_socks5(
         &self,
-        exit_gateways: &GatewayList,
-        exit_point: gateway_directory::ExitPoint,
-    ) -> Result<NodeIdentity, Socks5Error> {
-        // VPN not connected or gateway doesn't support SOCKS5 - do selection
-        tracing::debug!("Selecting SOCKS5 exit node for exit point: {exit_point:?}",);
-
-        let exit_filters = if self.config_manager.config().residential_exit {
-            GatewayFilters::from(&[GatewayFilter::Residential, GatewayFilter::Exit])
-        } else {
-            GatewayFilters::default()
-        };
-
-        let selected_gateway = exit_gateways
-            .find_best_socks5_gateway(&exit_point, &exit_filters)
-            .map_err(|e| {
-                Socks5Error::InvalidConfig(format!("Failed to select SOCKS5 exit gateway: {e}"))
-            })?;
-
-        tracing::info!(
-            "Selected SOCKS5 exit gateway: {}, location: {}",
-            selected_gateway.identity(),
-            selected_gateway
-                .two_letter_iso_country_code()
-                .map_or_else(|| "unknown".to_string(), |code| code.to_string()),
-        );
-
-        Ok(selected_gateway.identity())
-    }
-
-    async fn handle_socks5_location(&mut self) -> Result<Option<NodeIdentity>, Socks5Error> {
-        // For location-based exit points, check if VPN is connected first
-        // If connected, use VPN's actual gateway to avoid firewall routing issues
-        // (but only if it supports SOCKS5 - otherwise fall back to location-based selection)
-        let tunnel_state = self.tunnel_state.borrow().clone();
-
-        let ret = if let TunnelState::Connected { connection_data } = tunnel_state {
-            // VPN is connected - try to use its actual exit gateway
-            let vpn_gateway_id = &connection_data.exit_gateway.id;
-            tracing::info!(
-                "VPN is connected to exit gateway {}, checking if it supports SOCKS5",
-                vpn_gateway_id
-            );
-
-            // Validate that VPN's gateway supports SOCKS5 and has nr_address
-            match NodeIdentity::from_base58_string(vpn_gateway_id) {
-                Ok(vpn_gateway_identity) => {
-                    // Look up the gateway directly (VPN uses Wg type, but gateway might also support MixnetExit)
-                    let gateway_full = self
-                        .gateway_cache_handle
-                        .lookup_nymnode_by_identity(vpn_gateway_identity)
-                        .await
-                        .ok();
-
-                    if let Some(gateway_full) = gateway_full {
-                        // Check if gateway supports SOCKS5
-                        // Prefer VPN API's socks5 data when available (more accurate),
-                        // otherwise fall back to checking nr_address and can_connect
-                        let supports_socks5 = gateway_full
-                            .last_probe
-                            .as_ref()
-                            .and_then(|probe| probe.outcome.socks5.as_ref())
-                            .map(|socks5| {
-                                // Use VPN API's SOCKS5 data - check if it has a valid score
-                                // (score being Some indicates it was probed and works)
-                                socks5.score.is_some()
-                            })
-                            .unwrap_or_else(|| {
-                                // Fallback: check nr_address and can_connect (for gateways without VPN API data yet)
-                                gateway_full.nr_address.is_some()
-                                    && gateway_full
-                                        .last_probe
-                                        .as_ref()
-                                        .and_then(|probe| probe.outcome.as_exit.as_ref())
-                                        .map(|exit_point| exit_point.can_connect)
-                                        .unwrap_or(false)
-                            });
-
-                        if supports_socks5 {
-                            // Gateway supports SOCKS5 - use it directly even if not in filtered MixnetExit list
-                            // (VPN uses Wg gateways, but they may also support MixnetExit/SOCKS5)
-                            tracing::info!(
-                                "Using VPN's exit gateway {} for SOCKS5 (same gateway, firewall rules should allow connection)",
-                                vpn_gateway_id
-                            );
-                            // Use VPN's gateway identity - skip selection
-                            Some(vpn_gateway_identity)
-                        } else {
-                            tracing::debug!(
-                                "VPN's exit gateway {} does not support SOCKS5 (no nr_address or cannot connect as exit), selecting different gateway",
-                                vpn_gateway_id
-                            );
-                            None
-                        }
-                    } else {
-                        tracing::debug!(
-                            "VPN's exit gateway {} not found in cache, selecting different gateway",
-                            vpn_gateway_id
-                        );
-                        None
-                    }
-                }
-                Err(e) => {
-                    tracing::warn!(
-                        "Failed to parse VPN's exit gateway identity {}: {}. Selecting new gateway.",
-                        vpn_gateway_id,
-                        e
-                    );
-                    None
-                }
-            }
-        } else {
-            None
-        };
-        Ok(ret)
-    }
-
-    async fn handle_enable_socks5(
-        &mut self,
         enable_socks5_request: EnableSocks5Request,
-    ) -> Result<(), Socks5Error> {
+        completion_tx: oneshot::Sender<Result<(), Socks5Error>>,
+    ) {
         tracing::info!("Enabling SOCKS5 client: {:?}", enable_socks5_request);
-
-        // Get gateways from VPN API with SOCKS5 probe data
-        // This includes all VPN gateways (Wg type) with SOCKS5 scores, not just MixnetExit
-        let exit_gateways: nym_gateway_directory::GatewayList = self
-            .gateway_cache_handle
-            .lookup_nymnodes_for_socks5()
-            .await
-            .map_err(|e| {
-                Socks5Error::InvalidConfig(format!(
-                    "Failed to lookup gateways with SOCKS5 data: {}",
-                    e
-                ))
-            })?;
-
-        // Filter for gateways that support SOCKS5 (exit-capable with probe data)
-        let exit_gateways = gateway_directory::GatewayList::new(
-            None, // Mixed types (Wg gateways from VPN API)
-            exit_gateways
-                .into_iter()
-                .filter(|gateway| {
-                    // Must be exit-capable and have SOCKS5 probe data
-                    gateway
-                        .last_probe
-                        .as_ref()
-                        .and_then(|probe| probe.outcome.as_exit.as_ref())
-                        .map(|exit_point| exit_point.can_connect)
-                        .unwrap_or(false)
-                })
-                .collect(),
-        );
-
-        // Get exit node's identity depending on the exit point
-        let exit_point = &enable_socks5_request.exit_point;
-        let gateway_identity: NodeIdentity = match exit_point {
-            ExitPoint::Address { address } => NodeIdentity::from(*address.gateway().inner()),
-            ExitPoint::Gateway { identity } => NodeIdentity::from(*identity.inner()),
-            ExitPoint::Random | ExitPoint::Auto { .. } => {
-                // Random exit point: Always do random selection, ignoring VPN's exit gateway.
-                // This preserves anonymity through rotation - using VPN's exit gateway would
-                // always route through the same gateway, reducing anonymity benefits.
-                // Note: Entry gateway still uses VPN's entry gateway (for firewall compatibility),
-                // but exit gateway (Network Requester) rotates for anonymity.
-                tracing::debug!("Selecting random SOCKS5 exit gateway (for rotation/anonymity)");
-
-                let exit_point = nym_gateway_directory::ExitPoint::Random;
-
-                let exit_filters = if self.config_manager.config().residential_exit {
-                    GatewayFilters::from(&[GatewayFilter::Residential, GatewayFilter::Exit])
-                } else {
-                    GatewayFilters::default()
-                };
-
-                let selected_gateway = exit_gateways
-                    .find_best_socks5_gateway(&exit_point, &exit_filters)
-                    .map_err(|e| {
-                        Socks5Error::InvalidConfig(format!(
-                            "Failed to select random SOCKS5 exit gateway: {e}"
-                        ))
-                    })?;
-
-                tracing::info!(
-                    "Selected random SOCKS5 exit gateway: {}, location: {}",
-                    selected_gateway.identity(),
-                    selected_gateway
-                        .two_letter_iso_country_code()
-                        .map_or_else(|| "unknown".to_string(), |code| code.to_string()),
-                );
-
-                selected_gateway.identity()
-            }
-            ExitPoint::Country {
-                two_letter_iso_country_code,
-            } => {
-                if let Some(gateway_identity) = self.handle_socks5_location().await? {
-                    gateway_identity
-                } else {
-                    self.socks5_lookup(
-                        &exit_gateways,
-                        nym_gateway_directory::ExitPoint::Country {
-                            two_letter_iso_country_code: two_letter_iso_country_code.clone(),
-                        },
-                    )?
-                }
-            }
-            ExitPoint::Region { region } => {
-                if let Some(gateway_identity) = self.handle_socks5_location().await? {
-                    gateway_identity
-                } else {
-                    self.socks5_lookup(
-                        &exit_gateways,
-                        nym_gateway_directory::ExitPoint::Region {
-                            region: region.clone(),
-                        },
-                    )?
-                }
-            }
-        };
-
-        // Verify the selected gateway supports SOCKS5 (has Network Requester address)
-        // Note: We don't use this NR address directly - we use random selection for privacy
-        let gateway = self
-            .gateway_cache_handle
-            .lookup_nymnode_by_identity(gateway_identity)
-            .await
-            .map_err(|e| {
-                Socks5Error::InvalidConfig(format!(
-                    "Failed to lookup gateway {}: {}",
-                    gateway_identity, e
-                ))
-            })?;
-
-        // Verify gateway has Network Requester support (required for SOCKS5)
-        if gateway.nr_address.is_none() {
-            return Err(Socks5Error::GatewayNotSupported);
-        }
 
         let request_timeout = socks5_request_timeout();
         let idle_timeout = socks5_idle_timeout();
@@ -2132,19 +1897,6 @@ impl NymVpnService {
         // For privacy, start with random Network Requester (None) instead of using exit gateway's NR
         // This avoids correlation between VPN traffic and SOCKS5 traffic
         let network_requester_rotation_interval = Some(Duration::from_secs(15 * 60)); // 15 minutes
-        let gateway_cache_handle = Some(self.gateway_cache_handle.clone());
-
-        // Get current VPN exit gateway identity to exclude during random selection for privacy
-        let vpn_exit_gateway_identity = {
-            if let TunnelState::Connected {
-                ref connection_data,
-            } = *self.tunnel_state.borrow()
-            {
-                Some(connection_data.exit_gateway.id.clone())
-            } else {
-                None
-            }
-        };
 
         // Get network details from current network environment to ensure SOCKS5 uses correct network
         // Clone immediately to avoid holding watch::Ref across await (not Send)
@@ -2154,41 +1906,53 @@ impl NymVpnService {
             "Starting SOCKS5 with random Network Requester selection (excluding VPN exit gateway for privacy)"
         );
 
-        self.socks5_service
-            .enable(Socks5EnableConfig {
-                data_dir: self.paths.network_data_dir.clone(),
-                socks5_listen_address: enable_socks5_request.socks5_settings.listen_address,
-                http_rpc_proxy_listen_address: enable_socks5_request
-                    .http_rpc_settings
-                    .listen_address,
-                network_requester_address: None, // Start with random selection for privacy
-                network_requester_rotation_interval,
-                gateway_cache_handle,
-                request_timeout,
-                idle_timeout,
-                network_details,
-                vpn_exit_gateway_identity, // Exclude VPN exit gateway during random selection
-                bandwidth_command_tx: self.bandwidth_command_tx.clone(),
-            })
-            .await?;
+        let config = Socks5EnableConfig {
+            data_dir: self.paths.network_data_dir.clone(),
+            socks5_listen_address: enable_socks5_request.socks5_settings.listen_address,
+            http_rpc_proxy_listen_address: enable_socks5_request.http_rpc_settings.listen_address,
+            network_requester_address: None, // Start with random selection for privacy
+            network_requester_rotation_interval,
+            gateway_cache_handle: self.gateway_cache_handle.clone(),
+            request_timeout,
+            idle_timeout,
+            network_details,
+            bandwidth_command_tx: self.bandwidth_command_tx.clone(),
+        };
 
-        tracing::info!("Lazy SOCKS5 proxy service enabled successfully");
-        tracing::info!(
-            "Mixnet will initialize on first SOCKS5 connection and shut down after {}s of inactivity",
-            idle_timeout.as_secs()
-        );
-        Ok(())
+        let socks5_service = self.socks5_service.clone();
+        tokio::spawn(async move {
+            let result = socks5_service.enable(config).await;
+            if result.is_ok() {
+                tracing::info!("Lazy SOCKS5 proxy service enabled successfully");
+                tracing::info!(
+                    "Mixnet will initialize on first SOCKS5 connection and shut down after {}s of inactivity",
+                    idle_timeout.as_secs()
+                );
+            }
+            completion_tx.send(result).ok();
+        });
     }
 
-    async fn handle_disable_socks5(&mut self) -> Result<(), Socks5Error> {
-        tracing::info!("Disabling lazy SOCKS5 proxy service");
-        self.socks5_service.disable().await?;
-        tracing::info!("Lazy SOCKS5 proxy service disabled successfully");
-        Ok(())
+    fn handle_disable_socks5(&self, completion_tx: oneshot::Sender<Result<(), Socks5Error>>) {
+        let socks5_service = self.socks5_service.clone();
+        tokio::spawn(async move {
+            tracing::info!("Disabling lazy SOCKS5 proxy service");
+            let result = socks5_service.disable().await;
+            if result.is_ok() {
+                tracing::info!("Lazy SOCKS5 proxy service disabled successfully");
+            }
+            completion_tx.send(result).ok();
+        });
     }
 
-    async fn handle_get_socks5_status(&self) -> Result<Socks5Status, Socks5Error> {
-        self.socks5_service.get_status().await
+    fn handle_get_socks5_status(
+        &self,
+        completion_tx: oneshot::Sender<Result<Socks5Status, Socks5Error>>,
+    ) {
+        let socks5_service = self.socks5_service.clone();
+        tokio::spawn(async move {
+            completion_tx.send(socks5_service.get_status().await).ok();
+        });
     }
 
     async fn handle_get_tunnel_state(&self) -> TunnelState {

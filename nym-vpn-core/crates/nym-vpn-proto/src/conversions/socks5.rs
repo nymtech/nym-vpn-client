@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use nym_vpn_lib_types::{
-    EnableSocks5Request, ExitPoint, HttpRpcSettings, Socks5Settings, Socks5State, Socks5Status,
+    EnableSocks5Request, HttpRpcSettings, Socks5Settings, Socks5State, Socks5Status,
 };
 use std::net::SocketAddr;
 
@@ -69,16 +69,9 @@ impl TryFrom<proto::EnableSocks5Request> for EnableSocks5Request {
             ))?
             .try_into()?;
 
-        let exit_point = value
-            .exit
-            .map(ExitPoint::try_from)
-            .transpose()?
-            .ok_or(ConversionError::NoValueSet("VpnServiceConfig.exit_point"))?;
-
         Ok(Self {
             socks5_settings,
             http_rpc_settings,
-            exit_point,
         })
     }
 }
