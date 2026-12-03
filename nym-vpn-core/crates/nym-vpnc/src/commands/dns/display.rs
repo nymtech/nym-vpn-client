@@ -5,7 +5,10 @@ use std::net::IpAddr;
 
 use nym_vpn_lib_types::{DnsServer, PlainDnsProtocol};
 
-/// Formats a DNS server as a URL accepted by `dns custom set --url`.
+const DEFAULT_QUERY_PATH: &str = "/dns-query";
+
+/// Formats a DNS server as a URL accepted by `dns custom set --url`. HTTPS and HTTP/3 servers
+/// without a query path are shown with the default path used for them.
 pub fn display_dns_server(dns_server: &DnsServer) -> String {
     let (scheme, address, port, query_path, server_name) = match dns_server {
         DnsServer::Plain {
@@ -34,7 +37,7 @@ pub fn display_dns_server(dns_server: &DnsServer) -> String {
             "https",
             address,
             port,
-            query_path.as_ref(),
+            Some(query_path.as_deref().unwrap_or(DEFAULT_QUERY_PATH)),
             Some(server_name),
         ),
         DnsServer::Quic {
@@ -47,7 +50,13 @@ pub fn display_dns_server(dns_server: &DnsServer) -> String {
             port,
             server_name,
             query_path,
-        } => ("h3", address, port, query_path.as_ref(), Some(server_name)),
+        } => (
+            "h3",
+            address,
+            port,
+            Some(query_path.as_deref().unwrap_or(DEFAULT_QUERY_PATH)),
+            Some(server_name),
+        ),
     };
 
     let mut url = match address {
@@ -69,7 +78,7 @@ pub fn display_dns_server(dns_server: &DnsServer) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::dns::test_utils::parse;
+    use crate::commands::dns::test_utils::{parse, parse_set};
 
     #[test]
     fn displays_servers_as_parsable_urls() {
@@ -79,10 +88,44 @@ mod tests {
             "udp+tcp://9.9.9.9",
             "tls://1.1.1.1:853#cloudflare-dns.com",
             "https://8.8.8.8/dns-query#dns.google",
+            "https://8.8.8.8/#dns.google",
             "quic://[2606:4700:4700::1111]#cloudflare-dns.com",
             "h3://1.0.0.1:8443/dns-query#cloudflare-dns.com",
         ] {
             assert_eq!(display_dns_server(&parse(url)), url);
+        }
+    }
+
+    #[test]
+    fn displays_default_query_path() {
+        assert_eq!(
+            display_dns_server(&parse("https://8.8.8.8#dns.google")),
+            "https://8.8.8.8/dns-query#dns.google"
+        );
+        assert_eq!(
+            display_dns_server(&parse("h3://1.0.0.1#cloudflare-dns.com")),
+            "h3://1.0.0.1/dns-query#cloudflare-dns.com"
+        );
+    }
+
+    #[test]
+    fn displayed_servers_parse_back_to_same_url() {
+        let servers = parse_set(&[
+            "--https",
+            "8.8.8.8",
+            "--hostname",
+            "dns.google",
+            "--h3",
+            "1.1.1.1",
+            "--hostname",
+            "cloudflare-dns.com",
+            "--plain",
+            "9.9.9.9",
+        ])
+        .unwrap();
+        for server in servers {
+            let url = display_dns_server(&server);
+            assert_eq!(display_dns_server(&parse(&url)), url);
         }
     }
 }

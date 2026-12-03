@@ -80,7 +80,7 @@ pub fn parse_url_server(input: &str) -> Result<DnsServerSpec> {
         }
         "https" => {
             let server_name = url_server_name(&url, &host, input)?;
-            let query_path = Some(url_query_path(&url));
+            let query_path = url_query_path(&url, input);
             DnsServer::Https {
                 address,
                 port,
@@ -90,7 +90,7 @@ pub fn parse_url_server(input: &str) -> Result<DnsServerSpec> {
         }
         "h3" => {
             let server_name = url_server_name(&url, &host, input)?;
-            let query_path = Some(url_query_path(&url));
+            let query_path = url_query_path(&url, input);
             DnsServer::Http3 {
                 address,
                 port,
@@ -141,13 +141,14 @@ fn reject_path(url: &Url, input: &str) -> Result<()> {
     }
 }
 
-/// The URL path as given. Non-special schemes like h3 have an empty path when none is given,
-/// which HTTP treats as `/`.
-fn url_query_path(url: &Url) -> String {
-    match url.path() {
-        "" => "/".to_owned(),
-        path => path.to_owned(),
-    }
+/// The URL path as given, or `None` when the URL has no path. The https scheme reports `/` as
+/// the path even when none is given, so the input is checked for a path instead.
+fn url_query_path(url: &Url, input: &str) -> Option<String> {
+    let has_path = input
+        .split_once("://")
+        .and_then(|(_, rest)| rest.split('#').next())
+        .is_some_and(|rest| rest.contains(['/', '\\']));
+    has_path.then(|| url.path().to_owned())
 }
 
 #[cfg(test)]
@@ -278,24 +279,36 @@ mod tests {
                 address: "2606:4700:4700::1111".parse().unwrap(),
                 port: Some(8443),
                 server_name: "cloudflare-dns.com".to_owned(),
-                query_path: Some("/".to_owned()),
+                query_path: None,
             }
         );
     }
 
     #[test]
     fn keeps_url_path_as_given() {
-        for input in ["https://8.8.8.8#dns.google", "https://8.8.8.8/#dns.google"] {
-            assert_eq!(
-                parse(input),
+        for (input, query_path) in [
+            ("https://8.8.8.8#dns.google", None),
+            ("https://8.8.8.8/#dns.google", Some("/")),
+            ("h3://8.8.8.8#dns.google", None),
+            ("h3://8.8.8.8/#dns.google", Some("/")),
+        ] {
+            let query_path = query_path.map(str::to_owned);
+            let expected = if input.starts_with("h3") {
+                DnsServer::Http3 {
+                    address: "8.8.8.8".parse().unwrap(),
+                    port: None,
+                    server_name: "dns.google".to_owned(),
+                    query_path,
+                }
+            } else {
                 DnsServer::Https {
                     address: "8.8.8.8".parse().unwrap(),
                     port: None,
                     server_name: "dns.google".to_owned(),
-                    query_path: Some("/".to_owned()),
-                },
-                "{input}"
-            );
+                    query_path,
+                }
+            };
+            assert_eq!(parse(input), expected, "{input}");
         }
         assert_eq!(
             parse("h3://1.1.1.1/resolve#cloudflare-dns.com"),

@@ -89,7 +89,7 @@ impl clap::Args for DnsServerArgs {
             Arg::new(URL_ARG)
                 .long(URL_ARG)
                 .value_name("URL")
-                .help("DNS server URL, e.g. tls://dns.google")
+                .help("DNS server URL, e.g. https://dns.quad9.net/dns-query")
                 .action(ArgAction::Append)
                 .value_parser(parse_url_server),
         );
