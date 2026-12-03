@@ -51,6 +51,15 @@ pub fn parse_url_server(input: &str) -> Result<DnsServerSpec> {
                 ip_proto: PlainDnsProtocol::Tcp,
             }
         }
+        "udp+tcp" => {
+            reject_server_name(&url, input)?;
+            reject_path(&url, input)?;
+            DnsServer::Plain {
+                address,
+                port,
+                ip_proto: PlainDnsProtocol::UdpAndTcp,
+            }
+        }
         "tls" => {
             reject_path(&url, input)?;
             let server_name = url_server_name(&url, &host, input)?;
@@ -90,7 +99,7 @@ pub fn parse_url_server(input: &str) -> Result<DnsServerSpec> {
             }
         }
         scheme => bail!(
-            "Unsupported DNS server scheme '{scheme}' in '{input}', expected one of: udp, tcp, tls, https, quic, h3"
+            "Unsupported DNS server scheme '{scheme}' in '{input}', expected one of: udp, tcp, udp+tcp, tls, https, quic, h3"
         ),
     };
     Ok(DnsServerSpec::new(host, server))
@@ -226,6 +235,14 @@ mod tests {
                 ip_proto: PlainDnsProtocol::Udp,
             }
         );
+        assert_eq!(
+            parse("udp+tcp://1.1.1.1:5353"),
+            DnsServer::Plain {
+                address: "1.1.1.1".parse().unwrap(),
+                port: Some(5353),
+                ip_proto: PlainDnsProtocol::UdpAndTcp,
+            }
+        );
     }
 
     #[test]
@@ -300,6 +317,7 @@ mod tests {
             "tls://1.1.1.1#",
             "tls://999.1.1.1#name",
             "udp://dns.google#name",
+            "udp+tcp://1.1.1.1#name",
             "udp://1.1.1.1#name",
             "tcp://1.1.1.1/path",
             "quic://1.1.1.1/path#name",

@@ -5,8 +5,7 @@ use std::net::IpAddr;
 
 use nym_vpn_lib_types::{DnsServer, PlainDnsProtocol};
 
-/// Formats a DNS server as a URL accepted by `dns custom set --url`. Plain DNS over UDP and TCP
-/// has no URL scheme, so it's shown as `udp+tcp://`.
+/// Formats a DNS server as a URL accepted by `dns custom set --url`.
 pub fn display_dns_server(dns_server: &DnsServer) -> String {
     let (scheme, address, port, query_path, server_name) = match dns_server {
         DnsServer::Plain {
@@ -70,13 +69,14 @@ pub fn display_dns_server(dns_server: &DnsServer) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::dns::test_utils::{parse, plain};
+    use crate::commands::dns::test_utils::parse;
 
     #[test]
     fn displays_servers_as_parsable_urls() {
         for url in [
             "udp://1.1.1.1",
             "tcp://1.1.1.1:5353",
+            "udp+tcp://9.9.9.9",
             "tls://1.1.1.1:853#cloudflare-dns.com",
             "https://8.8.8.8/dns-query#dns.google",
             "quic://[2606:4700:4700::1111]#cloudflare-dns.com",
@@ -84,7 +84,5 @@ mod tests {
         ] {
             assert_eq!(display_dns_server(&parse(url)), url);
         }
-
-        assert_eq!(display_dns_server(&plain("9.9.9.9")), "udp+tcp://9.9.9.9");
     }
 }

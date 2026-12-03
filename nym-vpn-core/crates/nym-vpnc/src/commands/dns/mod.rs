@@ -51,6 +51,7 @@ pub enum CustomCommand {
     ///
     ///   udp://HOST[:PORT]                  plain DNS over UDP
     ///   tcp://HOST[:PORT]                  plain DNS over TCP
+    ///   udp+tcp://HOST[:PORT]              plain DNS over UDP and TCP
     ///   tls://HOST[:PORT][#NAME]           DNS over TLS
     ///   https://HOST[:PORT][/PATH][#NAME]  DNS over HTTPS
     ///   quic://HOST[:PORT][#NAME]          DNS over QUIC
