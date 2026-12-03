@@ -54,7 +54,7 @@ url = "2.5.8"
 sentry = { version = "0.49.2", features = ["tracing", "logs"] }
 sysinfo = "0.39"
 tokio-stream = "0.1.19"
-zip = { version = "8.6", default-features = false, features = ["deflate"] }
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
 walkdir = "2.5"
 image = { version = "0.25", default-features = false, features = ["png"] }
 
