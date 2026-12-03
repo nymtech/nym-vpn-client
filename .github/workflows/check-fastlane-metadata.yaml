@@ -17,7 +17,6 @@ on:
       - edited
     paths:
       - "fastlane/metadata/**"
-      - "nym-vpn-apple/fastlane/metadata/**"
 
 permissions:
   contents: read
@@ -44,7 +43,7 @@ jobs:
           FILES=$(git diff --diff-filter=AM --name-only \
             "${{ github.event.pull_request.base.sha }}" \
             "${{ github.event.pull_request.head.sha }}" \
-            -- fastlane/metadata nym-vpn-apple/fastlane/metadata)
+            -- fastlane/metadata)
           if [ -z "$FILES" ]; then
             echo "No fastlane metadata added or modified, skipping check."
             exit 0

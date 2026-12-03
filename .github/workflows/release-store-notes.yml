@@ -96,7 +96,7 @@ jobs:
           git config user.name "${{ env.GIT_USER }}"
           git config user.email "${{ env.GIT_EMAIL }}"
           git switch -c "$HEAD"
-          git add fastlane/metadata nym-vpn-apple/fastlane/metadata \
+          git add fastlane/metadata \
                   scripts/release-changelog/out
           if git diff --cached --quiet; then
             echo "::notice::no store-notes changes to propose"; exit 0
