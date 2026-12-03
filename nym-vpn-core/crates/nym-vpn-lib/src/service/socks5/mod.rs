@@ -21,7 +21,11 @@ use nym_bandwidth_controller::requests::BandwidthControllerRequestSender;
 use nym_gateway_directory::GatewayCacheHandle;
 use nym_network_defaults::v2::NymNetworkDetails;
 use nym_vpn_lib_types::TunnelState;
-use std::{net::SocketAddr, path::PathBuf, time::Duration};
+use std::{
+    net::{Ipv4Addr, SocketAddr, SocketAddrV4},
+    path::PathBuf,
+    time::Duration,
+};
 use tokio::{
     sync::{mpsc, oneshot, watch},
     task::JoinHandle,
@@ -39,12 +43,10 @@ pub struct Socks5EnableConfig {
     pub http_rpc_proxy_listen_address: Option<SocketAddr>,
     pub network_requester_address: Option<String>,
     pub network_requester_rotation_interval: Option<Duration>,
-    pub gateway_cache_handle: Option<GatewayCacheHandle>,
+    pub gateway_cache_handle: GatewayCacheHandle,
     pub request_timeout: Duration,
     pub idle_timeout: Duration,
     pub network_details: Option<NymNetworkDetails>,
-    /// VPN exit gateway identity to exclude during random Network Requester selection (for privacy)
-    pub vpn_exit_gateway_identity: Option<String>,
     /// Bandwidth controller handle, used as the mixnet client's ticket provider.
     pub bandwidth_command_tx: BandwidthControllerRequestSender,
 }
@@ -62,76 +64,106 @@ pub enum Socks5Error {
     LazySocks5Error(#[from] LazySocks5Error),
 }
 
+/// Internal SOCKS5 address (where Nym SDK will bind)
+const INTERNAL_SOCKS5_ADDRESS: SocketAddr =
+    SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 1081));
+
+/// Running lazy SOCKS5 wrapper and HTTP RPC proxy
+struct RunningProxy {
+    /// SOCKS5 listen address
+    socks5_listen_address: SocketAddr,
+    /// HTTP RPC listen address
+    http_rpc_proxy_listen_address: Option<SocketAddr>,
+    /// Cancellation token for the wrapper and HTTP proxy
+    cancel_token: CancellationToken,
+    /// Status of the running lazy SOCKS5 wrapper
+    lazy_socks5: LazySocks5Handle,
+    /// Lazy SOCKS5 task handle
+    lazy_socks5_task: JoinHandle<()>,
+    /// HTTP RPC proxy task handle
+    http_rpc_proxy_handle: Option<JoinHandle<()>>,
+}
+
+impl RunningProxy {
+    async fn stop(self) {
+        // Cancel all operations via the shared token
+        debug!("Cancelling SOCKS5 service token");
+        self.cancel_token.cancel();
+
+        // Wait for the HTTP RPC proxy task to stop
+        if let Some(handle) = self.http_rpc_proxy_handle {
+            debug!("Stopping HTTP RPC proxy task");
+            if let Err(e) = handle.await {
+                error!("HTTP RPC proxy task error: {:?}", e);
+            }
+        }
+
+        // Wait for the lazy SOCKS5 task to stop, which shuts down the mixnet client
+        debug!("Stopping lazy SOCKS5 wrapper task");
+        if let Err(e) = self.lazy_socks5_task.await {
+            error!("Lazy SOCKS5 wrapper task error: {:?}", e);
+        }
+    }
+}
+
+enum ServiceState {
+    Disabled,
+    Enabled(RunningProxy),
+}
+
+impl ServiceState {
+    fn socks5_state(&self) -> Socks5State {
+        match self {
+            Self::Disabled => Socks5State::Disabled,
+            Self::Enabled(proxy) => {
+                if proxy.lazy_socks5.is_mixnet_running() {
+                    Socks5State::Connected
+                } else {
+                    Socks5State::Idle
+                }
+            }
+        }
+    }
+}
+
 /// Internal service state
 struct Socks5ServiceState {
     /// Current state
-    state: Socks5State,
+    state: ServiceState,
     /// Tunnel state shared with the lazy SOCKS5 tasks
     tunnel_state_tx: watch::Sender<TunnelState>,
-    /// SOCKS5 listen address
-    socks5_listen_address: Option<SocketAddr>,
-    /// HTTP RPC listen address
-    http_rpc_proxy_listen_address: Option<SocketAddr>,
-    /// Network requester address (optional - None means random selection)
-    network_requester_address: Option<String>,
-    /// Error message
-    error_message: Option<String>,
-    /// Cancellation token for the wrapper and HTTP proxy
-    cancel_token: Option<CancellationToken>,
-    /// Status of the running lazy SOCKS5 wrapper
-    lazy_socks5: Option<LazySocks5Handle>,
-    /// Lazy SOCKS5 task handle
-    lazy_socks5_task: Option<JoinHandle<()>>,
-    /// HTTP RPC proxy task handle
-    http_rpc_proxy_handle: Option<JoinHandle<()>>,
 }
 
 impl Socks5ServiceState {
     fn new(tunnel_state: TunnelState) -> Self {
         let (tunnel_state_tx, _) = watch::channel(tunnel_state);
         Self {
-            state: Socks5State::Disabled,
+            state: ServiceState::Disabled,
             tunnel_state_tx,
-            socks5_listen_address: None,
-            http_rpc_proxy_listen_address: None,
-            network_requester_address: None,
-            error_message: None,
-            cancel_token: None,
-            lazy_socks5: None,
-            lazy_socks5_task: None,
-            http_rpc_proxy_handle: None,
         }
     }
 
     async fn get_status(&self) -> Socks5Status {
-        let active_connections = if let Some(lazy_socks5) = &self.lazy_socks5 {
-            lazy_socks5.active_connections()
-        } else {
-            0
-        };
-
-        let is_mixnet_running = if let Some(lazy_socks5) = &self.lazy_socks5 {
-            lazy_socks5.is_mixnet_running()
-        } else {
-            false
-        };
-
-        let state = if is_mixnet_running {
-            Socks5State::Connected
-        } else {
-            self.state
-        };
+        let (socks5_listen_address, http_rpc_proxy_listen_address, active_connections) =
+            match &self.state {
+                ServiceState::Disabled => (None, None, 0),
+                ServiceState::Enabled(proxy) => (
+                    Some(proxy.socks5_listen_address),
+                    proxy.http_rpc_proxy_listen_address,
+                    proxy.lazy_socks5.active_connections(),
+                ),
+            };
 
         Socks5Status {
-            state,
+            state: self.state.socks5_state(),
             socks5_settings: Socks5Settings {
-                listen_address: self.socks5_listen_address,
+                listen_address: socks5_listen_address,
             },
             http_rpc_settings: HttpRpcSettings {
-                listen_address: self.http_rpc_proxy_listen_address,
+                listen_address: http_rpc_proxy_listen_address,
             },
             active_connections,
-            error_message: self.error_message.clone(),
+            error_message: None,
         }
     }
 
@@ -146,33 +178,21 @@ impl Socks5ServiceState {
             request_timeout,
             idle_timeout,
             network_details,
-            vpn_exit_gateway_identity,
             bandwidth_command_tx,
         } = config;
 
         // Prevent concurrent enable calls
-        match self.state {
-            Socks5State::Idle | Socks5State::Connected => {
-                // Already enabled - check if handle is still alive
-                if let Some(handle) = &self.lazy_socks5_task
-                    && !handle.is_finished()
-                {
-                    debug!(
-                        "SOCKS5 service already enabled with active wrapper, ignoring duplicate request"
-                    );
-                    return Ok(());
-                }
-                // Handle finished, need to clean up and re-enable
-                info!("SOCKS5 wrapper handle finished, cleaning up before re-enabling");
-                self.cleanup().await;
+        if let ServiceState::Enabled(proxy) = &self.state {
+            // Already enabled - check if handle is still alive
+            if !proxy.lazy_socks5_task.is_finished() {
+                debug!(
+                    "SOCKS5 service already enabled with active wrapper, ignoring duplicate request"
+                );
+                return Ok(());
             }
-            Socks5State::Error => {
-                info!("SOCKS5 service in error state, cleaning up before re-enabling");
-                self.cleanup().await;
-            }
-            Socks5State::Disabled => {
-                // Normal case - service is disabled, proceed to enable
-            }
+            // Handle finished, need to clean up and re-enable
+            info!("SOCKS5 wrapper handle finished, cleaning up before re-enabling");
+            self.cleanup().await;
         }
 
         let Some(socks5_listen_address) = socks5_listen_address else {
@@ -181,14 +201,9 @@ impl Socks5ServiceState {
             ));
         };
 
-        // Internal SOCKS5 address (where Nym SDK will bind)
-        let internal_socks5_addr: SocketAddr = "127.0.0.1:1081"
-            .parse()
-            .expect("Hardcoded internal SOCKS5 address should always be valid");
-
-        if socks5_listen_address == internal_socks5_addr {
+        if socks5_listen_address == INTERNAL_SOCKS5_ADDRESS {
             return Err(Socks5Error::InvalidConfig(format!(
-                "SOCKS5 listen address cannot be the same as internal Nym SDK address ({internal_socks5_addr})"
+                "SOCKS5 listen address cannot be the same as internal Nym SDK address ({INTERNAL_SOCKS5_ADDRESS})"
             )));
         }
 
@@ -209,14 +224,13 @@ impl Socks5ServiceState {
         let config = LazySocks5Config {
             mixnet_data_path: data_dir,
             listen_address: socks5_listen_address,
-            internal_listen_address: internal_socks5_addr,
+            internal_listen_address: INTERNAL_SOCKS5_ADDRESS,
             request_timeout,
             idle_timeout,
-            network_requester_address: network_requester_address.clone(),
+            network_requester_address,
             network_requester_rotation_interval,
-            gateway_cache_handle,
+            gateway_cache_handle: Some(gateway_cache_handle),
             network_details,
-            vpn_exit_gateway_identity,
             bandwidth_command_tx,
         };
         let (lazy_socks5, lazy_socks5_task) = LazySocks5::spawn(
@@ -251,16 +265,14 @@ impl Socks5ServiceState {
             handle
         });
 
-        // Store state
-        self.socks5_listen_address = Some(socks5_listen_address);
-        self.http_rpc_proxy_listen_address = http_rpc_proxy_listen_address;
-        self.network_requester_address = network_requester_address;
-        self.state = Socks5State::Idle;
-        self.error_message = None;
-        self.lazy_socks5 = Some(lazy_socks5);
-        self.lazy_socks5_task = Some(lazy_socks5_task);
-        self.http_rpc_proxy_handle = http_rpc_proxy_handle;
-        self.cancel_token = Some(cancel_token);
+        self.state = ServiceState::Enabled(RunningProxy {
+            socks5_listen_address,
+            http_rpc_proxy_listen_address,
+            cancel_token,
+            lazy_socks5,
+            lazy_socks5_task,
+            http_rpc_proxy_handle,
+        });
 
         Ok(())
     }
@@ -273,7 +285,7 @@ impl Socks5ServiceState {
         let is_connected = matches!(tunnel_state, TunnelState::Connected { .. });
         self.tunnel_state_tx.send_replace(tunnel_state);
 
-        let is_enabled = self.state != Socks5State::Disabled;
+        let is_enabled = !matches!(self.state, ServiceState::Disabled);
 
         if is_enabled && is_down {
             info!("VPN disconnected, auto-disabling SOCKS5 proxy");
@@ -286,40 +298,19 @@ impl Socks5ServiceState {
     }
 
     async fn disable(&mut self) {
-        if self.state == Socks5State::Disabled {
+        if matches!(self.state, ServiceState::Disabled) {
             return;
         }
 
         info!("Disabling lazy SOCKS5 service");
         self.cleanup().await;
-        self.state = Socks5State::Disabled;
-        self.error_message = None;
     }
 
     async fn cleanup(&mut self) {
-        // Cancel all operations via the shared token
-        if let Some(token) = self.cancel_token.take() {
-            debug!("Cancelling SOCKS5 service token");
-            token.cancel();
+        match std::mem::replace(&mut self.state, ServiceState::Disabled) {
+            ServiceState::Disabled => {}
+            ServiceState::Enabled(proxy) => proxy.stop().await,
         }
-
-        // Wait for the HTTP RPC proxy task to stop
-        if let Some(handle) = self.http_rpc_proxy_handle.take() {
-            debug!("Stopping HTTP RPC proxy task");
-            if let Err(e) = handle.await {
-                error!("HTTP RPC proxy task error: {:?}", e);
-            }
-        }
-
-        // Wait for the lazy SOCKS5 task to stop, which shuts down the mixnet client
-        if let Some(handle) = self.lazy_socks5_task.take() {
-            debug!("Stopping lazy SOCKS5 wrapper task");
-            if let Err(e) = handle.await {
-                error!("Lazy SOCKS5 wrapper task error: {:?}", e);
-            }
-        }
-
-        self.lazy_socks5 = None;
         debug!("SOCKS5 service cleanup complete");
     }
 }
@@ -439,49 +430,83 @@ mod tests {
 
     use super::*;
 
-    fn enabled_state(tunnel_state: TunnelState) -> Socks5ServiceState {
+    async fn enabled_state(tunnel_state: TunnelState) -> Socks5ServiceState {
         let mut state = Socks5ServiceState::new(tunnel_state);
-        state.state = Socks5State::Idle;
+        let socks5_listen_address = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0));
+        let cancel_token = CancellationToken::new();
+        let config = LazySocks5Config {
+            mixnet_data_path: std::env::temp_dir().join("test_mixnet"),
+            listen_address: socks5_listen_address,
+            internal_listen_address: INTERNAL_SOCKS5_ADDRESS,
+            request_timeout: Duration::from_secs(10),
+            idle_timeout: Duration::from_secs(30),
+            network_requester_address: None,
+            network_requester_rotation_interval: None,
+            gateway_cache_handle: None,
+            network_details: None,
+            bandwidth_command_tx: BandwidthControllerRequestSender::new(
+                mpsc::unbounded_channel().0,
+            ),
+        };
+        let (lazy_socks5, lazy_socks5_task) = LazySocks5::spawn(
+            config,
+            state.tunnel_state_tx.subscribe(),
+            cancel_token.clone(),
+        )
+        .await
+        .unwrap();
+        state.state = ServiceState::Enabled(RunningProxy {
+            socks5_listen_address,
+            http_rpc_proxy_listen_address: None,
+            cancel_token,
+            lazy_socks5,
+            lazy_socks5_task,
+            http_rpc_proxy_handle: None,
+        });
         state
     }
 
     #[tokio::test]
     async fn disables_when_tunnel_goes_down() {
-        let mut state = enabled_state(TunnelState::Offline { reconnect: true });
+        let mut state = enabled_state(TunnelState::Offline { reconnect: true }).await;
 
         state
             .handle_tunnel_state_change(TunnelState::Error(ErrorStateReason::SetDns))
             .await;
 
-        assert_eq!(state.state, Socks5State::Disabled);
+        assert_eq!(state.state.socks5_state(), Socks5State::Disabled);
     }
 
     #[tokio::test]
     async fn disables_when_tunnel_goes_from_disconnected_to_error() {
-        let mut state = enabled_state(TunnelState::Disconnected);
+        let mut state = enabled_state(TunnelState::Disconnected).await;
 
         state
             .handle_tunnel_state_change(TunnelState::Error(ErrorStateReason::TunnelProvider))
             .await;
 
-        assert_eq!(state.state, Socks5State::Disabled);
+        assert_eq!(state.state.socks5_state(), Socks5State::Disabled);
     }
 
     #[tokio::test]
     async fn stays_enabled_while_tunnel_is_up() {
-        let mut state = enabled_state(TunnelState::Disconnected);
+        let mut state = enabled_state(TunnelState::Disconnected).await;
 
         state
             .handle_tunnel_state_change(TunnelState::Offline { reconnect: true })
             .await;
 
-        assert_eq!(state.state, Socks5State::Idle);
+        assert_eq!(state.state.socks5_state(), Socks5State::Idle);
     }
 
     #[tokio::test]
     async fn disables_when_tunnel_goes_down_and_up_in_quick_succession() {
         let (command_tx, command_rx) = mpsc::unbounded_channel();
-        tokio::spawn(enabled_state(TunnelState::Offline { reconnect: true }).run(command_rx));
+        tokio::spawn(
+            enabled_state(TunnelState::Offline { reconnect: true })
+                .await
+                .run(command_rx),
+        );
         let service = Socks5Service { command_tx };
 
         service.tunnel_state_changed(TunnelState::Disconnected);

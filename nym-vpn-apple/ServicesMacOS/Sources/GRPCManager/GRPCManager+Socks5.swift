@@ -11,13 +11,11 @@ extension GRPCManager {
 
     public func enableSocks5(
         socks5Settings: Socks5Settings,
-        httpRpcSettings: HttpRpcSettings,
-        exitPoint: ExitPoint
+        httpRpcSettings: HttpRpcSettings
     ) async throws {
         try await client.enableSocks5(
             socks5Settings: socks5Settings,
-            httpRpcSettings: httpRpcSettings,
-            exitPoint: exitPoint
+            httpRpcSettings: httpRpcSettings
         )
     }
 }
