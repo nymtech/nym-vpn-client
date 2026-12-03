@@ -11,7 +11,7 @@ use super::host::ServerHost;
 /// A DNS server as given on the command line.
 ///
 /// When `domain` is set, `server` holds an unspecified address until `resolve` replaces it with
-/// the domain's first IPv4 address.
+/// the domain's first IPv4 address, or its first IPv6 address when it has no IPv4 address.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DnsServerSpec {
     pub domain: Option<String>,
@@ -32,21 +32,30 @@ impl DnsServerSpec {
         let Some(domain) = domain else {
             return Ok(server);
         };
-        let resolved = tokio::net::lookup_host((domain.as_str(), 0))
+        let addresses: Vec<IpAddr> = tokio::net::lookup_host((domain.as_str(), 0))
             .await
             .map_err(|e| anyhow!("Failed to resolve '{domain}': {e}"))?
             .map(|addr| addr.ip())
-            .find(IpAddr::is_ipv4)
-            .ok_or_else(|| anyhow!("'{domain}' has no IPv4 address"))?;
+            .collect();
+        let resolved = addresses
+            .iter()
+            .find(|address| address.is_ipv4())
+            .or_else(|| addresses.first())
+            .copied()
+            .ok_or_else(|| anyhow!("'{domain}' has no IP address"))?;
         println!("Resolved {domain} to {resolved}");
-        match &mut server {
-            DnsServer::Plain { address, .. }
-            | DnsServer::Tls { address, .. }
-            | DnsServer::Https { address, .. }
-            | DnsServer::Quic { address, .. }
-            | DnsServer::Http3 { address, .. } => *address = resolved,
-        }
+        set_address(&mut server, resolved);
         Ok(server)
+    }
+}
+
+fn set_address(server: &mut DnsServer, new_address: IpAddr) {
+    match server {
+        DnsServer::Plain { address, .. }
+        | DnsServer::Tls { address, .. }
+        | DnsServer::Https { address, .. }
+        | DnsServer::Quic { address, .. }
+        | DnsServer::Http3 { address, .. } => *address = new_address,
     }
 }
 

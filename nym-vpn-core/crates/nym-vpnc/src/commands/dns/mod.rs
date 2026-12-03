@@ -57,8 +57,9 @@ pub enum CustomCommand {
     ///   h3://HOST[:PORT][/PATH][#NAME]     DNS over HTTP/3
     ///
     /// HOST is an IP address or a domain name. A domain name is resolved to its first IPv4
-    /// address before the server is saved. IPv6 addresses go in brackets when followed by a port
-    /// or used in a URL, e.g. [::1]:5353 or tls://[2606:4700:4700::1111]#cloudflare-dns.com
+    /// address, or its first IPv6 address when it has none, before the server is saved. IPv6
+    /// addresses go in brackets when followed by a port or used in a URL, e.g. [::1]:5353 or
+    /// tls://[2606:4700:4700::1111]#cloudflare-dns.com
     ///
     /// NAME is the TLS server name. It defaults to HOST when HOST is a domain name, e.g.
     /// tls://dns.google
