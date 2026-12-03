@@ -298,8 +298,6 @@ nym-windows = { path = "crates/nym-windows" }
 test-rpc = { path = "crates/test/test-rpc" }
 
 # For normal development
-nym-authenticator-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
-# nym-authenticator-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
 # nym-api-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
 nym-bandwidth-controller = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
 nym-bandwidth-fetcher = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.23-jakarta" }
@@ -340,8 +338,6 @@ nym-bridges-types = { git = "https://github.com/nymtech/nym-bridges", rev = "b6c
 
 # For local development
 # [patch."https://github.com/nymtech/nym"]
-#nym-authenticator-client = { path = "../../nym/nym-authenticator-client" }
-#nym-authenticator-requests = { path = "../../nym/common/authenticator-requests" }
 #nym-api-requests = { path = "../../nym/nym-api/nym-api-requests" }
 #nym-bandwidth-controller = { path = "../../nym/common/bandwidth-controller" }
 #nym-bandwidth-fetcher = { path = "../../nym/common/bandwidth-fetcher" }
