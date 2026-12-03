@@ -8213,6 +8213,7 @@ dependencies = [
  "clap_complete",
  "dirs 7.0.0",
  "enum-iterator",
+ "hickory-resolver",
  "nym-authorization-service",
  "nym-diagnostic",
  "nym-favorites",

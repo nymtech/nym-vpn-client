@@ -3,9 +3,8 @@
 
 use std::net::IpAddr;
 
+use hickory_resolver::net::http::DEFAULT_DNS_QUERY_PATH;
 use nym_vpn_lib_types::{DnsServer, PlainDnsProtocol};
-
-const DEFAULT_QUERY_PATH: &str = "/dns-query";
 
 /// Formats a DNS server as a URL accepted by `dns custom set --url`. HTTPS and HTTP/3 servers
 /// without a query path are shown with the default path used for them.
@@ -37,7 +36,7 @@ pub fn display_dns_server(dns_server: &DnsServer) -> String {
             "https",
             address,
             port,
-            Some(query_path.as_deref().unwrap_or(DEFAULT_QUERY_PATH)),
+            Some(query_path.as_deref().unwrap_or(DEFAULT_DNS_QUERY_PATH)),
             Some(server_name),
         ),
         DnsServer::Quic {
@@ -54,7 +53,7 @@ pub fn display_dns_server(dns_server: &DnsServer) -> String {
             "h3",
             address,
             port,
-            Some(query_path.as_deref().unwrap_or(DEFAULT_QUERY_PATH)),
+            Some(query_path.as_deref().unwrap_or(DEFAULT_DNS_QUERY_PATH)),
             Some(server_name),
         ),
     };
