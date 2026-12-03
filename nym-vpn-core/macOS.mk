@@ -40,8 +40,10 @@ BIN_TARGETS := nym-vpnd nym-socks5-proxy nym-vpnc nym-setup nym-diagnostic
 DAEMON_COPY_TARGETS := nym-vpnd nym-socks5-proxy nym-setup nym-diagnostic
 DAEMON_SRC_BUNDLE := $(CURDIR)/../nym-vpn-apple/NymVPND
 
+ifeq ($(firstword $(MAKECMDGOALS)),run)
 RUN_ARGS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
 $(eval $(RUN_ARGS):;@:)
+endif
 
 LIBWG_SOURCES := $(wildcard $(WIREGUARD_DIR)/libwg/*.go) $(wildcard $(WIREGUARD_DIR)/libwg/*/*.go)
 
