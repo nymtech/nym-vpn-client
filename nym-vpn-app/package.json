@@ -65,7 +65,7 @@
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.0",
     "react-router": "^8.5.0",
-    "react-window": "^2.5.3",
+    "react-window": "^2.5.4",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
