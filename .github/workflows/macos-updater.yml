@@ -264,7 +264,6 @@ jobs:
         working-directory: nym-websites
         env:
           ITEM_FILE: ${{ steps.sign_update.outputs.appcast_item }}
-          SHORT_VERSION: ${{ steps.pkg_me.outputs.short_version }}
         run: |
           set -euo pipefail
 
@@ -291,6 +290,8 @@ jobs:
         id: pr
         with:
           token: ${{ secrets.WEB_REPO_TOKEN_FOR_APPCAST }}
+          author: nymbot <172414335+nymbot@users.noreply.github.com>
+          committer: nymbot <172414335+nymbot@users.noreply.github.com>
           path: nym-websites
           commit-message: Update Appcast.xml with v${{ steps.pkg_metadata.outputs.short_version }}
           title: Update Appcast.xml with v${{ steps.pkg_metadata.outputs.short_version }}
