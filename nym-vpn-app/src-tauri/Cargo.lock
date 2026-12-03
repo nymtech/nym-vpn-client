@@ -1872,7 +1872,7 @@ checksum = "ee3344d349528f449816cfa85e558c439bdca5a6d8a738cfb21e69f0b2b1952f"
 dependencies = [
  "hax-lib 0.3.7",
  "pastey",
- "rand 0.10.3",
+ "rand 0.10.4",
 ]
 
 [[package]]
@@ -2185,7 +2185,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -4183,7 +4183,7 @@ dependencies = [
  "idna",
  "ipnet",
  "jni 0.22.4",
- "rand 0.10.3",
+ "rand 0.10.4",
  "rustls 0.23.45",
  "thiserror 2.0.20",
  "tinyvec",
@@ -4206,7 +4206,7 @@ dependencies = [
  "jni 0.22.4",
  "once_cell",
  "prefix-trie",
- "rand 0.10.3",
+ "rand 0.10.4",
  "ring",
  "thiserror 2.0.20",
  "tinyvec",
@@ -4231,7 +4231,7 @@ dependencies = [
  "ndk-context",
  "once_cell",
  "parking_lot 0.12.5",
- "rand 0.10.3",
+ "rand 0.10.4",
  "resolv-conf",
  "rustls 0.23.45",
  "smallvec",
@@ -5309,7 +5309,7 @@ checksum = "50abafa35c0caade2f358504b7da0a438a7382dc1262f855aa479e89578301b6"
 dependencies = [
  "libcrux-curve25519",
  "libcrux-p256",
- "rand 0.10.3",
+ "rand 0.10.4",
  "tls_codec",
 ]
 
@@ -5381,7 +5381,7 @@ dependencies = [
  "libcrux-p256",
  "libcrux-sha3",
  "libcrux-traits",
- "rand 0.10.3",
+ "rand 0.10.4",
  "tls_codec",
 ]
 
@@ -5423,7 +5423,7 @@ dependencies = [
  "libcrux-secrets",
  "libcrux-sha3",
  "libcrux-traits",
- "rand 0.10.3",
+ "rand 0.10.4",
  "tls_codec",
 ]
 
@@ -5476,7 +5476,7 @@ dependencies = [
  "libcrux-ml-kem",
  "libcrux-sha2",
  "libcrux-traits",
- "rand 0.10.3",
+ "rand 0.10.4",
  "rand 0.8.8",
  "tls_codec",
 ]
@@ -5521,7 +5521,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8958bb5c3780eb7c3355aeeb051629b830e47bfefd36befed93c81b53366bbc4"
 dependencies = [
  "libcrux-secrets",
- "rand 0.10.3",
+ "rand 0.10.4",
 ]
 
 [[package]]
@@ -6296,7 +6296,7 @@ dependencies = [
  "nym-service-provider-requests-common",
  "nym-sphinx",
  "nym-wireguard-types",
- "rand 0.10.3",
+ "rand 0.10.4",
  "semver",
  "serde",
  "sha2 0.10.9",
@@ -6343,7 +6343,7 @@ dependencies = [
  "nym-ecash-time",
  "nym-sqlcipher",
  "nym-validator-client",
- "rand 0.10.3",
+ "rand 0.10.4",
  "sqlx",
  "thiserror 2.0.20",
  "tokio",
@@ -6438,7 +6438,7 @@ dependencies = [
  "nym-topology",
  "nym-validator-client",
  "nym-wasm-utils",
- "rand 0.10.3",
+ "rand 0.10.4",
  "rand_chacha 0.10.0",
  "serde",
  "serde_json",
@@ -6557,7 +6557,7 @@ dependencies = [
  "nym-bls12_381-fork",
  "nym-network-defaults",
  "nym-pemstore",
- "rand 0.10.3",
+ "rand 0.10.4",
  "serde",
  "sha2 0.10.9",
  "subtle",
@@ -6702,7 +6702,7 @@ dependencies = [
  "nym-ecash-time",
  "nym-network-defaults",
  "nym-upgrade-mode-check",
- "rand 0.10.3",
+ "rand 0.10.4",
  "serde",
  "strum",
  "strum_macros",
@@ -6735,7 +6735,7 @@ dependencies = [
  "libcrux-psq",
  "nym-pemstore",
  "nym-sphinx-types",
- "rand 0.10.3",
+ "rand 0.10.4",
  "serde",
  "serde_bytes",
  "sha2 0.10.9",
@@ -6869,7 +6869,7 @@ dependencies = [
  "nym-task",
  "nym-validator-client",
  "nym-wasm-utils",
- "rand 0.10.3",
+ "rand 0.10.4",
  "serde",
  "si-scale",
  "thiserror 2.0.20",
@@ -6901,7 +6901,7 @@ dependencies = [
  "nym-topology",
  "nym-validator-client",
  "nym-vpn-api-client",
- "rand 0.10.3",
+ "rand 0.10.4",
  "serde",
  "serde_json",
  "strum",
@@ -6929,7 +6929,7 @@ dependencies = [
  "nym-sphinx",
  "nym-statistics-common",
  "nym-task",
- "rand 0.10.3",
+ "rand 0.10.4",
  "serde",
  "serde_json",
  "strum",
@@ -7053,7 +7053,7 @@ dependencies = [
  "nym-crypto",
  "nym-service-provider-requests-common",
  "nym-sphinx",
- "rand 0.10.3",
+ "rand 0.10.4",
  "semver",
  "serde",
  "thiserror 2.0.20",
@@ -7096,7 +7096,7 @@ dependencies = [
  "nym-kkt-ciphersuite",
  "nym-kkt-context",
  "nym-pemstore",
- "rand 0.10.3",
+ "rand 0.10.4",
  "strum",
  "thiserror 2.0.20",
  "zeroize",
@@ -7143,7 +7143,7 @@ dependencies = [
  "nym-kkt",
  "nym-kkt-ciphersuite",
  "nym-lp-data",
- "rand 0.10.3",
+ "rand 0.10.4",
  "serde",
  "socket2 0.6.5",
  "thiserror 2.0.20",
@@ -7163,7 +7163,7 @@ dependencies = [
  "num_enum",
  "nym-common 2.0.1",
  "nym-sphinx-params",
- "rand 0.10.3",
+ "rand 0.10.4",
  "semver",
  "thiserror 2.0.20",
  "tracing",
@@ -7182,7 +7182,7 @@ dependencies = [
  "nym-lp-data",
  "nym-registration-common",
  "nym-topology",
- "rand 0.10.3",
+ "rand 0.10.4",
  "semver",
  "thiserror 2.0.20",
  "tokio",
@@ -7417,7 +7417,7 @@ source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.23-jaka
 dependencies = [
  "pem",
  "pkcs8 0.11.0",
- "rand 0.10.3",
+ "rand 0.10.4",
  "thiserror 2.0.20",
  "tracing",
  "zeroize",
@@ -7537,7 +7537,7 @@ dependencies = [
  "nym-task",
  "nym-topology",
  "nym-validator-client",
- "rand 0.10.3",
+ "rand 0.10.4",
  "semver",
  "serde",
  "tempfile",
@@ -7610,7 +7610,7 @@ dependencies = [
  "nym-task",
  "nym-validator-client",
  "pin-project",
- "rand 0.10.3",
+ "rand 0.10.4",
  "reqwest 0.13.5",
  "schemars 0.8.22",
  "serde",
@@ -7670,7 +7670,7 @@ dependencies = [
  "nym-sphinx-routing",
  "nym-sphinx-types",
  "nym-topology",
- "rand 0.10.3",
+ "rand 0.10.4",
  "rand_chacha 0.10.0",
  "rand_distr",
  "thiserror 2.0.20",
@@ -7690,7 +7690,7 @@ dependencies = [
  "nym-sphinx-routing",
  "nym-sphinx-types",
  "nym-topology",
- "rand 0.10.3",
+ "rand 0.10.4",
  "thiserror 2.0.20",
  "tracing",
  "zeroize",
@@ -7723,7 +7723,7 @@ dependencies = [
  "nym-sphinx-routing",
  "nym-sphinx-types",
  "nym-topology",
- "rand 0.10.3",
+ "rand 0.10.4",
  "thiserror 2.0.20",
  "tracing",
  "wasm-bindgen",
@@ -7741,7 +7741,7 @@ dependencies = [
  "nym-sphinx-addressing",
  "nym-sphinx-params",
  "nym-sphinx-types",
- "rand 0.10.3",
+ "rand 0.10.4",
  "serde",
  "thiserror 2.0.20",
  "utoipa",
@@ -7762,7 +7762,7 @@ dependencies = [
  "nym-sphinx-routing",
  "nym-sphinx-types",
  "nym-topology",
- "rand 0.10.3",
+ "rand 0.10.4",
  "thiserror 2.0.20",
 ]
 
@@ -7909,7 +7909,7 @@ dependencies = [
  "nym-mixnet-contract-common",
  "nym-sphinx-addressing",
  "nym-sphinx-types",
- "rand 0.10.3",
+ "rand 0.10.4",
  "reqwest 0.13.5",
  "semver",
  "serde",
@@ -9589,7 +9589,7 @@ dependencies = [
  "bytes",
  "getrandom 0.4.3",
  "lru-slab",
- "rand 0.10.3",
+ "rand 0.10.4",
  "rand_pcg",
  "ring",
  "rustc-hash",
@@ -9660,9 +9660,9 @@ dependencies = [
 
 [[package]]
 name = "rand"
-version = "0.10.3"
+version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65c9fb96cbc91e3478eaae79a69fcd3f1ae4ad052e471fe6732fff548984b4af"
+checksum = "8f6fa277c67e6ea590466f04c3fe82cb509f0864fe470643e5570de9514a9b11"
 dependencies = [
  "chacha20 0.10.2",
  "getrandom 0.4.3",
@@ -9730,7 +9730,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4d431c2703ccf129de4d45253c03f49ebb22b97d6ad79ee3ecfc7e3f4862c1d8"
 dependencies = [
  "num-traits",
- "rand 0.10.3",
+ "rand 0.10.4",
 ]
 
 [[package]]
@@ -11209,7 +11209,7 @@ dependencies = [
  "hkdf 0.13.0",
  "hmac 0.13.0",
  "lioness-rs",
- "rand 0.10.3",
+ "rand 0.10.4",
  "rand_distr",
  "sha2 0.11.1",
  "subtle",
@@ -11389,7 +11389,7 @@ dependencies = [
  "log",
  "md-5",
  "memchr",
- "rand 0.10.3",
+ "rand 0.10.4",
  "serde",
  "serde_json",
  "sha2 0.11.1",
@@ -13110,7 +13110,7 @@ dependencies = [
  "http 1.5.0",
  "httparse",
  "log",
- "rand 0.10.3",
+ "rand 0.10.4",
  "rustls 0.23.45",
  "rustls-pki-types",
  "sha1",
