@@ -16,10 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [iOS] Limit adblocker SQLite memory per connection instead of setting process-wide heap limits that affected other SQLite databases (https://github.com/nymtech/nym-vpn-client/pull/6963)
 - [CLI] `nym-vpnc` prints settings and status as aligned, human readable rows instead of debug output. The `--table-style` option is replaced with the `TABLE_STYLE` environment variable. `gateway list-filtered` is merged into `gateway list`, and `geo-exclusion set` takes `--enabled`, `--listen-port` and `--excluded-countries` options instead of subcommands (https://github.com/nymtech/nym-vpn-client/pull/7335)
 - [CLI] `nym-vpnc dns custom set --plain` is renamed to `--udp-tcp`. `--plain` is still accepted (https://github.com/nymtech/nym-vpn-client/pull/7335)
+- [CLI] Remove the `--exit-*` options from `nym-vpnc socks5 enable`. The SOCKS5 proxy never used them; it always selects a random Network Requester (https://github.com/nymtech/nym-vpn-client/pull/7400)
+- Stop allowing the exit gateway's WebSocket endpoints outside the tunnel while connected. Only the entry gateway is needed (https://github.com/nymtech/nym-vpn-client/pull/7400)
 
 ### Fixed
 
-- _pending changelog_
+- Enabling the SOCKS5 proxy no longer blocks the daemon for minutes when the Nym API is unreachable. SOCKS5 commands no longer hold up other commands such as connect and status (https://github.com/nymtech/nym-vpn-client/pull/7400)
+- The SOCKS5 proxy now avoids the VPN's exit gateway as its Network Requester even when the VPN connects after the proxy was enabled (https://github.com/nymtech/nym-vpn-client/pull/7400)
 
 
 ## [2026.17.0] - 2026-12-03
