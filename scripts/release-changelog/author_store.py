@@ -189,7 +189,10 @@ def shorten_android(lines, budget):
     translate.py's auto-fit when a translation runs over Play's limit."""
     user = (f"Shorten these {len(lines)} lines to at most {budget} characters in total "
             f"(now {sum(map(len, lines))}):\n- " + "\n- ".join(lines))
-    out = call_anthropic(None, system=SHORTEN, user=user).get("android", [])
+    out = call_anthropic(None, system=SHORTEN, user=user).get("android")
+    # a string or dict would iterate into chars/keys and could pass translate.py's line-count check
+    if not isinstance(out, list) or not all(isinstance(l, str) for l in out):
+        raise ValueError(f'model reply "android" is not a list of lines: {out!r:.200}')
     return [l.strip() for l in out if l.strip()]
 
 
