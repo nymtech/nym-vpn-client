@@ -44,7 +44,7 @@ toml = "1.1.6"
 time = { version = "0.3.55", features = ["serde-human-readable"] }
 itertools = "0.15"
 clap = { version = "4.6", features = ["derive"] }
-build-info = "0.0.46"
+build-info = "0.0.47"
 sled = "0.34.7"
 strum = { version = "0.28", features = ["derive"] }
 rust_iso3166 = "0.2"
