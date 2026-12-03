@@ -10,10 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - [iOS] Limit adblocker SQLite memory per connection instead of setting process-wide heap limits that affected other SQLite databases (https://github.com/nymtech/nym-vpn-client/pull/6963)
+- [CLI] Remove the `--exit-*` options from `nym-vpnc socks5 enable`. The SOCKS5 proxy never used them; it always selects a random Network Requester (https://github.com/nymtech/nym-vpn-client/pull/7400)
+- Stop allowing the exit gateway's WebSocket endpoints outside the tunnel while connected. Only the entry gateway is needed (https://github.com/nymtech/nym-vpn-client/pull/7400)
 
 ### Fixed
 
-- _pending changelog_
+- Enabling the SOCKS5 proxy no longer blocks the daemon for minutes when the Nym API is unreachable. SOCKS5 commands no longer hold up other commands such as connect and status (https://github.com/nymtech/nym-vpn-client/pull/7400)
+- The SOCKS5 proxy now avoids the VPN's exit gateway as its Network Requester even when the VPN connects after the proxy was enabled (https://github.com/nymtech/nym-vpn-client/pull/7400)
 
 
 ## [2026.17.0] - TBD
