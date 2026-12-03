@@ -1713,8 +1713,7 @@ impl NymVpnService {
                     addr: dns_server.address(),
                 });
             }
-            dns_server.normalize_port();
-            dns_server.normalize_query_path();
+            dns_server.normalize();
         }
 
         if self.config_manager.set_custom_dns(dns_servers).await {
