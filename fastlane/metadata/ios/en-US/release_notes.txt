@@ -1,7 +1,11 @@
-Stay connected where VPNs are blocked: the new Off / Auto / On bridge modes keep you online when your network tries to block the connection, automatically switching transports to get through.
+Redeem a free pass by scanning or typing a code, from Welcome, the plan screen or Settings.
 
-Also in this release:
-• Uses less battery while connected
-• More accurate connection status
-• Smoother ad-block switching
-• Clearer renewal reminders and more consistent wording throughout the app
+Sign in by scanning a QR code from another signed-in device.
+
+New anti-censorship controls: pin the bridge transport to QUIC, TLS or SSH, or let NymVPN choose.
+
+Redesigned home screen with clearer connecting steps and the active mode highlighted.
+
+Categories for settings. Clearer troubleshooting options.
+
+Ad-blocker fix and more reliable connections when specific gateways are selected.

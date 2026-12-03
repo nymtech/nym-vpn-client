@@ -1,7 +1,11 @@
-Tetap terhubung di tempat VPN diblokir: mode bridge baru Off / Auto / On membuat Anda tetap online saat jaringan Anda mencoba memblokir koneksi, dengan otomatis berganti metode koneksi agar tetap tembus.
+Tukarkan tiket gratis dengan memindai atau mengetikkan kode, baik dari halaman Selamat Datang, layar paket, maupun Pengaturan.
 
-Juga di versi ini:
-• Lebih hemat baterai saat terhubung
-• Status koneksi lebih akurat
-• Peralihan pemblokir iklan lebih mulus
-• Pengingat perpanjangan lebih jelas dan istilah lebih konsisten di seluruh aplikasi
+Masuk dengan memindai kode QR dari perangkat lain yang sudah masuk.
+
+Pengaturan anti-sensor baru: tetapkan protokol transportasi jembatan ke QUIC, TLS, atau SSH, atau biarkan NymVPN yang memilih.
+
+Layar beranda yang didesain ulang dengan langkah-langkah penghubungan yang lebih jelas serta mode aktif yang ditonjolkan.
+
+Pengaturan yang dikelompokkan ke dalam kategori. Opsi pemecahan masalah yang lebih jelas.
+
+Perbaikan pada pemblokir iklan dan koneksi yang lebih andal saat gateway tertentu dipilih.
