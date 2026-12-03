@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [CLI] `nym-vpnc` prints settings and status as aligned, human readable rows instead of debug output. The `--table-style` option is replaced with the `TABLE_STYLE` environment variable. `gateway list-filtered` is merged into `gateway list`, and `geo-exclusion set` takes `--enabled`, `--listen-port` and `--excluded-countries` options instead of subcommands (https://github.com/nymtech/nym-vpn-client/pull/7335)
 - [CLI] `nym-vpnc dns custom set --plain` is renamed to `--udp-tcp`. `--plain` is still accepted (https://github.com/nymtech/nym-vpn-client/pull/7335)
 
+### Fixed
+
+- _pending changelog_
+
 
 ## [2026.17.0] - 2026-12-03
 

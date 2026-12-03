@@ -39,15 +39,23 @@ impl RpcClient {
             .map(ServiceClient::new)
             .map(RpcClient)
             .map_err(|err| {
-                if let Some(std::io::ErrorKind::PermissionDenied) = err
+                match err
                     .source()
                     .and_then(|err| err.source())
                     .and_then(|err| err.downcast_ref::<std::io::Error>())
-                    .map(|err| err.kind())
                 {
-                    Error::AuthenticationRequired
-                } else {
-                    err.into()
+                    #[cfg(target_os = "linux")]
+                    Some(io_err)
+                        if io_err.get_ref().is_some_and(|inner| {
+                            inner.is::<nym_ipc::client::NoAuthenticationAgent>()
+                        }) =>
+                    {
+                        Error::NoAuthenticationAgent
+                    }
+                    Some(io_err) if io_err.kind() == std::io::ErrorKind::PermissionDenied => {
+                        Error::AuthenticationRequired
+                    }
+                    _ => err.into(),
                 }
             })
     }
@@ -1196,6 +1204,12 @@ pub enum Error {
     #[cfg(not(target_os = "linux"))]
     #[error("Authentication is required to access the daemon.")]
     AuthenticationRequired,
+
+    #[cfg(target_os = "linux")]
+    #[error(
+        "Authentication is required to access the daemon, but no polkit authentication agent is running to prompt for the password. Start a polkit agent, or add your user to the nym-vpn group: usermod -aG nym-vpn \"$USER\" (needs root permissions)"
+    )]
+    NoAuthenticationAgent,
 }
 
 impl Error {
