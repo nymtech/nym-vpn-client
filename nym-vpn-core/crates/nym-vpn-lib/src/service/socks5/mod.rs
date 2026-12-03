@@ -31,7 +31,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, error, info, warn};
+use tracing::{debug, error, info};
 
 pub use config::{socks5_idle_timeout, socks5_request_timeout};
 pub use nym_vpn_lib_types::{HttpRpcSettings, Socks5Settings, Socks5State, Socks5Status};
@@ -293,7 +293,6 @@ impl Socks5ServiceState {
             tunnel_state,
             TunnelState::Disconnected | TunnelState::Error(_)
         );
-        let is_connected = matches!(tunnel_state, TunnelState::Connected { .. });
         self.tunnel_state_tx.send_replace(tunnel_state);
 
         let is_enabled = !matches!(self.state, ServiceState::Disabled);
@@ -301,10 +300,6 @@ impl Socks5ServiceState {
         if is_enabled && is_down {
             info!("VPN disconnected, auto-disabling SOCKS5 proxy");
             self.disable().await;
-        } else if is_enabled && is_connected {
-            warn!(
-                "VPN connected while SOCKS5 proxy was already active. SOCKS5 may be using a different gateway than VPN, which can cause connection failures. Consider disabling and re-enabling SOCKS5 to use the VPN's gateway."
-            );
         }
     }
 
