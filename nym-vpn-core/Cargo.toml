@@ -190,7 +190,7 @@ rand08 = { package = "rand", version = "=0.8.8" }
 regex = "1"
 resolv-conf = "0.7"
 rs-release = "0.1.12"
-rtnetlink = "0.23"
+rtnetlink = "0.24"
 netlink-packet-core = "0.9.0"
 netlink-packet-netfilter = "0.4.0"
 netlink-sys = "0.9.0"
