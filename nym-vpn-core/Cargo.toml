@@ -209,7 +209,7 @@ surge-ping = "0.9.1"
 strum = "0.28.0"
 strum_macros = "0.28.0"
 syn = "1.0.109"
-sysinfo = { version = "0.39.6", default-features = false }
+sysinfo = { version = "0.40.3", default-features = false }
 system-configuration = "0.8.0"
 tun = "0.8.14"
 tabled = "0.22"
