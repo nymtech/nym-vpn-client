@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- _pending changelog_
+- [Linux] When no polkit authentication agent is running to prompt for a password, `nym-vpnc` now says so and suggests starting one or adding your user to the `nym-vpn` group, instead of reporting a generic authentication failure (https://github.com/nymtech/nym-vpn-client/pull/7402)
 
 
 ## [2026.17.0] - 2026-12-03
