@@ -39,11 +39,11 @@ pub enum Command {
     Get,
 
     /// Update tunnel configuration
+    #[command(arg_required_else_help = true)]
     Set(Box<SetParams>),
 }
 
 #[derive(Debug, Clone, clap::Args)]
-#[group(required = true, multiple = true)]
 pub struct SetParams {
     /// Enable or disable IPv6
     #[arg(long, value_parser = clap::value_parser!(BooleanOption))]
