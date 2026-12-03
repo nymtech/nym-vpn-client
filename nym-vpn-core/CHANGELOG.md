@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- _pending changelog_
+
 ### Changed
 
 - [iOS] Limit adblocker SQLite memory per connection instead of setting process-wide heap limits that affected other SQLite databases (https://github.com/nymtech/nym-vpn-client/pull/6963)
