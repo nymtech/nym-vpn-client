@@ -27,9 +27,9 @@ struct WgRegistrationConfig {
     bandwidth_provider: Box<dyn BandwidthTicketProvider>,
 }
 
-pub(crate) struct LpClientRegistration;
+pub(crate) struct TwoHopDiagnostic;
 
-impl LpClientRegistration {
+impl TwoHopDiagnostic {
     pub(crate) async fn register_with_lp(
         registration_report: &mut RegistrationReport,
         network: &Network,
