@@ -5,8 +5,8 @@ use anyhow::{Result, anyhow};
 use tabled::Table;
 
 use nym_vpn_lib_types::{
-    EntryPoint, ExitPoint, GatewayFilter, GetRecentGatewaysParams, ListGatewaysOptions,
-    LookupGatewayFilters, NodeIdentity, Recipient,
+    EntryPoint, ExitPoint, GatewayFilter, GetRecentGatewaysParams, LookupGatewayFilters,
+    NodeIdentity, Recipient,
 };
 use nym_vpn_proto::rpc_client::RpcClient;
 
@@ -42,14 +42,8 @@ pub enum Command {
     Set(Box<SetArgs>),
 
     /// List available gateways (mixnet-entry, mixnet-exit, wg)
+    #[command(alias = "list-filtered")]
     List {
-        /// Gateway type
-        #[arg(value_enum)]
-        gateway_type: GatewayType,
-    },
-
-    /// List filtered gateways
-    ListFiltered {
         /// Gateway type
         #[arg(value_enum)]
         gateway_type: GatewayType,
@@ -189,15 +183,11 @@ impl Args {
 
                 Ok(())
             }
-            Command::List { gateway_type } => {
-                self.list_gateways(rpc_client, gateway_type).await?;
-                Ok(())
-            }
-            Command::ListFiltered {
+            Command::List {
                 gateway_type,
                 ref filters,
             } => {
-                self.list_filtered_gateways(rpc_client, gateway_type, filters.clone())
+                self.list_gateways(rpc_client, gateway_type, filters.clone())
                     .await?;
                 Ok(())
             }
@@ -208,27 +198,7 @@ impl Args {
         }
     }
 
-    async fn list_gateways(&self, mut rpc_client: RpcClient, gw_type: GatewayType) -> Result<()> {
-        let gateways = rpc_client
-            .list_gateways(ListGatewaysOptions {
-                gw_type: gw_type.into(),
-                user_agent: None,
-            })
-            .await?;
-
-        println!("{} gateways ({}):", gw_type.display_name(), gateways.len());
-        let models = gateways
-            .into_iter()
-            .map(|gateway| GatewayModel::new(gateway, gw_type))
-            .collect::<Vec<_>>();
-        let mut table = Table::new(models);
-        TableStyle::from_env().apply_style(&mut table);
-        println!("{table}");
-
-        Ok(())
-    }
-
-    async fn list_filtered_gateways(
+    async fn list_gateways(
         &self,
         mut rpc_client: RpcClient,
         gw_type: GatewayType,
@@ -238,11 +208,7 @@ impl Args {
 
         let gateways = rpc_client.list_filtered_gateways(gateway_filters).await?;
 
-        println!(
-            "Filtered {} gateways ({}):",
-            gw_type.display_name().to_lowercase(),
-            gateways.len()
-        );
+        println!("{} gateways ({}):", gw_type.display_name(), gateways.len());
         let models = gateways
             .into_iter()
             .map(|gateway| GatewayModel::new(gateway, gw_type))
