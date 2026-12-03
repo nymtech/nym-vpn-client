@@ -118,7 +118,7 @@ mod tests {
             "1.1.1.1",
             "--hostname",
             "cloudflare-dns.com",
-            "--plain",
+            "--udp-tcp",
             "9.9.9.9",
         ])
         .unwrap();

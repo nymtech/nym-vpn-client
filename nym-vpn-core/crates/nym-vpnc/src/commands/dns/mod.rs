@@ -46,7 +46,7 @@ pub enum CustomCommand {
     /// Servers are used in the order given. Each server is a transport option followed by
     /// HOST[:PORT], or --url with a URL:
     ///
-    ///   --plain, --udp, --tcp              plain DNS over UDP and TCP, UDP only or TCP only
+    ///   --udp-tcp, --udp, --tcp            plain DNS over UDP and TCP, UDP only or TCP only
     ///   --tls, --https, --quic, --h3       DNS over TLS, HTTPS, QUIC or HTTP/3
     ///
     ///   udp://HOST[:PORT]                  plain DNS over UDP
@@ -70,7 +70,7 @@ pub enum CustomCommand {
     ///
     /// --hostname and --query set NAME and PATH for the transport option right before them, e.g.
     ///
-    ///   nym-vpnc dns custom set --tls 1.1.1.1 --hostname cloudflare-dns.com --plain 9.9.9.9
+    ///   nym-vpnc dns custom set --tls 1.1.1.1 --hostname cloudflare-dns.com --udp-tcp 9.9.9.9
     ///   nym-vpnc dns custom set --https 9.9.9.9 --hostname dns.quad9.net --query /dns-query
     ///   nym-vpnc dns custom set --url tls://dns.quad9.net --url https://dns.quad9.net/dns-query
     #[command(verbatim_doc_comment, arg_required_else_help = true)]

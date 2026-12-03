@@ -17,7 +17,7 @@ const QUERY_ARG: &str = "query";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, enum_iterator::Sequence)]
 enum Transport {
-    Plain,
+    UdpAndTcp,
     Udp,
     Tcp,
     Tls,
@@ -29,7 +29,7 @@ enum Transport {
 impl Transport {
     fn flag(self) -> &'static str {
         match self {
-            Transport::Plain => "plain",
+            Transport::UdpAndTcp => "udp-tcp",
             Transport::Udp => "udp",
             Transport::Tcp => "tcp",
             Transport::Tls => "tls",
@@ -39,9 +39,16 @@ impl Transport {
         }
     }
 
+    fn aliases(self) -> &'static [&'static str] {
+        match self {
+            Transport::UdpAndTcp => &["plain"],
+            _ => &[],
+        }
+    }
+
     fn help(self) -> &'static str {
         match self {
-            Transport::Plain => "Plain DNS server over UDP and TCP",
+            Transport::UdpAndTcp => "Plain DNS server over UDP and TCP",
             Transport::Udp => "Plain DNS server over UDP",
             Transport::Tcp => "Plain DNS server over TCP",
             Transport::Tls => "DNS over TLS server, optionally followed by --hostname",
@@ -98,6 +105,7 @@ impl clap::Args for DnsServerArgs {
                 cmd.arg(
                     Arg::new(transport.flag())
                         .long(transport.flag())
+                        .aliases(transport.aliases())
                         .value_name("HOST[:PORT]")
                         .help(transport.help())
                         .action(ArgAction::Append)
@@ -185,7 +193,7 @@ impl PendingServer {
         });
         let address = host.address();
         let server = match transport {
-            Transport::Plain => DnsServer::Plain {
+            Transport::UdpAndTcp => DnsServer::Plain {
                 address,
                 port,
                 ip_proto: PlainDnsProtocol::UdpAndTcp,
@@ -364,7 +372,7 @@ mod tests {
                 "1.1.1.1:853",
                 "--hostname",
                 "cloudflare-dns.com",
-                "--plain",
+                "--udp-tcp",
                 "9.9.9.9",
                 "--udp",
                 "[::1]:5353",
@@ -435,6 +443,14 @@ mod tests {
     }
 
     #[test]
+    fn accepts_plain_as_alias_for_udp_tcp() {
+        assert_eq!(
+            parse_set(&["--plain", "9.9.9.9"]).unwrap(),
+            parse_set(&["--udp-tcp", "9.9.9.9"]).unwrap()
+        );
+    }
+
+    #[test]
     fn parses_bracketed_ipv6_without_port() {
         assert_eq!(
             parse_set(&["--udp", "[::1]"]).unwrap(),
@@ -471,13 +487,13 @@ mod tests {
             &["9.9.9.9"],
             &["--url", "9.9.9.9"],
             &["--url", "dns.google:53"],
-            &["--plain", "1.1.1.1:"],
-            &["--plain", "[1.1.1.1]"],
-            &["--plain", "dns.google:"],
-            &["--plain", "dns.google:70000"],
-            &["--plain", "not a domain"],
-            &["--plain", "1.1.1.1:70000"],
-            &["--plain", "udp://1.1.1.1"],
+            &["--udp-tcp", "1.1.1.1:"],
+            &["--udp-tcp", "[1.1.1.1]"],
+            &["--udp-tcp", "dns.google:"],
+            &["--udp-tcp", "dns.google:70000"],
+            &["--udp-tcp", "not a domain"],
+            &["--udp-tcp", "1.1.1.1:70000"],
+            &["--udp-tcp", "udp://1.1.1.1"],
             &["--tcp", "1.1.1.1:70000"],
         ] {
             assert!(parse_set(args).is_err(), "{args:?} should be rejected");

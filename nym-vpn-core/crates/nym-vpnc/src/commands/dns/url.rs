@@ -14,7 +14,7 @@ use super::{
 
 pub fn parse_url_server(input: &str) -> Result<DnsServerSpec> {
     if !input.contains("://") {
-        bail!("Invalid DNS server URL '{input}', expected SCHEME://HOST, or use --plain {input}");
+        bail!("Invalid DNS server URL '{input}', expected SCHEME://HOST, or use --udp-tcp {input}");
     }
 
     let url = Url::parse(input).map_err(|e| anyhow!("Invalid DNS server '{input}': {e}"))?;

@@ -14,7 +14,10 @@ pub fn parse(input: &str) -> DnsServer {
 }
 
 pub fn plain(input: &str) -> DnsServer {
-    let [server] = parse_set(&["--plain", input]).unwrap().try_into().unwrap();
+    let [server] = parse_set(&["--udp-tcp", input])
+        .unwrap()
+        .try_into()
+        .unwrap();
     server
 }
 
@@ -23,7 +26,7 @@ pub fn parse_domain_spec(input: &str) -> DnsServerSpec {
 }
 
 pub fn plain_spec(input: &str) -> DnsServerSpec {
-    let [spec] = parse_set_specs(&["--plain", input])
+    let [spec] = parse_set_specs(&["--udp-tcp", input])
         .unwrap()
         .try_into()
         .unwrap();
