@@ -37,16 +37,20 @@ impl DnsServerSpec {
             .map_err(|e| anyhow!("Failed to resolve '{domain}': {e}"))?
             .map(|addr| addr.ip())
             .collect();
-        let resolved = addresses
-            .iter()
-            .find(|address| address.is_ipv4())
-            .or_else(|| addresses.first())
-            .copied()
-            .ok_or_else(|| anyhow!("'{domain}' has no IP address"))?;
+        let resolved =
+            preferred_address(&addresses).ok_or_else(|| anyhow!("'{domain}' has no IP address"))?;
         println!("Resolved {domain} to {resolved}");
         set_address(&mut server, resolved);
         Ok(server)
     }
+}
+
+fn preferred_address(addresses: &[IpAddr]) -> Option<IpAddr> {
+    addresses
+        .iter()
+        .find(|address| address.is_ipv4())
+        .or_else(|| addresses.first())
+        .copied()
 }
 
 fn set_address(server: &mut DnsServer, new_address: IpAddr) {
@@ -61,9 +65,40 @@ fn set_address(server: &mut DnsServer, new_address: IpAddr) {
 
 #[cfg(test)]
 mod tests {
+    use std::net::IpAddr;
+
     use nym_vpn_lib_types::{DnsServer, PlainDnsProtocol};
 
+    use super::preferred_address;
     use crate::commands::dns::test_utils::{parse_domain_spec, plain, plain_spec};
+
+    fn addresses(addresses: &[&str]) -> Vec<IpAddr> {
+        addresses
+            .iter()
+            .map(|address| address.parse().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn prefers_first_ipv4_address() {
+        assert_eq!(
+            preferred_address(&addresses(&["::1", "10.0.0.1", "10.0.0.2"])),
+            Some("10.0.0.1".parse().unwrap())
+        );
+    }
+
+    #[test]
+    fn falls_back_to_first_ipv6_address() {
+        assert_eq!(
+            preferred_address(&addresses(&["2001:db8::1", "2001:db8::2"])),
+            Some("2001:db8::1".parse().unwrap())
+        );
+    }
+
+    #[test]
+    fn no_preferred_address_without_addresses() {
+        assert_eq!(preferred_address(&[]), None);
+    }
 
     #[tokio::test]
     async fn resolves_domain_to_first_ipv4() {

@@ -16,38 +16,26 @@ pub enum Command {
     Get,
 
     /// Set Geo Exclusion configuration
-    Set {
-        #[command(subcommand)]
-        subcommand: SetCommand,
-    },
+    ///
+    /// Example: nym-vpnc geo-exclusion set --enabled on --excluded-countries CN RU
+    #[command(arg_required_else_help = true)]
+    Set(SetParams),
 }
 
-#[derive(Debug, Clone, clap::Subcommand)]
-pub enum SetCommand {
+#[derive(Debug, Clone, clap::Args)]
+pub struct SetParams {
     /// Enable or disable Geo Exclusion
-    Enabled {
-        /// Enable or disable Geo Exclusion
-        #[arg(value_parser = BooleanOption::value_parser())]
-        enable: BooleanOption,
-    },
+    #[arg(long, value_parser = BooleanOption::value_parser())]
+    enabled: Option<BooleanOption>,
 
-    /// Set the listen port for Geo Exclusion
-    ListenPort {
-        /// Port number (1–65535)
-        port: u16,
-    },
+    /// Listen port for Geo Exclusion (1–65535)
+    #[arg(long, value_name = "PORT")]
+    listen_port: Option<u16>,
 
-    /// Set the list of excluded country codes for Geo Exclusion
-    ///
-    /// Traffic destined for these countries will bypass the proxy.
-    /// Provide zero or more two-letter uppercase ISO 3166-1 alpha-2 codes.
-    /// Passing no codes clears the list.
-    ///
-    /// Example: nym-vpnc geoexclusion set excluded-countries CN RU
-    ExcludedCountries {
-        /// Two-letter uppercase ISO country codes (e.g. CN RU US)
-        countries: Vec<String>,
-    },
+    /// Two-letter uppercase ISO 3166-1 alpha-2 country codes whose traffic bypasses the proxy,
+    /// e.g. CN RU US. Passing no codes clears the list.
+    #[arg(long, value_name = "COUNTRIES", num_args = 0.., value_delimiter = ',')]
+    excluded_countries: Option<Vec<String>>,
 }
 
 impl Command {
@@ -68,28 +56,29 @@ impl Command {
                     .print();
                 Ok(())
             }
-            Command::Set { subcommand } => subcommand.execute(rpc_client).await,
+            Command::Set(params) => params.execute(rpc_client).await,
         }
     }
 }
 
-impl SetCommand {
+impl SetParams {
     pub async fn execute(self, mut rpc_client: RpcClient) -> Result<()> {
-        match self {
-            SetCommand::Enabled { enable } => {
-                rpc_client.set_geo_exclusion_enabled(*enable).await?;
-                Ok(())
-            }
-            SetCommand::ListenPort { port } => {
-                rpc_client.set_geo_exclusion_listen_port(port).await?;
-                Ok(())
-            }
-            SetCommand::ExcludedCountries { countries } => {
-                rpc_client
-                    .set_geo_exclusion_excluded_countries(countries)
-                    .await?;
-                Ok(())
-            }
+        let Self {
+            enabled,
+            listen_port,
+            excluded_countries,
+        } = self;
+        if let Some(port) = listen_port {
+            rpc_client.set_geo_exclusion_listen_port(port).await?;
         }
+        if let Some(countries) = excluded_countries {
+            rpc_client
+                .set_geo_exclusion_excluded_countries(countries)
+                .await?;
+        }
+        if let Some(enabled) = enabled {
+            rpc_client.set_geo_exclusion_enabled(*enabled).await?;
+        }
+        Ok(())
     }
 }

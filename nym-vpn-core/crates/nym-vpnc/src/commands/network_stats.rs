@@ -16,6 +16,7 @@ pub enum Command {
     Get,
 
     /// Update network statistics collection config
+    #[command(arg_required_else_help = true)]
     Set(SetParams),
 
     #[clap(hide = true)]
@@ -27,7 +28,6 @@ pub enum Command {
 }
 
 #[derive(Debug, Clone, clap::Args)]
-#[group(required = true, multiple = true)]
 pub struct SetParams {
     /// Enable or disable anonymous network statistics collection
     #[arg(long, value_parser = clap::value_parser!(BooleanOption))]
