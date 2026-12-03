@@ -85,6 +85,89 @@ struct RunningProxy {
 }
 
 impl RunningProxy {
+    /// Start the lazy SOCKS5 wrapper and the optional HTTP RPC proxy in front of it
+    async fn start(
+        config: Socks5EnableConfig,
+        socks5_listen_address: SocketAddr,
+        tunnel_state: watch::Receiver<TunnelState>,
+    ) -> Result<Self, Socks5Error> {
+        let Socks5EnableConfig {
+            data_dir,
+            socks5_listen_address: _,
+            http_rpc_proxy_listen_address,
+            network_requester_address,
+            network_requester_rotation_interval,
+            gateway_cache_handle,
+            request_timeout,
+            idle_timeout,
+            network_details,
+            bandwidth_command_tx,
+        } = config;
+
+        info!(
+            "Enabling lazy SOCKS5 service: network_requester={:?}, socks5_listen={}, http_rpc_listen={:?}, idle_timeout={}s, rotation_interval={:?}",
+            network_requester_address,
+            socks5_listen_address,
+            http_rpc_proxy_listen_address,
+            idle_timeout.as_secs(),
+            network_requester_rotation_interval
+        );
+
+        // Create an independent cancellation token for this enable operation.
+        // Both the wrapper and HTTP proxy share this token to ensure synchronized lifecycles.
+        let cancel_token = CancellationToken::new();
+
+        // Create lazy SOCKS5 wrapper
+        let config = LazySocks5Config {
+            mixnet_data_path: data_dir,
+            listen_address: socks5_listen_address,
+            internal_listen_address: INTERNAL_SOCKS5_ADDRESS,
+            request_timeout,
+            idle_timeout,
+            network_requester_address,
+            network_requester_rotation_interval,
+            gateway_cache_handle: Some(gateway_cache_handle),
+            network_details,
+            bandwidth_command_tx,
+        };
+        let (lazy_socks5, lazy_socks5_task) =
+            LazySocks5::spawn(config, tunnel_state, cancel_token.clone()).await?;
+
+        info!("Lazy SOCKS5 service enabled successfully");
+        info!(
+            "Listening on {} (mixnet will initialize on first connection)",
+            socks5_listen_address
+        );
+
+        // Optionally start HTTP RPC proxy
+        let http_rpc_proxy_handle = http_rpc_proxy_listen_address.map(|http_rpc_address| {
+            info!("Starting HTTP RPC proxy on {}", http_rpc_address);
+
+            // Use the same service_cancel_token to ensure HTTP proxy and wrapper
+            // have synchronized lifecycles
+            let mut http_proxy =
+                HttpRpc::new(http_rpc_address, request_timeout, cancel_token.clone());
+
+            let handle = tokio::spawn(async move {
+                if let Err(e) = http_proxy.start(socks5_listen_address).await {
+                    error!("HTTP RPC proxy error: {}", e);
+                }
+            });
+
+            info!("HTTP RPC proxy enabled successfully");
+            handle
+        });
+
+        Ok(Self {
+            socks5_listen_address,
+            http_rpc_proxy_listen_address,
+            cancel_token,
+            lazy_socks5,
+            lazy_socks5_task,
+            http_rpc_proxy_handle,
+        })
+    }
+
     async fn stop(self) {
         // Cancel all operations via the shared token
         debug!("Cancelling SOCKS5 service token");
@@ -168,19 +251,6 @@ impl Socks5ServiceState {
     }
 
     async fn enable(&mut self, config: Socks5EnableConfig) -> Result<(), Socks5Error> {
-        let Socks5EnableConfig {
-            data_dir,
-            socks5_listen_address,
-            http_rpc_proxy_listen_address,
-            network_requester_address,
-            network_requester_rotation_interval,
-            gateway_cache_handle,
-            request_timeout,
-            idle_timeout,
-            network_details,
-            bandwidth_command_tx,
-        } = config;
-
         // Prevent concurrent enable calls
         if let ServiceState::Enabled(proxy) = &self.state {
             // Already enabled - check if handle is still alive
@@ -195,7 +265,7 @@ impl Socks5ServiceState {
             self.cleanup().await;
         }
 
-        let Some(socks5_listen_address) = socks5_listen_address else {
+        let Some(socks5_listen_address) = config.socks5_listen_address else {
             return Err(Socks5Error::InvalidConfig(
                 "SOCKS5 listen address must be specified".to_string(),
             ));
@@ -207,72 +277,13 @@ impl Socks5ServiceState {
             )));
         }
 
-        info!(
-            "Enabling lazy SOCKS5 service: network_requester={:?}, socks5_listen={}, http_rpc_listen={:?}, idle_timeout={}s, rotation_interval={:?}",
-            network_requester_address,
-            socks5_listen_address,
-            http_rpc_proxy_listen_address,
-            idle_timeout.as_secs(),
-            network_requester_rotation_interval
-        );
-
-        // Create an independent cancellation token for this enable operation.
-        // Both the wrapper and HTTP proxy share this token to ensure synchronized lifecycles.
-        let cancel_token = CancellationToken::new();
-
-        // Create lazy SOCKS5 wrapper
-        let config = LazySocks5Config {
-            mixnet_data_path: data_dir,
-            listen_address: socks5_listen_address,
-            internal_listen_address: INTERNAL_SOCKS5_ADDRESS,
-            request_timeout,
-            idle_timeout,
-            network_requester_address,
-            network_requester_rotation_interval,
-            gateway_cache_handle: Some(gateway_cache_handle),
-            network_details,
-            bandwidth_command_tx,
-        };
-        let (lazy_socks5, lazy_socks5_task) = LazySocks5::spawn(
+        let proxy = RunningProxy::start(
             config,
+            socks5_listen_address,
             self.tunnel_state_tx.subscribe(),
-            cancel_token.clone(),
         )
         .await?;
-
-        info!("Lazy SOCKS5 service enabled successfully");
-        info!(
-            "Listening on {} (mixnet will initialize on first connection)",
-            socks5_listen_address
-        );
-
-        // Optionally start HTTP RPC proxy
-        let http_rpc_proxy_handle = http_rpc_proxy_listen_address.map(|http_rpc_address| {
-            info!("Starting HTTP RPC proxy on {}", http_rpc_address);
-
-            // Use the same service_cancel_token to ensure HTTP proxy and wrapper
-            // have synchronized lifecycles
-            let mut http_proxy =
-                HttpRpc::new(http_rpc_address, request_timeout, cancel_token.clone());
-
-            let handle = tokio::spawn(async move {
-                if let Err(e) = http_proxy.start(socks5_listen_address).await {
-                    error!("HTTP RPC proxy error: {}", e);
-                }
-            });
-
-            info!("HTTP RPC proxy enabled successfully");
-            handle
-        });
-
-        self.state = ServiceState::Enabled(RunningProxy {
-            socks5_listen_address,
-            http_rpc_proxy_listen_address,
-            cancel_token,
-            lazy_socks5,
-            lazy_socks5_task,
-            http_rpc_proxy_handle,
-        });
+        self.state = ServiceState::Enabled(proxy);
 
         Ok(())
     }
