@@ -166,7 +166,7 @@ memoffset = "0.9.1"
 mnl = "0.3.1"
 ndk-context = "0.1.1"
 nftnl = "0.9.4"
-nix = "0.31.3"
+nix = "0.32.0"
 objc2 = "0.6.5"
 objc2-core-foundation = { version = "0.3.2", default-features = false }
 objc2-foundation = { version = "0.3.2", default-features = false }
