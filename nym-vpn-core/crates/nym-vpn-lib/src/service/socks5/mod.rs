@@ -70,10 +70,6 @@ const INTERNAL_SOCKS5_ADDRESS: SocketAddr =
 
 /// Running lazy SOCKS5 wrapper and HTTP RPC proxy
 struct RunningProxy {
-    /// SOCKS5 listen address
-    socks5_listen_address: SocketAddr,
-    /// HTTP RPC listen address
-    http_rpc_proxy_listen_address: Option<SocketAddr>,
     /// Cancellation token for the wrapper and HTTP proxy
     cancel_token: CancellationToken,
     /// Status of the running lazy SOCKS5 wrapper
@@ -159,8 +155,6 @@ impl RunningProxy {
         });
 
         Ok(Self {
-            socks5_listen_address,
-            http_rpc_proxy_listen_address,
             cancel_token,
             lazy_socks5,
             lazy_socks5_task,
@@ -209,10 +203,18 @@ impl ServiceState {
     }
 }
 
+/// Listener addresses of the last successfully enabled proxy
+struct ListenerSettings {
+    socks5_listen_address: SocketAddr,
+    http_rpc_proxy_listen_address: Option<SocketAddr>,
+}
+
 /// Lazy SOCKS5 service
 pub struct Socks5Service {
     /// Current state
     state: ServiceState,
+    /// Listener settings kept after disabling, so clients can re-enable with the same addresses
+    listener_settings: Option<ListenerSettings>,
     /// Tunnel state shared with the lazy SOCKS5 tasks
     tunnel_state_tx: watch::Sender<TunnelState>,
 }
@@ -233,20 +235,23 @@ impl Socks5Service {
         let (tunnel_state_tx, _) = watch::channel(tunnel_state);
         Self {
             state: ServiceState::Disabled,
+            listener_settings: None,
             tunnel_state_tx,
         }
     }
 
     async fn get_status(&self) -> Socks5Status {
-        let (socks5_listen_address, http_rpc_proxy_listen_address, active_connections) =
-            match &self.state {
-                ServiceState::Disabled => (None, None, 0),
-                ServiceState::Enabled(proxy) => (
-                    Some(proxy.socks5_listen_address),
-                    proxy.http_rpc_proxy_listen_address,
-                    proxy.lazy_socks5.active_connections(),
-                ),
-            };
+        let active_connections = match &self.state {
+            ServiceState::Disabled => 0,
+            ServiceState::Enabled(proxy) => proxy.lazy_socks5.active_connections(),
+        };
+        let (socks5_listen_address, http_rpc_proxy_listen_address) = match &self.listener_settings {
+            Some(settings) => (
+                Some(settings.socks5_listen_address),
+                settings.http_rpc_proxy_listen_address,
+            ),
+            None => (None, None),
+        };
 
         Socks5Status {
             state: self.state.socks5_state(),
@@ -288,6 +293,7 @@ impl Socks5Service {
             )));
         }
 
+        let http_rpc_proxy_listen_address = config.http_rpc_proxy_listen_address;
         let proxy = RunningProxy::start(
             config,
             socks5_listen_address,
@@ -295,6 +301,10 @@ impl Socks5Service {
         )
         .await?;
         self.state = ServiceState::Enabled(proxy);
+        self.listener_settings = Some(ListenerSettings {
+            socks5_listen_address,
+            http_rpc_proxy_listen_address,
+        });
 
         Ok(())
     }
@@ -452,14 +462,45 @@ mod tests {
         .await
         .unwrap();
         state.state = ServiceState::Enabled(RunningProxy {
-            socks5_listen_address,
-            http_rpc_proxy_listen_address: None,
             cancel_token,
             lazy_socks5,
             lazy_socks5_task,
             http_rpc_proxy_handle: None,
         });
+        state.listener_settings = Some(ListenerSettings {
+            socks5_listen_address,
+            http_rpc_proxy_listen_address: None,
+        });
         state
+    }
+
+    #[tokio::test]
+    async fn reports_no_listener_settings_before_first_enable() {
+        let state = Socks5Service::new(TunnelState::Disconnected);
+
+        let status = state.get_status().await;
+
+        assert_eq!(status.state, Socks5State::Disabled);
+        assert_eq!(status.socks5_settings.listen_address, None);
+        assert_eq!(status.http_rpc_settings.listen_address, None);
+    }
+
+    #[tokio::test]
+    async fn keeps_listener_settings_when_disabled() {
+        let mut state = enabled_state(TunnelState::Disconnected).await;
+        let enabled_status = state.get_status().await;
+
+        state.disable().await;
+        let status = state.get_status().await;
+
+        assert_eq!(status.state, Socks5State::Disabled);
+        assert_eq!(
+            status.socks5_settings.listen_address,
+            enabled_status.socks5_settings.listen_address
+        );
+        assert!(status.socks5_settings.listen_address.is_some());
+        assert_eq!(status.http_rpc_settings.listen_address, None);
+        assert_eq!(status.active_connections, 0);
     }
 
     #[tokio::test]
