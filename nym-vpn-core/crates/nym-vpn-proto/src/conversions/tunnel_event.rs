@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use nym_vpn_lib_types::{
-    AccountControllerState, BandwidthEvent, ConflictDetected, ConnectionEvent,
-    ConnectionStatisticsEvent, DiagnosticsSuggestionReason, ErrorStateReason, MixnetEvent,
-    PairingEvent, PairingResult, SphinxPacketRates, TunnelEvent, TunnelState,
+    AccountControllerState, BandwidthEvent, ConflictDetected, ConnectingAddress,
+    ConnectingAddressKind, ConnectionEvent, ConnectionStatisticsEvent, DiagnosticsSuggestionReason,
+    ErrorStateReason, MixnetEvent, PairingEvent, PairingResult, SphinxPacketRates, TunnelEvent,
+    TunnelState,
 };
 
 use crate::{conversions::ConversionError, proto};
@@ -42,6 +43,11 @@ impl TryFrom<proto::TunnelEvent> for TunnelEvent {
             proto::tunnel_event::Event::PairingCheckResult(res) => {
                 TunnelEvent::Pairing(PairingEvent::try_from(res)?)
             }
+            proto::tunnel_event::Event::ConnectingAddressEvent(event) => {
+                TunnelEvent::ConnectingAddress(
+                    event.address.map(ConnectingAddress::try_from).transpose()?,
+                )
+            }
         })
     }
 }
@@ -76,8 +82,47 @@ impl From<TunnelEvent> for proto::TunnelEvent {
             TunnelEvent::Pairing(event) => proto::tunnel_event::Event::PairingCheckResult(
                 proto::PairingCheckResult::from(event),
             ),
+            TunnelEvent::ConnectingAddress(address) => {
+                proto::tunnel_event::Event::ConnectingAddressEvent(proto::ConnectingAddressEvent {
+                    address: address.map(Into::into),
+                })
+            }
         };
         Self { event: Some(event) }
+    }
+}
+
+impl TryFrom<proto::connecting_address_event::Address> for ConnectingAddress {
+    type Error = ConversionError;
+
+    fn try_from(value: proto::connecting_address_event::Address) -> Result<Self, Self::Error> {
+        let kind = match proto::connecting_address_event::address::Kind::try_from(value.kind)
+            .map_err(|e| ConversionError::Decode("ConnectingAddressEvent.address.kind", e))?
+        {
+            proto::connecting_address_event::address::Kind::Main => ConnectingAddressKind::Main,
+            proto::connecting_address_event::address::Kind::Front => ConnectingAddressKind::Front,
+            proto::connecting_address_event::address::Kind::Relay => ConnectingAddressKind::Relay,
+        };
+        Ok(Self {
+            kind,
+            attempt: value.attempt,
+            total: value.total,
+        })
+    }
+}
+
+impl From<ConnectingAddress> for proto::connecting_address_event::Address {
+    fn from(value: ConnectingAddress) -> Self {
+        let kind = match value.kind {
+            ConnectingAddressKind::Main => proto::connecting_address_event::address::Kind::Main,
+            ConnectingAddressKind::Front => proto::connecting_address_event::address::Kind::Front,
+            ConnectingAddressKind::Relay => proto::connecting_address_event::address::Kind::Relay,
+        };
+        Self {
+            kind: kind as i32,
+            attempt: value.attempt,
+            total: value.total,
+        }
     }
 }
 
