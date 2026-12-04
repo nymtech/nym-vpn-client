@@ -22,6 +22,7 @@ use nym_vpn_api_client::{
 use nym_vpn_lib_types::{
     AccountCommandError, AccountControllerErrorStateReason, VpnAccountSummary,
 };
+use time::OffsetDateTime;
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
@@ -40,9 +41,10 @@ const SUMMARY_STALE_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 ///
 /// No other state than SyncingNetworkState should lead there
 ///
-/// If no summary is cached (or it is stale), there is nothing to trust locally, so we defer to
-/// [`SyncingNetworkState`] to fetch one first. The only network interaction here is registering the
-/// device, which happens as a direct consequence of the checks (a free slot is available).
+/// If no summary is cached, or it is stale and either fair usage ran out before a reset or the last
+/// optimistic refresh did not miss, we defer to [`SyncingNetworkState`] to fetch one first. The only
+/// network interaction here is registering the device, which happens as a direct consequence of the
+/// checks (a free slot is available).
 ///
 /// A failed check goes straight to the error state (or `PendingSubscriptionState` for a pending
 /// subscription); there is no retry, since re-checking the same cached data would not change the
@@ -50,7 +52,8 @@ const SUMMARY_STALE_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 ///
 /// Possible next state :
 /// - LoggedOutState : No account is stored
-/// - SyncingNetworkState : No summary is cached, or the cache is stale and must be refreshed
+/// - SyncingNetworkState : No summary is cached, or the cache is stale and must be refreshed (an
+///   optimistic refresh, or a mandatory one when fair usage ran out before a reset)
 /// - ReadyState : Everything checks out.
 /// - PendingSubscriptionState : The subscription exists but is not yet active
 /// - ErrorState : One of the checks failed in a non-recoverable way
@@ -90,10 +93,18 @@ impl SyncingLocalState {
             return SyncingNetworkState::enter(shared_state, SyncMode::Mandatory).await;
         };
 
-        // A stale cache can't be trusted; force a mandatory re-fetch instead of checking it.
+        // A flagged or old cache is used after an optimistic miss; one known to be wrong is not.
         if summary.is_stale(SUMMARY_STALE_AFTER) {
-            tracing::debug!("Cached account summary is stale, forcing a network refresh");
-            return SyncingNetworkState::enter(shared_state, SyncMode::Mandatory).await;
+            let depleted = summary.fair_usage_depleted_past_reset(OffsetDateTime::now_utc());
+            if depleted || !shared_state.summary_refresh_missed {
+                tracing::debug!("Cached account summary is stale, refreshing from the network");
+                let sync_mode = if depleted {
+                    SyncMode::Mandatory
+                } else {
+                    SyncMode::Optimistic
+                };
+                return SyncingNetworkState::enter(shared_state, sync_mode).await;
+            }
         }
 
         let vpn_api_client = shared_state.vpn_api_client.clone();

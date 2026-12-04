@@ -186,6 +186,10 @@ impl ConnectedState {
             )
             .await;
 
+        // The tunnel now provides connectivity; refresh a summary that may be stale from the connect hand-off.
+        let account_command_tx = shared_state.account_command_tx.clone();
+        tokio::spawn(async move { account_command_tx.refresh_account_state(false).await.ok() });
+
         // Statistics reports must be sent through a socket bound to the tunnel interface,
         // since the packet tunnel provider's traffic is otherwise excluded from the tunnel.
         #[cfg(target_os = "ios")]

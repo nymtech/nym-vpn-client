@@ -34,6 +34,7 @@ use nym_authorization_service::Client;
 use nym_common::trace_err_chain;
 use nym_favorites::RecentsManager;
 use nym_gateway_directory::{GatewayFilter, GatewayFilters, GatewayList};
+use nym_http_api_client::AddressState;
 use nym_statistics::{
     StatisticsCommandsSender, StatisticsController, StatisticsControllerError, StatisticsSender,
 };
@@ -620,25 +621,20 @@ impl NymVpnService {
 
         let network_details = network_env.nym_network_details();
 
-        // Built here (rather than owned solely by `VpnApiClient`) so it can be shared with the
-        // tunnel state machine's bandwidth monitor further down.
-        let skew_time_provider_urls = network_env
-            .nym_vpn_api_urls()
-            .ok_or(Error::InvalidEnvironment("empty nym_vpn_api_urls"))?;
-        let skew_time_provider = nym_vpn_api_client::VpnApiClient::health_endpoint_time_provider(
-            api_urls_to_urls(&skew_time_provider_urls).map_err(Error::ConvertApiUrls)?,
-            Some(parameters.user_agent.clone()),
-        )
-        .map_err(Error::CreateApiClient)?;
-        let skew_manager = nym_vpn_api_client::SkewManager::new(skew_time_provider);
-
         let nym_vpn_api_client = nym_vpn_api_client::VpnApiClient::from_network(
             network_details,
             Some(parameters.user_agent.clone()),
         )
         .await
-        .map_err(Error::CreateApiClient)?
-        .with_skew_manager(skew_manager.clone());
+        .map_err(Error::CreateApiClient)?;
+        remember_working_address(
+            nym_vpn_api_client.as_ref(),
+            paths.network_data_dir.join("vpn-api-address"),
+            connectivity_handle.clone(),
+            services_shutdown_token.child_token(),
+        )
+        .await;
+        let skew_manager = nym_vpn_api_client.skew_manager();
 
         let nyxd_client = NyxdClient::new(&network_env);
 
@@ -746,6 +742,13 @@ impl NymVpnService {
         let nym_api_client =
             fronted_http_client(urls.clone(), Some(parameters.user_agent.clone()), None)
                 .map_err(Error::ConvertApiUrls)?;
+        remember_working_address(
+            &nym_api_client,
+            paths.network_data_dir.join("nym-api-address"),
+            connectivity_handle.clone(),
+            services_shutdown_token.child_token(),
+        )
+        .await;
 
         // Shared with the account controller and topology, so all know the addresses any has found.
         let gateway_directory_client = GatewayClient::with_vpn_api_client(
@@ -2997,6 +3000,75 @@ fn update_active_network(network_tx: &watch::Sender<Box<Network>>, new_network: 
     true
 }
 
+const REMEMBERED_ADDRESS_MAX_AGE: Duration = Duration::from_secs(10 * 60);
+
+/// The position saved as `fronted generation pool`, unless it is too old or unreadable.
+fn remembered_position(text: &str, age: Duration) -> Option<AddressState> {
+    let numbers = text
+        .split_whitespace()
+        .map(str::parse)
+        .collect::<Result<Vec<usize>, _>>();
+    let Ok(&[fronted, generation, pool]) = numbers.as_deref() else {
+        return None;
+    };
+    (age < REMEMBERED_ADDRESS_MAX_AGE).then_some(AddressState {
+        fronted: fronted == 1,
+        generation,
+        pool,
+        ..Default::default()
+    })
+}
+
+/// Starts `client` where the previous process got its last answer and keeps that file current.
+/// The file holds integers only and is dropped when ignored and on any offline transition.
+async fn remember_working_address(
+    client: &nym_http_api_client::Client,
+    path: std::path::PathBuf,
+    mut connectivity: nym_offline_monitor::ConnectivityHandle,
+    shutdown_token: CancellationToken,
+) {
+    let saved = tokio::fs::read_to_string(&path).await.ok().zip(
+        tokio::fs::metadata(&path)
+            .await
+            .and_then(|m| m.modified())
+            .ok(),
+    );
+    let position =
+        saved.and_then(|(text, at)| remembered_position(&text, at.elapsed().unwrap_or_default()));
+    let started = position.is_some_and(|position| client.start_at(position));
+    let mut state = client.address_state();
+    let mut written = started.then(|| *state.borrow());
+    if !started {
+        let _ = tokio::fs::remove_file(&path).await;
+    }
+    tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                _ = shutdown_token.cancelled() => break,
+                Some(status) = connectivity.next() => if status.is_offline() {
+                    written = None;
+                    let _ = tokio::fs::remove_file(&path).await;
+                },
+                Ok(()) = state.changed() => {
+                    let position = *state.borrow_and_update();
+                    if position.attempt == 0 && position.pool > 0 && written != Some(position) {
+                        written = Some(position);
+                        let text = format!(
+                            "{} {} {}",
+                            u8::from(position.fronted),
+                            position.generation,
+                            position.pool
+                        );
+                        if let Err(err) = tokio::fs::write(&path, text).await {
+                            tracing::debug!("Failed to remember the working address: {err}");
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3004,6 +3076,17 @@ mod tests {
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
+
+    #[test]
+    fn remembered_position_is_dropped_when_old_or_corrupt() {
+        let fresh = Duration::from_secs(60);
+        assert_eq!(
+            remembered_position("1 7 4", fresh).map(|p| (p.fronted, p.generation, p.pool)),
+            Some((true, 7, 4))
+        );
+        assert!(remembered_position("1 7 4", REMEMBERED_ADDRESS_MAX_AGE).is_none());
+        assert!(remembered_position("1 x 4", fresh).is_none());
+    }
 
     fn distinct_networks() -> (Network, Network) {
         let a = Network::mainnet_default().expect("bundled mainnet network");

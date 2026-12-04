@@ -59,6 +59,9 @@ pub(crate) struct SharedAccountState<C: ConnectivityMonitor> {
     /// Firewall status
     pub(crate) firewall_active: bool,
 
+    /// The last optimistic summary refresh failed or timed out and no summary has been stored since.
+    pub(crate) summary_refresh_missed: bool,
+
     /// Which credential fetcher is currently installed on the bandwidth controller
     pub(crate) current_credential_fetcher: CredentialFetcherInUse,
 
@@ -107,6 +110,7 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
             device,
             deeplinks,
             firewall_active: false,
+            summary_refresh_missed: false,
             current_credential_fetcher: CredentialFetcherInUse::None,
             storage_op_sender,
             event_sender,
@@ -285,6 +289,7 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
                 summary.clone(),
             )));
         self.vpn_account_summary = Some(summary);
+        self.summary_refresh_missed = false;
     }
 }
 
