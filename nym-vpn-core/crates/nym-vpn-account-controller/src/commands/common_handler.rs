@@ -139,7 +139,16 @@ async fn handle_get_usage<C: ConnectivityMonitor>(
 
     let usage = shared_state.vpn_api_client.get_usage(account).await?;
 
-    tracing::debug!("Usage: {:#?}", usage);
+    // Usage items carry subscription IDs: log the allowance figures only.
+    for item in &usage.items {
+        tracing::debug!(
+            "Usage: {:.2}/{:.2} GB, valid {} to {}",
+            item.bandwidth_used_gb,
+            item.bandwidth_allowance_gb,
+            item.valid_from_utc,
+            item.valid_until_utc
+        );
+    }
     Ok(usage.items)
 }
 
@@ -151,7 +160,7 @@ pub(crate) fn handle_get_device_identity<C: ConnectivityMonitor>(
         .as_ref()
         .map(|device| device.identity_key().to_string());
 
-    tracing::debug!("Device identity: {device:?}");
+    tracing::debug!("Device identity present: {}", device.is_some());
     Ok(device)
 }
 
@@ -170,7 +179,13 @@ async fn handle_get_devices<C: ConnectivityMonitor>(
     tracing::debug!("The account has the following devices associated to it:");
     // TODO: pagination
     for device in &devices.items {
-        tracing::debug!("{:?}", device);
+        // Device identity keys are stable identifiers: log status and dates only.
+        tracing::debug!(
+            "Device status {:?}, created {}, last updated {}",
+            device.status,
+            device.created_on_utc,
+            device.last_updated_utc
+        );
     }
     Ok(devices.items)
 }
@@ -193,7 +208,13 @@ async fn handle_get_active_devices<C: ConnectivityMonitor>(
     tracing::debug!("The account has the following active devices associated to it:");
     // TODO: pagination
     for device in &devices.items {
-        tracing::debug!("{:?}", device);
+        // Device identity keys are stable identifiers: log status and dates only.
+        tracing::debug!(
+            "Device status {:?}, created {}, last updated {}",
+            device.status,
+            device.created_on_utc,
+            device.last_updated_utc
+        );
     }
     Ok(devices.items)
 }

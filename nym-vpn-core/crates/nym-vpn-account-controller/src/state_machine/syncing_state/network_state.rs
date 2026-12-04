@@ -165,7 +165,17 @@ impl SyncingNetworkState {
             .get_account_summary_with_device(vpn_api_account, device)
             .await?;
 
-        tracing::debug!("{summary:#?}");
+        // The full summary holds the account address, auth methods and device keys;
+        // log only the state that matters for troubleshooting.
+        let account_summary = &summary.account_summary;
+        tracing::debug!(
+            "Account summary: account status {:?}, subscription active: {}, devices {}/{}, active device: {:?}",
+            account_summary.account.status,
+            account_summary.subscription.is_active,
+            account_summary.devices.active,
+            account_summary.devices.max,
+            summary.active_device.as_ref().map(|device| &device.status),
+        );
 
         let summary =
             VpnAccountSummary::from_parts(&summary, vpn_api_account.mode()).map_err(|err| {

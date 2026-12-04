@@ -49,7 +49,10 @@ static SKIP_SENTRY_TARGETS: [&str; 6] = [
     "nym_ip_packet_client::listener",
 ];
 
-static INFO_TARGETS: [&str; 16] = [
+static INFO_TARGETS: [&str; 17] = [
+    // Its debug-level request spans carry the full request path, which for VPN API calls
+    // contains the account ID and device identity key, and prefix every line logged inside.
+    "nym_http_api_client",
     "hyper",
     "netlink_proto",
     "hyper_util",
