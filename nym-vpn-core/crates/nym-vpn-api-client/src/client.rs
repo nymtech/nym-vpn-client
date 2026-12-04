@@ -1,6 +1,7 @@
 // Copyright 2024 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
+use nym_common::ErrorExt as _;
 use std::time::Duration;
 
 use backon::Retryable;
@@ -618,7 +619,7 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .inspect_err(|e| tracing::error!("Failed to link account: {e:?}"))
+        .inspect_err(|e| tracing::error!("Failed to link account: {}", e.display_chain_inline()))
         .map_err(VpnApiClientError::from)
     }
 
@@ -645,7 +646,7 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .inspect_err(|e| tracing::error!("Failed to pair account: {e:?}"))
+        .inspect_err(|e| tracing::error!("Failed to pair account: {}", e.display_chain_inline()))
         .map_err(VpnApiClientError::from)
     }
 
@@ -672,7 +673,12 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .inspect_err(|e| tracing::error!("Failed to check pairing account status: {e:?}"))
+        .inspect_err(|e| {
+            tracing::error!(
+                "Failed to check pairing account status: {}",
+                e.display_chain_inline()
+            )
+        })
         .map_err(VpnApiClientError::from)
     }
 
@@ -703,7 +709,12 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .inspect_err(|e| tracing::error!("Failed to confirm pairing account PIN: {e:?}"))
+        .inspect_err(|e| {
+            tracing::error!(
+                "Failed to confirm pairing account PIN: {}",
+                e.display_chain_inline()
+            )
+        })
         .map_err(VpnApiClientError::from)
     }
 
@@ -730,7 +741,12 @@ impl VpnApiClient {
                 &request,
             )
             .await
-            .inspect_err(|e| tracing::error!("Failed trying to pair to account: {e:?}"))
+            .inspect_err(|e| {
+                tracing::error!(
+                    "Failed trying to pair to account: {}",
+                    e.display_chain_inline()
+                )
+            })
             .map_err(VpnApiClientError::from)
     }
 
@@ -755,7 +771,12 @@ impl VpnApiClient {
             &request,
         )
         .await
-        .inspect_err(|e| tracing::error!("Failed to get pairing account secret: {e:?}"))
+        .inspect_err(|e| {
+            tracing::error!(
+                "Failed to get pairing account secret: {}",
+                e.display_chain_inline()
+            )
+        })
         .map_err(VpnApiClientError::from)
     }
 
@@ -786,7 +807,12 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .inspect_err(|e| tracing::error!("Failed to share secret account: {e:?}"))
+        .inspect_err(|e| {
+            tracing::error!(
+                "Failed to share secret account: {}",
+                e.display_chain_inline()
+            )
+        })
         .map_err(VpnApiClientError::from)
     }
 
@@ -805,7 +831,12 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .inspect_err(|e| tracing::error!("Failed to get canonical account identity: {e:?}"))
+        .inspect_err(|e| {
+            tracing::error!(
+                "Failed to get canonical account identity: {}",
+                e.display_chain_inline()
+            )
+        })
         .map_err(VpnApiClientError::from)
     }
 

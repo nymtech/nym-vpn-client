@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use crate::{SharedAccountState, commands::ReturnSender, storage::AccountStorageOp};
+use nym_common::ErrorExt as _;
 use nym_offline_monitor::ConnectivityMonitor;
 use nym_vpn_api_client::{
     error::UNREGISTER_NON_EXISTENT_DEVICE_CODE_ID,
@@ -183,7 +184,7 @@ pub(crate) async fn handle_delete_account<C: ConnectivityMonitor>(
             tracing::info!("Account is not registered with the API, nothing to delete there");
         }
         Err(err) => {
-            tracing::error!("Failed to delete account: {err:?}");
+            tracing::error!("Failed to delete account: {}", err.display_chain_inline());
             return Err(err.into());
         }
     }
@@ -282,7 +283,10 @@ pub(crate) async fn handle_link_account<C: ConnectivityMonitor>(
             .link_account(current_account, &privy_vpn_account, "Social login")
             .await
             .inspect_err(|err| {
-                tracing::error!("Failed to link Privy account with API account: {err:?}")
+                tracing::error!(
+                    "Failed to link Privy account with API account: {}",
+                    err.display_chain_inline()
+                )
             })?;
 
         tracing::info!("Successfully linked Privy account with API account");

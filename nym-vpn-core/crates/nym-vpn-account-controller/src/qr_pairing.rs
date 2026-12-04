@@ -11,6 +11,7 @@ use std::{
 };
 
 use bip39::Mnemonic;
+use nym_common::ErrorExt as _;
 use nym_crypto::{
     Aes256GcmSiv, blake3, hkdf,
     symmetric::aead::{self, AeadKey, KeySizeUser, Nonce, nonce_size, random_nonce},
@@ -197,7 +198,8 @@ impl<C: PairingApiClient + Send + Sync + 'static> QrPairingProcess<C> {
                 Ok(None)
             }
             Some(Err(err)) => Err(self.treat_err(&format!(
-                "Error checking QR pairing, stopping the checks: {err:?}"
+                "Error checking QR pairing, stopping the checks: {}",
+                err.display_chain_inline()
             ))),
             None => {
                 tracing::debug!("QR pairing loop cancelled");
@@ -257,7 +259,9 @@ impl<C: PairingApiClient + Send + Sync + 'static> QrPairingProcess<C> {
                 tracing::debug!("Timeout on confirming the PIN");
                 Ok(None)
             }
-            Some(Err(err)) => Err(self.treat_err(&format!("Confirming PIN: {err:?}"))),
+            Some(Err(err)) => {
+                Err(self.treat_err(&format!("Confirming PIN: {}", err.display_chain_inline())))
+            }
             None => {
                 tracing::debug!("QR confirm pairing PIN loop cancelled");
                 self.send_event(AccountControllerPairingResult::Cancelled);
@@ -418,7 +422,8 @@ impl<C: PairingApiClient + Send + Sync + 'static> QrPairingProcess<C> {
                 Ok(None)
             }
             Some(Err(err)) => Err(self.treat_err(&format!(
-                "Error getting the account secret, stopping the queries {err:?}"
+                "Error getting the account secret, stopping the queries: {}",
+                err.display_chain_inline()
             ))),
             None => {
                 tracing::debug!("QR get pairing secret loop cancelled");
