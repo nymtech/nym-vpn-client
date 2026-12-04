@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -14,7 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import net.nymtech.nymvpn.R
-import net.nymtech.nymvpn.ui.MainActivity
+import net.nymtech.vpn.util.notifications.NotificationIntent
 import javax.inject.Inject
 
 class VpnAlertNotifications @Inject constructor(@ApplicationContext private val context: Context) : NotificationService {
@@ -65,15 +64,7 @@ class VpnAlertNotifications @Inject constructor(@ApplicationContext private val 
 			notificationManager.createNotificationChannel(channel)
 		}
 
-		val contentPendingIntent: PendingIntent =
-			Intent(context, MainActivity::class.java).let { notificationIntent ->
-				PendingIntent.getActivity(
-					context,
-					0,
-					notificationIntent,
-					PendingIntent.FLAG_IMMUTABLE,
-				)
-			}
+		val contentPendingIntent = NotificationIntent.VPN_ALERT.create(context)
 
 		val b = builder
 			.setContentTitle(title)
@@ -81,13 +72,13 @@ class VpnAlertNotifications @Inject constructor(@ApplicationContext private val 
 			.setOnlyAlertOnce(onlyAlertOnce)
 			.setContentIntent(contentPendingIntent)
 			.setOngoing(onGoing)
+			.setAutoCancel(!onGoing)
 			.setPriority(NotificationCompat.PRIORITY_HIGH)
 			.setShowWhen(showTimestamp)
 			.setSmallIcon(net.nymtech.vpn.R.drawable.ic_stat_name)
 
 		if (action != null && actionText != null) {
 			b.addAction(NotificationCompat.Action.Builder(0, actionText, action).build())
-			b.setAutoCancel(true)
 		}
 
 		if (ActivityCompat.checkSelfPermission(
