@@ -12,9 +12,13 @@ public struct ArcProgressView: View {
     public let mode: ArcProgressMode
     public let connectedDate: Date?
     public let showsIndependenceWarning: Bool
+    public let connectingRouteKey: String?
     public let availableHeight: CGFloat?
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .caption2) private var routeBlockHeight: CGFloat = Constants.routeBlockHeight
+    @ScaledMetric(relativeTo: .caption2) private var routeGlyphSize: CGFloat = Constants.routeGlyphSize
     /// The mode the face keeps showing while a mode switch tears the old tunnel down.
     @State private var heldFaceMode: ArcProgressMode?
 
@@ -23,12 +27,14 @@ public struct ArcProgressView: View {
         mode: ArcProgressMode = .fast,
         connectedDate: Date? = nil,
         showsIndependenceWarning: Bool = false,
+        connectingRouteKey: String? = nil,
         availableHeight: CGFloat? = nil
     ) {
         self.state = state
         self.mode = mode
         self.connectedDate = connectedDate
         self.showsIndependenceWarning = showsIndependenceWarning
+        self.connectingRouteKey = connectingRouteKey
         self.availableHeight = availableHeight
     }
 
@@ -49,6 +55,9 @@ public struct ArcProgressView: View {
         }
         .overlay(alignment: .bottom) {
             secondaryWarningOverlay
+        }
+        .overlay(alignment: .top) {
+            routeOverlay
         }
         .scaleEffect(contentScale, anchor: .center)
         .animation(.easeInOut(duration: 0.2), value: contentScale)
@@ -161,7 +170,7 @@ private extension ArcProgressView {
 
     @ViewBuilder
     var secondaryWarningOverlay: some View {
-        if let secondaryCaptionKey {
+        if let secondaryCaptionKey, secondaryCaptionKey != connectingRouteKey {
             Text(secondaryCaptionKey.localizedString)
                 .font(.system(size: Constants.warningFontSize))
                 .foregroundColor(Color.Nym.textTertiary)
@@ -174,9 +183,32 @@ private extension ArcProgressView {
         }
     }
 
+    /// Sits in the space below the status text, the ring and the status text do not move for it.
+    @ViewBuilder
+    var routeOverlay: some View {
+        Group {
+            if let key = routeCaptionKey {
+                VStack(spacing: Constants.routeGap) {
+                    RouteGlyph(landed: key == "connectingRoute.landed", color: fillColor, size: routeGlyphSize)
+                    Text(key.localizedString)
+                        .font(.caption2)
+                        .foregroundColor(Color.Nym.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(Constants.routeMinTextScale)
+                        .id(key)
+                        .transition(.opacity)
+                }
+                .frame(maxWidth: Constants.routeMaxWidth, minHeight: routeBlockHeight, maxHeight: routeBlockHeight, alignment: .top)
+                .offset(y: Constants.timerTopOffset)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: routeCaptionKey)
+    }
+
     @ViewBuilder
     var timerOverlay: some View {
-        if state == .connected, let connectedDate {
+        if state == .connected, routeCaptionKey == nil, let connectedDate {
             TimelineView(.periodic(from: connectedDate, by: 1.0)) { context in
                 Text(verbatim: fastHMS(from: connectedDate, to: context.date))
                     .font(.system(size: Constants.labelFontSize))
@@ -293,8 +325,12 @@ private extension ArcProgressView {
         case .offline:
             return "arcProgress.noInternet"
         default:
-            return showsSecondaryWarning ? "gatewayIndependence.warning.title" : nil
+            return showsSecondaryWarning ? "gatewayIndependence.warning.title" : connectingRouteKey
         }
+    }
+
+    var routeCaptionKey: String? {
+        secondaryCaptionKey == connectingRouteKey ? connectingRouteKey : nil
     }
 
     var showsSecondaryWarning: Bool {
@@ -404,7 +440,7 @@ private extension ArcProgressView {
     /// available height.
     var contentScale: CGFloat {
         guard let availableHeight, availableHeight > 0 else { return 1 }
-        let required = Constants.requiredCenteredHeight
+        let required = Constants.requiredCenteredHeight(belowRowHeight: routeCaptionKey == nil ? 0 : routeBlockHeight)
         guard required > 0 else { return 1 }
         return min(1, max(Constants.minContentScale, availableHeight / required))
     }
@@ -453,6 +489,11 @@ private extension ArcProgressView {
         static let warningFontSize: CGFloat = 10
         static let stepFontSize: CGFloat = 10
         static let warningTopOffset: CGFloat = 18
+        static let routeGlyphSize: CGFloat = 22
+        static let routeGap: CGFloat = 4
+        static let routeBlockHeight: CGFloat = routeGlyphSize + routeGap + 2 * 13
+        static let routeMaxWidth: CGFloat = 300
+        static let routeMinTextScale: CGFloat = 0.7
         static let labelTopSpacing: CGFloat = 14
         static let labelMinHeight: CGFloat = 14
         /// Vertical offset from ArcView's top edge to the timer baseline.
@@ -466,9 +507,9 @@ private extension ArcProgressView {
         /// extends past the VStack bottom by `timerTopOffset + timer
         /// height - vstackHeight`; doubling that overhang and adding
         /// the VStack itself yields the minimum centered envelope.
-        static var requiredCenteredHeight: CGFloat {
+        static func requiredCenteredHeight(belowRowHeight: CGFloat) -> CGFloat {
             let vstackHeight = canvasSize + labelTopSpacing + labelMinHeight
-            let timerOverhang = max(0, timerTopOffset + labelMinHeight - vstackHeight)
+            let timerOverhang = max(0, timerTopOffset + max(labelMinHeight, belowRowHeight) - vstackHeight)
             let safety: CGFloat = 36
             return vstackHeight + 2 * timerOverhang + 2 * safety
         }

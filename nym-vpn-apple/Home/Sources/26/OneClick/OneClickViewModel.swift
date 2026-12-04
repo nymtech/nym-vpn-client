@@ -203,6 +203,17 @@ public final class OneClickViewModel {
 
     func setSpeedMode(_ mode: OneClickSpeedMode) {
         guard mode != speedMode else { return }
+        guard arePinnedNodesAvailable(in: mode) else {
+            impactGenerator.error()
+            snackbarManager.enqueue(
+                SnackbarItem(
+                    style: .warning,
+                    title: (mode == .fast ? "home.nodeUnavailableInDvpn" : "home.nodeUnavailableInMixnet")
+                        .localizedString
+                )
+            )
+            return
+        }
         impactGenerator.softImpact()
         speedMode = mode
 
@@ -216,6 +227,18 @@ public final class OneClickViewModel {
             if cfg.enableTwoHop {
                 connectionManager.setTwoHop(false)
             }
+        }
+    }
+
+    // Only a pinned node can be missing. An empty list is not loaded yet, so it counts as unknown.
+    func arePinnedNodesAvailable(in mode: OneClickSpeedMode) -> Bool {
+        let cfg = connectionManager.connectionConfig
+        let isTwoHop = mode == .fast
+        return [
+            (cfg.entry.gatewayId, isTwoHop ? gatewayManager.vpn : gatewayManager.entry),
+            (cfg.exit.gatewayId, isTwoHop ? gatewayManager.vpn : gatewayManager.exit)
+        ].allSatisfy { id, nodes in
+            id == nil || nodes.isEmpty || nodes.contains { $0.id == id }
         }
     }
 
