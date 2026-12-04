@@ -13,7 +13,6 @@ use reqwest::Client;
 use std::{convert::Infallible, error::Error, net::SocketAddr, sync::Arc, time::Duration};
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, error, info};
 
 /// Configuration for the HTTP RPC proxy
 #[derive(Debug, Clone)]
@@ -64,11 +63,11 @@ impl HttpRpc {
     /// Start the HTTP RPC proxy server
     pub async fn start(&mut self, socks5_address: SocketAddr) -> Result<(), HttpRpcError> {
         let listen_address = self.config.listen_address.to_string();
-        info!("Starting HTTP RPC proxy on {}", listen_address);
+        tracing::info!("Starting HTTP RPC proxy on {}", listen_address);
 
         // Get the SOCKS5 proxy public URL
         let socks5_url = format!("socks5h://{socks5_address}");
-        info!("Configuring HTTP client with SOCKS5 proxy: {}", socks5_url);
+        tracing::info!("Configuring HTTP client with SOCKS5 proxy: {}", socks5_url);
 
         // Create reqwest client configured with SOCKS5 proxy
         let proxy = reqwest::Proxy::all(&socks5_url)
@@ -91,7 +90,7 @@ impl HttpRpc {
             .local_addr()
             .map_err(|e| HttpRpcError::Internal(format!("Failed to get local address: {}", e)))?;
 
-        info!("HTTP RPC proxy listening on {}", local_addr);
+        tracing::info!("HTTP RPC proxy listening on {}", local_addr);
 
         // Accept connections loop
         loop {
@@ -99,9 +98,9 @@ impl HttpRpc {
                 result = listener.accept() => {
                     match result {
                         Ok((stream, addr)) => {
-                            debug!("Accepted HTTP RPC connection from {}", addr);
+                            tracing::debug!("Accepted HTTP RPC connection from {}", addr);
                             let Some(http_client) = self.http_client.clone() else {
-                                error!("HTTP client not initialized, cannot handle request");
+                                tracing::error!("HTTP client not initialized, cannot handle request");
                                 continue;
                             };
 
@@ -118,23 +117,23 @@ impl HttpRpc {
                                     .serve_connection(io, service)
                                     .await
                                 {
-                                    error!("Error serving connection from {}: {}", addr, e);
+                                    tracing::error!("Error serving connection from {}: {}", addr, e);
                                 }
                             });
                         }
                         Err(e) => {
-                            error!("Failed to accept HTTP RPC connection: {}", e);
+                            tracing::error!("Failed to accept HTTP RPC connection: {}", e);
                         }
                     }
                 }
                 _ = self.cancel_token.cancelled() => {
-                    info!("HTTP RPC proxy shutting down");
+                    tracing::info!("HTTP RPC proxy shutting down");
                     break;
                 }
             }
         }
 
-        info!("HTTP RPC proxy server stopped");
+        tracing::info!("HTTP RPC proxy server stopped");
         Ok(())
     }
 
@@ -154,7 +153,7 @@ impl HttpRpc {
         let target_url = match Self::extract_target_url(uri.query()) {
             Ok(url) => url,
             Err(e) => {
-                error!("Failed to extract target URL from {}: {}", client_addr, e);
+                tracing::error!("Failed to extract target URL from {}: {}", client_addr, e);
                 return Ok(Self::error_response(
                     StatusCode::BAD_REQUEST,
                     "Missing or invalid 'p' parameter",
@@ -163,9 +162,11 @@ impl HttpRpc {
         };
 
         // Log the incoming request
-        info!(
+        tracing::info!(
             "Attempting to proxy {} request from {} to: {}",
-            method, client_addr, target_url
+            method,
+            client_addr,
+            target_url
         );
 
         // Collect request headers and body
@@ -173,7 +174,7 @@ impl HttpRpc {
         let body_bytes = match body.collect().await {
             Ok(collected) => collected.to_bytes(),
             Err(e) => {
-                error!("Failed to read request body from {}: {}", client_addr, e);
+                tracing::error!("Failed to read request body from {}: {}", client_addr, e);
                 return Ok(Self::error_response(
                     StatusCode::BAD_REQUEST,
                     "Failed to read request body",
@@ -181,7 +182,7 @@ impl HttpRpc {
             }
         };
 
-        debug!(
+        tracing::debug!(
             "Building {} request to {} with body size: {}",
             method,
             target_url,
@@ -200,17 +201,22 @@ impl HttpRpc {
         {
             Ok(response_bytes) => {
                 let elapsed = start_time.elapsed();
-                info!(
+                tracing::info!(
                     "Successfully proxied {} request to {} in {:?}",
-                    method, target_url, elapsed
+                    method,
+                    target_url,
+                    elapsed
                 );
                 Ok(response_bytes)
             }
             Err(e) => {
                 let elapsed = start_time.elapsed();
-                error!(
+                tracing::error!(
                     "Failed to forward {} request to {} after {:?}: {}",
-                    method, target_url, elapsed, e
+                    method,
+                    target_url,
+                    elapsed,
+                    e
                 );
                 Ok(Self::error_response(StatusCode::BAD_GATEWAY, "Proxy error"))
             }
@@ -270,7 +276,7 @@ impl HttpRpc {
             request_builder = request_builder.body(body.clone());
         }
 
-        debug!(
+        tracing::debug!(
             "Sending request through SOCKS5 to {} with {} headers",
             target_url,
             headers.len()
@@ -279,31 +285,33 @@ impl HttpRpc {
         // Send the request through SOCKS5
         let response = request_builder.send().await.map_err(|e| {
             let send_elapsed = send_start.elapsed();
-            error!("Request failed after {:?}: {}", send_elapsed, e);
+            tracing::error!("Request failed after {:?}: {}", send_elapsed, e);
 
             // Log specific error types
             if e.is_timeout() {
-                error!(
+                tracing::error!(
                     "Request timeout for {} after {:?}",
-                    target_url, send_elapsed
+                    target_url,
+                    send_elapsed
                 );
             } else if e.is_connect() {
-                error!(
+                tracing::error!(
                     "Connection error for {} after {:?}",
-                    target_url, send_elapsed
+                    target_url,
+                    send_elapsed
                 );
             }
 
             // Log error source chain
             if let Some(source) = e.source() {
-                error!("Error source: {}", source);
+                tracing::error!("Error source: {}", source);
             }
 
             e
         })?;
 
         let status = response.status();
-        debug!("Received response from {}: status={}", target_url, status);
+        tracing::debug!("Received response from {}: status={}", target_url, status);
 
         // Build hyper response
         let mut hyper_response = Response::builder().status(status);
@@ -314,16 +322,16 @@ impl HttpRpc {
         }
 
         // Read response body
-        debug!("Reading response body from {}", target_url);
+        tracing::debug!("Reading response body from {}", target_url);
         let response_bytes = response.bytes().await.map_err(|e| {
-            error!("Failed to read response body: {}", e);
+            tracing::error!("Failed to read response body: {}", e);
             if let Some(source) = e.source() {
-                error!("Error source when reading body: {}", source);
+                tracing::error!("Error source when reading body: {}", source);
             }
             e
         })?;
 
-        debug!(
+        tracing::debug!(
             "Successfully read {} bytes from {}",
             response_bytes.len(),
             target_url

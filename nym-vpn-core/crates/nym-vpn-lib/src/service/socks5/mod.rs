@@ -31,7 +31,6 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, error, info};
 
 pub use config::{socks5_idle_timeout, socks5_request_timeout};
 pub use nym_vpn_lib_types::{HttpRpcSettings, Socks5Settings, Socks5State, Socks5Status};
@@ -104,7 +103,7 @@ impl RunningProxy {
             bandwidth_command_tx,
         } = config;
 
-        info!(
+        tracing::info!(
             "Enabling lazy SOCKS5 service: network_requester={:?}, socks5_listen={}, http_rpc_listen={:?}, idle_timeout={}s, rotation_interval={:?}",
             network_requester_address,
             socks5_listen_address,
@@ -133,15 +132,15 @@ impl RunningProxy {
         let (lazy_socks5, lazy_socks5_task) =
             LazySocks5::spawn(config, tunnel_state, cancel_token.clone()).await?;
 
-        info!("Lazy SOCKS5 service enabled successfully");
-        info!(
+        tracing::info!("Lazy SOCKS5 service enabled successfully");
+        tracing::info!(
             "Listening on {} (mixnet will initialize on first connection)",
             socks5_listen_address
         );
 
         // Optionally start HTTP RPC proxy
         let http_rpc_proxy_handle = http_rpc_proxy_listen_address.map(|http_rpc_address| {
-            info!("Starting HTTP RPC proxy on {}", http_rpc_address);
+            tracing::info!("Starting HTTP RPC proxy on {}", http_rpc_address);
 
             // Use the same service_cancel_token to ensure HTTP proxy and wrapper
             // have synchronized lifecycles
@@ -150,11 +149,11 @@ impl RunningProxy {
 
             let handle = tokio::spawn(async move {
                 if let Err(e) = http_proxy.start(socks5_listen_address).await {
-                    error!("HTTP RPC proxy error: {}", e);
+                    tracing::error!("HTTP RPC proxy error: {}", e);
                 }
             });
 
-            info!("HTTP RPC proxy enabled successfully");
+            tracing::info!("HTTP RPC proxy enabled successfully");
             handle
         });
 
@@ -170,21 +169,21 @@ impl RunningProxy {
 
     async fn stop(self) {
         // Cancel all operations via the shared token
-        debug!("Cancelling SOCKS5 service token");
+        tracing::debug!("Cancelling SOCKS5 service token");
         self.cancel_token.cancel();
 
         // Wait for the HTTP RPC proxy task to stop
         if let Some(handle) = self.http_rpc_proxy_handle {
-            debug!("Stopping HTTP RPC proxy task");
+            tracing::debug!("Stopping HTTP RPC proxy task");
             if let Err(e) = handle.await {
-                error!("HTTP RPC proxy task error: {:?}", e);
+                tracing::error!("HTTP RPC proxy task error: {:?}", e);
             }
         }
 
         // Wait for the lazy SOCKS5 task to stop, which shuts down the mixnet client
-        debug!("Stopping lazy SOCKS5 wrapper task");
+        tracing::debug!("Stopping lazy SOCKS5 wrapper task");
         if let Err(e) = self.lazy_socks5_task.await {
-            error!("Lazy SOCKS5 wrapper task error: {:?}", e);
+            tracing::error!("Lazy SOCKS5 wrapper task error: {:?}", e);
         }
     }
 }
@@ -255,13 +254,13 @@ impl Socks5ServiceState {
         if let ServiceState::Enabled(proxy) = &self.state {
             // Already enabled - check if handle is still alive
             if !proxy.lazy_socks5_task.is_finished() {
-                debug!(
+                tracing::debug!(
                     "SOCKS5 service already enabled with active wrapper, ignoring duplicate request"
                 );
                 return Ok(());
             }
             // Handle finished, need to clean up and re-enable
-            info!("SOCKS5 wrapper handle finished, cleaning up before re-enabling");
+            tracing::info!("SOCKS5 wrapper handle finished, cleaning up before re-enabling");
             self.cleanup().await;
         }
 
@@ -298,7 +297,7 @@ impl Socks5ServiceState {
         let is_enabled = !matches!(self.state, ServiceState::Disabled);
 
         if is_enabled && is_down {
-            info!("VPN disconnected, auto-disabling SOCKS5 proxy");
+            tracing::info!("VPN disconnected, auto-disabling SOCKS5 proxy");
             self.disable().await;
         }
     }
@@ -308,7 +307,7 @@ impl Socks5ServiceState {
             return;
         }
 
-        info!("Disabling lazy SOCKS5 service");
+        tracing::info!("Disabling lazy SOCKS5 service");
         self.cleanup().await;
     }
 
@@ -317,7 +316,7 @@ impl Socks5ServiceState {
             ServiceState::Disabled => {}
             ServiceState::Enabled(proxy) => proxy.stop().await,
         }
-        debug!("SOCKS5 service cleanup complete");
+        tracing::debug!("SOCKS5 service cleanup complete");
     }
 }
 

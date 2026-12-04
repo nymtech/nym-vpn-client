@@ -5,7 +5,6 @@ use std::sync::{
     Arc,
     atomic::{AtomicU32, Ordering},
 };
-use tracing::debug;
 
 /// RAII guard to ensure connection counter is decremented when dropped
 pub struct ConnectionGuard {
@@ -15,7 +14,7 @@ pub struct ConnectionGuard {
 impl ConnectionGuard {
     pub fn new(active_connections: Arc<AtomicU32>) -> Self {
         let count = active_connections.fetch_add(1, Ordering::Relaxed) + 1;
-        debug!("Active connections: {}", count);
+        tracing::debug!("Active connections: {}", count);
         Self { active_connections }
     }
 }
@@ -23,6 +22,6 @@ impl ConnectionGuard {
 impl Drop for ConnectionGuard {
     fn drop(&mut self) {
         let count = self.active_connections.fetch_sub(1, Ordering::Relaxed) - 1;
-        debug!("Active connections: {}", count);
+        tracing::debug!("Active connections: {}", count);
     }
 }

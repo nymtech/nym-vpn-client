@@ -10,7 +10,6 @@ use nym_vpn_lib_types::{TunnelState, TunnelType};
 use rand::seq::IndexedRandom;
 use std::{net::SocketAddr, sync::atomic::Ordering, time::Duration};
 use tokio::time::sleep;
-use tracing::{debug, error, info, warn};
 
 impl LazySocks5 {
     /// Ensure backend is started with retry logic
@@ -29,15 +28,18 @@ impl LazySocks5 {
                     return Ok(());
                 }
                 Err(e) => {
-                    error!(
+                    tracing::error!(
                         "Failed to start backend for {} (attempt {}/{}): {}",
-                        client_addr, attempt, MAX_RETRIES, e
+                        client_addr,
+                        attempt,
+                        MAX_RETRIES,
+                        e
                     );
                     last_error = Some(e);
 
                     if attempt < MAX_RETRIES {
                         let delay = INITIAL_RETRY_DELAY * 2_u32.pow(attempt - 1);
-                        info!("Retrying backend start in {:?}...", delay);
+                        tracing::info!("Retrying backend start in {:?}...", delay);
                         sleep(delay).await;
                     }
                 }
@@ -52,7 +54,7 @@ impl LazySocks5 {
     pub async fn shutdown_backend(shared: &SharedState) {
         let mut client_guard = shared.mixnet_client.lock().await;
         if let Some(mixnet_client) = client_guard.take() {
-            info!("Shutting down Nym mixnet client");
+            tracing::info!("Shutting down Nym mixnet client");
             shared.is_mixnet_running.store(false, Ordering::Relaxed);
             mixnet_client.disconnect().await;
         }
@@ -65,17 +67,17 @@ impl LazySocks5 {
         let active_count = shared.active_connections();
 
         if active_count > 0 {
-            info!(
+            tracing::info!(
                 "Skipping Network Requester rotation: {} active connection(s) in progress",
                 active_count
             );
-            info!("Rotation will be attempted at next interval when connections are idle");
+            tracing::info!("Rotation will be attempted at next interval when connections are idle");
             return;
         }
 
-        info!("Shutting down current mixnet client to rotate Network Requester");
+        tracing::info!("Shutting down current mixnet client to rotate Network Requester");
         Self::shutdown_backend(shared).await;
-        info!("Next SOCKS5 connection will use a new random Network Requester");
+        tracing::info!("Next SOCKS5 connection will use a new random Network Requester");
     }
 
     /// Build a mixnet client with the given gateway (or None for random selection)
@@ -92,14 +94,14 @@ impl LazySocks5 {
             MixnetClientBuilder::new_with_default_storage(socks5_storage_paths.clone())
                 .await
                 .map_err(|e| {
-                    error!("Failed to create mixnet client builder: {}", e);
+                    tracing::error!("Failed to create mixnet client builder: {}", e);
                     LazySocks5Error::Internal(e.to_string())
                 })?;
 
         // Configure network environment if provided
         if let Some(ref network_details) = shared.config.network_details {
             builder = builder.network_details(network_details.clone());
-            debug!(
+            tracing::debug!(
                 "Using network environment: {}",
                 network_details.network_name
             );
@@ -115,7 +117,7 @@ impl LazySocks5 {
             .with_custom_bandwidth_provider(Box::new(shared.config.bandwidth_command_tx.clone()))
             .build()
             .map_err(|e| {
-                error!("Failed to build mixnet client: {}", e);
+                tracing::error!("Failed to build mixnet client: {}", e);
                 LazySocks5Error::Internal(e.to_string())
             })?;
 
@@ -136,16 +138,16 @@ impl LazySocks5 {
             ));
         }
 
-        debug!("First connection detected, initializing Nym mixnet backend...");
+        tracing::debug!("First connection detected, initializing Nym mixnet backend...");
 
         // Determine Network Requester address (fixed or random)
         let network_requester_address = match &shared.config.network_requester_address {
             Some(fixed_address) => {
-                debug!("Using fixed Network Requester: {}", fixed_address);
+                tracing::debug!("Using fixed Network Requester: {}", fixed_address);
                 fixed_address.clone()
             }
             None => {
-                info!("Selecting random Network Requester from gateway directory...");
+                tracing::info!("Selecting random Network Requester from gateway directory...");
                 // If random selection fails, retry with exponential backoff
                 let mut last_error = None;
                 let mut selected_nr = None;
@@ -153,26 +155,27 @@ impl LazySocks5 {
                     match Self::select_random_network_requester(shared).await {
                         Ok(random_nr) => {
                             if attempt > 1 {
-                                info!(
+                                tracing::info!(
                                     "Successfully selected random Network Requester after {} attempt(s)",
                                     attempt
                                 );
                             } else {
                                 // Log the selected Network Requester on first successful attempt
-                                info!("Selected random Network Requester: {}", random_nr);
+                                tracing::info!("Selected random Network Requester: {}", random_nr);
                             }
                             selected_nr = Some(random_nr);
                             break;
                         }
                         Err(e) => {
-                            warn!(
+                            tracing::warn!(
                                 "Random Network Requester selection failed (attempt {}/3): {}",
-                                attempt, e
+                                attempt,
+                                e
                             );
                             last_error = Some(e);
                             if attempt < 3 {
                                 let delay = Duration::from_millis(500 * 2_u64.pow(attempt - 1));
-                                debug!("Retrying random selection in {:?}...", delay);
+                                tracing::debug!("Retrying random selection in {:?}...", delay);
                                 sleep(delay).await;
                             }
                         }
@@ -184,7 +187,7 @@ impl LazySocks5 {
             }
         };
 
-        info!("Using Network Requester: {}", network_requester_address);
+        tracing::info!("Using Network Requester: {}", network_requester_address);
 
         let mut socks5_config = Socks5::new(network_requester_address);
         socks5_config.send_anonymously = true;
@@ -208,7 +211,7 @@ impl LazySocks5 {
         // Ensure parent directory exists (permissions will be checked when we try to write)
         if let Some(parent) = socks5_data_path.parent() {
             tokio::fs::create_dir_all(parent).await.map_err(|e| {
-                error!(
+                tracing::error!(
                     "Failed to create parent directory {}: {e}",
                     parent.display()
                 );
@@ -225,14 +228,14 @@ impl LazySocks5 {
         let create_dir = if socks5_data_path.exists() {
             match tokio::fs::remove_dir_all(&socks5_data_path).await {
                 Ok(_) => {
-                    info!(
+                    tracing::info!(
                         "Removed old socks5 directory {}",
                         socks5_data_path.display()
                     );
                     true
                 }
                 Err(e) => {
-                    warn!(
+                    tracing::warn!(
                         "Failed to remove old socks5 directory {}: {e}.  We will use the old directory.",
                         socks5_data_path.display()
                     );
@@ -247,7 +250,7 @@ impl LazySocks5 {
             tokio::fs::create_dir_all(&socks5_data_path)
                 .await
                 .map_err(|e| {
-                    error!(
+                    tracing::error!(
                         "Failed to create socks5 data directory {}: {e}",
                         socks5_data_path.display()
                     );
@@ -257,18 +260,18 @@ impl LazySocks5 {
                     ))
                 })?;
 
-            debug!("Created fresh socks5 directory for new identity");
+            tracing::debug!("Created fresh socks5 directory for new identity");
         }
 
         // Create storage paths for SOCKS5 identity
         let socks5_storage_paths = StoragePaths::new_from_dir(&socks5_data_path).map_err(|e| {
-            error!("Failed to create socks5 storage paths: {}", e);
+            tracing::error!("Failed to create socks5 storage paths: {}", e);
             LazySocks5Error::Internal(format!("Failed to create socks5 storage paths: {}", e))
         })?;
 
         // BC note : We are NOT overriding the credential store, because it's not supposed to be shared anymore
         // Credential requests go through the channel for it now
-        debug!(
+        tracing::debug!(
             "Using separate identity keys in: {}",
             socks5_data_path.display()
         );
@@ -314,7 +317,7 @@ impl LazySocks5 {
 
                             if is_wireguard_mode {
                                 // WireGuard mode: cannot change entry gateway (firewall rules)
-                                error!(
+                                tracing::error!(
                                     "VPN's entry gateway {} unavailable. Cannot use SOCKS5 in WireGuard mode: firewall rules require VPN's entry gateway.",
                                     gateway_id
                                 );
@@ -325,7 +328,7 @@ impl LazySocks5 {
                                 )));
                             } else {
                                 // Not WireGuard: fallback to random gateway
-                                warn!(
+                                tracing::warn!(
                                     "Gateway {} unavailable, falling back to random selection",
                                     gateway_id
                                 );
@@ -338,7 +341,7 @@ impl LazySocks5 {
                                 )
                                 .await
                                 .map_err(|e| {
-                                    error!("Failed to build fallback client: {}", e);
+                                    tracing::error!("Failed to build fallback client: {}", e);
                                     e
                                 })?;
 
@@ -362,7 +365,7 @@ impl LazySocks5 {
             Err(e) => return Err(e),
         };
 
-        info!(
+        tracing::info!(
             "SOCKS5 mixnet backend connected (address: {})",
             mixnet_client.nym_address()
         );
@@ -385,8 +388,10 @@ impl LazySocks5 {
         shared: &SharedState,
     ) -> Result<String, LazySocks5Error> {
         let Some(ref gateway_cache_handle) = shared.config.gateway_cache_handle else {
-            error!("Gateway cache handle not configured for random NR selection");
-            error!("This is a configuration error - rotation requires gateway_cache_handle");
+            tracing::error!("Gateway cache handle not configured for random NR selection");
+            tracing::error!(
+                "This is a configuration error - rotation requires gateway_cache_handle"
+            );
             return Err(LazySocks5Error::GatewayDirectory(
                 "Gateway cache handle not available. Required for random Network Requester selection. \
                  Ensure gateway_cache_handle is provided when enabling rotation.".to_string(),
@@ -395,12 +400,12 @@ impl LazySocks5 {
 
         // Fetch NymNodes with SOCKS5 probe data from VPN API
         // This uses a separate method to avoid breaking existing code that depends on skimmed nodes
-        debug!("Fetching NymNodes with SOCKS5 probe data for Network Requester selection");
+        tracing::debug!("Fetching NymNodes with SOCKS5 probe data for Network Requester selection");
         let nymnodes = gateway_cache_handle
             .lookup_nymnodes_for_socks5()
             .await
             .map_err(|e| {
-                error!("Failed to fetch NymNodes with SOCKS5 data: {}", e);
+                tracing::error!("Failed to fetch NymNodes with SOCKS5 data: {}", e);
                 LazySocks5Error::GatewayDirectory(format!(
                     "Failed to lookup NymNodes with SOCKS5 probe data from gateway directory: {}. \
                      Ensure gateway directory is accessible and properly configured.",
@@ -409,7 +414,7 @@ impl LazySocks5 {
             })?;
 
         let total_nodes = nymnodes.len();
-        debug!("Fetched {} nodes from directory", total_nodes);
+        tracing::debug!("Fetched {} nodes from directory", total_nodes);
 
         // Filter nodes that have a network requester address
         // Exclude VPN exit gateway for privacy (avoid correlation between VPN and SOCKS5 traffic)
@@ -462,7 +467,7 @@ impl LazySocks5 {
                 Some(score) => {
                     // Low or Offline - exclude
                     excluded_by_score += 1;
-                    debug!(
+                    tracing::debug!(
                         "Excluding node {} with low SOCKS5 score: {:?}",
                         node.identity(),
                         score
@@ -471,7 +476,7 @@ impl LazySocks5 {
                 None => {
                     // No score data - exclude
                     excluded_by_score += 1;
-                    debug!(
+                    tracing::debug!(
                         "Excluding node {} with no SOCKS5 score data",
                         node.identity()
                     );
@@ -481,29 +486,29 @@ impl LazySocks5 {
 
         // Prefer High score nodes, fallback to Medium if no High available
         let nodes_with_nr = if !high_score_nodes.is_empty() {
-            info!(
+            tracing::info!(
                 "Found {} High score Network Requesters (excluding {} low/no-score nodes)",
                 high_score_nodes.len(),
                 excluded_by_score
             );
             high_score_nodes
         } else if !medium_score_nodes.is_empty() {
-            warn!(
+            tracing::warn!(
                 "No High score Network Requesters available, falling back to {} Medium score nodes (excluding {} low/no-score nodes)",
                 medium_score_nodes.len(),
                 excluded_by_score
             );
             medium_score_nodes
         } else {
-            error!("No Network Requesters available with High/Medium SOCKS5 scores");
-            error!(
+            tracing::error!("No Network Requesters available with High/Medium SOCKS5 scores");
+            tracing::error!(
                 "Filtered out {} nodes (low score or no score data)",
                 excluded_by_score
             );
-            error!(
+            tracing::error!(
                 "This may indicate a network issue, outdated gateway cache, or all available proxies have low scores"
             );
-            error!("Will retry selection to find better options");
+            tracing::error!("Will retry selection to find better options");
             return Err(LazySocks5Error::NoNetworkRequesters);
         };
 
@@ -512,16 +517,18 @@ impl LazySocks5 {
         // Select a random one
         let mut rng = rand::rng();
         let (selected_node, nr_address) = nodes_with_nr.choose(&mut rng).ok_or_else(|| {
-            error!(
+            tracing::error!(
                 "Random selection failed despite having {} candidates",
                 nr_count
             );
             LazySocks5Error::NoNetworkRequesters
         })?;
 
-        info!(
+        tracing::info!(
             "Selected random Network Requester: {} (gateway: {}, {} total available)",
-            nr_address, selected_node.identity, nr_count
+            nr_address,
+            selected_node.identity,
+            nr_count
         );
 
         Ok(nr_address.clone())
