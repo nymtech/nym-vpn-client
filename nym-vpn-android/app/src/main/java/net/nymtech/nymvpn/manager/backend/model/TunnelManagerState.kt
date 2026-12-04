@@ -2,6 +2,7 @@ package net.nymtech.nymvpn.manager.backend.model
 
 import net.nymtech.vpn.backend.Tunnel
 import nym_vpn_lib_types.AccountControllerState
+import nym_vpn_lib_types.ConnectingAddressKind
 import nym_vpn_lib_types.EstablishConnectionState
 import nym_vpn_lib_types.ParsedAccountLinks
 
@@ -11,6 +12,8 @@ data class TunnelManagerState(
 	val backendUiEvent: BackendUiEvent? = null,
 	val connectionData: ConnectionInfo? = null,
 	val establishConnectionState: EstablishConnectionState? = null,
+	val connectingRoute: ConnectingAddressKind? = null,
+	val routeLanded: Boolean = false,
 	val mixnetConnectionState: MixnetConnectionState? = null,
 	val isMnemonicStored: Boolean = false,
 	val deviceId: String? = null,

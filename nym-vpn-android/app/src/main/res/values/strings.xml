@@ -200,6 +200,11 @@
 	<string name="connection_state_awaiting_credentials">Preparing credentials</string>
 	<string name="connection_state_refreshing_gateways">Updating server list</string>
 	<string name="connection_state_selecting_gateways">Choosing best servers</string>
+	<string name="node_unavailable_in_mixnet">This node is not available in Mixnet mode, choose another node or Fastest first</string>
+	<string name="node_unavailable_in_dvpn">This node is not available in dVPN mode, choose another node or Fastest first</string>
+	<string name="connection_route_front">Main route unreachable, trying an alternative route</string>
+	<string name="connection_route_relay">Reaching the network through a relay route</string>
+	<string name="connection_route_landed">Connected to a new route</string>
 	<string name="connection_state_connecting_mixnet_client">Registering anonymously with servers</string>
 	<string name="connection_state_connecting_tunnel">Establishing server connection</string>
 	<!-- One-click mode -->

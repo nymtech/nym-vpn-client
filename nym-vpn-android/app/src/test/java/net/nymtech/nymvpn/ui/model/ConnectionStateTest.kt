@@ -1,11 +1,13 @@
 package net.nymtech.nymvpn.ui.model
 
 import net.nymtech.connectivity.NetworkStatus
+import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.manager.backend.model.BackendUiEvent
 import net.nymtech.nymvpn.manager.backend.model.TunnelManagerState
 import net.nymtech.vpn.backend.Tunnel
 import nym_vpn_lib.VpnException
 import nym_vpn_lib_types.AccountControllerState
+import nym_vpn_lib_types.ConnectingAddressKind
 import nym_vpn_lib_types.ErrorStateReason
 import nym_vpn_lib_types.EstablishConnectionState
 import org.junit.Assert.assertEquals
@@ -27,6 +29,15 @@ class ConnectionStateTest {
 		TunnelManagerState(tunnelState = tunnelState, isRestarting = isRestarting, backendUiEvent = event, accountState = accountState),
 		networkStatus,
 	)
+
+	@Test
+	fun from_routeTextFollowsRouteKindAndLanded() {
+		fun routeRes(route: ConnectingAddressKind?, landed: Boolean = false) = (ConnectionState.from(Tunnel.State.EstablishingConnection, null, route, landed) as ConnectionState.Connecting).routeRes
+		assertEquals(R.string.connection_route_front, routeRes(ConnectingAddressKind.FRONT))
+		assertEquals(R.string.connection_route_relay, routeRes(ConnectingAddressKind.RELAY))
+		assertEquals(R.string.connection_route_landed, routeRes(null, landed = true))
+		assertEquals(null, routeRes(null))
+	}
 
 	@Test
 	fun from_establishPhases_mapToSixSteps() {

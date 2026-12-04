@@ -325,8 +325,8 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 		},
 		onModeChange = { mode ->
 			when (mode) {
-				ConnectMode.FAST -> viewModel.onTwoHopSelected()
-				ConnectMode.MIXNET -> viewModel.onFiveHopSelected()
+				ConnectMode.FAST -> viewModel.onTwoHopSelected(appUiState)
+				ConnectMode.MIXNET -> viewModel.onFiveHopSelected(appUiState)
 			}
 		},
 		onPanelStateChange = { viewModel.onPanelStateChanged(it) },
@@ -510,6 +510,7 @@ private fun MainScreenContent(
 				lockdown = lockdown,
 				vpnMode = appUiState.vpnConfig.mode,
 				connectionTime = connectionTime,
+				routeLanded = appUiState.managerState.routeLanded,
 			)
 		}
 
