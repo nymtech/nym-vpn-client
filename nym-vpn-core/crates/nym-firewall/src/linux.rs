@@ -13,7 +13,7 @@ use std::{
 use ipnetwork::IpNetwork;
 use nftnl::{
     Batch, Chain, FinalizedBatch, ProtoFamily, Rule, Table,
-    expr::{self, IcmpCode, Payload, RejectionType, Verdict},
+    expr::{self, IcmpCode, InterfaceName, Payload, RejectionType, Verdict},
     nft_expr, table,
 };
 use nix::net::if_::if_nametoindex;
@@ -32,6 +32,7 @@ const MANGLE_CHAIN_PRIORITY: i32 = libc::NF_IP_PRI_MANGLE;
 const PREROUTING_CHAIN_PRIORITY: i32 = libc::NF_IP_PRI_CONNTRACK + 1;
 const PROC_SYS_NET_IPV4_CONF_SRC_VALID_MARK: &str = "/proc/sys/net/ipv4/conf/all/src_valid_mark";
 const PROC_SYS_NET_IPV4_CONF_ARP_IGNORE: &str = "/proc/sys/net/ipv4/conf/all/arp_ignore";
+const TAILSCALE_INTERFACE: &CStr = c"tailscale0";
 
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -1035,7 +1036,36 @@ impl<'a> PolicyBatch<'a> {
             add_verdict(&mut in_rule, &Verdict::Accept);
             self.batch.add(&in_rule, nftnl::MsgType::Add);
         }
+        self.add_allow_tailscale_rules();
         self.add_dhcp_server_rules();
+    }
+
+    /// Allows traffic on Tailscale's tunnel interface when LAN access is enabled.
+    ///
+    /// Scoped to `tailscale0` by name (rather than adding `100.64.0.0/10` to `ALLOWED_LAN_NETS`)
+    /// so CGNAT space on physical WAN interfaces stays blocked while tailnet peers and advertised
+    /// Tailscale subnet routes are both permitted.
+    fn add_allow_tailscale_rules(&mut self) {
+        for chain in [&self.out_chain, &self.forward_chain] {
+            let mut rule = Rule::new(chain);
+            check_iface_name(&mut rule, Direction::Out, TAILSCALE_INTERFACE);
+            add_verdict(&mut rule, &Verdict::Accept);
+            self.batch.add(&rule, nftnl::MsgType::Add);
+        }
+
+        let mut in_rule = Rule::new(&self.in_chain);
+        check_iface_name(&mut in_rule, Direction::In, TAILSCALE_INTERFACE);
+        add_verdict(&mut in_rule, &Verdict::Accept);
+        self.batch.add(&in_rule, nftnl::MsgType::Add);
+
+        let mut forward_in_rule = Rule::new(&self.forward_chain);
+        check_iface_name(&mut forward_in_rule, Direction::In, TAILSCALE_INTERFACE);
+        forward_in_rule.add_expr(&nft_expr!(ct state));
+        let allowed_states = nftnl::expr::ct::States::ESTABLISHED.bits();
+        forward_in_rule.add_expr(&nft_expr!(bitwise mask allowed_states, xor 0u32));
+        forward_in_rule.add_expr(&nft_expr!(cmp != 0u32));
+        add_verdict(&mut forward_in_rule, &Verdict::Accept);
+        self.batch.add(&forward_in_rule, nftnl::MsgType::Add);
     }
 
     fn add_dhcp_server_rules(&mut self) {
@@ -1109,6 +1139,14 @@ fn check_iface(rule: &mut Rule<'_>, direction: Direction, iface: &str) -> Result
     });
     rule.add_expr(&nft_expr!(cmp == iface_index));
     Ok(())
+}
+
+fn check_iface_name(rule: &mut Rule<'_>, direction: Direction, iface: &CStr) {
+    rule.add_expr(&match direction {
+        Direction::In => nft_expr!(meta iifname),
+        Direction::Out => nft_expr!(meta oifname),
+    });
+    rule.add_expr(&nft_expr!(cmp == InterfaceName::Exact(iface.to_owned())));
 }
 
 fn check_not_iface(rule: &mut Rule<'_>, direction: Direction, iface: &str) -> Result<()> {

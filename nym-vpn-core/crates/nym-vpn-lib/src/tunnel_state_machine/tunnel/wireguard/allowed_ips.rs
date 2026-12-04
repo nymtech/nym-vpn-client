@@ -8,7 +8,7 @@ use crate::tunnel_state_machine::TunnelConstants;
 
 // Well optimized list of public networks
 // https://www.procustodibus.com/blog/2021/03/wireguard-allowedips-calculator/
-const ALLOWED_IP_NETWORKS: [IpNetwork; 55] = [
+const ALLOWED_IP_NETWORKS: [IpNetwork; 60] = [
     net!("1.0.0.0/8"),
     net!("2.0.0.0/7"),
     net!("4.0.0.0/6"),
@@ -18,7 +18,12 @@ const ALLOWED_IP_NETWORKS: [IpNetwork; 55] = [
     net!("16.0.0.0/4"),
     net!("32.0.0.0/3"),
     net!("64.0.0.0/3"),
-    net!("96.0.0.0/4"),
+    net!("96.0.0.0/6"),
+    net!("100.0.0.0/10"),
+    net!("100.128.0.0/9"),
+    net!("101.0.0.0/8"),
+    net!("102.0.0.0/7"),
+    net!("104.0.0.0/5"),
     net!("112.0.0.0/5"),
     net!("120.0.0.0/6"),
     net!("124.0.0.0/7"),
@@ -74,4 +79,70 @@ pub fn allowed_ips(tunnel_constants: &TunnelConstants) -> Vec<IpNetwork> {
     ));
     allowed_ips.extend(ALLOWED_IP_NETWORKS);
     allowed_ips
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+
+    use super::*;
+
+    #[test]
+    fn excludes_cgnat_range_and_preserves_adjacent_public_ips() {
+        let excluded_ips = [
+            IpAddr::V4(Ipv4Addr::new(100, 64, 0, 0)),
+            IpAddr::V4(Ipv4Addr::new(100, 64, 0, 1)),
+            IpAddr::V4(Ipv4Addr::new(100, 100, 100, 100)),
+            IpAddr::V4(Ipv4Addr::new(100, 127, 255, 255)),
+            IpAddr::V6(Ipv6Addr::new(0xfd7a, 0x115c, 0xa1e0, 0, 0, 0, 0, 1)),
+        ];
+        for ip in excluded_ips {
+            assert!(
+                !ALLOWED_IP_NETWORKS.iter().any(|net| net.contains(ip)),
+                "{ip} should be excluded from ALLOWED_IP_NETWORKS"
+            );
+        }
+
+        let included_ips = [
+            IpAddr::V4(Ipv4Addr::new(96, 0, 0, 0)),
+            IpAddr::V4(Ipv4Addr::new(100, 63, 255, 255)),
+            IpAddr::V4(Ipv4Addr::new(100, 128, 0, 0)),
+            IpAddr::V4(Ipv4Addr::new(111, 255, 255, 255)),
+        ];
+        for ip in included_ips {
+            assert!(
+                ALLOWED_IP_NETWORKS.iter().any(|net| net.contains(ip)),
+                "{ip} should be included in ALLOWED_IP_NETWORKS"
+            );
+        }
+    }
+
+    #[test]
+    fn allowed_ip_networks_do_not_overlap() {
+        for (i, a) in ALLOWED_IP_NETWORKS.iter().enumerate() {
+            for b in &ALLOWED_IP_NETWORKS[i + 1..] {
+                assert!(
+                    !a.contains(b.network()) && !b.contains(a.network()),
+                    "overlapping prefixes in ALLOWED_IP_NETWORKS: {a} and {b}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn carved_96_slash_4_has_exact_address_count() {
+        let block_96 = net!("96.0.0.0/4");
+        let cgnat = net!("100.64.0.0/10");
+        let covered: u64 = ALLOWED_IP_NETWORKS
+            .iter()
+            .filter_map(|net| match net {
+                IpNetwork::V4(v4) if block_96.contains(IpAddr::V4(v4.network())) => {
+                    Some(1u64 << (32 - v4.prefix()))
+                }
+                _ => None,
+            })
+            .sum();
+        let expected = (1u64 << (32 - 4)) - (1u64 << (32 - cgnat.prefix()));
+        assert_eq!(covered, expected);
+    }
 }
