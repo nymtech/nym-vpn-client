@@ -494,16 +494,14 @@ impl TunnelMonitor {
         );
 
         let custom_topology_provider = self.custom_topology_provider.clone();
-        custom_topology_provider
-            .update_config(
-                mixnet_client_config
-                    .min_mixnode_performance
-                    .unwrap_or(DEFAULT_MIN_MIXNODE_PERFORMANCE),
-                mixnet_client_config
-                    .min_gateway_performance
-                    .unwrap_or(DEFAULT_MIN_GATEWAY_PERFORMANCE),
-            )
-            .await;
+        custom_topology_provider.update_config(
+            mixnet_client_config
+                .min_mixnode_performance
+                .unwrap_or(DEFAULT_MIN_MIXNODE_PERFORMANCE),
+            mixnet_client_config
+                .min_gateway_performance
+                .unwrap_or(DEFAULT_MIN_GATEWAY_PERFORMANCE),
+        );
 
         tracing::debug!(
             "Connecting to entry gateway: {}",

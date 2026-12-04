@@ -401,7 +401,7 @@ impl VpnAccountSummary {
                 > max_age.as_secs() as i64
     }
 
-    fn fair_usage_depleted_past_reset(&self, now: OffsetDateTime) -> bool {
+    pub fn fair_usage_depleted_past_reset(&self, now: OffsetDateTime) -> bool {
         !self.fair_usage_left()
             && self
                 .traffic_reset_time

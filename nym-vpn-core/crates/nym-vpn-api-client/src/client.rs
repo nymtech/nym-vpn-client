@@ -9,8 +9,8 @@ use nym_credential_proxy_requests::api::v1::ticketbook::models::{
     MasterVerificationKeyResponse, PartialVerificationKeysResponse,
 };
 use nym_http_api_client::{
-    ApiClient, ApiClientCore, Client, HttpClientError, NO_PARAMS, Params, PathSegments, Url,
-    UserAgent,
+    ApiClient, ApiClientCore, Client, HttpClientError, MANAGED_MARKER_HEADER, NO_PARAMS, Params,
+    PathSegments, Url, UserAgent,
     reqwest::{
         RequestBuilder, Response,
         header::{DATE, HeaderMap},
@@ -92,18 +92,6 @@ impl AsMut<Client> for VpnApiClient {
 }
 
 impl VpnApiClient {
-    /// Builds a `RemoteTimeProvider` that queries this VPN API's health endpoint, over its own
-    /// dedicated HTTP client. Useful for constructing a `SkewManager` before any `VpnApiClient`
-    /// exists, so it can be shared (injected via `new`/`from_network`) rather than owned solely
-    /// by the client.
-    pub fn health_endpoint_time_provider(
-        urls: Vec<Url>,
-        user_agent: Option<UserAgent>,
-    ) -> Result<impl RemoteTimeProvider + Send + Sync + 'static> {
-        let inner = fronted_http_client(urls, user_agent, Some(NYM_VPN_API_TIMEOUT))?;
-        Ok(VpnApiRemoteTimeProvider::new(inner))
-    }
-
     pub fn new(urls: Vec<Url>, user_agent: Option<UserAgent>) -> Result<Self> {
         let inner =
             fronted_http_client(urls.clone(), user_agent.clone(), Some(NYM_VPN_API_TIMEOUT))?;
@@ -139,12 +127,8 @@ impl VpnApiClient {
         })
     }
 
-    /// Replaces this client's skew manager with an externally-shared one (e.g. built via
-    /// [`Self::health_endpoint_time_provider`]), so both observe and update the same cache
-    /// instead of the client tracking its own, unshared skew state.
-    pub fn with_skew_manager(mut self, skew_manager: SkewManager) -> Self {
-        self.skew_manager = skew_manager;
-        self
+    pub fn skew_manager(&self) -> SkewManager {
+        self.skew_manager.clone()
     }
 
     pub fn api_client(&self) -> &impl ApiClient {
@@ -200,7 +184,9 @@ impl VpnApiClient {
     async fn send(&self, request: RequestBuilder) -> Result<Response, HttpClientError> {
         // never resent: a failure before any answer only moves the next request to the next address
         let (client, request) = request.build_split();
-        Ok(client.execute(request?).await.inspect_err(|err| {
+        let mut request = request?;
+        request.headers_mut().remove(MANAGED_MARKER_HEADER);
+        Ok(client.execute(request).await.inspect_err(|err| {
             if err.is_timeout() || err.is_connect() {
                 self.inner.maybe_rotate_hosts(err.url().map(Url::from));
             }
