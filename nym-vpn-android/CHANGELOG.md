@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Tapping a VPN alert notification returns to the open app instead of opening a second copy, and dismisses the alert (https://github.com/nymtech/nym-vpn-client/pull/7411)
+- Tapping the VPN notification while the connection is starting now opens the app (https://github.com/nymtech/nym-vpn-client/pull/7411)
+
 ## [2026.17.0] - 2026-12-03
 
 ### Added
