@@ -4,6 +4,7 @@
 //! Lifecycle of the Nym mixnet client behind the lazy SOCKS5 wrapper.
 
 use super::{LazySocks5, LazySocks5Error, SharedState};
+use futures::TryFutureExt;
 use nym_gateway_directory::ScoreValue;
 use nym_sdk::mixnet::{MixnetClientBuilder, Socks5, StoragePaths};
 use nym_vpn_lib_types::{TunnelState, TunnelType};
@@ -292,78 +293,71 @@ impl LazySocks5 {
 
         // Build and connect with VPN's entry gateway (if VPN is connected)
         // The Network Requester address in socks5_config determines the exit point
-        let mixnet_client = match Self::build_mixnet_client(
+        let client = Self::build_mixnet_client(
             shared,
             &socks5_storage_paths,
             &socks5_config,
             requested_gateway_id.as_ref(),
         )
-        .await
-        {
-            Ok(client) => {
-                match Box::pin(client.connect_to_mixnet_via_socks5()).await {
-                    Ok(connected_client) => connected_client,
-                    Err(e) => {
-                        let error_msg = e.to_string();
-                        // Check if error is about gateway not found and we have a requested gateway
-                        if let Some(gateway_id) = requested_gateway_id.as_ref()
-                            && error_msg.contains("no gateway with id")
-                        {
-                            let is_wireguard_mode = matches!(
-                                tunnel_state,
-                                TunnelState::Connected { ref connection_data }
-                                if connection_data.tunnel.tunnel_type() == TunnelType::Wireguard
-                            );
+        .await?;
 
-                            if is_wireguard_mode {
-                                // WireGuard mode: cannot change entry gateway (firewall rules)
-                                tracing::error!(
-                                    "VPN's entry gateway {} unavailable. Cannot use SOCKS5 in WireGuard mode: firewall rules require VPN's entry gateway.",
-                                    gateway_id
-                                );
-                                return Err(LazySocks5Error::Internal(format!(
-                                    "Cannot use SOCKS5 in WireGuard mode: VPN's entry gateway {} is not available. \
-                                    Firewall rules only allow the VPN's entry gateway.",
-                                    gateway_id
-                                )));
-                            } else {
-                                // Not WireGuard: fallback to random gateway
-                                tracing::warn!(
-                                    "Gateway {} unavailable, falling back to random selection",
-                                    gateway_id
-                                );
+        let mixnet_client = Box::pin(client.connect_to_mixnet_via_socks5()).or_else(|e| async move {
+            let error_msg = e.to_string();
+            // Check if error is about gateway not found and we have a requested gateway
+            if let Some(gateway_id) = requested_gateway_id.as_ref()
+                && error_msg.contains("no gateway with id")
+            {
+                let is_wireguard_mode = matches!(
+                    tunnel_state,
+                    TunnelState::Connected { ref connection_data }
+                    if connection_data.tunnel.tunnel_type() == TunnelType::Wireguard
+                );
 
-                                let fallback_client = Self::build_mixnet_client(
-                                    shared,
-                                    &socks5_storage_paths,
-                                    &socks5_config,
-                                    None,
-                                )
+                if is_wireguard_mode {
+                    // WireGuard mode: cannot change entry gateway (firewall rules)
+                    tracing::error!(
+                        "VPN's entry gateway {} unavailable. Cannot use SOCKS5 in WireGuard mode: firewall rules require VPN's entry gateway.",
+                        gateway_id
+                    );
+                    Err(LazySocks5Error::Internal(format!(
+                        "Cannot use SOCKS5 in WireGuard mode: VPN's entry gateway {} is not available. \
+                                Firewall rules only allow the VPN's entry gateway.",
+                        gateway_id
+                    )))
+                } else {
+                    // Not WireGuard: fallback to random gateway
+                    tracing::warn!(
+                        "Gateway {} unavailable, falling back to random selection",
+                        gateway_id
+                    );
+
+                    let fallback_client = Self::build_mixnet_client(
+                        shared,
+                        &socks5_storage_paths,
+                        &socks5_config,
+                        None,
+                    )
+                    .await
+                    .map_err(|e| {
+                        tracing::error!("Failed to build fallback client: {}", e);
+                        e
+                    })?;
+
+                    Box::pin(fallback_client.connect_to_mixnet_via_socks5())
                                 .await
-                                .map_err(|e| {
-                                    tracing::error!("Failed to build fallback client: {}", e);
-                                    e
-                                })?;
-
-                                Box::pin(fallback_client.connect_to_mixnet_via_socks5())
-                                    .await
-                                    .map_err(|fallback_error| {
-                                        LazySocks5Error::Internal(format!(
-                                            "Failed to connect: gateway {} failed ({}), fallback also failed ({})",
-                                            gateway_id,
-                                            error_msg,
-                                            fallback_error
-                                        ))
-                                    })?
-                            }
-                        } else {
-                            return Err(LazySocks5Error::Internal(error_msg));
-                        }
-                    }
+                                .map_err(|fallback_error| {
+                                    LazySocks5Error::Internal(format!(
+                                        "Failed to connect: gateway {} failed ({}), fallback also failed ({})",
+                                        gateway_id,
+                                        error_msg,
+                                        fallback_error
+                                    ))
+                                })
                 }
+            } else {
+                Err(LazySocks5Error::Internal(error_msg))
             }
-            Err(e) => return Err(e),
-        };
+        }).await?;
 
         tracing::info!(
             "SOCKS5 mixnet backend connected (address: {})",
