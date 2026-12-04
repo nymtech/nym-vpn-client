@@ -78,14 +78,7 @@ impl NymAccountController {
             tokio::spawn(bandwidth_controller.run(shutdown_token.child_token().into()));
 
         // AC setup
-        let nym_vpn_api_client = nym_vpn_api_client::VpnApiClient::from_network(
-            network_env.inner().nym_network_details(),
-            Some(user_agent.into()),
-        )
-        .await
-        .map_err(|err| VpnError::InternalError {
-            details: err.to_string(),
-        })?;
+        let nym_vpn_api_client = network_env.vpn_api_client(user_agent.into()).await?;
 
         let nyxd_client = NyxdClient::new(network_env.inner());
         let account_controller_config = nym_vpn_account_controller::AccountControllerConfig {

@@ -41,7 +41,7 @@ use nym_vpn_account_controller::{
     AccountCommandSender, AccountController, AccountControllerChannels, AccountControllerClients,
     AccountControllerConfig, AccountStateReceiver, NyxdClient,
 };
-use nym_vpn_api_client::api_urls_to_urls;
+use nym_vpn_api_client::{api_urls_to_urls, fronted_http_client};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::ErrorStateReason;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -418,6 +418,10 @@ pub struct NymVpnService {
     // Topology service join handle
     topology_service_join_handle: JoinHandle<()>,
 
+    // Startup gateway config and the shared vpn-api client, installed in the gateway cache on SOCKS5 enable
+    gateway_config: gateway_directory::Config,
+    nym_vpn_api_client: nym_vpn_api_client::VpnApiClient,
+
     // Configuration Manager
     config_manager: VpnServiceConfigManager,
 
@@ -734,11 +738,22 @@ impl NymVpnService {
             paths: paths.clone(),
             gateway_config: gateway_config.clone(),
             network_rx,
+            vpn_api_client: nym_vpn_api_client.clone(),
         };
 
-        let gateway_directory_client =
-            GatewayClient::new(gateway_config, parameters.user_agent.clone())
-                .map_err(Error::CreateGatewayClient)?;
+        let urls = api_urls_to_urls(&nym_api_urls).map_err(Error::ConvertApiUrls)?;
+
+        let nym_api_client =
+            fronted_http_client(urls.clone(), Some(parameters.user_agent.clone()), None)
+                .map_err(Error::ConvertApiUrls)?;
+
+        // Shared with the account controller and topology, so all know the addresses any has found.
+        let gateway_directory_client = GatewayClient::with_vpn_api_client(
+            gateway_config.clone(),
+            nym_vpn_api_client.clone(),
+            nym_api_client.clone(),
+        )
+        .map_err(Error::CreateGatewayClient)?;
         let (gateway_cache_handle, gateway_cache_join_handle) = GatewayCache::spawn(
             gateway_directory_client.clone(),
             connectivity_handle.clone(),
@@ -747,13 +762,8 @@ impl NymVpnService {
             network_name == "mainnet",
         );
 
-        let urls = api_urls_to_urls(&nym_api_urls).map_err(Error::ConvertApiUrls)?;
-
-        let (topology_service, topology_service_join_handle) = VpnTopologyService::spawn(
-            urls.clone(),
-            parameters.user_agent.clone(),
-            services_shutdown_token.child_token(),
-        );
+        let (topology_service, topology_service_join_handle) =
+            VpnTopologyService::spawn(nym_api_client, services_shutdown_token.child_token());
 
         let (discovery_refresher_event_tx, discovery_refresher_event_rx) =
             mpsc::unbounded_channel();
@@ -809,7 +819,7 @@ impl NymVpnService {
 
         let (gateway_provider, gateway_provider_handle) = GatewayProvider::new(
             gateway_cache_handle.clone(),
-            nym_vpn_api_client,
+            nym_vpn_api_client.clone(),
             tunnel_settings.clone(),
             wireguard_keys_db,
             state_machine_shutdown_token.child_token(),
@@ -877,6 +887,8 @@ impl NymVpnService {
             bandwidth_controller_handle,
             topology_service,
             topology_service_join_handle,
+            gateway_config,
+            nym_vpn_api_client,
             config_manager,
             command_sender,
             event_receiver,
@@ -2009,6 +2021,25 @@ impl NymVpnService {
     ) -> Result<(), Socks5Error> {
         tracing::info!("Enabling SOCKS5 client: {:?}", enable_socks5_request);
 
+        // A network refresh leaves fresh clients in the cache; install the shared ones, as a connect does.
+        let mut gateway_config = self.gateway_config.clone();
+        if let Some(min_performance) = min_gateway_performance(
+            self.config_manager
+                .generate_tunnel_settings()
+                .gateway_performance_options,
+        ) {
+            gateway_config = gateway_config.with_min_gateway_performance(min_performance);
+        }
+        let gateway_client = GatewayClient::with_vpn_api_client(
+            gateway_config,
+            self.nym_vpn_api_client.clone(),
+            self.topology_service.nym_api_client(),
+        )
+        .map_err(|e| Socks5Error::InvalidConfig(e.to_string()))?;
+        self.gateway_cache_handle
+            .replace_gateway_client(gateway_client)
+            .ok();
+
         // Get gateways from VPN API with SOCKS5 probe data
         // This includes all VPN gateways (Wg type) with SOCKS5 scores, not just MixnetExit
         let exit_gateways: nym_gateway_directory::GatewayList = self
@@ -2167,6 +2198,7 @@ impl NymVpnService {
                 request_timeout,
                 idle_timeout,
                 network_details,
+                topology_service: Some(self.topology_service.clone()),
                 vpn_exit_gateway_identity, // Exclude VPN exit gateway during random selection
                 bandwidth_command_tx: self.bandwidth_command_tx.clone(),
             })
