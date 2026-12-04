@@ -46,19 +46,12 @@ impl VpnTopologyServiceHandle {
         }
     }
 
-    pub async fn update_config(&self, min_mixnode_performance: u8, min_gateway_performance: u8) {
-        let (completion_tx, completion_rx) = oneshot::channel();
-        if self
-            .tx
-            .send(Command::UpdateConfig {
-                min_mixnode_performance,
-                min_gateway_performance,
-                completion_tx,
-            })
-            .is_ok()
-        {
-            completion_rx.await.ok();
-        }
+    /// Does not wait for an in-flight fetch. The queue is ordered, so every later fetch sees the new config.
+    pub fn update_config(&self, min_mixnode_performance: u8, min_gateway_performance: u8) {
+        let _ = self.tx.send(Command::UpdateConfig {
+            min_mixnode_performance,
+            min_gateway_performance,
+        });
     }
 
     pub fn make_topology_provider(&self) -> VpnTopologyProvider {
@@ -124,11 +117,9 @@ impl VpnTopologyService {
                     Command::UpdateConfig {
                         min_mixnode_performance,
                         min_gateway_performance,
-                        completion_tx,
                     } => {
                         self.config.min_mixnode_performance = min_mixnode_performance;
                         self.config.min_gateway_performance = min_gateway_performance;
-                        completion_tx.send(()).ok();
                     }
                     Command::ClearCache { completion_tx } => {
                         tracing::info!("Clearing topology cache");
@@ -222,7 +213,6 @@ enum Command {
     UpdateConfig {
         min_mixnode_performance: u8,
         min_gateway_performance: u8,
-        completion_tx: Sender<()>,
     },
     ClearCache {
         completion_tx: Sender<()>,

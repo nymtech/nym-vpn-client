@@ -52,7 +52,8 @@ type SyncResult = Result<Option<VpnAccountSummary>, SyncError>;
 /// Possible next state :
 /// - LoggedOutState : No account is stored
 /// - SyncingLocalState : A summary is available (freshly fetched, or the cache after an optimistic
-///   miss) and its checks can run. We always hand off with an existing non-stale summary.
+///   miss) and its checks can run. We hand off with an existing summary, and a stale one only after an
+///   optimistic miss (`summary_refresh_missed`, cleared when a summary is stored), so no loop back here.
 /// - SyncingNetworkState : A mandatory fetch failed and we retry (with backoff)
 /// - ErrorState : A mandatory fetch exhausted its retries, preventing us from proceeding
 /// - OfflineState : the connectivity monitor is telling we're not connected
@@ -208,7 +209,8 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for SyncingNetwork
 
                     }
                     Ok(Ok(None)) => {
-                        // An optimistic refresh failed, no big deal
+                        // An optimistic refresh failed, no big deal; let a stale cache through once.
+                        shared_state.summary_refresh_missed = true;
                         NextAccountControllerState::NewState(SyncingLocalState::enter(shared_state).await)
                     }
                     Ok(Err(err)) => {
