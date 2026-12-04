@@ -15,6 +15,7 @@ mod http_rpc;
 mod lazy_socks5;
 mod util;
 
+use futures::FutureExt;
 use http_rpc::HttpRpc;
 use lazy_socks5::{LazySocks5, LazySocks5Config, LazySocks5Error, LazySocks5Handle};
 use nym_bandwidth_controller::requests::BandwidthControllerRequestSender;
@@ -53,14 +54,14 @@ pub struct Socks5EnableConfig {
 /// SOCKS5 service errors
 #[derive(Debug, thiserror::Error)]
 pub enum Socks5Error {
-    #[error("Server does not support SOCKS5 network requester")]
-    GatewayNotSupported,
-
     #[error("Invalid configuration: {0}")]
     InvalidConfig(String),
 
     #[error("Lazy SOCKS5 error: {0}")]
     LazySocks5Error(#[from] LazySocks5Error),
+
+    #[error("SOCKS5 service is not running")]
+    ServiceStopped,
 }
 
 /// Internal SOCKS5 address (where Nym SDK will bind)
@@ -208,15 +209,26 @@ impl ServiceState {
     }
 }
 
-/// Internal service state
-struct Socks5ServiceState {
+/// Lazy SOCKS5 service
+pub struct Socks5Service {
     /// Current state
     state: ServiceState,
     /// Tunnel state shared with the lazy SOCKS5 tasks
     tunnel_state_tx: watch::Sender<TunnelState>,
 }
 
-impl Socks5ServiceState {
+impl Socks5Service {
+    /// Spawn the lazy SOCKS5 service (starts in disabled state)
+    ///
+    /// Commands are handled in the order they were sent. The service disables itself when the
+    /// tunnel becomes disconnected or enters an error state. It stops and cleans up once the
+    /// returned handle is dropped.
+    pub fn spawn(initial_tunnel_state: TunnelState) -> (Socks5ServiceHandle, JoinHandle<()>) {
+        let (command_tx, command_rx) = mpsc::unbounded_channel();
+        let join_handle = tokio::spawn(Self::new(initial_tunnel_state).run(command_rx));
+        (Socks5ServiceHandle { command_tx }, join_handle)
+    }
+
     fn new(tunnel_state: TunnelState) -> Self {
         let (tunnel_state_tx, _) = watch::channel(tunnel_state);
         Self {
@@ -328,14 +340,11 @@ enum Socks5Command {
     ),
     Disable(oneshot::Sender<()>),
     GetStatus(oneshot::Sender<Socks5Status>),
-    Shutdown(oneshot::Sender<()>),
 }
 
-impl Socks5ServiceState {
-    /// Handles commands in the order they were sent until shutdown or until all senders are dropped
+impl Socks5Service {
+    /// Handles commands in the order they were sent until all senders are dropped
     async fn run(mut self, mut command_rx: mpsc::UnboundedReceiver<Socks5Command>) {
-        let mut shutdown_reply_tx = None;
-
         while let Some(command) = command_rx.recv().await {
             match command {
                 Socks5Command::TunnelStateChanged(tunnel_state) => {
@@ -351,45 +360,23 @@ impl Socks5ServiceState {
                 Socks5Command::GetStatus(reply_tx) => {
                     _ = reply_tx.send(self.get_status().await);
                 }
-                Socks5Command::Shutdown(reply_tx) => {
-                    shutdown_reply_tx = Some(reply_tx);
-                    break;
-                }
             }
         }
 
         self.cleanup().await;
-        if let Some(reply_tx) = shutdown_reply_tx {
-            _ = reply_tx.send(());
-        }
     }
-}
-
-fn service_stopped() -> Socks5Error {
-    Socks5Error::LazySocks5Error(LazySocks5Error::Internal(
-        "SOCKS5 service is not running".to_owned(),
-    ))
 }
 
 /// Handle to the lazy SOCKS5 service
-#[derive(Clone)]
-pub struct Socks5Service {
+///
+/// Commands are enqueued as soon as a method is called, the returned futures only wait for the
+/// reply. Dropping the handle stops the service.
+pub struct Socks5ServiceHandle {
     command_tx: mpsc::UnboundedSender<Socks5Command>,
 }
 
-impl Socks5Service {
-    /// Create a new lazy SOCKS5 service (starts in disabled state)
-    ///
-    /// The service disables itself when the tunnel becomes disconnected or enters an error state.
-    /// Tunnel state changes after `initial_tunnel_state` must be reported with
-    /// [`Socks5Service::tunnel_state_changed`].
-    pub fn new(initial_tunnel_state: TunnelState) -> Self {
-        let (command_tx, command_rx) = mpsc::unbounded_channel();
-        tokio::spawn(Socks5ServiceState::new(initial_tunnel_state).run(command_rx));
-        Self { command_tx }
-    }
-
-    /// Report a tunnel state change. Changes are handled in order with the other commands.
+impl Socks5ServiceHandle {
+    /// Report a tunnel state change
     pub fn tunnel_state_changed(&self, tunnel_state: TunnelState) {
         _ = self
             .command_tx
@@ -397,35 +384,39 @@ impl Socks5Service {
     }
 
     /// Enable the lazy SOCKS5 proxy with optional HTTP RPC proxy
-    pub async fn enable(&self, config: Socks5EnableConfig) -> Result<(), Socks5Error> {
+    pub fn enable(
+        &self,
+        config: Socks5EnableConfig,
+    ) -> impl Future<Output = Result<(), Socks5Error>> + Send + 'static {
         self.request(|reply_tx| Socks5Command::Enable(Box::new(config), reply_tx))
-            .await?
+            .map(Result::flatten)
     }
 
     /// Disable the lazy SOCKS5 proxy
-    pub async fn disable(&self) -> Result<(), Socks5Error> {
-        self.request(Socks5Command::Disable).await
+    pub fn disable(&self) -> impl Future<Output = Result<(), Socks5Error>> + Send + 'static {
+        self.request(Socks5Command::Disable)
     }
 
     /// Get the current status
-    pub async fn get_status(&self) -> Result<Socks5Status, Socks5Error> {
-        self.request(Socks5Command::GetStatus).await
+    pub fn get_status(
+        &self,
+    ) -> impl Future<Output = Result<Socks5Status, Socks5Error>> + Send + 'static {
+        self.request(Socks5Command::GetStatus)
     }
 
-    /// Shutdown the service
-    pub async fn shutdown(&self) {
-        _ = self.request(Socks5Command::Shutdown).await;
-    }
-
-    async fn request<T>(
+    fn request<T: Send + 'static>(
         &self,
         make_command: impl FnOnce(oneshot::Sender<T>) -> Socks5Command,
-    ) -> Result<T, Socks5Error> {
+    ) -> impl Future<Output = Result<T, Socks5Error>> + Send + 'static {
         let (reply_tx, reply_rx) = oneshot::channel();
-        self.command_tx
+        let sent = self
+            .command_tx
             .send(make_command(reply_tx))
-            .map_err(|_| service_stopped())?;
-        reply_rx.await.map_err(|_| service_stopped())
+            .map_err(|_| Socks5Error::ServiceStopped);
+        async move {
+            sent?;
+            reply_rx.await.map_err(|_| Socks5Error::ServiceStopped)
+        }
     }
 }
 
@@ -435,8 +426,8 @@ mod tests {
 
     use super::*;
 
-    async fn enabled_state(tunnel_state: TunnelState) -> Socks5ServiceState {
-        let mut state = Socks5ServiceState::new(tunnel_state);
+    async fn enabled_state(tunnel_state: TunnelState) -> Socks5Service {
+        let mut state = Socks5Service::new(tunnel_state);
         let socks5_listen_address = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0));
         let cancel_token = CancellationToken::new();
         let config = LazySocks5Config {
@@ -512,7 +503,8 @@ mod tests {
                 .await
                 .run(command_rx),
         );
-        let service = Socks5Service { command_tx };
+
+        let service = Socks5ServiceHandle { command_tx };
 
         service.tunnel_state_changed(TunnelState::Disconnected);
         service.tunnel_state_changed(TunnelState::Offline { reconnect: true });

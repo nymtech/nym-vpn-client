@@ -66,7 +66,7 @@ use nym_vpn_lib_types::{RegisterAccountRequest, RegisterAccountResponse};
 use nym_vpn_network_config::{DiscoveryRefresher, Network, NetworkCache};
 
 use super::{
-    Socks5Error, Socks5Service, Socks5Status,
+    Socks5Error, Socks5Service, Socks5ServiceHandle, Socks5Status,
     config::{NetworkEnvironments, VpnServiceConfigManager},
     error::{
         AccountLinksError, Error, GeoExclusionConfigError, GlobalConfigError, ListGatewaysError,
@@ -455,7 +455,10 @@ pub struct NymVpnService {
     stats_control_commands_sender: StatisticsCommandsSender,
 
     // Lazy SOCKS5 proxy service handle
-    socks5_service: Socks5Service,
+    socks5_service: Socks5ServiceHandle,
+
+    // Lazy SOCKS5 proxy service join handle
+    socks5_join_handle: JoinHandle<()>,
 
     // Split-tunnel management handle
     #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -704,7 +707,7 @@ impl NymVpnService {
         let tunnel_state = TunnelState::Disconnected;
 
         // Initialize lazy SOCKS5 service (disabled by default)
-        let socks5_service = Socks5Service::new(tunnel_state.clone());
+        let (socks5_service, socks5_join_handle) = Socks5Service::spawn(tunnel_state.clone());
 
         // Channels used for interacting with the tunnel state machine
         let (command_sender, command_receiver) = mpsc::unbounded_channel();
@@ -892,6 +895,7 @@ impl NymVpnService {
             statistics_event_sender,
             stats_control_commands_sender,
             socks5_service,
+            socks5_join_handle,
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             split_tunnel,
             #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -977,7 +981,10 @@ impl NymVpnService {
         self.services_shutdown_token.cancel();
 
         // Shutdown SOCKS5 service
-        self.socks5_service.shutdown().await;
+        drop(self.socks5_service);
+        if let Err(e) = self.socks5_join_handle.await {
+            tracing::error!("Failed to join on SOCKS5 service handle: {e}");
+        }
 
         #[cfg(target_os = "linux")]
         if let Err(e) = network_manager_handle.await {
@@ -1919,9 +1926,9 @@ impl NymVpnService {
             bandwidth_command_tx: self.bandwidth_command_tx.clone(),
         };
 
-        let socks5_service = self.socks5_service.clone();
+        let enable_response_fut = self.socks5_service.enable(config);
         tokio::spawn(async move {
-            let result = socks5_service.enable(config).await;
+            let result = enable_response_fut.await;
             if result.is_ok() {
                 tracing::info!("Lazy SOCKS5 proxy service enabled successfully");
                 tracing::info!(
@@ -1934,10 +1941,10 @@ impl NymVpnService {
     }
 
     fn handle_disable_socks5(&self, completion_tx: oneshot::Sender<Result<(), Socks5Error>>) {
-        let socks5_service = self.socks5_service.clone();
+        tracing::info!("Disabling lazy SOCKS5 proxy service");
+        let disable_response_fut = self.socks5_service.disable();
         tokio::spawn(async move {
-            tracing::info!("Disabling lazy SOCKS5 proxy service");
-            let result = socks5_service.disable().await;
+            let result = disable_response_fut.await;
             if result.is_ok() {
                 tracing::info!("Lazy SOCKS5 proxy service disabled successfully");
             }
@@ -1949,9 +1956,9 @@ impl NymVpnService {
         &self,
         completion_tx: oneshot::Sender<Result<Socks5Status, Socks5Error>>,
     ) {
-        let socks5_service = self.socks5_service.clone();
+        let get_status = self.socks5_service.get_status();
         tokio::spawn(async move {
-            completion_tx.send(socks5_service.get_status().await).ok();
+            completion_tx.send(get_status.await).ok();
         });
     }
 

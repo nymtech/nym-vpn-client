@@ -1243,25 +1243,16 @@ impl NymVpnService for CommandInterface {
         &self,
         request: tonic::Request<proto::EnableSocks5Request>,
     ) -> Result<tonic::Response<()>> {
-        let req = request.into_inner();
-
-        let enable_socks5_request: EnableSocks5Request = req.try_into().map_err(|e| {
-            tonic::Status::invalid_argument(format!("Invalid Enable SOCKS5 Request: {e}"))
-        })?;
+        let enable_socks5_request =
+            EnableSocks5Request::try_from(request.into_inner()).map_err(|e| {
+                tonic::Status::invalid_argument(format!("Invalid Enable SOCKS5 Request: {e}"))
+            })?;
 
         self.send_and_wait(VpnServiceCommand::EnableSocks5, enable_socks5_request)
             .await?
             .map_err(|err| {
                 tracing::error!("Failed to enable SOCKS5 proxy: {err}");
-                match err {
-                    Socks5Error::GatewayNotSupported => tonic::Status::failed_precondition(
-                        "Gateway does not support SOCKS5 network requester",
-                    ),
-                    Socks5Error::InvalidConfig(msg) => tonic::Status::failed_precondition(msg),
-                    Socks5Error::LazySocks5Error(_) => {
-                        tonic::Status::internal(format!("Failed to enable SOCKS5 proxy: {err}"))
-                    }
-                }
+                tonic::Status::internal(format!("Failed to enable SOCKS5 proxy: {err}"))
             })?;
 
         Ok(tonic::Response::new(()))
