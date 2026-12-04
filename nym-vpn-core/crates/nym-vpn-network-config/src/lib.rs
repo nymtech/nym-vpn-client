@@ -394,11 +394,23 @@ impl NetworkCache {
         network_details: &mut NymNetworkDetails,
         discovery: &Discovery,
     ) {
-        if network_details.nym_vpn_api_urls().is_empty() {
-            tracing::debug!(
-                "Patching up network details from discovery due to missing network details!"
-            );
-            network_details.networking.nym_vpn_api_urls = discovery.nym_vpn_api_urls();
+        // Discovery only adds addresses missing from the known lists, never removes or reorders them.
+        let networking = &mut network_details.networking;
+        for (known, discovered) in [
+            (&mut networking.nym_api_urls, discovery.nym_api_urls()),
+            (
+                &mut networking.nym_vpn_api_urls,
+                discovery.nym_vpn_api_urls(),
+            ),
+        ] {
+            for api_url in discovered {
+                let same = |known: &nym_network_defaults::ApiUrl| {
+                    known.url.trim_end_matches('/') == api_url.url.trim_end_matches('/')
+                };
+                if !known.iter().any(same) {
+                    known.push(api_url);
+                }
+            }
         }
     }
 
@@ -644,5 +656,36 @@ mod tests {
         let expected = HashSet::from(["1.2.3.4".parse().unwrap()]);
         assert_eq!(addrs.get("good.example.com"), Some(&expected));
         assert!(!addrs.contains_key("all-bad.example.com"));
+    }
+
+    #[test]
+    fn test_discovery_nym_api_urls_are_added_once_to_network_details() {
+        let mut details = NymNetworkDetails::new_mainnet();
+        details.networking.nym_api_urls.truncate(1);
+        details
+            .networking
+            .nym_api_urls
+            .push(nym_network_defaults::ApiUrl {
+                url: "https://extra.example.com/api".to_owned(),
+                front_hosts: None,
+            });
+        let mut discovery = Discovery::default_mainnet();
+        let extra = nym_network_defaults::ApiUrl {
+            url: "https://extra.example.com/api/".to_owned(),
+            front_hosts: None,
+        };
+        discovery.networking.nym_api_urls.push(extra.clone());
+
+        NetworkCache::patch_network_details_from_discovery(&mut details, &discovery);
+
+        let urls = details.nym_api_urls();
+        let extra = extra.url.trim_end_matches('/');
+        assert_eq!(
+            urls.iter()
+                .filter(|u| u.url.trim_end_matches('/') == extra)
+                .count(),
+            1
+        );
+        assert_eq!(urls.len(), discovery.nym_api_urls().len());
     }
 }

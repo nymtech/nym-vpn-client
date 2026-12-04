@@ -67,7 +67,15 @@ impl DiscoveryRefresher {
                     current_connectivity = connectivity;
                 }
                 _ = interval.tick(), if !self.paused && current_connectivity.is_online() => {
-                    match self.network_cache.fetch_if_stale().await {
+                    let Some(fetched) = self
+                        .cancel_token
+                        .run_until_cancelled(self.network_cache.fetch_if_stale())
+                        .await
+                    else {
+                        tracing::debug!("Discovery refresher cancelled");
+                        break;
+                    };
+                    match fetched {
                         Ok(()) => {
                             match self.network_cache.network() {
                                 Ok(new_network) => {

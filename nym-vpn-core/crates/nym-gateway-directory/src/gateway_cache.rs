@@ -221,6 +221,10 @@ pub struct GatewayCache {
     /// Whether the initial refresh has been performed
     is_performed_initial_refresh: bool,
 
+    // In-flight refresh of the gateway lists, polled by the actor loop so lookups keep being
+    // answered meanwhile. Dropping it cancels the requests.
+    refreshing: tokio::task::JoinSet<(GatewayType, Result<Vec<NymDirectoryGateway>>)>,
+
     /// When true, connectivity-triggered fetches are deferred until unpaused.
     paused: bool,
 
@@ -252,6 +256,7 @@ impl GatewayCache {
             cached_gateways: HashMap::default(),
             cached_nymnodes: None,
             is_performed_initial_refresh: false,
+            refreshing: tokio::task::JoinSet::new(),
             paused: false,
             shutdown_token,
             data_dir,
@@ -264,9 +269,7 @@ impl GatewayCache {
     async fn run(mut self) {
         self.seed_from_disk_or_builtin().await;
 
-        if !self.paused && self.connectivity_handle.connectivity().await.is_online() {
-            self.perform_initial_fetch_once().await;
-        }
+        self.start_refresh().await;
 
         loop {
             tokio::select! {
@@ -304,8 +307,23 @@ impl GatewayCache {
                     }
                 }
                 Some(status) = self.connectivity_handle.next() => {
-                    if status.is_online() && !self.paused {
-                        self.perform_initial_fetch_once().await;
+                    if status.is_online() && !self.is_performed_initial_refresh {
+                        self.start_refresh().await;
+                    }
+                }
+                Some(res) = self.refreshing.join_next() => {
+                    match res {
+                        Ok((gw_type, Ok(raw))) => {
+                            tracing::debug!("Refreshed gateways for {gw_type:?}");
+                            self.store_and_cache(gw_type, raw).await;
+                            self.is_performed_initial_refresh = true;
+                        }
+                        Ok((gw_type, Err(err))) => {
+                            tracing::debug!("Failed to refresh gateways for {gw_type:?}: {err}");
+                        }
+                        Err(err) => {
+                            tracing::error!("Failed to join on refresh task: {err}");
+                        }
                     }
                 }
                 _ = self.shutdown_token.cancelled() => {
@@ -357,22 +375,13 @@ impl GatewayCache {
         }
     }
 
-    async fn perform_initial_fetch_once(&mut self) {
-        if !self.is_performed_initial_refresh {
-            self.is_performed_initial_refresh = self.refresh_all().await;
-            if self.is_performed_initial_refresh {
-                tracing::debug!("Initial gateway refresh completed successfully");
-            } else {
-                tracing::warn!("Initial gateway refresh failed");
-            }
-        }
-    }
-
     fn replace_gateway_client(&mut self, gateway_client: GatewayClient) {
         let old_config = self.gateway_client.get_config();
         let new_config = gateway_client.get_config();
 
         self.gateway_client = gateway_client;
+        // A refresh made with the old client must not land over newer data
+        self.refreshing = tokio::task::JoinSet::new();
 
         // Invalidate cache immediately if gateway performance change
         if new_config.min_gateway_performance() != old_config.min_gateway_performance() {
@@ -385,19 +394,9 @@ impl GatewayCache {
         tracing::debug!("Clearing gateway cache due to environment change");
         self.cached_gateways.clear();
         self.cached_nymnodes = None;
+        self.refreshing = tokio::task::JoinSet::new();
         // Reset the initial refresh flag so we fetch fresh data
         self.is_performed_initial_refresh = false;
-    }
-
-    async fn refresh_all(&mut self) -> bool {
-        let gw_types = self.get_stale_gateway_list_types();
-
-        if !gw_types.is_empty() {
-            tracing::debug!("Refreshing gateways: {:?}", gw_types,);
-            self.refresh(gw_types).await
-        } else {
-            false
-        }
     }
 
     fn get_stale_gateway_list_types(&self) -> Vec<GatewayType> {
@@ -406,43 +405,22 @@ impl GatewayCache {
             .collect()
     }
 
-    async fn refresh(&mut self, gw_list_types: Vec<GatewayType>) -> bool {
-        if self.connectivity_handle.connectivity().await.is_offline() {
-            tracing::debug!("Not refreshing gateways because we are not connected");
-            return false;
+    async fn start_refresh(&mut self) {
+        let gw_types = self.get_stale_gateway_list_types();
+        if self.paused
+            || !self.refreshing.is_empty()
+            || gw_types.is_empty()
+            || self.connectivity_handle.connectivity().await.is_offline()
+        {
+            return;
         }
 
-        tracing::debug!("Refreshing gateway lists: {gw_list_types:?}");
-
-        let mut tasks = tokio::task::JoinSet::new();
-
-        for gw_type in gw_list_types {
+        tracing::debug!("Refreshing gateway lists: {gw_types:?}");
+        for gw_type in gw_types {
             let client = self.gateway_client.clone();
-            tasks.spawn(async move {
-                let res = client.lookup_gateways_raw(gw_type).await;
-                (gw_type, res)
-            });
+            self.refreshing
+                .spawn(async move { (gw_type, client.lookup_gateways_raw(gw_type).await) });
         }
-
-        let mut ok = false;
-
-        while let Some(res) = tasks.join_next().await {
-            match res {
-                Ok((gw_type, Ok(raw))) => {
-                    tracing::debug!("Refreshed gateways for {gw_type:?}");
-                    self.store_and_cache(gw_type, raw).await;
-                    ok = true;
-                }
-                Ok((gw_type, Err(err))) => {
-                    tracing::debug!("Failed to refresh gateways for {gw_type:?}: {err}");
-                }
-                Err(err) => {
-                    tracing::error!("Failed to join on refresh task: {err}");
-                }
-            }
-        }
-
-        ok
     }
 
     fn is_gateways_current(&self, gw_type: &GatewayType) -> bool {
@@ -477,6 +455,13 @@ impl GatewayCache {
             && last_updated.elapsed() < MAX_CACHE_AGE
         {
             return Ok(gw_list.clone());
+        }
+
+        // A stale list is still answered at once and refreshed in the background
+        if let Some((gw_list, _)) = self.cached_gateways.get(&gw_type) {
+            let gw_list = gw_list.clone();
+            self.start_refresh().await;
+            return Ok(gw_list);
         }
 
         if self.connectivity_handle.connectivity().await.is_offline() {
