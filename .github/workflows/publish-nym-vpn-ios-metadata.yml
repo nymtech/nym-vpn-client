@@ -3,6 +3,8 @@ name: publish-nym-vpn-ios-metadata
 # Metadata-only: App Store listing text (name, subtitle, keywords, promotional text,
 # description) from fastlane/metadata/ios/. No binary, no screenshots, no auto-submit.
 # The iOS parallel of publish-nym-vpn-android-metadata.yml. Runs after a release, or manually.
+# distribute-release calls it at each final release with release_notes_only, so only
+# What's New is written: the rest of the listing stays as App Store Connect has it.
 on:
   workflow_dispatch:
     inputs:
@@ -10,12 +12,28 @@ on:
         description: "Submit the version for App Store review after upload (default: a human submits)"
         type: boolean
         default: false
+      release_notes_only:
+        description: "Upload only What's New (release_notes.txt); leave the rest of the listing and the screenshots alone"
+        type: boolean
+        default: false
+      release_version:
+        description: "Release version X.Y.Z. Creates the App Store version if none is editable (named X.Y for X.Y.0). Empty: edit the version already being prepared"
+        type: string
+        default: ""
   workflow_call:
     inputs:
       submit_for_review:
         description: "Submit the version for App Store review after upload"
         type: boolean
         default: false
+      release_notes_only:
+        description: "Upload only What's New (release_notes.txt)"
+        type: boolean
+        default: false
+      release_version:
+        description: "Release version X.Y.Z (App Store version X.Y for X.Y.0)"
+        type: string
+        default: ""
     secrets:
       APP_STORE_CONNECT_API_KEY:
         required: true
@@ -61,6 +79,7 @@ jobs:
       # App Store Connect credentials). Validation uses bash reads, not `find | grep -q`
       # (which can pass silently when grep's early exit SIGPIPEs find under pipefail).
       - name: Fetch App Store screenshots from CDN
+        if: ${{ !inputs.release_notes_only }}
         run: |
           set -euo pipefail
           url="https://nym-vpn-client-screenshots.cdn.nymte.ch/ios-screenshots.zip"
@@ -94,6 +113,50 @@ jobs:
           rm -rf fastlane/screenshots/ios
           cp -R "$tmp/x/fastlane/screenshots/ios" fastlane/screenshots/ios
 
+      # App Store version names follow the house convention: 2026.17.0 ships as "2026.17",
+      # a patch keeps its third part ("2026.12.1").
+      - name: Resolve App Store version
+        id: app-version
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE_VERSION" ]; then
+            echo "app_version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ ! "$RELEASE_VERSION" =~ ^([0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::release_version must be X.Y.Z, got: $RELEASE_VERSION"; exit 1
+          fi
+          if [ "${BASH_REMATCH[2]}" = "0" ]; then
+            APP_VERSION="${BASH_REMATCH[1]}"
+          else
+            APP_VERSION="$RELEASE_VERSION"
+          fi
+          echo "::notice::App Store version: $APP_VERSION"
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+
+      # deliver sends only the fields whose files exist, so a folder holding just
+      # <locale>/release_notes.txt updates What's New and nothing else.
+      - name: Stage release notes only
+        id: stage
+        if: ${{ inputs.release_notes_only }}
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/ios-release-notes"
+          rm -rf "$dest"
+          count=0
+          for f in fastlane/metadata/ios/*/release_notes.txt; do
+            [ -f "$f" ] || continue
+            locale="$(basename "$(dirname "$f")")"
+            mkdir -p "$dest/$locale"
+            cp "$f" "$dest/$locale/release_notes.txt"
+            count=$((count+1))
+          done
+          test -s "$dest/en-US/release_notes.txt" || { echo "::error::no en-US release_notes.txt"; exit 1; }
+          echo "::notice::Staged What's New for $count locales"
+          echo "metadata_path=$dest" >> "$GITHUB_OUTPUT"
+
       - name: Update App Store metadata 🚀
         env:
           FASTLANE_OPT_OUT_USAGE: "YES"
@@ -101,9 +164,14 @@ jobs:
           APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
           APP_STORE_CONNECT_API_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY }}
           SUBMIT_FOR_REVIEW: ${{ inputs.submit_for_review }}
-          # Enables screenshot upload in the Deliverfile — set only here, after the
-          # fetch step populated fastlane/screenshots/ios from the bucket.
-          UPLOAD_SCREENSHOTS: "true"
+          APP_VERSION: ${{ steps.app-version.outputs.app_version }}
+          METADATA_PATH: ${{ steps.stage.outputs.metadata_path }}
+          # Enables screenshot upload in the Deliverfile — set only for a full upload, after
+          # the fetch step populated fastlane/screenshots/ios from the bucket.
+          UPLOAD_SCREENSHOTS: ${{ !inputs.release_notes_only }}
         run: |
-          echo "🚀 Uploading App Store metadata (submit_for_review=$SUBMIT_FOR_REVIEW)..."
-          bundle exec fastlane ios upload_metadata submit:"$SUBMIT_FOR_REVIEW"
+          echo "🚀 Uploading App Store metadata (submit_for_review=$SUBMIT_FOR_REVIEW, app_version=${APP_VERSION:-editable}, path=${METADATA_PATH:-Deliverfile})..."
+          args=(submit:"$SUBMIT_FOR_REVIEW")
+          [ -n "$APP_VERSION" ] && args+=(app_version:"$APP_VERSION")
+          [ -n "$METADATA_PATH" ] && args+=(metadata_path:"$METADATA_PATH")
+          bundle exec fastlane ios upload_metadata "${args[@]}"

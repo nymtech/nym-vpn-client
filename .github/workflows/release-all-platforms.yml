@@ -507,6 +507,9 @@ jobs:
       ios_ipa_name: ${{ needs.build-outputs.outputs.ios_ipa_name }}
       publish_to_public_testflight: true
       play_artifact_name: ${{ needs.build-outputs.outputs.play_artifact_name }}
+      # final releases only: betas must not touch the App Store version
+      publish_app_store_release_notes: ${{ needs.resolve.outputs.ios == 'true' && needs.resolve.outputs.channel == 'ship' }}
+      release_version: ${{ needs.resolve.outputs.version }}
       github_branch: ${{ github.ref_name }}
       github_sha: ${{ github.sha }}
     secrets: inherit
