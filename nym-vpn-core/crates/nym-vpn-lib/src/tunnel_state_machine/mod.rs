@@ -109,7 +109,7 @@ use nym_socks5_proxy_ipc::ProxyConfig;
 pub use route_handler::RouteHandler;
 #[cfg(target_os = "linux")]
 pub use route_handler::RoutingParameters;
-use states::{DisconnectedState, OfflineState};
+use states::{DisconnectedState, OfflineState, spawn_address_publisher};
 
 #[async_trait::async_trait]
 trait TunnelStateHandler: Send {
@@ -1312,6 +1312,7 @@ pub struct TunnelStateMachine {
     event_sender: mpsc::UnboundedSender<TunnelEvent>,
     diagnostics_suggestion_tracker: DiagnosticsSuggestionTracker,
     conflict_tracker: ConflictTracker,
+    address_task: Option<JoinHandle<()>>,
     own_interfaces: nym_conflict::OwnInterfaces,
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     dns_handler_task: JoinHandle<()>,
@@ -1455,6 +1456,7 @@ impl TunnelStateMachine {
             event_sender: args.event_sender,
             diagnostics_suggestion_tracker: DiagnosticsSuggestionTracker::default(),
             conflict_tracker: ConflictTracker::default(),
+            address_task: None,
             own_interfaces,
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             dns_handler_task,
@@ -1492,7 +1494,19 @@ impl TunnelStateMachine {
                         let diagnostics_suggestion =
                             self.diagnostics_suggestion_tracker.observe(&state);
                         self.current_state = state.clone();
+                        let connecting = matches!(state, TunnelState::Connecting { .. });
                         let _ = self.event_sender.send(TunnelEvent::NewState(state));
+                        if !connecting && let Some(task) = self.address_task.take() {
+                            task.abort();
+                            let _ = task.await;
+                            let _ = self.event_sender.send(TunnelEvent::ConnectingAddress(None));
+                        }
+                        if connecting && self.address_task.is_none() {
+                            self.address_task = Some(spawn_address_publisher(
+                                &self.shared_state,
+                                self.event_sender.clone(),
+                            ));
+                        }
                         if let Some(reason) = diagnostics_suggestion {
                             tracing::info!("Suggesting diagnostics: {reason}");
                             let _ = self

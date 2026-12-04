@@ -118,7 +118,10 @@ pub use tunnel_event::{
     DiagnosticsSuggestionReason, MixnetEvent, PairingEvent, PairingResult, SphinxPacketRates,
     TunnelEvent,
 };
-pub use tunnel_state::{ActionAfterDisconnect, ErrorStateReason, TunnelState, TunnelType};
+pub use tunnel_state::{
+    ActionAfterDisconnect, ConnectingAddress, ConnectingAddressKind, ErrorStateReason, TunnelState,
+    TunnelType,
+};
 pub use user_agent::UserAgent;
 
 #[cfg(feature = "uniffi-bindings")]

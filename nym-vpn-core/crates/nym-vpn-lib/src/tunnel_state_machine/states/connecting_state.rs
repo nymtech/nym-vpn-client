@@ -11,7 +11,8 @@ use futures::{
 };
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use nym_firewall::AllowedDns;
-use tokio::sync::mpsc;
+use nym_http_api_client::AddressState;
+use tokio::{sync::mpsc, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -49,6 +50,7 @@ use nym_vpn_lib_types::{
     BridgeMode, EntryPoint, EstablishConnectionData, EstablishConnectionState, ExitPoint,
     GatewayLightInfo, SelectorFallbackState, TunnelType,
 };
+use nym_vpn_lib_types::{ConnectingAddress, ConnectingAddressKind, TunnelEvent};
 
 /// Initial delay between retry attempts.
 const INITIAL_WAIT_DELAY: Duration = Duration::from_secs(2);
@@ -1062,6 +1064,44 @@ impl TunnelStateHandler for ConnectingState {
     }
 }
 
+/// The shared client that failed over most decides; fronted is Front, host 0 is Main, else Relay.
+fn connecting_address(vpn_api: AddressState, nym_api: AddressState) -> Option<ConnectingAddress> {
+    let s = std::cmp::max_by_key(nym_api, vpn_api, |s| s.attempt);
+    let kind = match (s.fronted, s.host) {
+        (true, _) => ConnectingAddressKind::Front,
+        (false, 0) => ConnectingAddressKind::Main,
+        (false, _) => ConnectingAddressKind::Relay,
+    };
+    (s.attempt > 0).then_some(ConnectingAddress {
+        kind,
+        attempt: s.attempt as u32,
+        total: s.total as u32,
+    })
+}
+
+/// Publishes the connecting address on every change until aborted or both clients are gone.
+pub fn spawn_address_publisher(
+    shared_state: &SharedState,
+    event_sender: mpsc::UnboundedSender<TunnelEvent>,
+) -> JoinHandle<()> {
+    let client = &shared_state.nym_config.vpn_api_client;
+    let mut vpn_api = client.as_ref().address_state();
+    let topology = &shared_state.topology_service;
+    let mut nym_api = topology.nym_api_client().address_state();
+    tokio::spawn(async move {
+        loop {
+            let address =
+                connecting_address(*vpn_api.borrow_and_update(), *nym_api.borrow_and_update());
+            let _ = event_sender.send(TunnelEvent::ConnectingAddress(address));
+            tokio::select! {
+                Ok(()) = vpn_api.changed() => {}
+                Ok(()) = nym_api.changed() => {}
+                else => break,
+            }
+        }
+    })
+}
+
 /// Firewall policy configuration when connecting
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[derive(Debug, Clone, Eq, PartialEq)]
@@ -1276,6 +1316,32 @@ fn wait_delay(retry_attempt: u32) -> Duration {
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[test]
+    fn connecting_address_picks_higher_attempt_and_maps_kind() {
+        let state = |fronted, host, attempt| AddressState {
+            fronted,
+            host,
+            attempt,
+            total: 6,
+            ..Default::default()
+        };
+        let kind = |a, b| connecting_address(a, b).map(|c| (c.kind, c.attempt));
+
+        assert_eq!(kind(state(false, 0, 0), state(false, 0, 0)), None);
+        assert_eq!(
+            kind(state(false, 1, 1), state(true, 0, 2)),
+            Some((ConnectingAddressKind::Front, 2))
+        );
+        assert_eq!(
+            kind(state(false, 1, 3), state(true, 0, 2)),
+            Some((ConnectingAddressKind::Relay, 3))
+        );
+        assert_eq!(
+            kind(state(false, 0, 1), state(false, 0, 0)),
+            Some((ConnectingAddressKind::Main, 1))
+        );
+    }
 
     #[test]
     fn reconnect_keeps_gateways_on_odd_attempts_and_resets_on_even() {
