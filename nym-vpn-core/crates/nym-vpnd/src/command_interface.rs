@@ -28,7 +28,7 @@ use nym_vpn_proto::proto::{
 
 use nym_authorization_service::Client;
 use nym_vpn_lib::service::{
-    ClientRequest, SetNetworkError, SetTransportPreferenceError, Socks5Error, VpnServiceCommand,
+    ClientRequest, SetNetworkError, SetTransportPreferenceError, VpnServiceCommand,
 };
 
 pub type Result<T> = std::result::Result<T, tonic::Status>;
