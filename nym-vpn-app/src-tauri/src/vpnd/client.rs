@@ -14,7 +14,9 @@ use super::{
     events::{ConflictDetected, DiagnosticsSuggestedReason, MixnetEvent},
     gateway::{Gateway, GatewayType, RecentGateways, parse_gateways},
     tentative_gateways::TentativeGateways,
-    tunnel::{BridgeMode, BridgeTransport, FrontingMode, Profile, SplitApp, TunnelState},
+    tunnel::{
+        BridgeMode, BridgeTransport, ConnectingRoute, FrontingMode, Profile, SplitApp, TunnelState,
+    },
 };
 
 use anyhow::Result;
@@ -316,6 +318,11 @@ impl VpndClient {
             }
             lib::TunnelEvent::ApiRouteChanged(route) => {
                 trace!("api route event {:?}", route);
+                app.emit_connecting_route(match route {
+                    lib::ApiRoute::Main => None,
+                    lib::ApiRoute::Front => Some(ConnectingRoute::Front),
+                    lib::ApiRoute::Relay => Some(ConnectingRoute::Relay),
+                });
             }
         }
         Ok(())

@@ -371,3 +371,40 @@
     animation: none;
   }
 }
+
+/* connecting route glyph: the nodes light up in turn while the client fails over, the check bounces once on landing */
+@keyframes nv-route-node {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@keyframes nv-route-landed {
+  40% {
+    transform: scale(1.15);
+  }
+}
+@keyframes nv-route-caption {
+  from {
+    opacity: 0;
+  }
+}
+.nv-route-caption {
+  animation: nv-route-caption 0.25s ease-out;
+}
+.nv-route-node {
+  animation: nv-route-node 1.2s ease-in-out infinite;
+}
+.nv-route-landed {
+  animation: nv-route-landed 0.4s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nv-route-node,
+  .nv-route-landed,
+  .nv-route-caption {
+    animation: none;
+  }
+}

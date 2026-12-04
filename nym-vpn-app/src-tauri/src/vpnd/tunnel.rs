@@ -113,6 +113,15 @@ pub enum ConnectingProgress {
     ConnectingTunnel,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, TS)]
+#[ts(export, export_to = "tauri.ts")]
+#[serde(rename_all = "kebab-case")]
+pub enum ConnectingRoute {
+    Main,
+    Front,
+    Relay,
+}
+
 #[derive(Serialize, Clone, PartialEq, Debug, TS, Default)]
 #[ts(export, export_to = "tauri.ts")]
 #[serde(rename_all = "camelCase")]
