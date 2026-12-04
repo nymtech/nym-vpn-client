@@ -28,7 +28,10 @@ so the purchase sheet shows the real regional price (decided 2026-11-04).
 `release_notes.txt` holds the current version's "What's New". App Store Connect attaches
 What's New to the **single editable App Store Version** (there is no per-build changelog like
 Google Play's `supply`), so this file is **overwritten each release** and `deliver` pushes it
-to the version being prepared. First set for **v2026.15 "Yari"** (2026-11-06) across 17 locales
+to the version being prepared. At each final release, `release-all-platforms` → `distribute-release`
+uploads this file alone (`publish-nym-vpn-ios-metadata`, `release_notes_only`) after the TestFlight
+upload, creating the App Store version if none is open (`2026.18.0` → `2026.18`). The rest of the
+listing is uploaded only by a manual dispatch. First set for **v2026.15 "Yari"** (2026-11-06) across 17 locales
 — the 16 listing locales plus **`bn-BD`** (release_notes only; Bengali has no listing fields here yet).
 
 ## Not managed here (by design)

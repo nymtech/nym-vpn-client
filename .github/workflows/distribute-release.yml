@@ -27,6 +27,16 @@ on:
         description: The name of the Play Store artifact (aab)
         type: string
         required: false
+      publish_app_store_release_notes:
+        description: Upload the App Store What's New after the TestFlight upload
+        type: boolean
+        required: false
+        default: false
+      release_version:
+        description: Release version X.Y.Z, used to name the App Store version
+        type: string
+        required: false
+        default: ""
       github_branch:
         type: string
         required: true
@@ -80,6 +90,19 @@ jobs:
       github_sha: ${{ inputs.github_sha }}
     secrets: inherit
 
+  # App Store Connect fills a new version's What's New with the previous version's text,
+  # so without this the store shows the last release's notes unless someone pastes them.
+  publish-app-store-release-notes:
+    needs: [publish-testflight]
+    if: |
+      !cancelled() && needs.publish-testflight.result == 'success' &&
+      inputs.publish_app_store_release_notes
+    uses: ./.github/workflows/publish-nym-vpn-ios-metadata.yml
+    with:
+      release_notes_only: true
+      release_version: ${{ inputs.release_version }}
+    secrets: inherit
+
   handle-testflight-failures:
     needs: [publish-testflight]
     runs-on: arc-linux-latest
@@ -109,3 +132,13 @@ jobs:
       - name: Print failure message
         run: |
           echo "::warning:: Failed to publish Google Play metadata/changelog!"
+
+  handle-app-store-release-notes-failures:
+    needs: [publish-app-store-release-notes]
+    runs-on: arc-linux-latest
+    if: |
+        !cancelled() && needs.publish-app-store-release-notes.result == 'failure'
+    steps:
+      - name: Print failure message
+        run: |
+          echo "::warning:: Failed to upload the App Store What's New! Dispatch publish-nym-vpn-ios-metadata (release_notes_only) or paste it in App Store Connect before submitting."
