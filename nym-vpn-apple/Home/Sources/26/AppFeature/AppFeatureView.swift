@@ -39,7 +39,7 @@ public struct AppFeatureView: View {
 #endif
 
     @State private var viewModel: AppFeatureViewModel
-    @State private var drawerHeight: CGFloat = 0
+    @State private var drawerTop: CGFloat?
     @State private var welcomeHeight: CGFloat = 0
     @State private var bottomSafeAreaInset: CGFloat = 0
     @State private var drawerOffsetY: CGFloat = 0
@@ -99,19 +99,28 @@ public struct AppFeatureView: View {
 }
 #endif
 
+private let homeCoordinateSpace = "AppFeatureView.home"
+
+private extension View {
+    func trackTop(_ action: @escaping (CGFloat) -> Void) -> some View {
+        onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(homeCoordinateSpace)).minY } action: { action($0) }
+    }
+}
+
 private struct ConnectionStatusBackdropLayer: View {
     let connectionStatus: ConnectionStatusViewModel
     let drawerContentIsNil: Bool
-    let drawerHeight: CGFloat
+    let drawerTop: CGFloat?
     let bottomSafeAreaInset: CGFloat
 
     var body: some View {
         GeometryReader { innerGeometry in
-            let effectiveDrawerHeight = drawerContentIsNil ? 0 : drawerHeight
-            let availableHeight = max(
-                0,
-                innerGeometry.size.height + bottomSafeAreaInset - effectiveDrawerHeight
-            )
+            let headerBottom = innerGeometry.frame(in: .named(homeCoordinateSpace)).minY
+            let availableHeight = if let drawerTop, !drawerContentIsNil {
+                max(0, drawerTop - headerBottom)
+            } else {
+                innerGeometry.size.height + bottomSafeAreaInset
+            }
             ConnectionStatusBackdrop(
                 viewModel: connectionStatus,
                 availableHeight: availableHeight
@@ -122,7 +131,7 @@ private struct ConnectionStatusBackdropLayer: View {
             )
             .animation(
                 .spring(response: 0.35, dampingFraction: 0.85),
-                value: effectiveDrawerHeight
+                value: availableHeight
             )
         }
     }
@@ -201,6 +210,7 @@ private extension AppFeatureView {
                 .overlay(alignment: .bottom) {
                     drawerOverlay(viewModel: viewModel)
                 }
+                .coordinateSpace(.named(homeCoordinateSpace))
                 .background { bottomSafeAreaReader }
                 .ignoresSafeArea(.keyboard, edges: .bottom)
                 .animation(.spring, value: viewModel.drawerContent == nil)
@@ -222,7 +232,7 @@ private extension AppFeatureView {
                 ConnectionStatusBackdropLayer(
                     connectionStatus: viewModel.connectionStatus,
                     drawerContentIsNil: viewModel.drawerContent == nil,
-                    drawerHeight: drawerHeight,
+                    drawerTop: drawerTop,
                     bottomSafeAreaInset: bottomSafeAreaInset
                 )
             }
@@ -279,12 +289,12 @@ private extension AppFeatureView {
         ) {
             Spacer()
             drawerColumn
-                .trackHeight { drawerHeight = $0 }
+                .trackTop { drawerTop = $0 }
                 .padding(.bottom, bottomSafeAreaInset == 0 ? NymSpacing.standard : 0)
         }
 #else
         drawerColumn
-            .trackHeight { drawerHeight = $0 }
+            .trackTop { drawerTop = $0 }
             .padding(.bottom, NymSpacing.standard)
 #endif
     }

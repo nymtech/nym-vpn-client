@@ -3,6 +3,7 @@ import ErrorReason
 @testable import Home
 import AppSettings
 import ConnectionManager
+import ConnectionTypes
 import CredentialsManager
 import GatewayManager
 import ImpactGenerator
@@ -104,5 +105,42 @@ final class OneClickViewModelGatewayIndependenceTests: XCTestCase {
             )
         )
         XCTAssertEqual(viewModel.connectState, .stop)
+    }
+
+    func testPinnedNodeMissingInTargetModeBlocksSwitch() {
+        let viewModel = makeViewModel()
+        let manager = ConnectionManager.shared
+        let savedConfig = manager.connectionConfig
+        let savedExit = GatewayManager.shared.exit
+        let savedVpn = GatewayManager.shared.vpn
+        defer {
+            manager.connectionConfig = savedConfig
+            GatewayManager.shared.exit = savedExit
+            GatewayManager.shared.vpn = savedVpn
+        }
+        func node(_ id: String) -> GatewayNode {
+            GatewayNode(
+                id: id,
+                location: nil,
+                performance: nil,
+                mixnetScore: .noScore,
+                name: nil,
+                description: nil,
+                buildVersion: nil,
+                ipv4s: [],
+                ipv6s: [],
+                bridges: nil
+            )
+        }
+        GatewayManager.shared.exit = [node("mixnet-only")]
+        GatewayManager.shared.vpn = [node("dvpn-only")]
+        manager.connectionConfig.entry = .random
+        manager.connectionConfig.exit = .gateway("dvpn-only")
+        XCTAssertFalse(viewModel.arePinnedNodesAvailable(in: .anonymous))
+        XCTAssertTrue(viewModel.arePinnedNodesAvailable(in: .fast))
+        GatewayManager.shared.exit = []
+        XCTAssertTrue(viewModel.arePinnedNodesAvailable(in: .anonymous))
+        manager.connectionConfig.exit = .auto
+        XCTAssertTrue(viewModel.arePinnedNodesAvailable(in: .anonymous))
     }
 }

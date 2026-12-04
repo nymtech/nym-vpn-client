@@ -22,6 +22,8 @@ actor TunnelActor {
 
     @Published private(set) var tunnelState: TunnelState?
 
+    private(set) var connectingAddress: ConnectingAddress?
+
     /// Suspends `startTunnel` while the gateway-independence pre-flight waits
     /// for the user to accept relaxed criteria (resumed by the
     /// `setGatewayIndependence(false)` app message).
@@ -32,8 +34,15 @@ actor TunnelActor {
         self.eventContinuation = eventContinuation
 
         Task.detached { [weak self, eventStream] in
-            for await case let .newState(tunnelState) in eventStream {
-                await self?.setCurrentState(tunnelState)
+            for await event in eventStream {
+                switch event {
+                case let .newState(tunnelState):
+                    await self?.setCurrentState(tunnelState)
+                case let .connectingAddress(address):
+                    await self?.setConnectingAddress(address)
+                default:
+                    break
+                }
             }
         }
     }
@@ -72,7 +81,13 @@ actor TunnelActor {
         commandSender = nil
     }
 
+    private func setConnectingAddress(_ address: ConnectingAddress?) {
+        connectingAddress = address
+    }
+
     private func setCurrentState(_ state: TunnelState) async {
+        if case .connecting = state {} else { connectingAddress = nil }
+
         switch state {
         case .connecting:
             if canReassert {

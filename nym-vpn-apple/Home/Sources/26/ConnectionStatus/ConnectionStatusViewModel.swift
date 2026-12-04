@@ -25,10 +25,14 @@ import UIKit
     var mode: ArcProgressMode = .fast
     var status: TunnelStatus = .unknown
     var connectedDate: Date?
+    var connectingRoute: ConnectingRoute?
+    var routeLanded = false
+    var landedOnConnected = false
     var showsIndependenceWarning = false
 
     @ObservationIgnored private var lastErrorSignature: ErrorSignature?
     @ObservationIgnored private var didFireForCurrentError = false
+    @ObservationIgnored private var lastRawRoute: ConnectingRoute?
     @ObservationIgnored private var resumeFromIndependenceConsent = false
 
     /// Invoked when the tunnel reports `.error`. Parent (AppFeatureViewModel)
@@ -40,6 +44,8 @@ import UIKit
 
     @ObservationIgnored private var cancellables = Set<AnyCancellable>()
     @ObservationIgnored private var queueTask: Task<Void, Never>?
+    @ObservationIgnored private var landedTask: Task<Void, Never>?
+    @ObservationIgnored private var failoverShown = false
 
     public init(
         connectionManager: ConnectionManager,
@@ -54,6 +60,7 @@ import UIKit
 
     deinit {
         queueTask?.cancel()
+        landedTask?.cancel()
     }
 
     /// The single mapping from tunnel status, network, connecting step and errors to what the marker shows.
@@ -93,6 +100,69 @@ import UIKit
         }
     }
 
+    var connectingRouteKey: String? {
+        if status == .connected {
+            return landedOnConnected ? "connectingRoute.landed" : nil
+        }
+        guard status == .connecting else { return nil }
+        if let connectingRoute {
+            return connectingRoute.localizedStringKey
+        }
+        return routeLanded ? "connectingRoute.landed" : nil
+    }
+
+    private var isApiBoundStep: Bool {
+        switch lastConnectingStep {
+        case .connectingTunnel:
+            return false
+        case .registeringWithGateways:
+            return mode == .anonymous
+        default:
+            return true
+        }
+    }
+
+    func apply(route: ConnectingRoute?) {
+        // the extension repeats the latest route on every status update; only a change is an event
+        guard route != lastRawRoute else { return }
+        lastRawRoute = route
+        // only API-bound steps show a route: the final tunnel step never uses the API, and
+        // dVPN registration talks to the gateway only (Mixnet registration waits on the nym-api)
+        if status == .connecting, route != nil, !isApiBoundStep {
+            return
+        }
+        if status == .connecting, let route, let shown = connectingRoute, route.rank < shown.rank {
+            return
+        }
+        if status == .connecting, route == .front || route == .relay {
+            failoverShown = true
+        }
+        if route == nil, connectingRoute != nil, status == .connecting {
+            routeLanded = true
+        }
+        connectingRoute = route
+    }
+
+    /// The daemon clears the route after Connected when both land together, so a
+    /// failover route seen while Connecting counts as landed on the Connected edge.
+    func apply(status newStatus: TunnelStatus) {
+        if status != newStatus {
+            landedTask?.cancel()
+            landedOnConnected = status == .connecting && newStatus == .connected && failoverShown
+            if landedOnConnected {
+                landedTask = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(3))
+                    guard !Task.isCancelled else { return }
+                    self?.landedOnConnected = false
+                }
+            }
+            if newStatus != .connecting {
+                failoverShown = false
+            }
+        }
+        applyStatus(newStatus)
+    }
+
     public func setMode(_ mode: ArcProgressMode) {
         self.mode = mode
     }
@@ -105,6 +175,8 @@ private extension ConnectionStatusViewModel {
         status = connectionManager.currentTunnelStatus
         lastConnectingStep = connectionManager.tunnelConnectingState
         connectedDate = connectionManager.connectedDate
+        connectingRoute = connectionManager.connectionInfoData?.connectingRoute
+        lastRawRoute = connectingRoute
         mode = resolvedArcMode(
             liveTunnelType: connectionManager.connectionInfoData?.tunnelType,
             connectionType: connectionManager.connectionType
@@ -156,6 +228,7 @@ private extension ConnectionStatusViewModel {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] info in
                 guard let self else { return }
+                self.apply(route: info?.connectingRoute)
                 self.mode = resolvedArcMode(
                     liveTunnelType: info?.tunnelType,
                     connectionType: self.connectionManager.connectionType
@@ -172,7 +245,7 @@ private extension ConnectionStatusViewModel {
             .store(in: &cancellables)
     }
 
-    func apply(status newStatus: TunnelStatus) {
+    func applyStatus(_ newStatus: TunnelStatus) {
         let wasConnecting = status.isConnectingLike
         let statusChanged = status != newStatus
 
@@ -183,7 +256,14 @@ private extension ConnectionStatusViewModel {
             hasFailure = false
         }
 
+        if newStatus != .connecting || status != .connecting {
+            connectingRoute = nil
+            lastRawRoute = nil
+        }
         status = newStatus
+        if newStatus != .connecting {
+            routeLanded = false
+        }
 
         if statusChanged {
             announceStatusChange(newStatus)
@@ -423,6 +503,19 @@ private func ordinal(of step: ArcProgressState.Step?) -> Int {
         return -1
     }
     return index
+}
+
+private extension ConnectingRoute {
+    var rank: Int {
+        switch self {
+        case .main:
+            return 0
+        case .front:
+            return 1
+        case .relay:
+            return 2
+        }
+    }
 }
 
 private extension TunnelStatus {
