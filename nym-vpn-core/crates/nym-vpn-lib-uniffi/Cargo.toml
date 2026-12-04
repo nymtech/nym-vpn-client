@@ -24,6 +24,7 @@ uniffi = { workspace = true, features = ["tokio"] }
 nym-gateway-directory.workspace = true
 nym-http-api-client.workspace = true
 nym-offline-monitor.workspace = true
+nym-vpn-api-client.workspace = true
 nym-vpn-lib-types = { workspace = true, features = [
     "uniffi-bindings",
     "nym-type-conversions",
@@ -62,7 +63,6 @@ nym-diagnostic.workspace = true
 nym-vpn-lib.workspace = true
 nym-vpn-account-controller.workspace = true
 nym-vpn-store.workspace = true
-nym-vpn-api-client.workspace = true
 nym-platform-metadata = { workspace = true, features = ["user-agent-macro"] }
 
 

@@ -3,10 +3,12 @@
 
 use std::{path::PathBuf, sync::Arc};
 
+use nym_vpn_api_client::VpnApiClient;
 use nym_vpn_lib_types::{
     AppCompatibility, FeatureFlags, Network, ParsedAccountLinks, SystemMessage, UserAgent,
 };
 use nym_vpn_network_config::NetworkCache;
+use tokio::sync::OnceCell;
 
 use crate::error::VpnError;
 
@@ -20,11 +22,26 @@ pub fn vpn_api_override() -> Option<String> {
 #[derive(Clone, uniffi::Object)]
 pub struct NymEnvironment {
     network: Box<nym_vpn_network_config::Network>,
+    vpn_api_client: OnceCell<VpnApiClient>,
 }
 
 impl NymEnvironment {
     pub fn inner(&self) -> &nym_vpn_network_config::Network {
         &self.network
+    }
+
+    /// One client per environment, so every caller learns which address answered.
+    pub(crate) async fn vpn_api_client(
+        &self,
+        user_agent: nym_http_api_client::UserAgent,
+    ) -> Result<VpnApiClient, VpnError> {
+        self.vpn_api_client
+            .get_or_try_init(|| {
+                VpnApiClient::from_network(self.network.nym_network_details(), Some(user_agent))
+            })
+            .await
+            .cloned()
+            .map_err(VpnError::internal)
     }
 
     pub fn export_to_env(&self) {
@@ -63,7 +80,10 @@ impl NymEnvironment {
             network_cache.network().map_err(VpnError::internal)?
         };
 
-        Ok(Self { network })
+        Ok(Self {
+            network,
+            vpn_api_client: OnceCell::new(),
+        })
     }
 
     /// Sets up mainnet defaults without making any network calls. This means no system messages or
@@ -73,6 +93,7 @@ impl NymEnvironment {
         nym_vpn_network_config::Network::mainnet_default()
             .map(|network| Self {
                 network: Box::new(network),
+                vpn_api_client: OnceCell::new(),
             })
             .map_err(VpnError::internal)
     }
