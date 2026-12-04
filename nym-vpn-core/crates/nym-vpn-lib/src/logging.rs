@@ -439,11 +439,14 @@ pub fn setup_logging(options: Options) -> Option<LoggingSetup> {
     #[cfg(not(target_os = "android"))]
     let android_layer: Option<tracing_subscriber::fmt::Layer<_>> = None;
 
+    // tracing-oslog writes every message as `%{public}s`, so the OS never redacts it: it
+    // is kept in the unified log, included in sysdiagnose archives and readable with
+    // `log show`. Release builds therefore only log to the file; set NYM_VPN_OS_LOG=1
+    // to opt in for local debugging.
     #[cfg(any(target_os = "macos", target_os = "ios"))]
-    let os_logger = Some(tracing_oslog::OsLogger::new(
-        "net.nymtech.vpn.agent",
-        "default",
-    ));
+    let os_logger = (cfg!(debug_assertions)
+        || std::env::var_os("NYM_VPN_OS_LOG").is_some_and(|v| v == "1"))
+    .then(|| tracing_oslog::OsLogger::new("net.nymtech.vpn.agent", "default"));
     #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     let os_logger: Option<tracing_subscriber::fmt::Layer<_>> = None;
 
