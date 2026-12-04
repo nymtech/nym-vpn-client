@@ -35,10 +35,6 @@ pub(crate) async fn authorize(stream: impl AsyncWrite + Unpin) {
     AuthenticaticationResult::Accepted.send(stream).await;
 }
 
-pub(crate) async fn deny(stream: impl AsyncWrite + Unpin) {
-    AuthenticaticationResult::Denied.send(stream).await;
-}
-
 #[derive(Clone)]
 pub struct AuthenticationLayer<T> {
     listener: T,
@@ -113,32 +109,37 @@ impl AuthenticationMaterial {
 async fn authorized_stream(
     stream: &mut Transport,
     auth_material: Option<AuthenticationMaterial>,
-) -> bool {
+) -> AuthenticaticationResult {
     // do the authentication checks as soon as possible, before we start reading/writing to the stream
-    let authorized = if let Some(auth_material) = auth_material {
+    let result = if let Some(auth_material) = auth_material {
         match is_authenticated(stream, auth_material).await {
             Ok(()) => {
                 tracing::debug!("Client connection got authorized");
-                true
+                AuthenticaticationResult::Accepted
+            }
+            #[cfg(target_os = "linux")]
+            Err(err @ error::AuthenticationError::NoAuthenticationAgent) => {
+                tracing::warn!("Connection did not get authenticated: {err:?}");
+                AuthenticaticationResult::NoAuthenticationAgent
             }
             Err(err) => {
                 // Surface auth failures at warn so they appear in the default
                 // log level. Without this the actual reason for a stuck
                 // "Authentication required" modal is hidden behind RUST_LOG=debug.
                 tracing::warn!("Connection did not get authenticated: {err:?}");
-                false
+                AuthenticaticationResult::Denied
             }
         }
     } else {
         tracing::debug!("Skipping authentication checks");
-        true
+        AuthenticaticationResult::Accepted
     };
 
     if !AuthenticaticationQuery::recv(&mut *stream).await.status() {
         tracing::warn!("Query not recognized");
     }
 
-    authorized
+    result
 }
 
 impl<T: Unpin + Stream<Item = Result<Transport>>> AuthenticationLayer<T> {
@@ -162,11 +163,12 @@ impl<T: Unpin + Stream<Item = Result<Transport>>> AuthenticationLayer<T> {
                     break;
                 };
                 let mut stream = stream?;
-                if authorized_stream(&mut stream, self.auth_material.clone()).await {
-                    authorize(&mut stream).await;
-                    yield stream;
-                } else {
-                    deny(stream).await;
+                match authorized_stream(&mut stream, self.auth_material.clone()).await {
+                    AuthenticaticationResult::Accepted => {
+                        authorize(&mut stream).await;
+                        yield stream;
+                    }
+                    result => result.send(stream).await,
                 }
 
             }
