@@ -506,7 +506,9 @@ async fn connect_to_target(
         };
 
         if let Err(err) = socket.bind(SocketAddr::new(bind_ip, 0)) {
-            tracing::warn!("Socket bind to {bind_ip} failed: {err}");
+            // bind_ip is the address of the user's own default interface.
+            let family = if bind_ip.is_ipv4() { "IPv4" } else { "IPv6" };
+            tracing::warn!("Socket bind to {family} local address failed: {err}");
             last_err = Some(Error::from(err));
             continue;
         }
@@ -514,7 +516,10 @@ async fn connect_to_target(
         match socket.connect(addr).await {
             Ok(stream) => return Ok(stream),
             Err(err) => {
-                tracing::warn!("Connect to {addr} failed: {err}");
+                // The target address is where the user is browsing to: keep it out of
+                // warn-level logs and only record the address family.
+                let family = if addr.is_ipv4() { "IPv4" } else { "IPv6" };
+                tracing::warn!("Connect to {family} target failed: {err}");
                 last_err = Some(Error::from(err));
             }
         }
