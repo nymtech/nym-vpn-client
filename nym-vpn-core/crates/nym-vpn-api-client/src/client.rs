@@ -3,16 +3,16 @@
 
 use std::time::Duration;
 
-use backon::Retryable;
 use futures::TryFutureExt;
 use nym_credential_proxy_requests::api::v1::ticketbook::models::{
     AggregatedCoinIndicesSignaturesResponse, AggregatedExpirationDateSignaturesResponse,
     MasterVerificationKeyResponse, PartialVerificationKeysResponse,
 };
 use nym_http_api_client::{
-    ApiClient, Client, HttpClientError, NO_PARAMS, Params, PathSegments, Url, UserAgent,
+    ApiClient, ApiClientCore, Client, HttpClientError, NO_PARAMS, Params, PathSegments, Url,
+    UserAgent,
     reqwest::{
-        RequestBuilder,
+        RequestBuilder, Response,
         header::{DATE, HeaderMap},
     },
 };
@@ -197,6 +197,16 @@ impl VpnApiClient {
         }
     }
 
+    async fn send(&self, request: RequestBuilder) -> Result<Response, HttpClientError> {
+        // never resent: a failure before any answer only moves the next request to the next address
+        let (client, request) = request.build_split();
+        Ok(client.execute(request?).await.inspect_err(|err| {
+            if err.is_timeout() || err.is_connect() {
+                self.inner.maybe_rotate_hosts(err.url().map(Url::from));
+            }
+        })?)
+    }
+
     async fn get_query<T>(
         &self,
         path: PathSegments<'_>,
@@ -210,7 +220,7 @@ impl VpnApiClient {
             .inner
             .create_get_request(path, NO_PARAMS)?
             .with_authorization(authorization, remote_time);
-        let response = request.send().await?;
+        let response = self.send(request).await?;
         nym_http_api_client::parse_response(response, false).await
     }
 
@@ -236,34 +246,7 @@ impl VpnApiClient {
         K: AsRef<str> + Sync,
         V: AsRef<str> + Sync,
     {
-        let get = || self.inner.get_json(path, params);
-        get.retry(backon::ConstantBuilder::default())
-            .notify(|err: &HttpClientError, dur: Duration| {
-                tracing::warn!("Failed to get JSON: {}", err);
-                tracing::warn!(skip_sentry = true, "retrying after {:?}", dur);
-            })
-            .await
-    }
-
-    async fn post_json_with_retry<B, T, K, V>(
-        &self,
-        path: PathSegments<'_>,
-        params: Params<'_, K, V>,
-        json_body: &B,
-    ) -> Result<T, HttpClientError>
-    where
-        for<'a> T: Deserialize<'a>,
-        B: Serialize + ?Sized + Sync,
-        K: AsRef<str> + Sync,
-        V: AsRef<str> + Sync,
-    {
-        let post = || self.inner.post_json(path, params, json_body);
-        post.retry(backon::ConstantBuilder::default())
-            .notify(|err: &HttpClientError, dur: Duration| {
-                tracing::warn!("Failed to post JSON: {}", err);
-                tracing::warn!(skip_sentry = true, "retrying after {:?}", dur);
-            })
-            .await
+        self.inner.get_json(path, params).await
     }
 
     async fn post_query<T, B>(
@@ -282,7 +265,7 @@ impl VpnApiClient {
             .create_post_request(path, NO_PARAMS, json_body)?
             .with_authorization(authorization, remote_time);
 
-        let response = request.send().await?;
+        let response = self.send(request).await?;
         nym_http_api_client::parse_response(response, false).await
     }
 
@@ -315,7 +298,7 @@ impl VpnApiClient {
             .inner
             .create_delete_request(path, NO_PARAMS)?
             .with_authorization(authorization, remote_time);
-        let response = request.send().await?;
+        let response = self.send(request).await?;
         nym_http_api_client::parse_response(response, false).await
     }
 
@@ -348,7 +331,7 @@ impl VpnApiClient {
             .inner
             .create_patch_request(path, NO_PARAMS, json_body)?
             .with_authorization(authorization, remote_time);
-        let response = request.send().await?;
+        let response = self.send(request).await?;
         nym_http_api_client::parse_response(response, false).await
     }
 
@@ -443,13 +426,14 @@ impl VpnApiClient {
     where
         B: Serialize + ?Sized + Sync,
     {
-        self.post_json_with_retry(
-            &[routes::PUBLIC, routes::V1, routes::ACCOUNT, platform_path],
-            NO_PARAMS,
-            &body,
-        )
-        .await
-        .map_err(VpnApiClientError::from)
+        self.inner
+            .post_json(
+                &[routes::PUBLIC, routes::V1, routes::ACCOUNT, platform_path],
+                NO_PARAMS,
+                &body,
+            )
+            .await
+            .map_err(VpnApiClientError::from)
     }
 
     async fn register_apple_account<B>(&self, body: &B) -> Result<NymVpnRegisterAccountResponse>
@@ -744,19 +728,20 @@ impl VpnApiClient {
             pairing_token: pairing_token.to_string(),
         };
 
-        self.post_json_with_retry(
-            &[
-                routes::PUBLIC,
-                routes::V1,
-                routes::PAIRING,
-                routes::GET_SECRET,
-            ],
-            NO_PARAMS,
-            &request,
-        )
-        .await
-        .inspect_err(|e| tracing::error!("Failed to get pairing account secret: {e:?}"))
-        .map_err(VpnApiClientError::from)
+        self.inner
+            .post_json(
+                &[
+                    routes::PUBLIC,
+                    routes::V1,
+                    routes::PAIRING,
+                    routes::GET_SECRET,
+                ],
+                NO_PARAMS,
+                &request,
+            )
+            .await
+            .inspect_err(|e| tracing::error!("Failed to get pairing account secret: {e:?}"))
+            .map_err(VpnApiClientError::from)
     }
 
     pub async fn share_secret_account(
@@ -1120,13 +1105,14 @@ impl VpnApiClient {
             signature_base64: account.signature_base64().to_string(),
         };
 
-        self.post_json_with_retry(
-            &[routes::PUBLIC, routes::V1, routes::FREEPASS, routes::REDEEM],
-            NO_PARAMS,
-            &body,
-        )
-        .await
-        .map_err(VpnApiClientError::from)
+        self.inner
+            .post_json(
+                &[routes::PUBLIC, routes::V1, routes::FREEPASS, routes::REDEEM],
+                NO_PARAMS,
+                &body,
+            )
+            .await
+            .map_err(VpnApiClientError::from)
     }
 
     // SUBSCRIPTIONS
