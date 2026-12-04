@@ -8,8 +8,6 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript-bindings")]
 use ts_rs::TS;
 
-use crate::ExitPoint;
-
 /// SOCKS5 enable request
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Record))]
@@ -24,7 +22,6 @@ use crate::ExitPoint;
 pub struct EnableSocks5Request {
     pub socks5_settings: Socks5Settings,
     pub http_rpc_settings: HttpRpcSettings,
-    pub exit_point: ExitPoint,
 }
 
 /// SOCKS5 proxy settings

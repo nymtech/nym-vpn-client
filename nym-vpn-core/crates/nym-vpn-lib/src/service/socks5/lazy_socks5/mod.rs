@@ -28,7 +28,6 @@ use tokio::{
     time::Instant,
 };
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, error, info, trace, warn};
 
 const IDLE_CHECK_INTERVAL: Duration = Duration::from_secs(5);
 const ROTATION_CHECK_INTERVAL: Duration = Duration::from_secs(60);
@@ -54,8 +53,6 @@ pub struct LazySocks5Config {
     pub gateway_cache_handle: Option<GatewayCacheHandle>,
     /// Network details for the mixnet client (mainnet/testnet/sandbox)
     pub network_details: Option<NymNetworkDetails>,
-    /// VPN exit gateway identity to exclude during random Network Requester selection (for privacy)
-    pub vpn_exit_gateway_identity: Option<String>,
     /// Bandwidth controller handle, used as the mixnet client's ticket provider.
     pub bandwidth_command_tx: BandwidthControllerRequestSender,
 }
@@ -97,16 +94,17 @@ impl LazySocks5 {
         tunnel_state: watch::Receiver<TunnelState>,
         cancel_token: CancellationToken,
     ) -> Result<(LazySocks5Handle, JoinHandle<()>), LazySocks5Error> {
-        info!(
+        tracing::info!(
             "Starting lazy SOCKS5 wrapper: public={}, internal={}",
-            config.listen_address, config.internal_listen_address
+            config.listen_address,
+            config.internal_listen_address
         );
 
         let listener = TcpListener::bind(config.listen_address)
             .await
             .map_err(|e| LazySocks5Error::BindError(config.listen_address.to_string(), e))?;
 
-        info!("Listening on {}", config.listen_address);
+        tracing::info!("Listening on {}", config.listen_address);
 
         let last_tunnel_state = tunnel_state.borrow().clone();
         let shared = Arc::new(SharedState::new(config, tunnel_state, cancel_token));
@@ -136,7 +134,7 @@ impl LazySocks5 {
             .network_requester_rotation_interval
             .is_some();
         if let Some(rotation_interval) = self.shared.config.network_requester_rotation_interval {
-            info!(
+            tracing::info!(
                 "Network Requester rotation enabled (interval: {:?})",
                 rotation_interval
             );
@@ -155,7 +153,7 @@ impl LazySocks5 {
             tokio::select! {
                 result = listener.accept() => match result {
                     Ok((stream, addr)) => self.handle_connection(stream, addr),
-                    Err(e) => error!("Failed to accept connection: {e}"),
+                    Err(e) => tracing::error!("Failed to accept connection: {e}"),
                 },
                 _ = idle_check.tick() => {
                     self.check_idle_timeout().await;
@@ -172,7 +170,7 @@ impl LazySocks5 {
                     }
                 }
                 _ = cancel_token.cancelled() => {
-                    info!("Lazy SOCKS5 wrapper shutting down");
+                    tracing::info!("Lazy SOCKS5 wrapper shutting down");
                     break;
                 }
             }
@@ -182,7 +180,7 @@ impl LazySocks5 {
         // down too
         Self::shutdown_backend(&self.shared).await;
 
-        info!("Lazy SOCKS5 wrapper stopped");
+        tracing::info!("Lazy SOCKS5 wrapper stopped");
     }
 
     /// Route an accepted connection based on the tunnel state:
@@ -197,10 +195,10 @@ impl LazySocks5 {
             Reject,
         }
 
-        debug!("Accepted connection from {}", addr);
+        tracing::debug!("Accepted connection from {}", addr);
         // Configure TCP options for better performance
         if let Err(e) = stream.set_nodelay(true) {
-            warn!("Failed to set TCP_NODELAY for {}: {}", addr, e);
+            tracing::warn!("Failed to set TCP_NODELAY for {}: {}", addr, e);
         }
 
         let route = match &*self.shared.tunnel_state.borrow() {
@@ -210,7 +208,7 @@ impl LazySocks5 {
             },
             TunnelState::Disconnected | TunnelState::Error(_) => Route::NewTunnel, // 3
             tunnel_state => {
-                warn!(
+                tracing::warn!(
                     "Rejecting SOCKS5 connection from {addr} due to tunnel state: {tunnel_state:?}"
                 );
                 Route::Reject // 4
@@ -239,7 +237,7 @@ impl LazySocks5 {
             };
 
             if let Err(e) = result {
-                error!("Connection handler error for {addr}: {e}");
+                tracing::error!("Connection handler error for {addr}: {e}");
             }
         });
     }
@@ -256,10 +254,10 @@ impl LazySocks5 {
             idle_since.elapsed() >= self.shared.config.idle_timeout
         };
 
-        trace!("should_shutdown: {}", should_shutdown);
+        tracing::trace!("should_shutdown: {}", should_shutdown);
 
         if should_shutdown {
-            info!(
+            tracing::info!(
                 "Idle timeout of {:?} reached, shutting down backend",
                 self.shared.config.idle_timeout
             );
@@ -285,7 +283,7 @@ impl LazySocks5 {
         match current_tunnel_type {
             Some(TunnelType::Mixnet) if last_tunnel_type != Some(TunnelType::Mixnet) => {
                 // dVPN just became available (Mixnet mode) - shut down mixnet backend
-                info!(
+                tracing::info!(
                     "dVPN tunnel is now available (Mixnet mode), shutting down mixnet SOCKS5 backend to save bandwidth"
                 );
                 Self::shutdown_backend(&self.shared).await;
@@ -294,7 +292,7 @@ impl LazySocks5 {
                 // VPN just connected in WireGuard mode - if mixnet client is running, shut it down
                 // so it will be recreated with VPN's entry gateway on next connection
                 if self.shared.is_mixnet_running() {
-                    info!(
+                    tracing::info!(
                         "VPN connected in WireGuard mode while mixnet client is running, shutting down mixnet client to ensure it uses VPN's entry gateway (firewall compatibility)"
                     );
                     Self::shutdown_backend(&self.shared).await;
@@ -302,7 +300,7 @@ impl LazySocks5 {
             }
             None if last_tunnel_type.is_some() => {
                 // VPN just disconnected
-                info!(
+                tracing::info!(
                     "VPN disconnected, mixnet SOCKS5 backend will be lazily initialized on next connection"
                 );
             }
@@ -327,7 +325,7 @@ impl LazySocks5 {
             let rotated_at = *self.last_rotation.get_or_insert_with(Instant::now);
             if rotated_at.elapsed() >= rotation_interval {
                 self.last_rotation = Some(Instant::now());
-                info!("Rotating Network Requester after {:?}", rotation_interval);
+                tracing::info!("Rotating Network Requester after {:?}", rotation_interval);
                 Self::rotate_network_requester(&self.shared).await;
             }
         }
@@ -415,7 +413,6 @@ mod tests {
             network_requester_rotation_interval: None,
             gateway_cache_handle: None,
             network_details: None,
-            vpn_exit_gateway_identity: None,
             bandwidth_command_tx: BandwidthControllerRequestSender::new(
                 tokio::sync::mpsc::unbounded_channel().0,
             ),

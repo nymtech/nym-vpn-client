@@ -470,11 +470,10 @@ impl RpcClient {
         &self,
         socks5_settings: Socks5Settings,
         http_rpc_settings: HttpRpcSettings,
-        exit_point: ExitPoint,
     ) -> Result<()> {
         self.inner
             .clone()
-            .enable_socks5(socks5_settings, http_rpc_settings, exit_point)
+            .enable_socks5(socks5_settings, http_rpc_settings)
             .await?;
         Ok(())
     }
