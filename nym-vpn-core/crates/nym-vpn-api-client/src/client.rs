@@ -207,6 +207,22 @@ impl VpnApiClient {
         })?)
     }
 
+    // an address that stops sending the body moves the next request on, like one that fails to answer
+    async fn parse_response<T: DeserializeOwned>(
+        &self,
+        response: Response,
+    ) -> Result<T, HttpClientError> {
+        nym_http_api_client::parse_response(response, false)
+            .await
+            .inspect_err(|err| {
+                if let HttpClientError::ResponseReadFailure { url, .. } = err
+                    && err.is_timeout()
+                {
+                    self.inner.maybe_rotate_hosts(Some(Url::from(&**url)));
+                }
+            })
+    }
+
     async fn get_query<T>(
         &self,
         path: PathSegments<'_>,
@@ -221,7 +237,7 @@ impl VpnApiClient {
             .create_get_request(path, NO_PARAMS)?
             .with_authorization(authorization, remote_time);
         let response = self.send(request).await?;
-        nym_http_api_client::parse_response(response, false).await
+        self.parse_response(response).await
     }
 
     async fn get_authorized<T>(
@@ -266,7 +282,7 @@ impl VpnApiClient {
             .with_authorization(authorization, remote_time);
 
         let response = self.send(request).await?;
-        nym_http_api_client::parse_response(response, false).await
+        self.parse_response(response).await
     }
 
     async fn post_authorized<T, B>(
@@ -299,7 +315,7 @@ impl VpnApiClient {
             .create_delete_request(path, NO_PARAMS)?
             .with_authorization(authorization, remote_time);
         let response = self.send(request).await?;
-        nym_http_api_client::parse_response(response, false).await
+        self.parse_response(response).await
     }
 
     async fn delete_authorized<T>(
@@ -332,7 +348,7 @@ impl VpnApiClient {
             .create_patch_request(path, NO_PARAMS, json_body)?
             .with_authorization(authorization, remote_time);
         let response = self.send(request).await?;
-        nym_http_api_client::parse_response(response, false).await
+        self.parse_response(response).await
     }
 
     async fn patch_authorized<T, B>(
