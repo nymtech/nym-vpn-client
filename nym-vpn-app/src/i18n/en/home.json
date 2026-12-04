@@ -66,7 +66,14 @@
   "choose-plan": "Choose plan",
   "authenticate": "Authenticate",
   "toggle-vpn-mode": {
-    "error": "Failed to toggle VPN mode"
+    "error": "Failed to toggle VPN mode",
+    "node-unavailable-mixnet": "This node is not available in Mixnet mode, choose another node or Fastest first",
+    "node-unavailable-wg": "This node is not available in dVPN mode, choose another node or Fastest first"
+  },
+  "connecting-route": {
+    "front": "Main route unreachable, trying an alternative route",
+    "relay": "Reaching the network through a relay route",
+    "landed": "Connected to a new route"
   },
   "gateway-selection-algorithm": {
     "error": "Failed to set gateway selection algorithm"

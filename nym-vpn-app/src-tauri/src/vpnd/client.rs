@@ -14,7 +14,9 @@ use super::{
     events::{ConflictDetected, DiagnosticsSuggestedReason, MixnetEvent},
     gateway::{Gateway, GatewayType, RecentGateways, parse_gateways},
     tentative_gateways::TentativeGateways,
-    tunnel::{BridgeMode, BridgeTransport, FrontingMode, Profile, SplitApp, TunnelState},
+    tunnel::{
+        BridgeMode, BridgeTransport, ConnectingRoute, FrontingMode, Profile, SplitApp, TunnelState,
+    },
 };
 
 use anyhow::Result;
@@ -313,6 +315,14 @@ impl VpndClient {
             }
             lib::TunnelEvent::Pairing(event) => {
                 debug!("pairing event: {event}");
+            }
+            lib::TunnelEvent::ConnectingAddress(address) => {
+                trace!("connecting address event {:?}", address);
+                app.emit_connecting_route(address.map(|a| match a.kind {
+                    lib::ConnectingAddressKind::Main => ConnectingRoute::Main,
+                    lib::ConnectingAddressKind::Front => ConnectingRoute::Front,
+                    lib::ConnectingAddressKind::Relay => ConnectingRoute::Relay,
+                }));
             }
         }
         Ok(())

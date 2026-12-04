@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
 import { useShallow } from 'zustand/react/shallow';
-import { useAppStore } from '../../store';
+import { dispatch, useAppStore } from '../../store';
 import {
   useI18nAccountState,
   useI18nError,
@@ -13,6 +13,7 @@ import {
 import { setToString } from '../../util';
 import ConnectionTimer from './ConnectionTimer';
 import ExitAddress from './ExitAddress';
+import { RouteHint } from './RouteHint';
 import { MarkerFace } from './marker/MarkerFace';
 import { markerFromTunnel, markerMode } from './marker/markerState';
 
@@ -59,6 +60,7 @@ const BLOCKED_GAP = 0.15;
 // Ring fill duration per step, as on iOS and Android.
 const DVPN_FILL_MS = 800;
 const MIXNET_FILL_MS = 1200;
+const ROUTE_LANDED_MS = 3000;
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -115,6 +117,16 @@ export function TunnelState() {
 
   const suppressRelaxedIndependenceError =
     isRelaxedIndependenceError && !showRelaxedIndependenceError;
+
+  const routeLanded = !!connectingState?.routeLanded;
+  useEffect(() => {
+    if (state !== 'connected' || !routeLanded) return;
+    const id = setTimeout(
+      () => dispatch({ type: 'clear-route-landed' }),
+      ROUTE_LANDED_MS,
+    );
+    return () => clearTimeout(id);
+  }, [state, routeLanded]);
 
   // the marker model: blocked = offline mid-session (traffic held), and the
   // connecting step (1 to 6) that the rings draw
@@ -350,7 +362,7 @@ export function TunnelState() {
         <ExitAddress />
         {/* one polite live region, mounted before any change, so a new state is announced (the timer stays outside it) */}
         <div role="status" className="flex w-full flex-col items-center">
-          <div className="min-h-8 w-full">
+          <div className="relative min-h-8 w-full">
             <AnimatePresence mode="wait">
               {label !== null && (
                 <motion.div
@@ -370,6 +382,13 @@ export function TunnelState() {
                 </motion.div>
               )}
             </AnimatePresence>
+            {(phase === 'connecting' ||
+              (phase === 'connected' && routeLanded)) && (
+              <RouteHint
+                route={connectingState?.route}
+                landed={connectingState?.routeLanded}
+              />
+            )}
             {/* blocked: will reconnect once online; offline with no session: not protected, no internet */}
             {(phase === 'blocked' ||
               (phase === 'disconnected' && state === 'offline')) && (
