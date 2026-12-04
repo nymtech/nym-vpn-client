@@ -180,17 +180,25 @@ pub struct GatewayClient {
 
 impl GatewayClient {
     pub fn new(config: Config, user_agent: UserAgent) -> Result<Self> {
-        let nym_urls = api_urls_to_urls(config.nym_api_urls())?;
-
-        let api_client = fronted_http_client(nym_urls, Some(user_agent.clone()), None)
-            .map_err(Error::VpnApiClientError)?;
-
         let nym_vpn_urls = api_urls_to_urls(config.nym_vpn_api_urls())?;
 
         let vpn_api_client =
             nym_vpn_api_client::VpnApiClient::new(nym_vpn_urls, Some(user_agent.clone()))
                 .map_err(Error::VpnApiClientError)?;
 
+        let nym_urls = api_urls_to_urls(config.nym_api_urls())?;
+        let api_client = fronted_http_client(nym_urls, Some(user_agent), None)
+            .map_err(Error::VpnApiClientError)?;
+
+        Self::with_vpn_api_client(config, vpn_api_client, api_client)
+    }
+
+    /// Like [`Self::new`], with the given clients; their urls win over the config's.
+    pub fn with_vpn_api_client(
+        config: Config,
+        vpn_api_client: nym_vpn_api_client::VpnApiClient,
+        api_client: nym_http_api_client::Client,
+    ) -> Result<Self> {
         Ok(GatewayClient {
             api_client,
             vpn_api_client,

@@ -48,6 +48,7 @@ use nym_registration_client::{
     RegistrationClientBuilderConfig, RegistrationClientError, RegistrationMode,
     RegistrationNymNode, RegistrationResult, WireguardRegistrationResult,
 };
+use nym_validator_client::nym_api::NymApiClientExt;
 use nym_vpn_account_controller::{AccountCommandSender, AccountStateReceiver};
 use nym_vpn_api_client::SkewManager;
 use nym_vpn_lib_types::{
@@ -415,9 +416,12 @@ impl TunnelMonitor {
         }
 
         let user_agent = self.tunnel_parameters.user_agent.clone();
-        let gateway_directory_client =
-            GatewayClient::new(gateway_config.clone(), user_agent.clone())
-                .map_err(Error::GatewayDirectoryClient)?;
+        let gateway_directory_client = GatewayClient::with_vpn_api_client(
+            gateway_config.clone(),
+            self.tunnel_parameters.nym_config.vpn_api_client.clone(),
+            self.custom_topology_provider.nym_api_client(),
+        )
+        .map_err(Error::GatewayDirectoryClient)?;
 
         self.gateway_provider
             .replace_gateway_client(gateway_directory_client)
@@ -553,6 +557,7 @@ impl TunnelMonitor {
             .custom_topology_provider(Box::new(
                 self.custom_topology_provider.make_topology_provider(),
             ))
+            .nym_api_client(Some(self.custom_topology_provider.nym_api_client()))
             .network_env(nym_network)
             .cancel_token(self.shutdown_token.child_token());
 
@@ -566,6 +571,19 @@ impl TunnelMonitor {
         let shutdown_guard = self.shutdown_token.clone().drop_guard();
 
         let rc_builder = RegistrationClientBuilder::new(rc_builder_config);
+
+        // The mixnet startup timeout drops its nym-api request, so the shared client learns dead addresses here first.
+        if mode == RegistrationMode::Mixnet {
+            self.shutdown_token
+                .run_until_cancelled(
+                    self.custom_topology_provider
+                        .nym_api_client()
+                        .get_key_rotation_info(),
+                )
+                .await
+                .ok_or(tunnel::Error::Cancelled)?
+                .ok();
+        }
 
         let registration_client = Box::pin(rc_builder.build()).await?;
         let registration_result = Box::pin(registration_client.register()).await;

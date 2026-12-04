@@ -8,7 +8,6 @@ use nym_platform_metadata::new_user_agent;
 use nym_sdk::mixnet::StoragePaths;
 use nym_vpn_account_controller::{CreateDeeplinkParams, Deeplink};
 use nym_vpn_api_client::{
-    VpnApiClient,
     response::NymVpnRegisterAccountResponse,
     types::{Device, DeviceStatus, Platform, VpnAccount, VpnAccountMode},
 };
@@ -60,7 +59,7 @@ impl NymVpnAccountStorage {
         let storable_account = StorableAccount::try_from(request).map_err(VpnError::internal)?;
         let account = VpnAccount::try_from(storable_account.clone()).map_err(VpnError::internal)?;
 
-        let vpn_api_client = self.create_vpn_api_client().await?;
+        let vpn_api_client = self.environment.vpn_api_client(new_user_agent!()).await?;
         vpn_api_client.get_account(&account).await.map_err(|err| {
             if err.is_account_not_found() {
                 VpnError::AccountNotRegistered
@@ -101,7 +100,7 @@ impl NymVpnAccountStorage {
                         details: err.to_string(),
                     })?;
 
-                let vpn_api_client = self.create_vpn_api_client().await?;
+                let vpn_api_client = self.environment.vpn_api_client(new_user_agent!()).await?;
 
                 let current_account = self
                     .storage
@@ -323,7 +322,7 @@ impl NymVpnAccountStorage {
         match vpn_account.mode() {
             VpnAccountMode::Api | VpnAccountMode::Decentralised => Ok(vpn_account.id().to_string()),
             VpnAccountMode::Privy => {
-                let vpn_api_client = self.create_vpn_api_client().await?;
+                let vpn_api_client = self.environment.vpn_api_client(new_user_agent!()).await?;
                 let response = vpn_api_client
                     .get_canonical_account_identity(&vpn_account)
                     .await
@@ -437,7 +436,7 @@ impl NymVpnAccountStorage {
             account.id()
         );
 
-        let vpn_api_client = self.create_vpn_api_client().await?;
+        let vpn_api_client = self.environment.vpn_api_client(new_user_agent!()).await?;
 
         let api_summary = vpn_api_client
             .get_account_summary_with_device(account, device)
@@ -461,24 +460,13 @@ impl NymVpnAccountStorage {
         account: &VpnAccount,
         platform: Platform,
     ) -> Result<NymVpnRegisterAccountResponse, VpnError> {
-        let vpn_api_client = self.create_vpn_api_client().await?;
+        let vpn_api_client = self.environment.vpn_api_client(new_user_agent!()).await?;
         vpn_api_client
             .register_account(account, platform)
             .await
             .map_err(|err| VpnError::FailedAccountRegistration {
                 details: err.display_chain(),
             })
-    }
-
-    async fn create_vpn_api_client(&self) -> Result<VpnApiClient, VpnError> {
-        let user_agent = new_user_agent!();
-        let vpn_api_client = VpnApiClient::from_network(
-            self.environment.inner().nym_network_details(),
-            Some(user_agent),
-        )
-        .await
-        .map_err(VpnError::internal)?;
-        Ok(vpn_api_client)
     }
 
     async fn load_device(&self) -> Result<Device, VpnError> {
@@ -504,7 +492,7 @@ impl NymVpnAccountStorage {
             })?
             .ok_or(VpnError::NoAccountStored)?;
         let account = VpnAccount::try_from(account).map_err(VpnError::internal)?;
-        let vpn_api_client = self.create_vpn_api_client().await?;
+        let vpn_api_client = self.environment.vpn_api_client(new_user_agent!()).await?;
         vpn_api_client
             .update_device(&account, &device, DeviceStatus::DeleteMe)
             .await

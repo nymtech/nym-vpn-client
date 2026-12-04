@@ -6,9 +6,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use nym_client_core::{NymTopology, client::topology_control::nym_api_provider::Config};
 use nym_common::trace_err_chain;
-use nym_http_api_client::{Url, UserAgent};
+use nym_http_api_client::Client;
 use nym_sdk::{NymApiTopologyProvider, TopologyProvider};
-use nym_vpn_api_client::{error::VpnApiClientError, fronted_http_client};
+use nym_validator_client::nym_api::NymApiClientExt;
 use tokio::{
     sync::{
         mpsc::{self, UnboundedReceiver, UnboundedSender},
@@ -24,11 +24,17 @@ use crate::mixnet::{DEFAULT_MIN_GATEWAY_PERFORMANCE, DEFAULT_MIN_MIXNODE_PERFORM
 #[derive(Debug, Clone)]
 pub struct VpnTopologyServiceHandle {
     tx: UnboundedSender<Command>,
+    nym_api_client: Client,
 }
 
 impl VpnTopologyServiceHandle {
-    fn new(tx: UnboundedSender<Command>) -> Self {
-        Self { tx }
+    fn new(tx: UnboundedSender<Command>, nym_api_client: Client) -> Self {
+        Self { tx, nym_api_client }
+    }
+
+    /// The nym-api client every consumer shares, so what one learns about dead addresses is known to all.
+    pub fn nym_api_client(&self) -> Client {
+        self.nym_api_client.clone()
     }
 
     pub async fn fetch(&self) -> Option<NymTopology> {
@@ -81,31 +87,29 @@ const TOPOLOGY_EXPIRY: Duration = Duration::from_secs(60 * 5);
 pub struct VpnTopologyService {
     rx: UnboundedReceiver<Command>,
     latest_topology: Option<CachedTopology>,
-    nym_api_urls: Vec<Url>,
-    user_agent: UserAgent,
+    nym_api_client: Client,
     config: Config,
     shutdown_token: CancellationToken,
 }
 
 impl VpnTopologyService {
     pub fn spawn(
-        nym_api_urls: Vec<Url>,
-        user_agent: UserAgent,
+        nym_api_client: Client,
         shutdown_token: CancellationToken,
     ) -> (VpnTopologyServiceHandle, JoinHandle<()>) {
         let (tx, rx) = mpsc::unbounded_channel();
         let config = DEFAULT_CONFIG;
         let service = Self {
             rx,
-            nym_api_urls,
-            user_agent,
+            nym_api_client: nym_api_client.clone(),
             latest_topology: None,
             config,
             shutdown_token,
         };
 
+        service.warm_up();
         let join_handle = tokio::spawn(service.run());
-        let service_handle = VpnTopologyServiceHandle::new(tx);
+        let service_handle = VpnTopologyServiceHandle::new(tx, nym_api_client);
 
         (service_handle, join_handle)
     }
@@ -135,6 +139,19 @@ impl VpnTopologyService {
                 _ = self.shutdown_token.cancelled() => break,
             }
         }
+    }
+
+    /// Send one detached request through the shared client, so that it has found out which
+    /// addresses are unreachable by the time a connect needs it. Nothing waits for it.
+    fn warm_up(&self) {
+        let client = self.nym_api_client.clone();
+        let shutdown_token = self.shutdown_token.clone();
+        tokio::spawn(async move {
+            tokio::select! {
+                _ = client.get_key_rotation_info() => {}
+                _ = shutdown_token.cancelled() => {}
+            }
+        });
     }
 
     /// Get cached topology or fetch one from network if cached topology has expired or if there is no cached topology.
@@ -186,14 +203,8 @@ impl VpnTopologyService {
 
     /// Fetch new topology from the network.
     async fn fetch(&self) -> Result<NymTopology, VpnTopologyServiceError> {
-        let validator_client = fronted_http_client(
-            self.nym_api_urls.clone(),
-            Some(self.user_agent.clone()),
-            None,
-        )
-        .map_err(VpnTopologyServiceError::CreateHttpClient)?;
-
-        let mut topology_provider = NymApiTopologyProvider::new(self.config, validator_client);
+        let mut topology_provider =
+            NymApiTopologyProvider::new(self.config, self.nym_api_client.clone());
 
         let topology = topology_provider
             .get_new_topology()
@@ -226,9 +237,6 @@ struct CachedTopology {
 
 #[derive(Debug, thiserror::Error)]
 pub enum VpnTopologyServiceError {
-    #[error("failed to create http client")]
-    CreateHttpClient(VpnApiClientError),
-
     #[error("failed to fetch topology from network")]
     NetworkError,
 }
