@@ -9,7 +9,7 @@ mod error_state;
 mod offline_state;
 
 pub use connected_state::ConnectedState;
-pub use connecting_state::ConnectingState;
+pub use connecting_state::{ConnectingState, spawn_address_publisher};
 pub use disconnected_state::DisconnectedState;
 pub use disconnecting_state::DisconnectingState;
 pub use error_state::ErrorState;
