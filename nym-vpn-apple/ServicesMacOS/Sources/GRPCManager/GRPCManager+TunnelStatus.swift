@@ -6,7 +6,21 @@ import ErrorReason
 import TunnelStatus
 
 extension GRPCManager {
+    func updateConnectingAddress(_ address: ConnectingAddress?) {
+        connectingAddress = address
+        guard tunnelStatus == .connecting, let info = connectionInfoData else { return }
+        connectionInfoData = ConnectionInfoData(
+            entryGatewayId: info.entryGatewayId,
+            exitGatewayId: info.exitGatewayId,
+            tunnelType: info.tunnelType,
+            bridgeTransport: info.bridgeTransport,
+            connectingRoute: address.map { ConnectingRoute($0.kind) }
+        )
+    }
+
     func updateTunnelStatus(with state: TunnelState) {
+        if case .connecting = state {} else { connectingAddress = nil }
+
         switch state {
         case let .connected(details):
             connectedDate = Date(timeIntervalSince1970: Double(details.connectedAt))
@@ -31,7 +45,8 @@ extension GRPCManager {
                 entryGatewayId: connectionData?.entryGateway.id,
                 exitGatewayId: connectionData?.exitGateway.id,
                 tunnelType: ConnectionTunnelType(tunnelType),
-                bridgeTransport: connectionData?.tunnel?.bridgeTransportName
+                bridgeTransport: connectionData?.tunnel?.bridgeTransportName,
+                connectingRoute: connectingAddress.map { ConnectingRoute($0.kind) }
             )
         case .disconnected:
             tunnelStatus = .disconnected
@@ -75,6 +90,19 @@ private extension ConnectionTunnelType {
             self = .mixnet
         case .wireguard:
             self = .wireguard
+        }
+    }
+}
+
+private extension ConnectingRoute {
+    init(_ kind: ConnectingAddressKind) {
+        switch kind {
+        case .main:
+            self = .main
+        case .front:
+            self = .front
+        case .relay:
+            self = .relay
         }
     }
 }

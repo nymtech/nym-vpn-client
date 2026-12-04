@@ -14,6 +14,7 @@ struct ConnectionStatusBackdrop: View {
             mode: viewModel.mode,
             connectedDate: viewModel.connectedDate,
             showsIndependenceWarning: viewModel.showsIndependenceWarning,
+            connectingRouteKey: viewModel.connectingRouteKey,
             availableHeight: availableHeight
         )
     }

@@ -39,6 +39,7 @@ import TunnelStatus
 
     func connect(recursionCount: UInt = 0, lastError: Error? = nil) async throws {
         self.lastError = nil
+        connectionInfoData = nil
         startPollingTunnelStatus()
 
         if recursionCount >= 8 {

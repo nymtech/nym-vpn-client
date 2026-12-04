@@ -26,6 +26,124 @@ final class ConnectionStatusViewModelTests: XCTestCase {
         ConnectionStatusViewModel(connectionManager: .shared)
     }
 
+    func testConnectingRouteKeyOnlyWhileConnecting() {
+        let viewModel = makeViewModel()
+        viewModel.connectingRoute = .front
+        viewModel.status = .connecting
+        XCTAssertEqual(viewModel.connectingRouteKey, "connectingRoute.front")
+        viewModel.status = .connected
+        XCTAssertNil(viewModel.connectingRouteKey)
+        viewModel.status = .connecting
+        viewModel.connectingRoute = nil
+        XCTAssertNil(viewModel.connectingRouteKey)
+    }
+
+    func testLandedRouteKeyOnlyWhenFailoverRouteEndsWhileConnecting() {
+        let viewModel = makeViewModel()
+        let manager = ConnectionManager.shared
+        let setStatus = { (status: TunnelStatus) in
+            manager.currentTunnelStatus = status
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        setStatus(.connecting)
+        viewModel.apply(route: nil)
+        XCTAssertNil(viewModel.connectingRouteKey)
+        viewModel.apply(route: .front)
+        viewModel.apply(route: .main)
+        XCTAssertEqual(viewModel.connectingRouteKey, "connectingRoute.front")
+        viewModel.apply(route: .relay)
+        viewModel.apply(route: nil)
+        XCTAssertEqual(viewModel.connectingRouteKey, "connectingRoute.landed")
+        setStatus(.disconnecting)
+        setStatus(.connecting)
+        XCTAssertNil(viewModel.connectingRouteKey)
+        viewModel.apply(route: .front)
+        setStatus(.disconnecting)
+        setStatus(.connecting)
+        viewModel.apply(route: nil)
+        XCTAssertNil(viewModel.connectingRouteKey)
+    }
+
+    func testRouteStepsForwardOnlyAndResetsOnNewConnect() {
+        let viewModel = makeViewModel()
+        viewModel.apply(status: .connecting)
+        viewModel.apply(route: .front)
+        viewModel.apply(route: .relay)
+        viewModel.apply(route: .front)
+        XCTAssertEqual(viewModel.connectingRouteKey, "connectingRoute.relay")
+        viewModel.apply(status: .disconnecting)
+        viewModel.apply(status: .connecting)
+        viewModel.apply(route: .front)
+        XCTAssertEqual(viewModel.connectingRouteKey, "connectingRoute.front")
+    }
+
+    func testFailoverRouteThenConnectedLandsInConnected() {
+        let viewModel = makeViewModel()
+        viewModel.apply(status: .connecting)
+        viewModel.apply(route: .main)
+        viewModel.apply(status: .connected)
+        XCTAssertNil(viewModel.connectingRouteKey)
+        viewModel.apply(status: .disconnecting)
+        viewModel.apply(status: .connecting)
+        viewModel.apply(route: .relay)
+        viewModel.apply(status: .connected)
+        XCTAssertEqual(viewModel.connectingRouteKey, "connectingRoute.landed")
+        viewModel.apply(status: .disconnecting)
+        XCTAssertNil(viewModel.connectingRouteKey)
+    }
+
+    func testRouteAtFinalTunnelStepIsIgnoredAndDoesNotLand() {
+        let viewModel = makeViewModel()
+        viewModel.mode = .anonymous
+        viewModel.apply(status: .connecting)
+        viewModel.lastConnectingStep = .connectingTunnel
+        viewModel.apply(route: .front)
+        XCTAssertNil(viewModel.connectingRouteKey)
+        viewModel.apply(status: .connected)
+        XCTAssertNil(viewModel.connectingRouteKey)
+        viewModel.apply(status: .disconnecting)
+        viewModel.apply(status: .connecting)
+        viewModel.lastConnectingStep = .selectingGateways
+        viewModel.apply(route: .front)
+        viewModel.lastConnectingStep = .connectingTunnel
+        viewModel.apply(route: .relay)
+        XCTAssertEqual(viewModel.connectingRouteKey, "connectingRoute.front")
+        viewModel.apply(status: .connected)
+        XCTAssertEqual(viewModel.connectingRouteKey, "connectingRoute.landed")
+    }
+
+    func testRouteAtRegistrationStepFollowsTunnelMode() {
+        let viewModel = makeViewModel()
+        viewModel.mode = .fast
+        viewModel.apply(status: .connecting)
+        viewModel.lastConnectingStep = .registeringWithGateways
+        viewModel.apply(route: .front)
+        XCTAssertNil(viewModel.connectingRouteKey)
+        viewModel.apply(status: .connected)
+        XCTAssertNil(viewModel.connectingRouteKey)
+        viewModel.apply(status: .disconnecting)
+        viewModel.mode = .anonymous
+        viewModel.apply(status: .connecting)
+        viewModel.lastConnectingStep = .registeringWithGateways
+        viewModel.apply(route: .front)
+        XCTAssertEqual(viewModel.connectingRouteKey, "connectingRoute.front")
+        viewModel.apply(status: .connected)
+        XCTAssertEqual(viewModel.connectingRouteKey, "connectingRoute.landed")
+    }
+
+    func testRepeatedRouteIsJudgedOnlyOnceAtItsFirstStep() {
+        let viewModel = makeViewModel()
+        viewModel.mode = .fast
+        viewModel.apply(status: .connecting)
+        viewModel.lastConnectingStep = .registeringWithGateways
+        viewModel.apply(route: .front)
+        viewModel.lastConnectingStep = .resolvingApiAddresses
+        viewModel.apply(route: .front)
+        XCTAssertNil(viewModel.connectingRouteKey)
+        viewModel.apply(route: .relay)
+        XCTAssertEqual(viewModel.connectingRouteKey, "connectingRoute.relay")
+    }
+
     func testIndependenceErrorUsesAwaitingGatewayConsentArc() {
         let viewModel = makeViewModel()
         viewModel.status = .error

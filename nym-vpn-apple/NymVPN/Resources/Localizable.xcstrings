@@ -4708,6 +4708,39 @@
         }
       }
     },
+    "connectingRoute.landed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Connected to a new route"
+          }
+        }
+      }
+    },
+    "connectingRoute.front" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Main route unreachable, trying an alternative route"
+          }
+        }
+      }
+    },
+    "connectingRoute.relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reaching the network through a relay route"
+          }
+        }
+      }
+    },
     "connectionError.disconnectInstruction" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15683,6 +15716,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings"
+          }
+        }
+      }
+    },
+    "home.nodeUnavailableInDvpn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This node is not available in dVPN mode, choose another node or Fastest first"
+          }
+        }
+      }
+    },
+    "home.nodeUnavailableInMixnet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This node is not available in Mixnet mode, choose another node or Fastest first"
           }
         }
       }
