@@ -518,7 +518,14 @@ impl VpnServiceConfigManager {
     }
 
     pub fn generate_tunnel_settings(&self) -> TunnelSettings {
-        tracing::info!("Using config: {:?}", self.config);
+        // Split tunnel app paths can contain the user's home directory and reveal which
+        // apps they use; custom DNS servers can be personal resolvers. Log counts only.
+        let mut loggable_config = self.config.clone();
+        let split_tunnel_apps = std::mem::take(&mut loggable_config.split_tunnel.apps).len();
+        let custom_dns_servers = std::mem::take(&mut loggable_config.custom_dns.dns_servers).len();
+        tracing::info!(
+            "Using config ({split_tunnel_apps} split tunnel app(s) and {custom_dns_servers} custom DNS server(s) redacted): {loggable_config:?}"
+        );
 
         let gateway_options = GatewayPerformanceOptions {
             mixnet_min_performance: self.config.mixnet_traffic.min_gateway_mixnet_performance,

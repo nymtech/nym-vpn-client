@@ -942,7 +942,12 @@ impl SharedState {
             HashSet::new()
         };
 
-        tracing::info!("Updating Split Tunnel exclude paths: {:?}", paths);
+        // App paths can contain the user's home directory and reveal which apps they use.
+        tracing::info!(
+            "Updating Split Tunnel exclude paths: {} app path(s), {} proxy path(s)",
+            paths.len(),
+            hybrid_paths.len()
+        );
 
         #[cfg(target_os = "macos")]
         let had_interface = self.split_tunnel.interface().await.is_some();
