@@ -1,6 +1,7 @@
 // Copyright 2026 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
+use nym_common::ErrorExt as _;
 use std::{cmp, pin::pin, sync::Arc, time::Duration};
 
 use futures::future::{BoxFuture, Fuse, FusedFuture as _, FutureExt as _};
@@ -201,7 +202,7 @@ impl GeoIpFetcher {
                         }
                         Err(err) => {
                             let _ = self.location_tx.send_replace(None);
-                            tracing::warn!("Failed to query VPN API: {err:?}");
+                            tracing::warn!("Failed to query VPN API: {}", err.display_chain_inline());
                         }
                     }
                 }
