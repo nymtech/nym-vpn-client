@@ -20,8 +20,10 @@ import net.nymtech.nymvpn.util.extensions.requestTileServiceStateUpdate
 import net.nymtech.vpn.backend.Tunnel
 import net.nymtech.vpn.backend.api.VpnServiceApi
 import net.nymtech.vpn.model.VpnServiceEvent
+import nym_vpn_lib_types.ConnectingAddressKind
 import nym_vpn_lib_types.ErrorStateReason
 import nym_vpn_lib_types.EstablishConnectionState
+import nym_vpn_lib_types.TunnelType
 import timber.log.Timber
 
 /**
@@ -34,7 +36,9 @@ class VpnEventReducer(private val context: Context, private val state: MutableSt
 		// connectedAt survives offline gaps and reconnects so the timer shows cumulative
 		// session time.
 		internal fun reduceStateChanged(current: TunnelManagerState, newState: Tunnel.State): TunnelManagerState {
-			val next = current.copy(tunnelState = newState, isRestarting = false, backendUiEvent = null)
+			// a route showing when the tunnel comes Up counts as landed, the daemon clear can arrive after Connected
+			val landed = newState == Tunnel.State.Up && (current.routeLanded || current.connectingRoute != null)
+			val next = current.copy(tunnelState = newState, isRestarting = false, backendUiEvent = null, connectingRoute = null, routeLanded = landed)
 			return if (newState == Tunnel.State.Down) {
 				next.copy(establishConnectionState = null, mixnetConnectionState = null, connectionData = null)
 			} else {
@@ -47,6 +51,27 @@ class VpnEventReducer(private val context: Context, private val state: MutableSt
 				current.connectionData?.connectedAt?.let { info.copy(connectedAt = it) } ?: info
 			} ?: current.connectionData
 			return current.copy(establishConnectionState = establishState, connectionData = preserved)
+		}
+
+		// a route is judged once, against the step at the moment its event arrives, and is never replayed
+		internal fun reduceConnectingRoute(current: TunnelManagerState, route: ConnectingAddressKind?, tunnelType: TunnelType): TunnelManagerState {
+			// route events only matter while the API gates the connect: WireGuard registration and the last step never use it
+			val step = current.establishConnectionState
+			val apiFree = step == EstablishConnectionState.CONNECTING_TUNNEL ||
+				(step == EstablishConnectionState.REGISTERING_WITH_GATEWAYS && tunnelType == TunnelType.WIREGUARD)
+			if (route != null && apiFree) return current
+			// the caption only steps forward (MAIN, FRONT, RELAY) until it lands or Connecting ends
+			val shown = if (route != null && routeRank(route) < routeRank(current.connectingRoute)) current.connectingRoute else route
+			return current.copy(
+				connectingRoute = shown,
+				routeLanded = route == null && (current.routeLanded || current.connectingRoute != null),
+			)
+		}
+
+		private fun routeRank(route: ConnectingAddressKind?): Int = when (route) {
+			ConnectingAddressKind.RELAY -> 2
+			ConnectingAddressKind.FRONT -> 1
+			else -> 0
 		}
 
 		internal fun reduceConnected(current: TunnelManagerState, newInfo: ConnectionInfo?): TunnelManagerState {
@@ -77,6 +102,10 @@ class VpnEventReducer(private val context: Context, private val state: MutableSt
 
 			is VpnServiceEvent.EstablishConnection -> {
 				state.update { s -> reduceEstablishConnection(s, event.state, event.data?.toInfo()) }
+			}
+
+			is VpnServiceEvent.ConnectingRoute -> {
+				state.update { s -> reduceConnectingRoute(s, event.route, event.tunnelType) }
 			}
 
 			is VpnServiceEvent.Connected -> {

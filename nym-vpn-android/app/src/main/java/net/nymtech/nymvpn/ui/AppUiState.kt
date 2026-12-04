@@ -200,12 +200,21 @@ data class AppUiState(
 		if (excludeUserCountry) R.string.node_location_excluding_country else R.string.node_location_including_country,
 	)
 
-	private fun entryGateways(): List<NymGateway> = when (vpnConfig.mode) {
+	fun isPinnedNodeUnavailable(target: Tunnel.Mode): Boolean {
+		val entry = vpnConfig.entryPoint
+		val exit = vpnConfig.exitPoint
+		val entries = entryGateways(target)
+		val exits = exitGateways(target)
+		return (entry is EntryPoint.Gateway && entries.isNotEmpty() && entries.none { it.identity == entry.identity }) ||
+			(exit is ExitPoint.Gateway && exits.isNotEmpty() && exits.none { it.identity == exit.identity })
+	}
+
+	private fun entryGateways(mode: Tunnel.Mode = vpnConfig.mode): List<NymGateway> = when (mode) {
 		Tunnel.Mode.FIVE_HOP_MIXNET -> gateways.entryGateways
 		Tunnel.Mode.TWO_HOP_MIXNET -> gateways.wgGateways
 	}
 
-	private fun exitGateways(): List<NymGateway> = when (vpnConfig.mode) {
+	private fun exitGateways(mode: Tunnel.Mode = vpnConfig.mode): List<NymGateway> = when (mode) {
 		Tunnel.Mode.FIVE_HOP_MIXNET -> gateways.exitGateways
 		Tunnel.Mode.TWO_HOP_MIXNET -> gateways.wgGateways
 	}

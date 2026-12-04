@@ -294,6 +294,9 @@ class VpnCoreController(
 			when (event) {
 				is TunnelEvent.NewState -> handleTunnelState(event)
 				is TunnelEvent.MixnetState -> handleMixnetEvent(event)
+				is TunnelEvent.ConnectingAddress -> (coreTunnelState.value as? TunnelState.Connecting)?.let {
+					events.tryEmit(ConnectingRoute(event.v1?.kind, it.tunnelType))
+				}
 				is TunnelEvent.AccountState -> events.tryEmit(AccountStateChanged(event.v1))
 				is TunnelEvent.ConfigChanged -> {
 					currentEntry = event.v1.entryPoint

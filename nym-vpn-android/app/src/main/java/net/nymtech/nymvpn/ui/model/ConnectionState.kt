@@ -1,5 +1,6 @@
 package net.nymtech.nymvpn.ui.model
 
+import androidx.annotation.StringRes
 import net.nymtech.connectivity.NetworkStatus
 import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.manager.backend.model.BackendUiEvent
@@ -9,6 +10,7 @@ import net.nymtech.nymvpn.util.StringValue.StringResource
 import net.nymtech.vpn.backend.Tunnel
 import nym_vpn_lib.VpnException
 import nym_vpn_lib_types.AccountControllerState
+import nym_vpn_lib_types.ConnectingAddressKind
 import nym_vpn_lib_types.ErrorStateReason
 import nym_vpn_lib_types.EstablishConnectionState
 
@@ -20,7 +22,7 @@ sealed interface ConnectionState {
 	data object Connected : ConnectionState
 
 	/** [step] runs from 1 to 6. */
-	data class Connecting(val label: StringValue, val step: Int) : ConnectionState
+	data class Connecting(val label: StringValue, val step: Int, @StringRes val routeRes: Int? = null, val landed: Boolean = false) : ConnectionState
 
 	data object Disconnecting : ConnectionState
 
@@ -44,7 +46,7 @@ sealed interface ConnectionState {
 				isNetworkDown && tunnelState == Tunnel.State.Up -> WaitingForConnection
 				isNetworkDown && (managerState.isRestarting || tunnelState == Tunnel.State.Down) -> Offline
 				managerState.isRestarting && tunnelState == Tunnel.State.Down -> Disconnecting
-				else -> from(tunnelState, managerState.establishConnectionState)
+				else -> from(tunnelState, managerState.establishConnectionState, managerState.connectingRoute, managerState.routeLanded)
 			}
 			return when (val event = managerState.backendUiEvent) {
 				is BackendUiEvent.BandwidthAlert, null -> baseState
@@ -62,7 +64,7 @@ sealed interface ConnectionState {
 
 		private fun isAccountReady(accountState: AccountControllerState): Boolean = accountState is AccountControllerState.ReadyToConnect || accountState is AccountControllerState.Decentralised
 
-		fun from(tunnelState: Tunnel.State, establishConnectionState: EstablishConnectionState?): ConnectionState = when (tunnelState) {
+		fun from(tunnelState: Tunnel.State, establishConnectionState: EstablishConnectionState?, route: ConnectingAddressKind? = null, landed: Boolean = false): ConnectionState = when (tunnelState) {
 			Tunnel.State.Down -> Disconnected
 			Tunnel.State.Up -> Connected
 			Tunnel.State.Disconnecting -> Disconnecting
@@ -85,7 +87,13 @@ sealed interface ConnectionState {
 					EstablishConnectionState.REGISTERING_WITH_GATEWAYS -> R.string.connection_state_connecting_mixnet_client to 5
 					EstablishConnectionState.CONNECTING_TUNNEL -> R.string.connection_state_connecting_tunnel to 6
 				}
-				Connecting(StringResource(messageRes), step)
+				val routeRes = when {
+					landed -> R.string.connection_route_landed
+					route == ConnectingAddressKind.FRONT -> R.string.connection_route_front
+					route == ConnectingAddressKind.RELAY -> R.string.connection_route_relay
+					else -> null
+				}
+				Connecting(StringResource(messageRes), step, routeRes, landed)
 			}
 		}
 	}
