@@ -672,7 +672,24 @@ message TunnelEvent {
     DiagnosticsSuggestedEvent diagnostics_suggested_event = 5;
     ConflictDetectedEvent conflict_detected_event = 6;
     PairingCheckResult pairing_check_result = 7;
+    ConnectingAddressEvent connecting_address_event = 8;
   }
+}
+
+// Address the shared http clients moved to while TunnelState is Connecting. No address clears it.
+// Does not change TunnelState.
+message ConnectingAddressEvent {
+  message Address {
+    enum Kind {
+      MAIN = 0;
+      FRONT = 1;
+      RELAY = 2;
+    }
+    Kind kind = 1;
+    uint32 attempt = 2;
+    uint32 total = 3;
+  }
+  optional Address address = 1;
 }
 
 // Advisory hint that running the diagnostic tool might help. Does not change TunnelState.
