@@ -314,6 +314,9 @@ impl VpndClient {
             lib::TunnelEvent::Pairing(event) => {
                 debug!("pairing event: {event}");
             }
+            lib::TunnelEvent::ConnectingAddress(address) => {
+                trace!("connecting address event {:?}", address);
+            }
         }
         Ok(())
     }
