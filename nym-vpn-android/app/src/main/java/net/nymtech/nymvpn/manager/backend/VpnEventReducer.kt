@@ -37,7 +37,7 @@ class VpnEventReducer(private val context: Context, private val state: MutableSt
 		// session time.
 		internal fun reduceStateChanged(current: TunnelManagerState, newState: Tunnel.State): TunnelManagerState {
 			// a route showing when the tunnel comes Up counts as landed, the daemon clear can arrive after Connected
-			val landed = newState == Tunnel.State.Up && (current.routeLanded || current.connectingRoute != null)
+			val landed = newState == Tunnel.State.Up && (current.routeLanded || routeRank(current.connectingRoute) > 0)
 			val next = current.copy(tunnelState = newState, isRestarting = false, backendUiEvent = null, connectingRoute = null, routeLanded = landed)
 			return if (newState == Tunnel.State.Down) {
 				next.copy(establishConnectionState = null, mixnetConnectionState = null, connectionData = null)
@@ -64,7 +64,7 @@ class VpnEventReducer(private val context: Context, private val state: MutableSt
 			val shown = if (route != null && routeRank(route) < routeRank(current.connectingRoute)) current.connectingRoute else route
 			return current.copy(
 				connectingRoute = shown,
-				routeLanded = route == null && (current.routeLanded || current.connectingRoute != null),
+				routeLanded = route == null && (current.routeLanded || routeRank(current.connectingRoute) > 0),
 			)
 		}
 
