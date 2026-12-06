@@ -142,6 +142,7 @@ private extension GRPCManager {
 
         isServing = false
         tunnelStatus = .unknown
+        connectingAddress = nil
         eventObserver = nil
         rpcClient = nil
     }

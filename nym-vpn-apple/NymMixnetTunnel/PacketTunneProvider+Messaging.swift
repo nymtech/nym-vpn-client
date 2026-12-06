@@ -116,12 +116,11 @@ private extension PacketTunnelProvider {
     }
 
     func handleStatusMessage() async -> Data? {
-        guard let tunnelState = await tunnelActor.tunnelState else { return nil }
-        let connectingAddress = await tunnelActor.connectingAddress
+        guard let snapshot = await tunnelActor.statusSnapshot else { return nil }
         do {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
-            return try encoder.encode(TunnelStateResponse(tunnelState, connectingAddress: connectingAddress))
+            return try encoder.encode(TunnelStateResponse(snapshot.state, connectingAddress: snapshot.connectingAddress))
         } catch {
             logger.error("AppMessage: \(error.localizedDescription)")
             return nil

@@ -203,6 +203,7 @@ public final class OneClickViewModel {
 
     func setSpeedMode(_ mode: OneClickSpeedMode) {
         guard mode != speedMode else { return }
+#if os(iOS)
         guard arePinnedNodesAvailable(in: mode) else {
             impactGenerator.error()
             snackbarManager.enqueue(
@@ -214,6 +215,7 @@ public final class OneClickViewModel {
             )
             return
         }
+#endif
         impactGenerator.softImpact()
         speedMode = mode
 

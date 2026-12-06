@@ -175,12 +175,11 @@ private extension ConnectionStatusViewModel {
         status = connectionManager.currentTunnelStatus
         lastConnectingStep = connectionManager.tunnelConnectingState
         connectedDate = connectionManager.connectedDate
-        connectingRoute = connectionManager.connectionInfoData?.connectingRoute
-        lastRawRoute = connectingRoute
         mode = resolvedArcMode(
             liveTunnelType: connectionManager.connectionInfoData?.tunnelType,
             connectionType: connectionManager.connectionType
         )
+        apply(route: connectionManager.connectionInfoData?.connectingRoute)
         let error = connectionManager.lastError
         hasFailure = GatewayIndependenceArcPolicy.shouldRecordConnectionFailure(error)
         lastErrorMessage = error.map { Self.userFacingMessage(from: $0) }

@@ -24,6 +24,10 @@ actor TunnelActor {
 
     private(set) var connectingAddress: ConnectingAddress?
 
+    var statusSnapshot: (state: TunnelState, connectingAddress: ConnectingAddress?)? {
+        tunnelState.map { ($0, connectingAddress) }
+    }
+
     /// Suspends `startTunnel` while the gateway-independence pre-flight waits
     /// for the user to accept relaxed criteria (resumed by the
     /// `setGatewayIndependence(false)` app message).
