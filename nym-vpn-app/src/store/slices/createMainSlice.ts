@@ -386,6 +386,7 @@ export const createMainSlice: StateCreator<BoundStore, [], [], MainSlice> = (
             ...action.state,
             route: prev?.route,
             routeLanded:
+              get().state === 'connecting' &&
               prev?.retryAttempt === action.state.retryAttempt &&
               !!prev.routeLanded,
           },

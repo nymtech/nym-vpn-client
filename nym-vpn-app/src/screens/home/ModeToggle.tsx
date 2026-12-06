@@ -30,6 +30,18 @@ const isPinnedMissing = (node: SelectedNode, list: GatewaysByCountry[]) =>
   list.length > 0 &&
   !list.some((c) => c.gateways.some((g) => g.id === node.gateway.id));
 
+// a fetch already in flight makes fetchGateways return at once, so wait for it to finish
+const whenIdle = (loading: 'mxEntryLoading' | 'mxExitLoading' | 'wgLoading') =>
+  new Promise<void>((resolve) => {
+    if (!useAppStore.getState()[loading]) return resolve();
+    const unsubscribe = useAppStore.subscribe((s) => {
+      if (!s[loading]) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
+
 export const ModeToggle = () => {
   const { t } = useTranslation('home');
   const { add } = useToast();
@@ -50,14 +62,17 @@ export const ModeToggle = () => {
     const loaded = useAppStore.getState();
     const targets = toMixnet
       ? ([
-          ['mx-entry', loaded.mxEntry],
-          ['mx-exit', loaded.mxExit],
+          ['mx-entry', loaded.mxEntry, 'mxEntryLoading'],
+          ['mx-exit', loaded.mxExit, 'mxExitLoading'],
         ] as const)
-      : ([['wg', loaded.wg]] as const);
+      : ([['wg', loaded.wg, 'wgLoading']] as const);
     await Promise.all(
       targets
         .filter(([, list]) => list.length === 0)
-        .map(([kind]) => fetchGateways(kind)),
+        .map(async ([kind, , loading]) => {
+          await fetchGateways(kind);
+          await whenIdle(loading);
+        }),
     );
     const { entryNode, exitNode, mxEntry, mxExit, wg } = useAppStore.getState();
     if (
