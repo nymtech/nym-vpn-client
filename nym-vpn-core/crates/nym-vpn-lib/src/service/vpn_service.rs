@@ -594,25 +594,15 @@ impl NymVpnService {
             local_auth.clone(),
             crate::storage::KEYCHAIN_ACCESS_GROUP,
         );
+
         #[cfg(any(
             target_os = "ios",
             target_os = "android",
             target_os = "windows",
             target_os = "linux"
         ))]
-        let secure_enclave = {
-            let builder = nym_secure_enclave::SecureEnclave::builder();
-            #[cfg(target_os = "android")]
-            let builder = builder.provider(parameters.secure_enclave_provider);
-            #[cfg(target_os = "ios")]
-            let builder = builder
-                .auth(local_auth)
-                .keychain_access_group(crate::storage::KEYCHAIN_ACCESS_GROUP);
-            // TODO: handle SecureEnclaveError::BackendUnavailable when TPM is not supported
-            #[cfg(target_os = "windows")]
-            let builder = builder.backend(nym_secure_enclave::KeyStorageBackend::Tpm);
-            Arc::new(builder.build().map_err(Error::CreateSecureEnclave)?)
-        };
+        let secure_enclave =
+            crate::service::secure_enclave::create_secure_enclave(paths.network_data_dir)?;
 
         let storage_config =
             StorageConfig::builder().base_data_directory(paths.network_data_dir.clone());
