@@ -19,7 +19,7 @@ use windows::{
             NCryptOpenKey, NCryptOpenStorageProvider, NCryptSetProperty,
         },
         System::TpmBaseServices::{
-            TBS_SUCCESS, TPM_DEVICE_INFO, TPM_VERSION_12, Tbsi_GetDeviceInfo,
+            TBS_SUCCESS, TPM_DEVICE_INFO, TPM_VERSION_20, Tbsi_GetDeviceInfo,
         },
     },
     core::HSTRING,
@@ -28,11 +28,74 @@ use windows::{
 use zeroize::Zeroizing;
 
 use super::run_blocking;
-use crate::{Result, SecureEnclaveError, SecureEnclaveKey};
 
 const RSA_KEY_BITS: u32 = 2048;
 const AES_KEY_LEN: usize = 32;
 const NONCE_LEN: usize = 12;
+
+type Result<T, E = TpmKeyStorageError> = std::result::Result<T, E>;
+
+#[derive(thiserror::Error, Debug)]
+pub enum TpmKeyStorageError {
+    #[error("TPM 2.0 is not supported on this machine")]
+    Unsupported,
+
+    #[error(transparent)]
+    Provider(#[from] ProviderError),
+
+    #[error(transparent)]
+    Key(#[from] KeyError),
+
+    #[error("TPM key lock is poisoned")]
+    LockPoisoned,
+
+    #[error("failed to join blocking task: {0}")]
+    Join(#[from] tokio::task::JoinError),
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum ProviderError {
+    #[error("failed to open TPM provider: {0}")]
+    Open(#[source] windows::core::Error),
+
+    #[error("TPM key is not found")]
+    KeyNotFound,
+
+    #[error("TPM key already exists")]
+    KeyAlreadyExists,
+
+    #[error("failed to {context}: {source}")]
+    Ncrypt {
+        context: &'static str,
+        #[source]
+        source: windows::core::Error,
+    },
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum KeyError {
+    #[error("failed to {context}: {source}")]
+    Ncrypt {
+        context: &'static str,
+        #[source]
+        source: windows::core::Error,
+    },
+
+    #[error("invalid AES key length")]
+    InvalidAesKeyLength,
+
+    #[error("failed to encrypt data")]
+    Encrypt,
+
+    #[error("failed to decrypt data")]
+    Decrypt,
+
+    #[error("wrapped key is too long")]
+    WrappedKeyTooLong,
+
+    #[error("invalid encrypted data")]
+    InvalidData,
+}
 
 /// Stores keys in TPM 2.0.
 pub struct TpmKeyStorage {
@@ -40,8 +103,6 @@ pub struct TpmKeyStorage {
 }
 
 impl TpmKeyStorage {
-    /// Fails with [`SecureEnclaveError::BackendUnavailable`] when TPM 2.0 is not supported on
-    /// this machine.
     pub fn new() -> Result<Self> {
         if Provider::is_supported() {
             Ok(Self {
@@ -49,27 +110,33 @@ impl TpmKeyStorage {
             })
         } else {
             tracing::warn!("TPM 2.0 is not supported");
-            Err(SecureEnclaveError::BackendUnavailable)
+            Err(TpmKeyStorageError::Unsupported)
         }
     }
 
     pub async fn create_key(&self, alias: &str) -> Result<TpmKey> {
         let alias = alias.to_owned();
         let provider = self.provider.clone();
-        let key = run_blocking(move || provider.create_key(&alias)).await?;
+        let key = run_blocking(move || {
+            provider
+                .create_key(&alias)
+                .map_err(TpmKeyStorageError::from)
+        })
+        .await?;
         Ok(TpmKey::new(key))
     }
 
     pub async fn delete_key(&self, alias: &str) -> Result<()> {
         let alias = alias.to_owned();
         let provider = self.provider.clone();
-        run_blocking(move || provider.open_key(&alias)?.delete()).await
+        run_blocking(move || Ok(provider.open_key(&alias)?.delete()?)).await
     }
 
     pub async fn get_key(&self, alias: &str) -> Result<TpmKey> {
         let alias = alias.to_owned();
         let provider = self.provider.clone();
-        let key = run_blocking(move || provider.open_key(&alias)).await?;
+        let key = run_blocking(move || provider.open_key(&alias).map_err(TpmKeyStorageError::from))
+            .await?;
         Ok(TpmKey::new(key))
     }
 }
@@ -78,15 +145,13 @@ impl TpmKeyStorage {
 pub struct Provider(NCRYPT_PROV_HANDLE);
 
 impl Provider {
-    pub fn open() -> Result<Self> {
-        Self::open_raw().map_err(|err| other_error("open TPM provider", err))
+    pub fn open() -> Result<Self, ProviderError> {
+        Self::open_raw().map_err(ProviderError::Open)
     }
 
-    /// Returns `false` when the machine has no TPM or has TPM 1.2, which only supports OAEP with
-    /// SHA-1. A TPM that fails to open is supported.
+    /// Returns `false` when the machine has no TPM 2.0. A TPM that fails to open is supported.
     pub fn is_supported() -> bool {
-        if tpm_version() == Some(TPM_VERSION_12) {
-            tracing::warn!("TPM 1.2 is not supported");
+        if tpm_version() != Some(TPM_VERSION_20) {
             false
         } else {
             match Self::open_raw() {
@@ -96,7 +161,7 @@ impl Provider {
         }
     }
 
-    pub fn open_key(self: &Arc<Self>, name: &str) -> Result<Key> {
+    pub fn open_key(self: &Arc<Self>, name: &str) -> Result<Key, ProviderError> {
         let mut handle = NCRYPT_KEY_HANDLE::default();
         unsafe {
             NCryptOpenKey(
@@ -109,9 +174,9 @@ impl Provider {
         }
         .map_err(|err| {
             if err.code() == NTE_BAD_KEYSET || err.code() == NTE_NOT_FOUND {
-                SecureEnclaveError::KeyNotFound
+                ProviderError::KeyNotFound
             } else {
-                other_error("open TPM key", err)
+                provider_error("open TPM key", err)
             }
         })?;
         Ok(Key {
@@ -121,7 +186,7 @@ impl Provider {
     }
 
     /// Creates a non-exportable RSA key for wrapping the keys encrypting the data.
-    pub fn create_key(self: &Arc<Self>, name: &str) -> Result<Key> {
+    pub fn create_key(self: &Arc<Self>, name: &str) -> Result<Key, ProviderError> {
         let mut handle = NCRYPT_KEY_HANDLE::default();
         unsafe {
             NCryptCreatePersistedKey(
@@ -147,7 +212,7 @@ impl Provider {
                 NCRYPT_FLAGS(0),
             )
         }
-        .map_err(|err| other_error("set TPM key length", err))?;
+        .map_err(|err| provider_error("set TPM key length", err))?;
 
         unsafe { NCryptFinalizeKey(key.handle, NCRYPT_SILENT_FLAG) }
             .map_err(|err| map_create_error("finalize TPM key", err))?;
@@ -175,9 +240,9 @@ pub struct Key {
 }
 
 impl Key {
-    pub fn delete(mut self) -> Result<()> {
+    pub fn delete(mut self) -> Result<(), KeyError> {
         unsafe { NCryptDeleteKey(self.handle, 0) }
-            .map_err(|err| other_error("delete TPM key", err))?;
+            .map_err(|err| key_error("delete TPM key", err))?;
         // A successful deletion frees the handle.
         self.handle = NCRYPT_KEY_HANDLE::default();
         Ok(())
@@ -187,19 +252,19 @@ impl Key {
     ///
     /// The output is the length of the wrapped key as u16 LE, the wrapped key, the nonce and the
     /// ciphertext.
-    pub fn encrypt(&self, data: &[u8]) -> Result<Vec<u8>> {
+    pub fn encrypt(&self, data: &[u8]) -> Result<Vec<u8>, KeyError> {
         let mut aes_key = Zeroizing::new(vec![0u8; AES_KEY_LEN]);
         rand::fill(aes_key.as_mut_slice());
         let nonce: [u8; NONCE_LEN] = rand::random();
 
         let aes_key_ref = <&AesKey<Aes256Gcm>>::try_from(aes_key.as_slice())
-            .map_err(|_| SecureEnclaveError::Other("invalid AES key length".to_owned()))?;
+            .map_err(|_| KeyError::InvalidAesKeyLength)?;
         let ciphertext = Aes256Gcm::new(aes_key_ref)
             .encrypt(&Nonce::from(nonce), data)
-            .map_err(|_| SecureEnclaveError::Other("failed to encrypt data".to_owned()))?;
+            .map_err(|_| KeyError::Encrypt)?;
         let wrapped_key = self.rsa_encrypt(&aes_key)?;
-        let wrapped_key_len = u16::try_from(wrapped_key.len())
-            .map_err(|_| SecureEnclaveError::Other("wrapped key is too long".to_owned()))?;
+        let wrapped_key_len =
+            u16::try_from(wrapped_key.len()).map_err(|_| KeyError::WrappedKeyTooLong)?;
 
         let mut output = Vec::with_capacity(2 + wrapped_key.len() + NONCE_LEN + ciphertext.len());
         output.extend_from_slice(&wrapped_key_len.to_le_bytes());
@@ -209,7 +274,7 @@ impl Key {
         Ok(output)
     }
 
-    pub fn decrypt(&self, data: &[u8]) -> Result<Vec<u8>> {
+    pub fn decrypt(&self, data: &[u8]) -> Result<Vec<u8>, KeyError> {
         let (wrapped_key_len, data) = data.split_first_chunk::<2>().ok_or_else(invalid_data)?;
         let wrapped_key_len = usize::from(u16::from_le_bytes(*wrapped_key_len));
         let (wrapped_key, data) = data
@@ -225,17 +290,17 @@ impl Key {
 
         Aes256Gcm::new(<&AesKey<Aes256Gcm>>::from(aes_key))
             .decrypt(&Nonce::from(*nonce), ciphertext)
-            .map_err(|_| SecureEnclaveError::Other("failed to decrypt data".to_owned()))
+            .map_err(|_| KeyError::Decrypt)
     }
 
-    fn rsa_encrypt(&self, data: &[u8]) -> Result<Vec<u8>> {
+    fn rsa_encrypt(&self, data: &[u8]) -> Result<Vec<u8>, KeyError> {
         let padding = oaep_padding();
         let padding = Some(&raw const padding as *const core::ffi::c_void);
         let flags = NCRYPT_PAD_OAEP_FLAG | NCRYPT_SILENT_FLAG;
 
         let mut len = 0;
         unsafe { NCryptEncrypt(self.handle, Some(data), padding, None, &mut len, flags) }
-            .map_err(|err| other_error("get TPM encryption size", err))?;
+            .map_err(|err| key_error("get TPM encryption size", err))?;
 
         let mut output = vec![0; len as usize];
         unsafe {
@@ -248,19 +313,19 @@ impl Key {
                 flags,
             )
         }
-        .map_err(|err| other_error("encrypt with TPM key", err))?;
+        .map_err(|err| key_error("encrypt with TPM key", err))?;
         output.truncate(len as usize);
         Ok(output)
     }
 
-    fn rsa_decrypt(&self, data: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+    fn rsa_decrypt(&self, data: &[u8]) -> Result<Zeroizing<Vec<u8>>, KeyError> {
         let padding = oaep_padding();
         let padding = Some(&raw const padding as *const core::ffi::c_void);
         let flags = NCRYPT_PAD_OAEP_FLAG | NCRYPT_SILENT_FLAG;
 
         let mut len = 0;
         unsafe { NCryptDecrypt(self.handle, Some(data), padding, None, &mut len, flags) }
-            .map_err(|err| other_error("get TPM decryption size", err))?;
+            .map_err(|err| key_error("get TPM decryption size", err))?;
 
         let mut output = Zeroizing::new(vec![0; len as usize]);
         unsafe {
@@ -273,7 +338,7 @@ impl Key {
                 flags,
             )
         }
-        .map_err(|err| other_error("decrypt with TPM key", err))?;
+        .map_err(|err| key_error("decrypt with TPM key", err))?;
         output.truncate(len as usize);
         Ok(output)
     }
@@ -298,26 +363,22 @@ impl TpmKey {
             key: Arc::new(Mutex::new(key)),
         }
     }
-}
 
-#[async_trait::async_trait]
-impl SecureEnclaveKey for TpmKey {
-    async fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
+    pub async fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
         let key = self.key.clone();
         let bytes = Zeroizing::new(bytes.to_owned());
-        run_blocking(move || lock(&key)?.encrypt(&bytes)).await
+        run_blocking(move || Ok(lock(&key)?.encrypt(&bytes)?)).await
     }
 
-    async fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
+    pub async fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
         let key = self.key.clone();
         let bytes = bytes.to_owned();
-        run_blocking(move || lock(&key)?.decrypt(&bytes)).await
+        run_blocking(move || Ok(lock(&key)?.decrypt(&bytes)?)).await
     }
 }
 
 fn lock(key: &Mutex<Key>) -> Result<MutexGuard<'_, Key>> {
-    key.lock()
-        .map_err(|_| SecureEnclaveError::Other("TPM key lock is poisoned".to_owned()))
+    key.lock().map_err(|_| TpmKeyStorageError::LockPoisoned)
 }
 
 fn tpm_version() -> Option<u32> {
@@ -335,18 +396,28 @@ fn oaep_padding() -> BCRYPT_OAEP_PADDING_INFO {
     }
 }
 
-fn map_create_error(ctx: &str, err: windows::core::Error) -> SecureEnclaveError {
+fn map_create_error(ctx: &'static str, err: windows::core::Error) -> ProviderError {
     if err.code() == NTE_EXISTS {
-        SecureEnclaveError::KeyAlreadyExists
+        ProviderError::KeyAlreadyExists
     } else {
-        other_error(ctx, err)
+        provider_error(ctx, err)
     }
 }
 
-fn other_error(ctx: &str, err: windows::core::Error) -> SecureEnclaveError {
-    SecureEnclaveError::Other(format!("failed to {ctx}: {err}"))
+fn provider_error(ctx: &'static str, err: windows::core::Error) -> ProviderError {
+    ProviderError::Ncrypt {
+        context: ctx,
+        source: err,
+    }
 }
 
-fn invalid_data() -> SecureEnclaveError {
-    SecureEnclaveError::Other("invalid encrypted data".to_owned())
+fn key_error(ctx: &'static str, err: windows::core::Error) -> KeyError {
+    KeyError::Ncrypt {
+        context: ctx,
+        source: err,
+    }
+}
+
+fn invalid_data() -> KeyError {
+    KeyError::InvalidData
 }

@@ -14,7 +14,35 @@ use tokio::{
 };
 use zeroize::{Zeroize, Zeroizing};
 
-use crate::{Result, SecureEnclaveError};
+type Result<T, E = CredentialsError> = std::result::Result<T, E>;
+
+#[derive(thiserror::Error, Debug)]
+pub enum CredentialsError {
+    #[error("invalid credential")]
+    InvalidCredential,
+
+    #[error("invalid decrypted data")]
+    InvalidDecryptedData,
+
+    #[error("failed to {context}: {source}")]
+    Io {
+        context: &'static str,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error("failed to encode request: {0}")]
+    EncodeRequest(#[source] serde_json::Error),
+
+    #[error("invalid reply from systemd-creds: {0}")]
+    InvalidReply(#[source] serde_json::Error),
+
+    #[error("systemd-creds failed: {0}")]
+    Service(String),
+
+    #[error("systemd-creds closed the connection")]
+    ConnectionClosed,
+}
 
 /// Socket of the varlink service of `systemd-creds`, available since systemd 256.
 const SOCKET_PATH: &str = "/run/systemd/io.systemd.Credentials";
@@ -61,8 +89,7 @@ impl SystemdCredentials {
     /// Decrypts the credential, which must be authenticated with the same `name` it was encrypted
     /// with.
     pub async fn decrypt(&self, name: &str, blob: &[u8]) -> Result<Vec<u8>> {
-        let blob = std::str::from_utf8(blob)
-            .map_err(|_| SecureEnclaveError::Other("invalid credential".to_owned()))?;
+        let blob = std::str::from_utf8(blob).map_err(|_| CredentialsError::InvalidCredential)?;
         let parameters = DecryptParameters {
             name,
             blob,
@@ -74,7 +101,7 @@ impl SystemdCredentials {
         let mut data = reply.parameters.data;
         let decoded = STANDARD
             .decode(data.as_bytes())
-            .map_err(|_| SecureEnclaveError::Other("invalid decrypted data".to_owned()));
+            .map_err(|_| CredentialsError::InvalidDecryptedData);
         if let Cow::Owned(data) = &mut data {
             data.zeroize();
         }
@@ -115,9 +142,7 @@ impl SystemdCredentials {
                 .await
                 .map_err(|err| io_error("read reply from systemd-creds", err))?;
             if read == 0 {
-                return Err(SecureEnclaveError::Other(
-                    "systemd-creds closed the connection".to_owned(),
-                ));
+                return Err(CredentialsError::ConnectionClosed);
             }
         }
         reply.pop();
@@ -178,9 +203,7 @@ where
         .map_err(invalid_reply)?
         .error;
     match error {
-        Some(error) => Err(SecureEnclaveError::Other(format!(
-            "systemd-creds failed: {error}"
-        ))),
+        Some(error) => Err(CredentialsError::Service(error)),
         None => serde_json::from_slice(reply).map_err(invalid_reply),
     }
 }
@@ -217,14 +240,17 @@ impl std::io::Write for ByteCounter {
     }
 }
 
-fn encode_error(err: serde_json::Error) -> SecureEnclaveError {
-    SecureEnclaveError::Other(format!("failed to encode request: {err}"))
+fn encode_error(err: serde_json::Error) -> CredentialsError {
+    CredentialsError::EncodeRequest(err)
 }
 
-fn invalid_reply(err: serde_json::Error) -> SecureEnclaveError {
-    SecureEnclaveError::Other(format!("invalid reply from systemd-creds: {err}"))
+fn invalid_reply(err: serde_json::Error) -> CredentialsError {
+    CredentialsError::InvalidReply(err)
 }
 
-fn io_error(ctx: &str, err: std::io::Error) -> SecureEnclaveError {
-    SecureEnclaveError::Other(format!("failed to {ctx}: {err}"))
+fn io_error(ctx: &'static str, err: std::io::Error) -> CredentialsError {
+    CredentialsError::Io {
+        context: ctx,
+        source: err,
+    }
 }
