@@ -34,6 +34,7 @@ class DataStoreSettingsRepository(private val dataStoreManager: DataStoreManager
 	private val logsEnabled = booleanPreferencesKey("LOGS_ENABLED")
 	private val welcomeShown = booleanPreferencesKey("WELCOME_SHOWN")
 	private val panelCollapsed = booleanPreferencesKey("PANEL_COLLAPSED")
+	private val nerdMode = booleanPreferencesKey("NERD_MODE")
 	private val onboardingCompleted = booleanPreferencesKey("ONBOARDING_COMPLETED")
 
 	// Keys for Mixnet Configuration
@@ -174,6 +175,10 @@ class DataStoreSettingsRepository(private val dataStoreManager: DataStoreManager
 		dataStoreManager.saveToDataStore(panelCollapsed, collapsed)
 	}
 
+	override suspend fun setNerdMode(enabled: Boolean) {
+		dataStoreManager.saveToDataStore(nerdMode, enabled)
+	}
+
 	override suspend fun isOnboardingCompleted(): Boolean = dataStoreManager.getFromStore(onboardingCompleted) ?: Settings.DEFAULT_ONBOARDING_COMPLETED
 
 	override suspend fun setOnboardingCompleted(completed: Boolean) {
@@ -246,6 +251,7 @@ class DataStoreSettingsRepository(private val dataStoreManager: DataStoreManager
 						isWelcomeShown = pref[welcomeShown] ?: Settings.DEFAULT_WELCOME_SHOWN,
 						panelCollapsed = pref[panelCollapsed] ?: Settings.DEFAULT_PANEL_COLLAPSED,
 						isOnboardingCompleted = pref[onboardingCompleted] ?: Settings.DEFAULT_ONBOARDING_COMPLETED,
+						nerdMode = pref[nerdMode] ?: Settings.DEFAULT_NERD_MODE,
 					)
 				} catch (e: IllegalArgumentException) {
 					Timber.e(e)

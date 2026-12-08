@@ -29,4 +29,5 @@ data class SettingsActions(
 	val onMixnetTuningClick: () -> Unit = {},
 	val onGeoExclusionClick: () -> Unit = {},
 	val onProfilesClick: () -> Unit = {},
+	val onNerdModeEnable: (enabled: Boolean) -> Unit = {},
 )
