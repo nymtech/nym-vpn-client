@@ -11,8 +11,16 @@ fun matchesSearch(text: String, query: String): Boolean = foldForSearch(text).co
 
 private fun SettingsEntry.matchesSearch(query: String): Boolean = matchesSearch(title, query) || description?.let { matchesSearch(it, query) } == true
 
-/** Matching entries per section, in display order; a section title match keeps the whole section. */
-fun filterSettingsEntries(entries: List<SettingsEntry>, query: String, sectionTitle: (SettingsSection) -> String?): Map<SettingsSection, List<SettingsEntry>> {
+/**
+ * Matching entries per section, in display order; a section title match keeps the whole section.
+ * [keep] marks entries that show whatever the query, such as the nerd mode switch once unlocked.
+ */
+fun filterSettingsEntries(
+	entries: List<SettingsEntry>,
+	query: String,
+	keep: (SettingsEntry) -> Boolean = { false },
+	sectionTitle: (SettingsSection) -> String?,
+): Map<SettingsSection, List<SettingsEntry>> {
 	val search = query.trim()
 	return buildMap {
 		SettingsSection.entries.forEach { section ->
@@ -21,7 +29,7 @@ fun filterSettingsEntries(entries: List<SettingsEntry>, query: String, sectionTi
 			val matches = if (search.isEmpty() || (title != null && matchesSearch(title, search))) {
 				sectionEntries
 			} else {
-				sectionEntries.filter { it.matchesSearch(search) }
+				sectionEntries.filter { keep(it) || it.matchesSearch(search) }
 			}
 			if (matches.isNotEmpty()) put(section, matches)
 		}

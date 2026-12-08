@@ -13,7 +13,14 @@ import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
 
 @Composable
-fun footerEntries(isMnemonicStored: Boolean, appVersion: String, onLogoutClick: () -> Unit, onQuitClick: () -> Unit, onAppVersionClick: () -> Unit): List<SettingsEntry> = buildList {
+fun footerEntries(
+	isMnemonicStored: Boolean,
+	appVersion: String,
+	onLogoutClick: () -> Unit,
+	onQuitClick: () -> Unit,
+	onAppVersionClick: () -> Unit,
+	beforeVersion: List<SettingsEntry> = emptyList(),
+): List<SettingsEntry> = buildList {
 	if (isMnemonicStored) {
 		add(
 			SettingsBlock(
@@ -59,6 +66,9 @@ fun footerEntries(isMnemonicStored: Boolean, appVersion: String, onLogoutClick: 
 			),
 		),
 	)
+
+	// nerd mode sits here: the last card, directly above the version line
+	addAll(beforeVersion)
 
 	add(
 		SettingsBlock(

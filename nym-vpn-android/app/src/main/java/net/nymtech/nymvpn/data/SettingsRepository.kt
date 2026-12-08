@@ -66,4 +66,7 @@ interface SettingsRepository {
 
 	suspend fun getPanelCollapsed(): Boolean
 	suspend fun setPanelCollapsed(collapsed: Boolean)
+
+	// Nerd mode (a secret, found by searching "nerd") adds detail on home; it never hides or changes a setting.
+	suspend fun setNerdMode(enabled: Boolean)
 }
