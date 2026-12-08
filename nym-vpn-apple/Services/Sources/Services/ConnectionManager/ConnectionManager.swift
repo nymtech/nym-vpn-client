@@ -6,9 +6,10 @@ import AppSettings
 import ConnectionTypes
 import CredentialsManager
 import TunnelMixnet
-import Tunnels
 import TunnelStatus
-#if os(macOS)
+#if os(iOS)
+import Tunnels
+#elseif os(macOS)
 import GRPCManager
 #endif
 
@@ -23,8 +24,9 @@ import GRPCManager
     let appSettings: AppSettings
     let connectionStorage: ConnectionStorage
     let credentialsManager: CredentialsManager
+#if os(iOS)
     let tunnelsManager: TunnelsManager
-#if os(macOS)
+#elseif os(macOS)
     let grpcManager: GRPCManager
 #endif
 
@@ -51,7 +53,6 @@ import GRPCManager
         appSettings: .shared,
         connectionStorage: .shared,
         credentialsManager: .shared,
-        tunnelsManager: .shared,
         grpcManager: .shared
     )
 #endif
@@ -82,8 +83,8 @@ import GRPCManager
         }
     }
 
-    @Published public var isTunnelManagerLoaded: Result<Void, Error>?
 #if os(iOS)
+    @Published public var isTunnelManagerLoaded: Result<Void, Error>?
     @Published public var activeTunnel: Tunnel? {
         didSet {
             guard let activeTunnel else { return }
@@ -120,13 +121,11 @@ import GRPCManager
         appSettings: AppSettings,
         connectionStorage: ConnectionStorage,
         credentialsManager: CredentialsManager,
-        tunnelsManager: TunnelsManager,
         grpcManager: GRPCManager
     ) {
         self.appSettings = appSettings
         self.connectionStorage = connectionStorage
         self.credentialsManager = credentialsManager
-        self.tunnelsManager = tunnelsManager
         self.grpcManager = grpcManager
         self.entryGateway = connectionStorage.entryGateway
         self.exitRouter = connectionStorage.exitRouter
@@ -228,14 +227,17 @@ private extension ConnectionManager {
 }
 
 // MARK: - Reset VPN profile -
+#if os(iOS)
 public extension ConnectionManager {
     func resetVpnProfile() {
-        tunnelsManager.resetVpnProfile()
-#if os(iOS)
-        MixnetConfigStorage.delete()
-#endif
+        Task { @MainActor in
+            await tunnelsManager.removeAllTunnels()
+        }
+        // todo: handle errors
+        try? MixnetConfigStorage.delete()
     }
 }
+#endif
 
 // MARK: - Connection -
 

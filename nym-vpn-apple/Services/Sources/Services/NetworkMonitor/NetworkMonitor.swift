@@ -3,7 +3,6 @@ import Foundation
 import Network
 import NetworkExtension
 import ConnectionManager
-import Tunnels
 import TunnelStatus
 
 @MainActor public final class NetworkMonitor: ObservableObject {

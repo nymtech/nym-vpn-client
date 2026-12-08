@@ -3,7 +3,6 @@ import Network
 import AppSettings
 import Constants
 import ConnectionTypes
-import CredentialsManager
 #if os(iOS)
 import AppVersionProvider
 import ConfigurationManager
@@ -164,16 +163,13 @@ extension MixnetConfig {
 
 // MARK: - JSON -
 extension MixnetConfig {
-    // TODO: inject JSONEncoder + JSONDecoder
-    public func toJson() -> String? {
+    public func toJson() throws -> Data {
         let encoder = JSONEncoder()
-        guard let jsonData = try? encoder.encode(self) else { return nil }
-        return String(data: jsonData, encoding: .utf8)
+        return try encoder.encode(self)
     }
 
-    public static func from(jsonString: String) -> MixnetConfig? {
+    public static func from(jsonData: Data) throws -> MixnetConfig {
         let decoder = JSONDecoder()
-        guard let jsonData = jsonString.data(using: .utf8) else { return nil }
-        return try? decoder.decode(MixnetConfig.self, from: jsonData)
+        return try decoder.decode(MixnetConfig.self, from: jsonData)
     }
 }

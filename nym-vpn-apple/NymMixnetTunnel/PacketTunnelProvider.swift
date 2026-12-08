@@ -36,12 +36,11 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
     override func startTunnel(options: [String: NSObject]? = nil) async throws {
         await tunnelActor.setTunnelProvider(self)
 
-        guard let tunnelProviderProtocol = protocolConfiguration as? NETunnelProviderProtocol,
-              let mixnetConfig = await tunnelProviderProtocol.asMixnetConfig()
-        else {
+        guard let mixnetConfig = try? MixnetConfigStorage.load() else {
             logger.error("Failed to obtain tunnel configuration")
             throw PacketTunnelProviderError.invalidSavedConfiguration
         }
+
         // Configured here rather than in init() so Sentry follows the user's error-reporting
         // opt-in, which only arrives with the tunnel configuration.
         configureLogger(isErrorReportingEnabled: mixnetConfig.isErrorReportingEnabled)
