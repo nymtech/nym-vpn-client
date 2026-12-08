@@ -1,13 +1,15 @@
 // Copyright 2024 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::path::Path;
+use std::{path::PathBuf, sync::Arc};
 
 use nym_secure_enclave::{SecureEnclave, SecureEnclaveConfig};
 
 use super::Error;
 
-pub fn create_secure_enclave(network_data_dir: &Path) -> Result<SecureEnclave, Error> {
+pub fn create_secure_enclave(
+    #[cfg(windows)] config_dir: impl Into<PathBuf>,
+) -> Result<Arc<SecureEnclave>, Error> {
     let builder = SecureEnclaveConfig::builder();
 
     #[cfg(target_os = "android")]
@@ -19,8 +21,10 @@ pub fn create_secure_enclave(network_data_dir: &Path) -> Result<SecureEnclave, E
         .keychain_access_group(crate::storage::KEYCHAIN_ACCESS_GROUP);
 
     #[cfg(windows)]
-    let builder = builder.config_dir(network_data_dir);
+    let builder = builder.config_dir(config_dir.into());
 
     let config = builder.build();
-    SecureEnclave::new(config).map_err(Error::CreateSecureEnclave)
+    SecureEnclave::new(config)
+        .map_err(Error::CreateSecureEnclave)
+        .map(Arc::new)
 }

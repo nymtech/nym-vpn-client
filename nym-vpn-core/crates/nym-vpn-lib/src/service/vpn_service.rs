@@ -595,17 +595,13 @@ impl NymVpnService {
             crate::storage::KEYCHAIN_ACCESS_GROUP,
         );
 
-        #[cfg(any(
-            target_os = "ios",
-            target_os = "android",
-            target_os = "windows",
-            target_os = "linux"
-        ))]
-        let secure_enclave =
-            crate::service::secure_enclave::create_secure_enclave(paths.network_data_dir)?;
+        #[cfg(any(target_os = "android", target_os = "windows", target_os = "linux"))]
+        let secure_enclave = crate::service::secure_enclave::create_secure_enclave(
+            #[cfg(windows)]
+            paths.network_data_dir.join(&network_name),
+        )?;
 
-        let storage_config =
-            StorageConfig::builder().base_data_directory(paths.network_data_dir.clone());
+        let storage_config = StorageConfig::builder().base_data_directory(&paths.network_data_dir);
         #[cfg(any(target_os = "ios", target_os = "macos"))]
         let storage_config = storage_config
             .network_name(network_name.clone())
