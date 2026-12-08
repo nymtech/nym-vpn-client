@@ -3,7 +3,7 @@
 
 mod credentials;
 
-use credentials::SystemdCredentials;
+use credentials::{CredentialsError, SystemdCredentials};
 
 use crate::{Result, SecureEnclaveError, SecureEnclaveKey, SecureEnclaveProvider};
 
@@ -92,7 +92,7 @@ impl SecureEnclaveKey for LinuxSecureEnclaveKey {
     async fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
         match bytes.split_first() {
             Some((&CREDENTIAL_TAG, data)) => match &self.credentials {
-                Some(credentials) => credentials.decrypt(&self.name, data).await,
+                Some(credentials) => Ok(credentials.decrypt(&self.name, data).await?),
                 None => Err(SecureEnclaveError::Other(
                     "systemd-creds is unavailable".to_owned(),
                 )),
@@ -102,6 +102,12 @@ impl SecureEnclaveKey for LinuxSecureEnclaveKey {
                 "unknown encrypted data format".to_owned(),
             )),
         }
+    }
+}
+
+impl From<CredentialsError> for SecureEnclaveError {
+    fn from(err: CredentialsError) -> Self {
+        Self::Other(err.to_string())
     }
 }
 

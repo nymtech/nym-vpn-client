@@ -15,7 +15,23 @@ use windows::{
 use zeroize::{Zeroize, Zeroizing};
 
 use super::run_blocking;
-use crate::{Result, SecureEnclaveError, SecureEnclaveKey};
+
+type Result<T, E = DpapiError> = std::result::Result<T, E>;
+
+#[derive(thiserror::Error, Debug)]
+pub enum DpapiError {
+    #[error("failed to protect data: {0}")]
+    Protect(#[source] windows::core::Error),
+
+    #[error("failed to unprotect data: {0}")]
+    Unprotect(#[source] windows::core::Error),
+
+    #[error("data is too long")]
+    DataTooLong,
+
+    #[error("failed to join blocking task: {0}")]
+    Join(#[from] tokio::task::JoinError),
+}
 
 /// Derives keys with DPAPI, so nothing is stored.
 pub struct DpapiKeyStorage;
@@ -47,17 +63,14 @@ impl DpapiKey {
             entropy: Arc::from(alias.as_bytes()),
         }
     }
-}
 
-#[async_trait::async_trait]
-impl SecureEnclaveKey for DpapiKey {
-    async fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
+    pub async fn encrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
         let entropy = self.entropy.clone();
         let bytes = Zeroizing::new(bytes.to_owned());
         run_blocking(move || encrypt(&bytes, &entropy)).await
     }
 
-    async fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
+    pub async fn decrypt(&self, bytes: &[u8]) -> Result<Vec<u8>> {
         let entropy = self.entropy.clone();
         let bytes = bytes.to_owned();
         run_blocking(move || decrypt(&bytes, &entropy)).await
@@ -81,7 +94,7 @@ fn encrypt(data: &[u8], entropy: &[u8]) -> Result<Vec<u8>> {
             &mut output,
         )
     }
-    .map_err(|err| SecureEnclaveError::Other(format!("failed to protect data: {err}")))?;
+    .map_err(DpapiError::Protect)?;
 
     Ok(take_output(output))
 }
@@ -102,14 +115,13 @@ fn decrypt(data: &[u8], entropy: &[u8]) -> Result<Vec<u8>> {
             &mut output,
         )
     }
-    .map_err(|err| SecureEnclaveError::Other(format!("failed to unprotect data: {err}")))?;
+    .map_err(DpapiError::Unprotect)?;
 
     Ok(take_output(output))
 }
 
 fn blob(data: &[u8]) -> Result<CRYPT_INTEGER_BLOB> {
-    let len = u32::try_from(data.len())
-        .map_err(|_| SecureEnclaveError::Other("data is too long".to_owned()))?;
+    let len = u32::try_from(data.len()).map_err(|_| DpapiError::DataTooLong)?;
     Ok(CRYPT_INTEGER_BLOB {
         cbData: len,
         pbData: data.as_ptr().cast_mut(),

@@ -1,6 +1,8 @@
 // Copyright 2026 Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
+#[cfg(target_os = "windows")]
+use std::path::PathBuf;
 #[cfg(target_os = "android")]
 use std::sync::Arc;
 
@@ -8,12 +10,12 @@ use typed_builder::TypedBuilder;
 
 #[cfg(target_os = "linux")]
 use super::LinuxSecureEnclaveProvider;
+#[cfg(target_os = "windows")]
+use super::WindowsSecureEnclaveProvider;
 #[cfg(target_os = "android")]
 use super::{AndroidKeyStoreProvider, AndroidSecureEnclaveProvider};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use super::{AppleSecureEnclaveProvider, LocalAuthentication};
-#[cfg(target_os = "windows")]
-use super::{KeyStorageBackend, WindowsSecureEnclaveProvider};
 use super::{Result, SecureEnclaveProvider};
 
 #[cfg(target_os = "android")]
@@ -28,13 +30,8 @@ type PlatformProvider = LinuxSecureEnclaveProvider;
 /// Key type returned by [`SecureEnclave`] on the current platform.
 pub type PlatformSecureEnclaveKey = <PlatformProvider as SecureEnclaveProvider>::Key;
 
-pub struct SecureEnclave {
-    inner: PlatformProvider,
-}
-
-/// Configuration of [`SecureEnclave`], built with [`SecureEnclave::builder`].
+/// Configuration of [`SecureEnclave`].
 #[derive(TypedBuilder)]
-#[builder(build_method(into = Result<SecureEnclave>))]
 pub struct SecureEnclaveConfig {
     /// Keystore implemented by the app.
     #[cfg(target_os = "android")]
@@ -48,33 +45,34 @@ pub struct SecureEnclaveConfig {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     keychain_access_group: Option<&'static str>,
 
-    /// Backend storing the keys. Building fails with
-    /// [`SecureEnclaveError::BackendUnavailable`](crate::SecureEnclaveError::BackendUnavailable)
-    /// when the backend is not supported on this machine.
+    /// Directory storing the file that records which backend holds the keys.
+    ///
+    /// [`SecureEnclave::new`] fails with
+    /// [`SecureEnclaveError::KeyStorageBackendChanged`](crate::SecureEnclaveError::KeyStorageBackendChanged)
+    /// when the recorded backend is no longer supported on this machine.
     #[cfg(target_os = "windows")]
-    backend: KeyStorageBackend,
+    #[builder(setter(into))]
+    config_dir: PathBuf,
 }
 
-impl From<SecureEnclaveConfig> for Result<SecureEnclave> {
-    fn from(
+pub struct SecureEnclave {
+    inner: PlatformProvider,
+}
+
+impl SecureEnclave {
+    pub fn new(
         #[cfg_attr(target_os = "linux", expect(unused_variables))] config: SecureEnclaveConfig,
-    ) -> Self {
-        Ok(SecureEnclave {
+    ) -> Result<Self> {
+        Ok(Self {
             #[cfg(target_os = "android")]
             inner: AndroidKeyStoreProvider::new(config.provider),
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             inner: AppleSecureEnclaveProvider::new(config.auth, config.keychain_access_group),
-            #[cfg(target_os = "windows")]
-            inner: WindowsSecureEnclaveProvider::new(config.backend)?,
+            #[cfg(windows)]
+            inner: WindowsSecureEnclaveProvider::new(&config.config_dir)?,
             #[cfg(target_os = "linux")]
             inner: LinuxSecureEnclaveProvider,
         })
-    }
-}
-
-impl SecureEnclave {
-    pub fn builder() -> SecureEnclaveConfigBuilder {
-        SecureEnclaveConfig::builder()
     }
 
     #[tracing::instrument(skip(self))]
