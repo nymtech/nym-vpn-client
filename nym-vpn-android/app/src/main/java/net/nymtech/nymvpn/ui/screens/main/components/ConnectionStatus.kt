@@ -61,6 +61,7 @@ fun ConnectionStatus(connectionState: ConnectionState, lockdown: Boolean, vpnMod
 				litColor = MaterialTheme.colorScheme.onPrimaryContainer,
 				unlitColor = LocalNymColors.current.markerTrack,
 				modifier = Modifier.size(FACE_SIZE.dp),
+				replayKey = resumes,
 			)
 		}
 		ConnectionStatusText(connectionState = connectionState, isBlocked = isBlocked, vpnMode = faceMode, connectionTime = connectionTime)
