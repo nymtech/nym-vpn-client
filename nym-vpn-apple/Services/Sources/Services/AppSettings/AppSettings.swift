@@ -102,6 +102,12 @@ import ConnectionTypes
         didSet { serverFamilyRemindersEnabledPublisher = serverFamilyRemindersEnabled }
     }
 
+    // Nerd mode (a secret, found by searching "nerd") adds detail on home; it never hides or changes a setting.
+    @AppStorage(AppSettingKey.nerdMode.rawValue)
+    public var isNerdModeEnabled = false {
+        didSet { isNerdModeEnabledPublisher = isNerdModeEnabled }
+    }
+
     // iOS passes this into the tunnel config at connect. macOS reads it from nym-vpnd. Same default.
     @AppStorage(AppSettingKey.statistics.rawValue)
     public var isStatisticsEnabled = false
@@ -201,6 +207,7 @@ import ConnectionTypes
     @Published public var isAdBlockerEnabledPublisher: Bool
     @Published public var isPassphraseStoredPublisher: Bool
     @Published public var serverFamilyRemindersEnabledPublisher: Bool
+    @Published public var isNerdModeEnabledPublisher: Bool
 
     // Init ensures the *Publisher mirrors stored values* on launch.
     private init() {
@@ -217,6 +224,7 @@ import ConnectionTypes
         isAdBlockerEnabledPublisher = false
         isPassphraseStoredPublisher = false
         serverFamilyRemindersEnabledPublisher = true
+        isNerdModeEnabledPublisher = false
 
         // Seed a signed-in mock session so UI tests start on the home screen.
         if Self.isMockMode {
@@ -238,6 +246,7 @@ import ConnectionTypes
         self.isAdBlockerEnabledPublisher = self.isAdBlockerEnabled
         self.isPassphraseStoredPublisher = self.isPassphraseStored
         self.serverFamilyRemindersEnabledPublisher = self.serverFamilyRemindersEnabled
+        self.isNerdModeEnabledPublisher = self.isNerdModeEnabled
     }
 
     public func resetUserDefaults() {
@@ -296,6 +305,7 @@ public enum AppSettingKey: String {
     case accountSummaryLastFetchedAt
     case oneClickDisplayMode
     case serverFamilyReminders
+    case nerdMode
 }
 
 extension Array: @retroactive RawRepresentable where Element: Codable {

@@ -69,6 +69,15 @@ final class SettingsSearchTests: XCTestCase {
         XCTAssertEqual(titles(filter("log out")), [["Log out"]])
     }
 
+    func testKeptBlockSurvivesAQueryThatDoesNotMatchItsTranslatedTitle() {
+        let card = SettingsBlock.appVersion("Mode expert")
+        let footer = [SettingsSection<AppSettingsSectionKind>(kind: .footer, viewModels: [row("Se déconnecter")])]
+        let kept = SettingsSearch.filter(footer, query: "nerd", keep: { $0 == card }, blocks: { _ in [card] })
+        XCTAssertEqual(kept.map(\.blocks), [[card]])
+        XCTAssertEqual(kept.first?.rows, [])
+        XCTAssertEqual(SettingsSearch.filter(footer, query: "nerd") { _ in [card] }, [])
+    }
+
     func testNoMatchReturnsNothing() {
         XCTAssertTrue(filter("zzz").isEmpty)
     }

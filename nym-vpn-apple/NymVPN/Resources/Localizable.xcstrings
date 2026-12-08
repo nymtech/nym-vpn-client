@@ -28159,6 +28159,28 @@
         }
       }
     },
+    "settings.nerdMode.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adds connection details on home. Never hides or changes a setting."
+          }
+        }
+      }
+    },
+    "settings.nerdMode.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nerd mode"
+          }
+        }
+      }
+    },
     "settings.notifications.serverFamilyReminders.subtitle" : {
       "extractionState" : "manual",
       "localizations" : {

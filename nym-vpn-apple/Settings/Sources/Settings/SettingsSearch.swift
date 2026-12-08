@@ -9,9 +9,11 @@ struct SettingsSearchSection: Hashable {
 
 enum SettingsSearch {
     /// Matching rows and blocks per section, in display order; a section title match keeps the whole section.
+    /// `keep` marks blocks that show whatever the query, such as the nerd mode switch once unlocked.
     static func filter(
         _ sections: [SettingsSection<AppSettingsSectionKind>],
         query: String,
+        keep: (SettingsBlock) -> Bool = { _ in false },
         blocks: (AppSettingsSectionKind) -> [SettingsBlock] = { _ in [] }
     ) -> [SettingsSearchSection] {
         let query = query.trimmingCharacters(in: .whitespaces)
@@ -30,7 +32,7 @@ enum SettingsSearch {
                     rows: section.viewModels.filter { row in
                         matches(row.title) || matches(row.subtitle.map { String($0.characters) })
                     },
-                    blocks: sectionBlocks.filter { matches($0.title) }
+                    blocks: sectionBlocks.filter { keep($0) || matches($0.title) }
                 )
             }
             return result.rows.isEmpty && result.blocks.isEmpty ? nil : result

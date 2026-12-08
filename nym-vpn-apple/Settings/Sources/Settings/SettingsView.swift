@@ -45,6 +45,8 @@ private extension SettingsView {
                             isSearchFocused: $isSearchFocused,
                             placeholder: "settings.search.placeholder".localizedString
                         )
+                        // setting names are not prose: autocorrect would turn "nerd" into "need" on the next tap
+                        .autocorrectionDisabled()
                         Spacer()
                             .frame(height: NymSpacing.section)
                     }
@@ -114,7 +116,13 @@ private extension SettingsView {
 
     @ViewBuilder
     func settingsList() -> some View {
-        let sections = SettingsSearch.filter(viewModel.sections, query: searchText) { viewModel.blocks(for: $0) }
+        // the unlock rule, not a text match, decides whether the nerd mode switch shows, so it works in every language
+        let sections = SettingsSearch.filter(
+            viewModel.sections,
+            query: searchText,
+            keep: { $0 == .nerdMode },
+            blocks: { viewModel.blocks(for: $0, query: searchText) }
+        )
         if sections.isEmpty && !viewModel.sections.isEmpty {
             sectionHeader("search.noResults".localizedString)
         } else {
@@ -144,6 +152,12 @@ private extension SettingsView {
                 viewModel.getStarted()
             }
             .padding(.bottom, NymSpacing.large)
+        case .nerdMode:
+            SettingsList(
+                viewModel: SettingsListViewModel(
+                    sections: [SettingsSection(kind: AppSettingsSectionKind.footer, viewModels: [viewModel.nerdModeRow()])]
+                )
+            )
         case .appVersion:
             appVersionText(block.title)
                 .padding(.top, NymSpacing.section)

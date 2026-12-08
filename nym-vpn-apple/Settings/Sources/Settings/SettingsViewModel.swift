@@ -146,12 +146,15 @@ import Theme
         }
     }
 
-    func blocks(for kind: AppSettingsSectionKind) -> [SettingsBlock] {
+    func blocks(for kind: AppSettingsSectionKind, query: String = "") -> [SettingsBlock] {
         switch kind {
         case .account:
             isSignedIn ? [] : [.getStarted]
         case .footer:
-            [.appVersion(versionTitle)]
+            // nerd mode sits here: its own card at the end, directly above the version line
+            NerdMode.isListed(isOn: appSettings.isNerdModeEnabled, query: query)
+                ? [.nerdMode, .appVersion(versionTitle)]
+                : [.appVersion(versionTitle)]
         case .protection, .connection, .routing, .app, .helpAndData:
             []
         }
@@ -182,10 +185,11 @@ private extension SettingsViewModel {
         }
         .store(in: &cancellables)
 
-        Publishers.Merge3(
+        Publishers.Merge4(
             appSettings.$isAdBlockerEnabledPublisher,
             appSettings.$isIPv6TrafficEnabledPublisher,
-            appSettings.$isLanBypassEnabledPublisher
+            appSettings.$isLanBypassEnabledPublisher,
+            appSettings.$isNerdModeEnabledPublisher
         )
         .receive(on: DispatchQueue.main)
         .sink { [weak self] _ in
