@@ -78,7 +78,7 @@ nym-firewall-config.workspace = true
 nym-network-defaults.workspace = true
 webpki-roots.workspace = true
 rustls = { workspace = true, features = [
-    "ring",
+    "aws-lc-rs",
     "std",
 ] }
 inventory.workspace = true
