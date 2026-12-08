@@ -4,7 +4,7 @@
 mod dpapi;
 mod tpm;
 
-use std::path::Path;
+use std::{io::Write, path::Path};
 
 use dpapi::{DpapiError, DpapiKey, DpapiKeyStorage};
 use tpm::{ProviderError, TpmKey, TpmKeyStorage, TpmKeyStorageError};
@@ -228,9 +228,17 @@ fn read_backend(path: &Path) -> Result<Option<KeyStorageBackend>> {
 }
 
 fn write_backend(path: &Path, backend: KeyStorageBackend) -> Result<()> {
-    std::fs::write(path, [backend.as_u8()]).map_err(|err| {
+    write_atomically(path, &[backend.as_u8()]).map_err(|err| {
         SecureEnclaveError::Other(format!("failed to write key storage backend: {err}"))
     })
+}
+
+fn write_atomically(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    let tmp = path.with_extension("tmp");
+    let mut file = std::fs::File::create(&tmp)?;
+    file.write_all(contents)?;
+    file.sync_all()?;
+    std::fs::rename(&tmp, path)
 }
 
 async fn run_blocking<T, E, F>(f: F) -> Result<T, E>
