@@ -4,8 +4,8 @@
 use std::error::Error as StdError;
 
 use nym_validator_client::nyxd::error::NyxdError;
-use nym_vpn_api_client::{error::VpnApiClientError, response::extract_error_response};
-use nym_vpn_lib_types::{AccountControllerError, VpnApiError};
+use nym_vpn_api_client::error::VpnApiClientError;
+use nym_vpn_lib_types::AccountControllerError;
 
 pub type BoxError = Box<dyn StdError + Send + Sync>;
 
@@ -135,10 +135,7 @@ impl From<Error> for AccountControllerError {
             | Error::AccountSummaryStore(_)
             | Error::StoragePaths(_)
             | Error::WireguardKeysStorage(_) => Self::Storage(display_chain(&error)),
-            Error::VpnApi(e) => match extract_error_response(&e) {
-                Some(response) => Self::VpnApi(VpnApiError::Response(response.into())),
-                None => Self::Internal(display_chain(&e)),
-            },
+            Error::VpnApi(e) => Self::from(e),
             Error::UnexpectedVpnApiResponse(e) => Self::UnexpectedVpnApiResponse(e),
             Error::NyxdConnectionFailure(e) => Self::NyxdConnectionFailure(display_chain(&*e)),
             Error::NyxdQueryFailure(e) => Self::NyxdQueryFailure(display_chain(&*e)),
