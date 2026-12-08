@@ -94,6 +94,7 @@ fun protectionEntries(values: SettingsValues, actions: SettingsActions): List<Se
 			section = SettingsSection.PROTECTION,
 			title = stringResource(R.string.settings_mixnet_tuning_title),
 			description = mixnetTuningDescription,
+			keywords = searchKeywords(SearchKeywords.mixnetTuning),
 			item = SelectionItem(
 				leading = {
 					SettingsIcon(

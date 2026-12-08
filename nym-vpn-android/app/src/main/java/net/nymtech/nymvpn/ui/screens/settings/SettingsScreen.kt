@@ -50,7 +50,9 @@ import net.nymtech.nymvpn.ui.routeName
 import net.nymtech.nymvpn.ui.screens.scan.RedeemCodeSheet
 import net.nymtech.nymvpn.ui.screens.settings.components.ExpiryState
 import net.nymtech.nymvpn.ui.screens.settings.components.LogoutDialog
+import net.nymtech.nymvpn.ui.screens.settings.components.SettingsEntry
 import net.nymtech.nymvpn.ui.screens.settings.components.SettingsEntryList
+import net.nymtech.nymvpn.ui.screens.settings.components.SettingsRow
 import net.nymtech.nymvpn.ui.screens.settings.components.SettingsSection
 import net.nymtech.nymvpn.ui.screens.settings.components.SubscriptionUiState
 import net.nymtech.nymvpn.ui.screens.settings.components.accountEntries
@@ -59,6 +61,7 @@ import net.nymtech.nymvpn.ui.screens.settings.components.connectionEntries
 import net.nymtech.nymvpn.ui.screens.settings.components.filterSettingsEntries
 import net.nymtech.nymvpn.ui.screens.settings.components.footerEntries
 import net.nymtech.nymvpn.ui.screens.settings.components.helpDataEntries
+import net.nymtech.nymvpn.ui.screens.settings.components.matchedKeyword
 import net.nymtech.nymvpn.ui.screens.settings.components.protectionEntries
 import net.nymtech.nymvpn.ui.screens.settings.components.routingEntries
 import net.nymtech.nymvpn.ui.screens.settings.modal.PrivateDnsDialog
@@ -74,8 +77,8 @@ import net.nymtech.nymvpn.util.extensions.scaledWidth
 import net.nymtech.qrscanner.isQrCameraAvailable
 import kotlin.Boolean
 
-// Hidden until search also reaches subpage settings (#7186)
-private const val SETTINGS_SEARCH_ENABLED = false
+// Search reaches subpage settings through each entry's keywords (#7186)
+private const val SETTINGS_SEARCH_ENABLED = true
 
 @Composable
 fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSettings: Boolean = false, viewModel: SettingsViewModel = hiltViewModel()) {
@@ -311,7 +314,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 			val visibleSections = filterSettingsEntries(entries, query) { sectionTitles.getValue(it) }
 			visibleSections.forEach { (section, sectionEntries) ->
 				sectionTitles.getValue(section)?.let { GroupLabel(it) }
-				SettingsEntryList(entries = sectionEntries)
+				SettingsEntryList(entries = sectionEntries.map { it.withSearchHint(query) })
 			}
 			if (visibleSections.isEmpty()) {
 				Text(
@@ -340,4 +343,23 @@ internal fun PreviewSettingsScreen() {
 			SettingsActions(),
 		)
 	}
+}
+
+/** A row found through a subpage keyword names that setting under its title. */
+@Composable
+private fun SettingsEntry.withSearchHint(query: String): SettingsEntry {
+	val keyword = matchedKeyword(this, query) ?: return this
+	if (this !is SettingsRow) return this
+	val hint = stringResource(R.string.settings_search_includes, keyword)
+	return SettingsRow(
+		section = section,
+		title = title,
+		description = description,
+		keywords = keywords,
+		item = item.copy(
+			description = {
+				Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+			},
+		),
+	)
 }

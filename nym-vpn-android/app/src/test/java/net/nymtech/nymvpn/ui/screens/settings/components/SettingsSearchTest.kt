@@ -95,4 +95,87 @@ class SettingsSearchTest {
 	fun `no match returns no sections`() {
 		assertTrue(filter("zzz").isEmpty())
 	}
+
+	// Subpage keywords (#7186)
+
+	private val keywordEntries = listOf(
+		row(SettingsSection.PROTECTION, "Kill switch"),
+		SettingsRow(
+			section = SettingsSection.CONNECTION,
+			title = "Anti-censorship",
+			item = SelectionItem(title = {}),
+			keywords = listOf("Bridge transport", "TLS", "SSH"),
+		),
+		SettingsRow(
+			section = SettingsSection.HELP_DATA,
+			title = "Logs & data",
+			item = SelectionItem(title = {}),
+			keywords = listOf("Your app errors & crashes", "Diagnostic tool"),
+		),
+		SettingsRow(
+			section = SettingsSection.ROUTING,
+			title = "Geo-exclusion",
+			description = "Specific IP ranges connect directly",
+			item = SelectionItem(title = {}),
+			keywords = listOf("SOCKS5 port", "Excluded regions"),
+		),
+		SettingsRow(
+			section = SettingsSection.APP,
+			title = "Appearance",
+			item = SelectionItem(title = {}),
+			keywords = listOf("Dark theme", "Light theme", "Language", "App icon"),
+		),
+	)
+
+	private fun keywordFilter(query: String) = filterSettingsEntries(keywordEntries, query) { sectionTitles.getValue(it) }
+		.values.flatten().map { it.title }
+
+	@Test
+	fun `a subpage keyword finds the row that opens that subpage`() {
+		assertEquals(listOf("Anti-censorship"), keywordFilter("tls"))
+		assertEquals(listOf("Logs & data"), keywordFilter("crash"))
+		assertEquals(listOf("Appearance"), keywordFilter("dark"))
+		assertEquals(listOf("Geo-exclusion"), keywordFilter("socks"))
+	}
+
+	@Test
+	fun `port finds Geo-exclusion, because it starts a word in SOCKS5 port`() {
+		assertEquals(listOf("Geo-exclusion"), keywordFilter("port"))
+		assertEquals("SOCKS5 port", matchedKeyword(keywordEntries[3], "port"))
+	}
+
+	@Test
+	fun `a keyword matches ignoring accents`() {
+		assertTrue(matchesKeyword("Thème sombre", "theme"))
+		assertEquals(listOf("Appearance"), keywordFilter("thème"))
+	}
+
+	@Test
+	fun `there are no secret words`() {
+		assertTrue(keywordFilter("nerd").isEmpty())
+	}
+
+	@Test
+	fun `a keyword matches from the start of a word only`() {
+		assertTrue(matchesKeyword("Your app errors & crashes", "errors"))
+		assertTrue(matchesKeyword("Bridge transport", "bridge tr"))
+		assertFalse(matchesKeyword("Bridge transport", "ridge"))
+		assertFalse(matchesKeyword("Bridge transport", "port"))
+		assertFalse(matchesKeyword("TLS", " "))
+		assertTrue(keywordFilter("ransport").isEmpty())
+	}
+
+	@Test
+	fun `matchedKeyword names the subpage setting, and nothing when the row matched itself`() {
+		val antiCensorship = keywordEntries[1]
+		assertEquals("TLS", matchedKeyword(antiCensorship, "tls"))
+		assertEquals(null, matchedKeyword(antiCensorship, "censorship"))
+		assertEquals(null, matchedKeyword(antiCensorship, " "))
+		assertEquals(null, matchedKeyword(keywordEntries[3], "geo"))
+	}
+
+	@Test
+	fun `nothing is hidden, every row shows in the browse view`() {
+		assertEquals(listOf("Kill switch", "Anti-censorship", "Geo-exclusion", "Appearance", "Logs & data"), keywordFilter(""))
+	}
 }
