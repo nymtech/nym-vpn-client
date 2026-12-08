@@ -15,6 +15,7 @@ import net.nymtech.nymvpn.manager.backend.model.BackendUiEvent
 import net.nymtech.nymvpn.manager.backend.model.ConnectionInfo
 import net.nymtech.nymvpn.manager.backend.model.MixnetConnectionState
 import net.nymtech.nymvpn.manager.backend.model.TunnelManagerState
+import net.nymtech.nymvpn.manager.backend.model.nodeKey
 import net.nymtech.nymvpn.manager.backend.model.toInfo
 import net.nymtech.nymvpn.util.extensions.requestTileServiceStateUpdate
 import net.nymtech.vpn.backend.Tunnel
@@ -30,9 +31,10 @@ import timber.log.Timber
 class VpnEventReducer(private val context: Context, private val state: MutableStateFlow<TunnelManagerState>) {
 
 	companion object {
-		// A session lasts from the first Connected event until the tunnel is Down; its
-		// connectedAt survives offline gaps and reconnects so the timer shows cumulative
-		// session time.
+		// A session lasts from the first Connected event until the tunnel is Down. Its start
+		// (sessionStartedAt) survives offline gaps, reconnects and node changes: that is the
+		// session time. connectedAt is the current node pair's time: an offline reconnect to the
+		// same nodes keeps it, a Connected event on a new entry or exit node restarts it.
 		internal fun reduceStateChanged(current: TunnelManagerState, newState: Tunnel.State): TunnelManagerState {
 			val next = current.copy(tunnelState = newState, isRestarting = false, backendUiEvent = null)
 			return if (newState == Tunnel.State.Down) {
@@ -43,17 +45,34 @@ class VpnEventReducer(private val context: Context, private val state: MutableSt
 		}
 
 		internal fun reduceEstablishConnection(current: TunnelManagerState, establishState: EstablishConnectionState, newInfo: ConnectionInfo?): TunnelManagerState {
+			val previous = current.connectionData
 			val preserved = newInfo?.let { info ->
-				current.connectionData?.connectedAt?.let { info.copy(connectedAt = it) } ?: info
-			} ?: current.connectionData
+				if (previous == null) {
+					info
+				} else {
+					info.copy(
+						connectedAt = previous.connectedAt,
+						sessionStartedAt = previous.sessionStartedAt,
+						connectedNodeKey = previous.connectedNodeKey,
+					)
+				}
+			} ?: previous
 			return current.copy(establishConnectionState = establishState, connectionData = preserved)
 		}
 
 		internal fun reduceConnected(current: TunnelManagerState, newInfo: ConnectionInfo?): TunnelManagerState {
-			val preserved = newInfo?.let { info ->
-				current.connectionData?.connectedAt?.let { info.copy(connectedAt = it) } ?: info
-			} ?: current.connectionData
-			return current.copy(connectionData = preserved, establishConnectionState = null)
+			val previous = current.connectionData
+			val merged = newInfo?.let { info ->
+				val newKey = info.nodeKey()
+				val sameNodes = previous?.connectedNodeKey == newKey && previous.connectedAt != null
+				val nodeConnectedAt = if (sameNodes) previous?.connectedAt else info.connectedAt ?: previous?.connectedAt
+				info.copy(
+					connectedAt = nodeConnectedAt,
+					sessionStartedAt = previous?.sessionStartedAt ?: previous?.connectedAt ?: info.connectedAt,
+					connectedNodeKey = newKey,
+				)
+			} ?: previous
+			return current.copy(connectionData = merged, establishConnectionState = null)
 		}
 	}
 
