@@ -279,6 +279,8 @@
 	<string name="settings_notifications_title">Notifications</string>
 	<string name="settings_power_managment_title">Power management</string>
 	<string name="settings_shortcuts_title">App shortcuts</string>
+	<string name="settings_nerd_mode_title">Nerd mode</string>
+	<string name="settings_nerd_mode_description">Adds connection details on home. Never hides or changes a setting.</string>
 	<string name="settings_logs_title">Logs &amp; data</string>
 	<string name="settings_your_account_title">Your account</string>
 	<string name="settings_section_account">Account</string>

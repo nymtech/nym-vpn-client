@@ -12,4 +12,5 @@ data class SettingsValues(
 	val appDeviceStartupEnabled: Boolean = false,
 	val appVersion: String = "",
 	val subscription: SubscriptionUiState? = null,
+	val nerdMode: Boolean = false,
 )

@@ -59,8 +59,10 @@ import net.nymtech.nymvpn.ui.screens.settings.components.connectionEntries
 import net.nymtech.nymvpn.ui.screens.settings.components.filterSettingsEntries
 import net.nymtech.nymvpn.ui.screens.settings.components.footerEntries
 import net.nymtech.nymvpn.ui.screens.settings.components.helpDataEntries
+import net.nymtech.nymvpn.ui.screens.settings.components.nerdModeEntry
 import net.nymtech.nymvpn.ui.screens.settings.components.protectionEntries
 import net.nymtech.nymvpn.ui.screens.settings.components.routingEntries
+import net.nymtech.nymvpn.ui.screens.settings.components.showNerdModeEntry
 import net.nymtech.nymvpn.ui.screens.settings.modal.PrivateDnsDialog
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
@@ -166,8 +168,10 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 			appDeviceStartupEnabled = false,
 			appVersion = BuildConfig.VERSION_NAME,
 			subscription = appUiState.subscription,
+			nerdMode = appUiState.settings.nerdMode,
 		),
 		SettingsActions(
+			onNerdModeEnable = { viewModel.onNerdModeSelected(it) },
 			onGetStartedClick = {
 				navController.goFromRoot(Route.Main(authRoute = AuthRoute.Welcome.routeName))
 			},
@@ -266,6 +270,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 				.navigationBarsPadding(),
 		) {
 			var query by rememberSaveable { mutableStateOf("") }
+			val nerdEntry = if (showNerdModeEntry(values.nerdMode, query)) nerdModeEntry(values, actions) else null
 			val entries = accountEntries(
 				isMnemonicStored = values.isMnemonicStored,
 				subscription = values.subscription,
@@ -281,6 +286,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 					onLogoutClick = actions.onLogoutClick,
 					onQuitClick = actions.onQuitClick,
 					onAppVersionClick = actions.onAppVersionClick,
+					beforeVersion = listOfNotNull(nerdEntry),
 				)
 			val sectionTitles = SettingsSection.entries.associateWith { section -> section.title?.let { stringResource(it) } }
 			if (SETTINGS_SEARCH_ENABLED) {
@@ -308,7 +314,8 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 					containerColor = MaterialTheme.colorScheme.background,
 				)
 			}
-			val visibleSections = filterSettingsEntries(entries, query) { sectionTitles.getValue(it) }
+			// the unlock rule, not a text match, decides whether the switch shows, so it works in every language
+			val visibleSections = filterSettingsEntries(entries, query, keep = { it === nerdEntry }) { sectionTitles.getValue(it) }
 			visibleSections.forEach { (section, sectionEntries) ->
 				sectionTitles.getValue(section)?.let { GroupLabel(it) }
 				SettingsEntryList(entries = sectionEntries)

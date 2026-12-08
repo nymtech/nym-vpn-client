@@ -22,6 +22,7 @@ data class Settings(
 	val isWelcomeShown: Boolean = DEFAULT_WELCOME_SHOWN,
 	val panelCollapsed: Boolean = DEFAULT_PANEL_COLLAPSED,
 	val isOnboardingCompleted: Boolean = DEFAULT_ONBOARDING_COMPLETED,
+	val nerdMode: Boolean = DEFAULT_NERD_MODE,
 ) {
 	companion object {
 		const val AUTO_START_DEFAULT = false
@@ -36,6 +37,7 @@ data class Settings(
 		const val DEFAULT_WELCOME_SHOWN = false
 		const val DEFAULT_PANEL_COLLAPSED = false
 		const val DEFAULT_ONBOARDING_COMPLETED = false
+		const val DEFAULT_NERD_MODE = false
 
 		val DEFAULT_BRIDGE_MODE = BridgeMode.OFF
 

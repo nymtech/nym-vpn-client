@@ -30,6 +30,10 @@ class SettingsViewModel @Inject constructor(private val settingsRepository: Sett
 		settingsRepository.setAutoStart(selected)
 	}
 
+	fun onNerdModeSelected(selected: Boolean) = viewModelScope.launch {
+		settingsRepository.setNerdMode(selected)
+	}
+
 	fun onAppShortcutsSelected(selected: Boolean) = viewModelScope.launch {
 		settingsRepository.setApplicationShortcuts(selected)
 	}
