@@ -113,6 +113,8 @@ export type AppState = {
   enableAdBlocking: boolean;
   enableConflictDetection: boolean;
   networkStats: boolean;
+  // secret opt-in that adds connection details on home
+  nerdMode: boolean;
   // whether the user has completed once the welcome screen
   technicalOptinSeen: boolean;
   bridgeMode: BridgeMode;

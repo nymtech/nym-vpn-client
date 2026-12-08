@@ -92,6 +92,7 @@ export type DbKey =
   | 'ui-theme'
   | 'ui-root-font-size'
   | 'ui-language'
+  | 'ui-nerd-mode'
   | 'technical-optin-seen'
   | 'desktop-notifications'
   | 'last-network-env'

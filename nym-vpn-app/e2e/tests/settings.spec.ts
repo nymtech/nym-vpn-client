@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import MainPage from '../pages/MainPage';
 import SettingsPage from '../pages/SettingsPage';
+import { showNerdMode } from '../../src/screens/settings/nerd-mode';
 
 // Settings search is hidden until it also reaches subpage settings (#7186)
 const searchTest = test.skip;
@@ -83,6 +84,17 @@ test.describe('Settings', () => {
     await expect(settingsPage.logoutButton).toBeHidden();
   });
 
+  searchTest(
+    'search for nerd shows the Nerd mode switch and nothing else',
+    async () => {
+      await expect(settingsPage.row('Nerd mode')).toBeHidden();
+      await settingsPage.search('NERD');
+      await expect(settingsPage.row('Nerd mode')).toBeVisible();
+      await expect(settingsPage.noResults).toBeHidden();
+      await expect(settingsPage.quitButton).toBeHidden();
+    },
+  );
+
   test('Log out asks first: Cancel keeps the account, Log out ends it', async () => {
     await settingsPage.logoutButton.click();
     await expect(settingsPage.logoutDialogTitle).toBeVisible();
@@ -159,6 +171,21 @@ test.describe('Settings', () => {
     await settingsPage.openRow('Notifications');
 
     await expect(page).toHaveURL(/\/settings\/notifications/);
+  });
+});
+
+test.describe('Settings - nerd mode unlock rule', () => {
+  test('while off, the switch shows only for a search containing nerd', () => {
+    expect(showNerdMode(false, '')).toBe(false);
+    expect(showNerdMode(false, 'advanced')).toBe(false);
+    expect(showNerdMode(false, 'ne')).toBe(false);
+    expect(showNerdMode(false, 'Nerd')).toBe(true);
+    expect(showNerdMode(false, 'stats for NERDS')).toBe(true);
+  });
+
+  test('once on, the switch stays listed so it can be turned off', () => {
+    expect(showNerdMode(true, '')).toBe(true);
+    expect(showNerdMode(true, 'dns')).toBe(true);
   });
 });
 

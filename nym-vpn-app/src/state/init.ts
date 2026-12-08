@@ -197,6 +197,14 @@ export async function initFirstBatch() {
     },
   };
 
+  const getNerdModeRq: TauriReq<() => Promise<boolean | null>> = {
+    name: 'getNerdMode',
+    request: () => kvGet<boolean>('ui-nerd-mode'),
+    onFulfilled: (enabled) => {
+      dispatch({ type: 'set-nerd-mode', enabled: enabled || false });
+    },
+  };
+
   // fire all requests concurrently
   await fireRequests([
     getVersionRq,
@@ -208,6 +216,7 @@ export async function initFirstBatch() {
     getDepsJsRq,
     getDesktopNotificationsRq,
     getNetworkStatsRq,
+    getNerdModeRq,
     initStateRq,
     getStoredAccountRq,
     getAccountStateRq,

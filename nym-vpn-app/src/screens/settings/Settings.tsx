@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { useAutostart, useToast } from '../../hooks';
 import { routes } from '../../router';
 import { dispatch, useMainState } from '../../store';
+import { kvSet } from '../../kvStore';
 import { useExit } from '../../state';
 import {
   BetaPill,
@@ -16,6 +17,7 @@ import {
 } from '../../ui';
 import { AccountSettingRow, LogoutButton } from './account';
 import { InfoData } from './info-data';
+import { showNerdMode } from './nerd-mode';
 import SettingsGroup, { Setting } from './SettingsGroup';
 
 // Hidden until search also reaches subpage settings (#7186)
@@ -29,6 +31,7 @@ function Settings() {
     enableConflictDetection,
     account,
     accountState,
+    nerdMode,
   } = useMainState();
 
   const navigate = useNavigate();
@@ -97,6 +100,12 @@ function Settings() {
       });
     }
   };
+  const handleNerdMode = () => {
+    const switched = !nerdMode;
+    dispatch({ type: 'set-nerd-mode', enabled: switched });
+    kvSet('ui-nerd-mode', switched);
+  };
+
   const chevron = <MsIcon icon="chevron_right" className="text-text-primary" />;
 
   const sections: { key: string; title: string; settings: Setting[] }[] = [
@@ -303,8 +312,15 @@ function Settings() {
   // Log out and Quit are searchable too, like any other item
   const showLogout = !!account && (!search || matches(t('account.logout')));
   const showQuit = !search || matches(t('quit'));
+  // the unlock rule, not a text match, decides whether the switch shows,
+  // so it works in every language
+  const showNerd = showNerdMode(nerdMode, query);
   const noResults =
-    !showAccount && visibleSections.length === 0 && !showLogout && !showQuit;
+    !showAccount &&
+    visibleSections.length === 0 &&
+    !showLogout &&
+    !showQuit &&
+    !showNerd;
 
   return (
     <PageAnim className="flex h-full flex-col gap-4">
@@ -338,6 +354,21 @@ function Settings() {
         <Button variant="destructive" onClick={exit}>
           {t('quit')}
         </Button>
+      )}
+      {showNerd && (
+        <SettingsGroup
+          settings={[
+            {
+              title: t('nerd-mode.title'),
+              // an element, not a string, so the row wraps it instead of
+              // truncating; the reassurance should be read in full
+              desc: <span>{t('nerd-mode.desc')}</span>,
+              leadingIcon: 'data_object',
+              onClick: handleNerdMode,
+              trailing: <Switch checked={nerdMode} onChange={handleNerdMode} />,
+            },
+          ]}
+        />
       )}
       <InfoData />
     </PageAnim>

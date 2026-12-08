@@ -29,6 +29,7 @@ pub enum Key {
     UiTheme,
     UiRootFontSize,
     UiLanguage,
+    UiNerdMode,
     TechnicalOptinSeen,
     DesktopNotifications,
     LastNetworkEnv,

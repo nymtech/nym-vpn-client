@@ -433,5 +433,9 @@
   },
   "search": {
     "placeholder": "Search settings"
+  },
+  "nerd-mode": {
+    "title": "Nerd mode",
+    "desc": "Adds connection details on home. Never hides or changes a setting."
   }
 }

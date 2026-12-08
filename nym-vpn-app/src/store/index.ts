@@ -94,6 +94,7 @@ export const useMainState = (): AppState =>
       enableAdBlocking: s.enableAdBlocking,
       enableConflictDetection: s.enableConflictDetection,
       networkStats: s.networkStats,
+      nerdMode: s.nerdMode,
       technicalOptinSeen: s.technicalOptinSeen,
       bridgeMode: s.bridgeMode,
       customDnsEnabled: s.customDnsEnabled,

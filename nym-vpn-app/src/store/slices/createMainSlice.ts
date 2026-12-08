@@ -85,6 +85,7 @@ export type StateAction =
   | { type: 'set-enable-ad-blocking'; enabled: boolean }
   | { type: 'set-enable-conflict-detection'; enabled: boolean }
   | { type: 'set-network-stats'; enabled: boolean }
+  | { type: 'set-nerd-mode'; enabled: boolean }
   | { type: 'set-account-state'; state: AccountState }
   | { type: 'set-account-mode'; mode: TAccountMode }
   | { type: 'set-account-syncing'; syncing: boolean }
@@ -137,6 +138,7 @@ export const initialState: AppState = {
   account: false,
   ipv6Support: true,
   networkStats: false,
+  nerdMode: false,
   technicalOptinSeen: false,
   bridgeMode: 'off',
   allowLan: false,
@@ -456,6 +458,10 @@ export const createMainSlice: StateCreator<BoundStore, [], [], MainSlice> = (
 
       case 'set-network-stats':
         set({ networkStats: action.enabled });
+        break;
+
+      case 'set-nerd-mode':
+        set({ nerdMode: action.enabled });
         break;
 
       case 'set-account-state':
