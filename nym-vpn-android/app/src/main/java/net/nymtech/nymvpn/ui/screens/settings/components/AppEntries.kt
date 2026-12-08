@@ -75,6 +75,7 @@ fun appEntries(values: SettingsValues, actions: SettingsActions): List<SettingsE
 		SettingsRow(
 			section = SettingsSection.APP,
 			title = stringResource(R.string.appearance),
+			keywords = searchKeywords(SearchKeywords.appearance),
 			item = SelectionItem(
 				leading = {
 					SettingsIcon(

@@ -95,4 +95,54 @@ class SettingsSearchTest {
 	fun `no match returns no sections`() {
 		assertTrue(filter("zzz").isEmpty())
 	}
+
+	// Subpage keywords (#7186)
+
+	private val keywordEntries = listOf(
+		row(SettingsSection.PROTECTION, "Kill switch"),
+		SettingsRow(
+			section = SettingsSection.CONNECTION,
+			title = "Anti-censorship",
+			item = SelectionItem(title = {}),
+			keywords = listOf("Bridge transport", "TLS", "SSH"),
+		),
+		SettingsRow(
+			section = SettingsSection.HELP_DATA,
+			title = "Logs & data",
+			item = SelectionItem(title = {}),
+			keywords = listOf("Your app errors & crashes", "Diagnostic tool"),
+		),
+	)
+
+	private fun keywordFilter(query: String) = filterSettingsEntries(keywordEntries, query) { sectionTitles.getValue(it) }
+		.values.flatten().map { it.title }
+
+	@Test
+	fun `a subpage keyword finds the row that opens that subpage`() {
+		assertEquals(listOf("Anti-censorship"), keywordFilter("tls"))
+		assertEquals(listOf("Logs & data"), keywordFilter("crash"))
+	}
+
+	@Test
+	fun `a keyword matches from the start of a word only`() {
+		assertTrue(matchesKeyword("Your app errors & crashes", "errors"))
+		assertTrue(matchesKeyword("Bridge transport", "bridge tr"))
+		assertFalse(matchesKeyword("Bridge transport", "ridge"))
+		assertFalse(matchesKeyword("Bridge transport", "port"))
+		assertFalse(matchesKeyword("TLS", " "))
+		assertTrue(keywordFilter("ransport").isEmpty())
+	}
+
+	@Test
+	fun `matchedKeyword names the subpage setting, and nothing when the row matched itself`() {
+		val antiCensorship = keywordEntries[1]
+		assertEquals("TLS", matchedKeyword(antiCensorship, "tls"))
+		assertEquals(null, matchedKeyword(antiCensorship, "censorship"))
+		assertEquals(null, matchedKeyword(antiCensorship, " "))
+	}
+
+	@Test
+	fun `nothing is hidden, every row shows in the browse view`() {
+		assertEquals(listOf("Kill switch", "Anti-censorship", "Logs & data"), keywordFilter(""))
+	}
 }

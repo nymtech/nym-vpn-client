@@ -46,6 +46,7 @@ fun routingEntries(actions: SettingsActions): List<SettingsEntry> = buildList {
 			section = SettingsSection.ROUTING,
 			title = stringResource(R.string.settings_geo_exclusion_title),
 			description = geoExclusionDescription,
+			keywords = searchKeywords(SearchKeywords.geoExclusion),
 			item = SelectionItem(
 				leading = {
 					SettingsIcon(

@@ -58,6 +58,7 @@ fun connectionEntries(values: SettingsValues, actions: SettingsActions): List<Se
 		SettingsRow(
 			section = SettingsSection.CONNECTION,
 			title = stringResource(R.string.settings_censorship_title),
+			keywords = searchKeywords(SearchKeywords.antiCensorship),
 			item = SelectionItem(
 				leading = {
 					SettingsIcon(
