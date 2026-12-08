@@ -75,6 +75,12 @@ constructor(
 	private val _connectionSeconds = MutableStateFlow<Long?>(null)
 	val connectionSeconds: StateFlow<Long?> = _connectionSeconds.asStateFlow()
 
+	// Time since the session's first connect (survives node changes and offline gaps); shown in nerd mode only.
+	private val _sessionSeconds = MutableStateFlow<Long?>(null)
+	val sessionSeconds: StateFlow<Long?> = _sessionSeconds.asStateFlow()
+
+	@Volatile private var sessionStartedAtSeconds: Long? = null
+
 	private val _expiryBannerDismissed = MutableStateFlow(false)
 	val expiryBannerDismissed: StateFlow<Boolean> = _expiryBannerDismissed.asStateFlow()
 
@@ -106,6 +112,7 @@ constructor(
 		}
 		viewModelScope.launch {
 			backendManager.stateFlow.collect { state ->
+				sessionStartedAtSeconds = state.connectionData?.sessionStartedAt
 				handleTunnelStateChange(state.tunnelState, state.connectionData?.connectedAt)
 				val event = state.backendUiEvent
 				if (event is BackendUiEvent.Failure && event.reason is ErrorStateReason.NeedsRelaxedIndependenceCriteria) {
@@ -277,6 +284,7 @@ constructor(
 				if (currentNetworkStatus == NetworkStatus.Connected) {
 					val nowSeconds = System.currentTimeMillis() / 1000L
 					_connectionSeconds.value = (nowSeconds - connectedAtSeconds).coerceAtLeast(0)
+					_sessionSeconds.value = (nowSeconds - (sessionStartedAtSeconds ?: connectedAtSeconds)).coerceAtLeast(0)
 				}
 				delay(1000.milliseconds)
 			}
@@ -287,6 +295,7 @@ constructor(
 		timerJob?.cancel()
 		timerJob = null
 		_connectionSeconds.value = null
+		_sessionSeconds.value = null
 		Timber.tag(TAG).d("ConnectionTimerStop")
 	}
 

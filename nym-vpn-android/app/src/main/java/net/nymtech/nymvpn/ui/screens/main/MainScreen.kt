@@ -1,5 +1,7 @@
 package net.nymtech.nymvpn.ui.screens.main
 
+import net.nymtech.nymvpn.ui.screens.main.components.HomeDetailBubbles
+import net.nymtech.nymvpn.ui.screens.main.components.HomeBubble
 import android.Manifest
 import android.app.Activity.RESULT_OK
 import android.content.Intent
@@ -82,6 +84,7 @@ import nym_vpn_lib_types.BridgeMode
 import nym_vpn_lib_types.DeeplinkKind
 import nym_vpn_lib_types.EntryPoint
 import nym_vpn_lib_types.ExitPoint
+import nym_vpn_lib_types.Score
 import nym_vpn_lib_types.TunnelConnectionData
 
 @Composable
@@ -93,6 +96,8 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 
 	val connectionSeconds by viewModel.connectionSeconds.collectAsStateWithLifecycle()
 	val connectionTime = remember(connectionSeconds) { connectionSeconds?.convertSecondsToTimeString() }
+	val sessionSeconds by viewModel.sessionSeconds.collectAsStateWithLifecycle()
+	val sessionTime = remember(sessionSeconds) { sessionSeconds?.convertSecondsToTimeString() }
 	val autologinState by appViewModel.autologinState.collectAsStateWithLifecycle()
 	val lockdown by viewModel.lockdown.collectAsStateWithLifecycle()
 	LifecycleResumeEffect(Unit) {
@@ -308,6 +313,7 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 		connectionState = uiState.connectionState,
 		appUiState = appUiState,
 		connectionTime = connectionTime,
+		sessionTime = sessionTime,
 		initialPanelState = if (appUiState.settings.panelCollapsed) PanelState.COLLAPSED else PanelState.FULL,
 		contentPadding = padding,
 		lockdown = lockdown,
@@ -434,6 +440,7 @@ private fun MainScreenContent(
 	appUiState: AppUiState,
 	connectionTime: String?,
 	initialPanelState: PanelState,
+	sessionTime: String? = null,
 	onAction: (ConnectAction) -> Unit,
 	onModeChange: (ConnectMode) -> Unit,
 	onExitNodeClick: () -> Unit,
@@ -510,6 +517,32 @@ private fun MainScreenContent(
 				lockdown = lockdown,
 				vpnMode = appUiState.vpnConfig.mode,
 				connectionTime = connectionTime,
+			)
+			// Nerd mode: the home timer is the current node's time; the extras sit in the corners.
+			// Seats: start column = your side, end column = the exit; top row = what, bottom row = how it is going.
+			// Route and Exit load are Fast-only, so Mixnet shows Session and Exit IP on the diagonal.
+			// All values are already held (tunnel data, gateway list): showing them sends no request.
+			val exitGateway = appUiState.exitPointGateway
+			val exitIp = exitGateway?.exitIpv4s?.firstOrNull() ?: exitGateway?.exitIpv6s?.firstOrNull()
+			val exitLoad = exitGateway?.wgLoad?.takeIf { connectMode == ConnectMode.FAST && it != Score.OFFLINE }
+			val routeLabel = stringResource(R.string.home_bubble_route)
+			val sessionLabel = stringResource(R.string.home_bubble_session)
+			val exitIpLabel = stringResource(R.string.home_bubble_exit_ip)
+			val loadLabel = stringResource(R.string.home_bubble_node_score)
+			HomeDetailBubbles(
+				visible = appUiState.settings.nerdMode && connectionState == ConnectionState.Connected,
+				topStart = bridgeText?.let { HomeBubble(routeLabel, it) },
+				bottomStart = sessionTime?.let { HomeBubble(sessionLabel, it, dotColor = MaterialTheme.colorScheme.primary) },
+				topEnd = exitIp?.let { HomeBubble(exitIpLabel, it) },
+				bottomEnd = exitLoad?.let {
+					val name = it.name.lowercase().replaceFirstChar(Char::titlecase)
+					val level = when (it) {
+						Score.LOW -> 1
+						Score.MEDIUM -> 2
+						else -> 3
+					}
+					HomeBubble(loadLabel, name, level = level)
+				},
 			)
 		}
 

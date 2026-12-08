@@ -128,7 +128,7 @@ private fun rememberResumeCount(): Int {
 	return resumes
 }
 
-private fun areAnimationsOff(context: Context): Boolean = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+internal fun areAnimationsOff(context: Context): Boolean = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
 @Composable
 @Preview(showBackground = true)
