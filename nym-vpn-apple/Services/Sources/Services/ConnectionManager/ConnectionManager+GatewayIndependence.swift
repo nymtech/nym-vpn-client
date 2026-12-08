@@ -13,7 +13,7 @@ extension ConnectionManager {
     /// the connect is kicked off explicitly.
     public func acceptRelaxedGatewayIndependence() async throws {
 #if os(iOS)
-        try await tunnelsManager.send(message: .setGatewayIndependence(false))
+        try await tunnelsManager.activeTunnel?.send(message: .setGatewayIndependence(false))
 #elseif os(macOS)
         try await grpcManager.setGatewayIndependence(false)
         // The daemon does not auto-reconnect after relaxing, so kick the

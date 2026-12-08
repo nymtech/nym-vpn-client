@@ -1,8 +1,9 @@
 import Foundation
 import AppSettings
 import ConnectionTypes
+#if os(iOS)
 import Tunnels
-#if os(macOS)
+#elseif os(macOS)
 import GRPCManager
 #endif
 
@@ -150,7 +151,9 @@ extension ConnectionManager {
         appSettings.isLanBypassEnabled = enabled
         connectionConfig.allowLan = enabled
         Task {
-#if os(macOS)
+#if os(iOS)
+            try? await restartActiveTunnel()
+#elseif os(macOS)
             try? await grpcManager.setAllowLan(enabled)
 #endif
         }

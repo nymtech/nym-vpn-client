@@ -46,7 +46,8 @@ extension ConnectionManager {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 MainActor.assumeIsolated {
-                    self?.persistConfigIfPresent()
+                    // todo: handle errors
+                    try? self?.persistConfigIfPresent()
                 }
             }
             .store(in: &cancellables)
@@ -154,10 +155,9 @@ extension ConnectionManager {
     @MainActor func connect(with config: MixnetConfig) async throws {
         credentialsManager.shutdownControllers()
         do {
-            try await tunnelsManager.loadTunnels()
-            let tunnel = try await tunnelsManager.addUpdate(tunnelConfiguration: config, isOndemandEnabled: true)
+            let tunnel = try await tunnelsManager.setupTunnel(tunnelConfig: config, isAlwaysOnEnabled: true)
             activeTunnel = tunnel
-            try await tunnelsManager.connect(tunnel: tunnel)
+            try await tunnelsManager.connect()
             appSettings.statisticsConnectionCount += 1
         } catch {
             throw error
@@ -170,9 +170,19 @@ extension ConnectionManager {
         else {
             return
         }
-        activeTunnel.tunnel.isOnDemandEnabled = false
-        try await activeTunnel.saveToPreferencesAndLoadTunnels()
-        tunnelsManager.disconnect(tunnel: activeTunnel)
+        activeTunnel.setAlwaysOn(false)
+        try await activeTunnel.saveToPreferences()
+        tunnelsManager.disconnect()
+    }
+
+    /// Applies settings the system reads only at tunnel start, such as `excludeLocalNetworks`.
+    func restartActiveTunnel() async throws {
+        guard let activeTunnel, shouldDisconnectActiveTunnel() else { return }
+        try await disconnectActiveTunnel()
+        for await status in activeTunnel.$status.values where status == .disconnected {
+            break
+        }
+        try await connect(with: generateConfig())
     }
 
     func shouldDisconnectActiveTunnel() -> Bool {
@@ -190,25 +200,28 @@ extension ConnectionManager {
 
     /// Rewrites the persisted tunnel config only if one exists; before the first connect there is nothing to update.
     /// On failure the previous value stays in place until the next successful save (every connect saves).
-    func persistConfigIfPresent() {
-        guard MixnetConfigStorage.exists() else { return }
+    func persistConfigIfPresent() throws {
+        guard try MixnetConfigStorage.exists() else { return }
         do {
-            if !MixnetConfigStorage.save(try generateConfig()) {
-                Self.configLogger.error("Failed to persist tunnel config after error-reporting change")
-            }
+            try MixnetConfigStorage.save(generateConfig())
         } catch {
             Self.configLogger.error(
-                "Failed to generate tunnel config after error-reporting change: \(error.localizedDescription, privacy: .public)"
+                "Failed to save tunnel config after error-reporting change: \(error.localizedDescription, privacy: .public)"
             )
         }
     }
 
     @MainActor
     func sendAfterPersistingConfig(_ message: TunnelProviderMessage) async throws {
-        if let cfg = try? generateConfig() {
-            MixnetConfigStorage.save(cfg)
+        do {
+            try MixnetConfigStorage.save(generateConfig())
+        } catch {
+            Self.configLogger.error(
+                "Failed to save tunnel config: \(error.localizedDescription, privacy: .public)"
+            )
         }
-        try await tunnelsManager.send(message: message)
+
+        try await tunnelsManager.activeTunnel?.send(message: message)
     }
 
     @MainActor
