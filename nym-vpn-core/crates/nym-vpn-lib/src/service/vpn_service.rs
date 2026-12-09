@@ -421,8 +421,6 @@ pub struct NymVpnService {
     // Startup gateway config and the shared vpn-api client, installed in the gateway cache on SOCKS5 enable
     gateway_config: gateway_directory::Config,
     nym_vpn_api_client: nym_vpn_api_client::VpnApiClient,
-    // Set by a network change, after which the cache holds clients for the new endpoints
-    network_changed: bool,
 
     // Configuration Manager
     config_manager: VpnServiceConfigManager,
@@ -891,7 +889,6 @@ impl NymVpnService {
             topology_service_join_handle,
             gateway_config,
             nym_vpn_api_client,
-            network_changed: false,
             config_manager,
             command_sender,
             event_receiver,
@@ -1163,7 +1160,6 @@ impl NymVpnService {
         }
 
         tracing::info!("Network environment updated");
-        self.network_changed = true;
 
         // Point the gateway client at the refreshed API endpoints
         crate::cache_refresh::update_caches_for_network(
@@ -2025,7 +2021,7 @@ impl NymVpnService {
     ) -> Result<(), Socks5Error> {
         tracing::info!("Enabling SOCKS5 client: {:?}", enable_socks5_request);
 
-        // Install the shared ones, as a connect does, unless a network refresh left clients for the new endpoints.
+        // A network refresh leaves fresh clients in the cache; install the shared ones, as a connect does.
         let mut gateway_config = self.gateway_config.clone();
         if let Some(min_performance) = min_gateway_performance(
             self.config_manager
@@ -2040,11 +2036,9 @@ impl NymVpnService {
             self.topology_service.nym_api_client(),
         )
         .map_err(|e| Socks5Error::InvalidConfig(e.to_string()))?;
-        if !self.network_changed {
-            self.gateway_cache_handle
-                .replace_gateway_client(gateway_client)
-                .ok();
-        }
+        self.gateway_cache_handle
+            .replace_gateway_client(gateway_client)
+            .ok();
 
         // Get gateways from VPN API with SOCKS5 probe data
         // This includes all VPN gateways (Wg type) with SOCKS5 scores, not just MixnetExit
