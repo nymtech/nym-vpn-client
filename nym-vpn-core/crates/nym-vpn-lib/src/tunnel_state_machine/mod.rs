@@ -1168,7 +1168,7 @@ pub struct NymConfig {
     pub paths: NymConfigPaths,
     pub gateway_config: GatewayDirectoryConfig,
     pub network_rx: watch::Receiver<Box<Network>>,
-    pub vpn_api_client: nym_vpn_api_client::VpnApiClient,
+    pub vpn_api_client: nym_vpn_api_client::VpnApiClientProvider,
 }
 
 const DIAGNOSTICS_SUGGESTION_RETRY_THRESHOLD: u32 = 3;

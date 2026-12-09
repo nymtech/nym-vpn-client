@@ -1,7 +1,10 @@
 // Copyright 2024 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::time::Duration;
+use std::{
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
 
 use backon::Retryable;
 use futures::TryFutureExt;
@@ -1522,6 +1525,40 @@ impl VpnApiClient {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct VpnApiClientProvider {
+    inner: Arc<Mutex<VpnApiClient>>,
+}
+
+impl VpnApiClientProvider {
+    pub fn new(client: VpnApiClient) -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(client)),
+        }
+    }
+
+    pub fn get_client(&self) -> VpnApiClient {
+        self.inner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    #[cfg(feature = "network-defaults")]
+    pub async fn update_network(
+        &self,
+        network: &nym_network_defaults::v2::NymNetworkDetails,
+        user_agent: &UserAgent,
+    ) -> Result<()> {
+        let skew_manager = self.get_client().skew_manager;
+        let client = VpnApiClient::from_network(network, Some(user_agent.clone()))
+            .await?
+            .with_skew_manager(skew_manager);
+        *self.inner.lock().unwrap_or_else(PoisonError::into_inner) = client;
+        Ok(())
+    }
+}
+
 fn jwt_error(error: &str) -> bool {
     error.to_lowercase().contains("jwt")
 }
@@ -1915,5 +1952,27 @@ mod tests {
         let err = result.unwrap_err();
         assert_eq!(endpoint_failure_message(&err), "JWT expired");
         assert_eq!(attempts, vec![None, Some(2)]);
+    }
+
+    #[tokio::test]
+    async fn provider_update_network_is_seen_by_clones() {
+        let (client, _remote_calls) = test_client(device_time());
+        let provider = VpnApiClientProvider::new(client);
+        let clone = provider.clone();
+        let network = nym_network_defaults::v2::NymNetworkDetails::new_empty()
+            .with_nym_vpn_api_urls(vec![nym_network_defaults::ApiUrl {
+                url: "https://other.test/api/".to_owned(),
+                front_hosts: None,
+            }]);
+
+        provider
+            .update_network(&network, &"test/1.0/linux/abc".parse().unwrap())
+            .await
+            .unwrap();
+
+        assert_eq!(
+            clone.get_client().current_url().as_str(),
+            "https://other.test/api/"
+        );
     }
 }
