@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add the Restricted connection profile for networks that block the usual addresses: bridge mode on with the TLS transport and the API always fronted. Every other profile sets the bridge mode off and the transport back to automatic
 - [CLI] `nym-vpnc dns custom set --url` accepts `udp+tcp://HOST[:PORT]` for plain DNS over UDP and TCP, so every server printed by `nym-vpnc dns custom get` can be passed back to `--url` (https://github.com/nymtech/nym-vpn-client/pull/7335)
 
 ### Changed

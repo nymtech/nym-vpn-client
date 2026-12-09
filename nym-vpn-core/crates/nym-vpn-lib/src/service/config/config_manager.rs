@@ -412,6 +412,13 @@ impl VpnServiceConfigManager {
             self.config.fronting_mode = profile_specifics.fronting_mode;
             changed = true;
         }
+        if self.config.bridge_mode != profile_specifics.bridge_mode
+            || self.config.transport_preference != profile_specifics.transport_preference
+        {
+            self.config.bridge_mode = profile_specifics.bridge_mode;
+            self.config.transport_preference = profile_specifics.transport_preference;
+            changed = true;
+        }
         if changed {
             self.save_config_and_send_event().await;
         }

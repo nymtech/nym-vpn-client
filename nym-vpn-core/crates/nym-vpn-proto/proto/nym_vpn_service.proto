@@ -481,6 +481,8 @@ enum Profile {
   MOST_PRIVATE = 1;
   FASTEST = 2;
   RANDOM = 3;
+  // dVPN with the bridge on and the TLS transport, for networks that block the usual addresses.
+  RESTRICTED = 4;
 }
 
 enum Score {
