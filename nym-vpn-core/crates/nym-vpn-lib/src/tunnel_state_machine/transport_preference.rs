@@ -5,6 +5,16 @@ use nym_vpn_lib_types::BridgeTransport;
 
 use crate::tunnel_state_machine::tunnel::transports::ClientConfig;
 
+/// The first of QUIC and TLS that has not failed, `None` while nothing failed or both have.
+pub(super) fn next_after_failures(failed: &[BridgeTransport]) -> Option<BridgeTransport> {
+    if failed.is_empty() {
+        return None;
+    }
+    [BridgeTransport::Quic, BridgeTransport::Tls]
+        .into_iter()
+        .find(|transport| !failed.contains(transport))
+}
+
 /// Narrows candidates to `preference`'s transport; `None` leaves both lists untouched.
 pub(super) fn filter_by_preference(
     quic: Vec<ClientConfig>,
@@ -28,5 +38,19 @@ pub(super) fn filter_by_preference(
                 .filter(|c| matches!(c, ClientConfig::SshPlain(_)))
                 .collect(),
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn next_after_failures_walks_quic_then_tls() {
+        use BridgeTransport::{Quic, Tls};
+
+        assert_eq!(next_after_failures(&[]), None);
+        assert_eq!(next_after_failures(&[Quic]), Some(Tls));
+        assert_eq!(next_after_failures(&[Quic, Tls]), None);
     }
 }
