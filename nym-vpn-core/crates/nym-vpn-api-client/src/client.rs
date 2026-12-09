@@ -9,8 +9,8 @@ use nym_credential_proxy_requests::api::v1::ticketbook::models::{
     MasterVerificationKeyResponse, PartialVerificationKeysResponse,
 };
 use nym_http_api_client::{
-    ApiClient, ApiClientCore, Client, HttpClientError, NO_PARAMS, Params, PathSegments, Url,
-    UserAgent,
+    ApiClient, ApiClientCore, Client, HttpClientError, NO_PARAMS, Params, PathSegments,
+    RetryStrategy, Url, UserAgent,
     reqwest::{
         RequestBuilder, Response,
         header::{DATE, HeaderMap},
@@ -105,8 +105,7 @@ impl VpnApiClient {
     }
 
     pub fn new(urls: Vec<Url>, user_agent: Option<UserAgent>) -> Result<Self> {
-        let inner =
-            fronted_http_client(urls.clone(), user_agent.clone(), Some(NYM_VPN_API_TIMEOUT))?;
+        let inner = vpn_api_http_client(urls.clone(), user_agent.clone())?;
 
         let skew_manager = SkewManager::new(VpnApiRemoteTimeProvider::new(inner.clone()));
 
@@ -128,8 +127,7 @@ impl VpnApiClient {
 
         let urls = api_urls_to_urls(&api_urls)?;
 
-        let inner =
-            fronted_http_client(urls.clone(), user_agent.clone(), Some(NYM_VPN_API_TIMEOUT))?;
+        let inner = vpn_api_http_client(urls.clone(), user_agent.clone())?;
 
         let skew_manager = SkewManager::new(VpnApiRemoteTimeProvider::new(inner.clone()));
 
@@ -197,11 +195,22 @@ impl VpnApiClient {
         }
     }
 
+    // A read may use every address of the list, a write is sent once.
+    fn all_endpoints(&self) -> Client {
+        self.inner
+            .clone()
+            .with_retry_strategy(RetryStrategy::AllEndpoints)
+    }
+
     async fn send(&self, request: RequestBuilder) -> Result<Response, HttpClientError> {
         // never resent: a failure before any answer only moves the next request to the next address
         let (client, request) = request.build_split();
         Ok(client.execute(request?).await.inspect_err(|err| {
             if err.is_timeout() || err.is_connect() {
+                tracing::warn!(
+                    skip_sentry = true,
+                    "api address failed before an answer: {err:?}"
+                );
                 self.inner.maybe_rotate_hosts(err.url().map(Url::from));
             }
         })?)
@@ -262,7 +271,7 @@ impl VpnApiClient {
         K: AsRef<str> + Sync,
         V: AsRef<str> + Sync,
     {
-        self.inner.get_json(path, params).await
+        self.all_endpoints().get_json(path, params).await
     }
 
     async fn post_query<T, B>(
@@ -509,7 +518,7 @@ impl VpnApiClient {
     }
 
     pub async fn get_wellknown_envs(&self) -> Result<crate::response::RegisteredNetworksResponse> {
-        self.inner
+        self.all_endpoints()
             .get_json(
                 &[
                     routes::PUBLIC,
@@ -527,7 +536,7 @@ impl VpnApiClient {
         &self,
         network: &str,
     ) -> Result<crate::response::NymWellknownDiscoveryItemResponse> {
-        self.inner
+        self.all_endpoints()
             .get_json(
                 &[
                     routes::PUBLIC,
@@ -1498,7 +1507,7 @@ impl VpnApiClient {
 
     pub async fn get_wellknown_current_env(&self) -> Result<NymWellknownDiscoveryItem> {
         tracing::debug!("Fetching nym vpn network details");
-        self.inner
+        self.all_endpoints()
             .get_json(
                 &[
                     routes::PUBLIC,
@@ -1514,7 +1523,7 @@ impl VpnApiClient {
 
     pub async fn get_geo_ip(&self) -> Result<NymUserGeoIpLocationResponse> {
         tracing::debug!("Fetching user geolocation for determining gateway proximity");
-        self.inner
+        self.all_endpoints()
             .get_json(
                 &[routes::PUBLIC, routes::V1, routes::GEO, routes::IP],
                 NO_PARAMS,
@@ -1522,6 +1531,14 @@ impl VpnApiClient {
             .await
             .map_err(VpnApiClientError::from)
     }
+}
+
+// Reads opt in to every address per request with `all_endpoints`, a write is sent once.
+fn vpn_api_http_client(urls: Vec<Url>, user_agent: Option<UserAgent>) -> Result<Client> {
+    Ok(
+        fronted_http_client(urls, user_agent, Some(NYM_VPN_API_TIMEOUT))?
+            .with_retry_strategy(RetryStrategy::ClientLimit),
+    )
 }
 
 fn jwt_error(error: &str) -> bool {
@@ -1554,6 +1571,8 @@ impl RemoteTimeProvider for VpnApiRemoteTimeProvider {
     async fn request_remote_time(&self) -> Result<OffsetDateTime> {
         let res: NymVpnHealthResponse = self
             .inner
+            .clone()
+            .with_retry_strategy(RetryStrategy::AllEndpoints)
             .get_json(&[routes::PUBLIC, routes::V1, routes::HEALTH], NO_PARAMS)
             .await?;
 
