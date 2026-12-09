@@ -198,9 +198,9 @@ private extension NymVPNDaemonApp {
         switch status {
         case .connected:
             menuBarImageName = "menubarConnected"
-        case .connecting, .reasserting, .restarting:
+        case .connecting:
             menuBarImageName = "menubarConnecting"
-        case .disconnected, .offline, .offlineReconnect, .unknown:
+        case .disconnected, .offline, .unknown:
             menuBarImageName = "menubarDisconnected"
         case .disconnecting:
             menuBarImageName = "menubarDisconnected"
@@ -282,7 +282,7 @@ private extension NymVPNDaemonApp {
                 hasInternet: true
             )
 
-            if connectionManager.currentTunnelStatus == .connected {
+            if connectionManager.currentTunnelStatus.isConnected {
                 Text("\(statusButtonConfig.rawValue.localizedString)")
                 Text("\("home.entryHop".localizedString): \(entry)")
                 Text("\("home.exitHop".localizedString): \(exit)")

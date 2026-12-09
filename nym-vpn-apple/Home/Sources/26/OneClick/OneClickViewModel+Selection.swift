@@ -116,7 +116,7 @@ extension OneClickViewModel {
 
     func isLiveStatus(_ status: TunnelStatus) -> Bool {
         switch status {
-        case .connecting, .reasserting, .restarting, .connected, .offlineReconnect, .disconnecting:
+        case .connecting, .connected, .offline(reconnect: true), .disconnecting:
             return true
         case .disconnected, .offline, .error, .unknown:
             return false

@@ -127,11 +127,11 @@ extension OneClickViewModel {
             return .disconnecting
         case .error:
             return .stop
-        case .offlineReconnect:
+        case .offline(reconnect: true):
             return .blocked
         case .offline:
             return .noInternet
-        case .connecting, .reasserting, .restarting:
+        case .connecting:
             return .connecting
         case .disconnected, .unknown:
             if !networkMonitor.isAvailable {
@@ -200,7 +200,7 @@ extension OneClickViewModel {
     }
 
     func handleInactiveSubscriptionErrorIfNeeded() {
-        guard connectionManager.currentTunnelStatus == .error else { return }
+        guard connectionManager.currentTunnelStatus.isError else { return }
         guard let error = connectionManager.lastError else { return }
         let reason: ErrorReason?
         if let typed = error as? ErrorReason {
@@ -240,7 +240,7 @@ extension OneClickViewModel {
     func presentOfflineAlert() {
         let tunnelIsUp: Bool
         switch connectionManager.currentTunnelStatus {
-        case .offline, .offlineReconnect:
+        case .offline:
             tunnelIsUp = true
         default:
             tunnelIsUp = false

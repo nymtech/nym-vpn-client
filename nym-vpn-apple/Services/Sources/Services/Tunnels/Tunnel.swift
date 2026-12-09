@@ -4,7 +4,7 @@ import SwiftUI
 import Logging
 import TunnelStatus
 
-public final class Tunnel {
+@MainActor public final class Tunnel {
     let tunnelProviderManager: NETunnelProviderManager
 
     private var logger: Logger
@@ -83,8 +83,6 @@ public final class Tunnel {
     /// Send a message to the network extension.
     public func send(message: TunnelProviderMessage) async throws {
         do {
-            try assertCanSendMessage()
-
             let data = try message.encode()
             _ = try await sendProviderMessage(with: data)
         } catch {
@@ -96,8 +94,6 @@ public final class Tunnel {
     /// Send a message to the network extension decoding response.
     public func sendWithResponse<T: Decodable>(message: TunnelProviderMessage) async throws -> T {
         do {
-            try assertCanSendMessage()
-
             if let res = try await sendProviderMessage(with: message.encode()) {
                 let decoder = JSONDecoder()
                 decoder.dateDecodingStrategy = .iso8601
@@ -127,7 +123,10 @@ public final class Tunnel {
         }
     }
 
-    private func sendProviderMessage(with messageData: Data) async throws -> Data? {
+    /// Send raw message data to the network extension.
+    public func sendProviderMessage(with messageData: Data) async throws -> Data? {
+        try assertCanSendMessage()
+
         if let session = tunnelProviderManager.connection as? NETunnelProviderSession {
             return try await session.sendProviderMessageAsync(messageData)
         } else {
@@ -139,11 +138,11 @@ public final class Tunnel {
     // MARK: - Observation
 
     func observeVPNStatus() {
-        vpnStatusObserver = NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)
+        vpnStatusObserver = NotificationCenter.default.publisher(for: .NEVPNStatusDidChange, object: tunnelProviderManager.connection)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] note in
-                if let self, let session = note.object as? NETunnelProviderSession, session.manager == self.tunnelProviderManager {
-                    self.status.send(session.status)
+                if let session = note.object as? NETunnelProviderSession {
+                    self?.status.send(session.status)
                 }
             }
     }

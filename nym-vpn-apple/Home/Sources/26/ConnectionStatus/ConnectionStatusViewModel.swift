@@ -65,9 +65,9 @@ import UIKit
         switch status {
         case .connected:
             return .connected
-        case .offline:
+        case .offline(reconnect: false):
             return .offline
-        case .offlineReconnect:
+        case .offline(reconnect: true):
             // the kill switch is always on in the Apple apps, so a session waiting for the network holds traffic
             return .blocked
         case .error:
@@ -84,7 +84,7 @@ import UIKit
                 return .failed
             }
             return .step(lastDisplayedStep ?? .choosingBestServers)
-        case .connecting, .reasserting, .restarting:
+        case .connecting:
             return .step(lastDisplayedStep ?? .initializingNym)
         case .disconnecting:
             return .canceling(lastDisplayedStep)
@@ -211,7 +211,7 @@ private extension ConnectionStatusViewModel {
             hasFailure = false
             cancelQueue()
 
-        case .disconnected, .offline, .unknown:
+        case .disconnected, .offline(reconnect: false), .unknown:
             hasFailure = false
             lastErrorSignature = nil
             didFireForCurrentError = false
@@ -221,7 +221,7 @@ private extension ConnectionStatusViewModel {
             showsIndependenceWarning = false
             cancelQueue()
 
-        case .connecting, .reasserting, .restarting, .offlineReconnect:
+        case .connecting, .offline(reconnect: true):
             if !wasConnecting {
                 if resumeFromIndependenceConsent {
                     lastDisplayedStep = Self.resumedDisplayedStep(current: lastDisplayedStep)
@@ -268,7 +268,7 @@ private extension ConnectionStatusViewModel {
     }
 
     func fireConnectionFailedIfReady() {
-        guard status == .error, !didFireForCurrentError, let lastErrorMessage else {
+        guard status.isError, !didFireForCurrentError, let lastErrorMessage else {
             return
         }
         didFireForCurrentError = true
@@ -325,13 +325,13 @@ private extension ConnectionStatusViewModel {
         switch status {
         case .connected:
             return "accessibility.tunnelStatus.connected"
-        case .connecting, .reasserting, .restarting:
+        case .connecting:
             return "accessibility.tunnelStatus.connecting"
         case .disconnecting:
             return "accessibility.tunnelStatus.disconnecting"
         case .disconnected:
             return "accessibility.tunnelStatus.disconnected"
-        case .offline, .offlineReconnect:
+        case .offline:
             return "accessibility.tunnelStatus.offline"
         case .error:
             return "accessibility.tunnelStatus.error"
@@ -429,7 +429,7 @@ private extension TunnelStatus {
     /// `true` for any status the arc treats as "in progress".
     var isConnectingLike: Bool {
         switch self {
-        case .connecting, .reasserting, .restarting, .offlineReconnect:
+        case .connecting, .offline(reconnect: true):
             return true
         default:
             return false

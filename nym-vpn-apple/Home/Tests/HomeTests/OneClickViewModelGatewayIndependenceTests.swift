@@ -59,7 +59,7 @@ final class OneClickViewModelGatewayIndependenceTests: XCTestCase {
     // The drawer button must stay `.stop` so it is not a second consent surface.
     func testIndependenceErrorMapsToStopConnectState() async {
         let viewModel = makeViewModel()
-        ConnectionManager.shared.currentTunnelStatus = .error
+        ConnectionManager.shared.currentTunnelStatus = .error(.tunnelProvider)
         ConnectionManager.shared.lastError = ErrorReason(.needsRelaxedIndependenceCriteria)
         await Task.yield()
         XCTAssertEqual(viewModel.connectState, .stop)
@@ -67,7 +67,7 @@ final class OneClickViewModelGatewayIndependenceTests: XCTestCase {
 
     func testConnectingTunnelStatusMapsToConnectingConnectState() async {
         let viewModel = makeViewModel()
-        ConnectionManager.shared.currentTunnelStatus = .connecting
+        ConnectionManager.shared.currentTunnelStatus = .connecting(nil)
         ConnectionManager.shared.lastError = nil
         await Task.yield()
         XCTAssertEqual(viewModel.connectState, .connecting)
@@ -75,7 +75,7 @@ final class OneClickViewModelGatewayIndependenceTests: XCTestCase {
 
     func testConnectedTunnelStatusMapsToConnectedConnectState() async {
         let viewModel = makeViewModel()
-        ConnectionManager.shared.currentTunnelStatus = .connected
+        ConnectionManager.shared.currentTunnelStatus = .connected(nil)
         ConnectionManager.shared.lastError = nil
         await Task.yield()
         XCTAssertEqual(viewModel.connectState, .connected)
@@ -94,12 +94,12 @@ final class OneClickViewModelGatewayIndependenceTests: XCTestCase {
     // and the modal stays actionable), but the connect button stays `.stop`.
     func testIndependenceConsentIsPreservedButButtonStaysStop() async {
         let viewModel = makeViewModel()
-        ConnectionManager.shared.currentTunnelStatus = .error
+        ConnectionManager.shared.currentTunnelStatus = .error(.tunnelProvider)
         ConnectionManager.shared.lastError = ErrorReason(.needsRelaxedIndependenceCriteria)
         await Task.yield()
         XCTAssertTrue(
             GatewayIndependenceArcPolicy.shouldPreserveIndependenceConsentError(
-                status: .error,
+                status: .error(.tunnelProvider),
                 lastError: ErrorReason(.needsRelaxedIndependenceCriteria)
             )
         )
