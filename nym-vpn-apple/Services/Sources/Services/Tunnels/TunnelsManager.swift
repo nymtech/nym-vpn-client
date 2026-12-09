@@ -52,16 +52,10 @@ enum TunnelManagerState {
     public static let shared = TunnelsManager()
 
     @Published public var isLoaded: Result<Void, Error>?
-
-    // todo: hide activeTunnel
-    @Published public var activeTunnel: Tunnel?
-    // todo: keep it somewhere else
-    @Published public var lastError: Error?
-
-    // todo: use TunnelStatus everywhere!
     @Published public var tunnelStatus: TunnelStatus2 = .unknown
 
     private var state = TunnelManagerState.disconnected
+    private var activeTunnel: Tunnel?
 
     private let eventSender: AsyncStream<TunnelManagerEvent>.Continuation
     private var statusTask: Task<Void, Error>?
@@ -71,8 +65,8 @@ enum TunnelManagerState {
     var logger = Logger(label: "TunnelsManager")
 
     init() {
-        let (eventQueue, eventQueueSender) = AsyncStream.makeStream(of: TunnelManagerEvent.self)
-        self.eventSender = eventQueueSender
+        let (eventQueue, eventSender) = AsyncStream.makeStream(of: TunnelManagerEvent.self)
+        self.eventSender = eventSender
 
         Task { [weak self] in
             await self?.loadTunnels()
@@ -310,23 +304,6 @@ enum TunnelManagerState {
     private func stopPollingStatus() {
         statusTask?.cancel()
         statusTask = nil
-    }
-
-    private func updateLastTunnelErrorIfNeeded(status: TunnelStatus) {
-        guard status == .disconnecting else { return }
-
-        if let error = activeTunnel?.lastError as? NSError {
-            switch error.domain {
-            case VPNErrorReason.domain:
-                lastError = VPNErrorReason(nsError: error)
-            case ErrorReason.domain:
-                lastError = ErrorReason(nsError: error) ?? error
-            default:
-                lastError = error
-            }
-        } else {
-            lastError = nil
-        }
     }
 }
 
