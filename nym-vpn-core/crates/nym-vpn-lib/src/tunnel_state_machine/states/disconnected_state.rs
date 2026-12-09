@@ -19,6 +19,7 @@ impl DisconnectedState {
         tombstone: Option<Tombstone>,
         shared_state: &mut SharedState,
     ) -> (Box<dyn TunnelStateHandler>, PrivateTunnelState) {
+        shared_state.failed_bridge_transports.clear();
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         if let Err(err) = shared_state.split_tunnel.reset_tunnel().await {
             trace_err_chain!(err, "failed to reset split tunnel");
