@@ -20,7 +20,8 @@ public struct CensorshipView: View {
                 ScrollView {
                     subtitleSection()
                     quicSection()
-                    if appSettings.bridgeMode != .off {
+                    // Auto picks its own transport, so the pin only shows when bridges are always on
+                    if appSettings.bridgeMode == .on {
                         Spacer()
                             .frame(height: 24)
                         transportPreferenceSection()
@@ -145,11 +146,6 @@ private extension CensorshipView {
                         .nymTextStyle(.bodySmall)
                         .foregroundStyle(Color.Nym.textSecondary)
                     TransportPreferenceSelector(selection: selectionBinding)
-                    if appSettings.bridgeMode == .auto, appSettings.transportPreference != .auto {
-                        Text("censorship.transport.autoModeDisclaimer".localizedString)
-                            .nymTextStyle(.bodySmall)
-                            .foregroundStyle(Color.Nym.warning)
-                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, NymSpacing.large)
