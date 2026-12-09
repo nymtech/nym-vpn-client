@@ -1975,4 +1975,19 @@ mod tests {
             "https://other.test/api/"
         );
     }
+
+    #[tokio::test]
+    async fn provider_keeps_its_client_when_the_update_fails() {
+        let (client, _remote_calls) = test_client(device_time());
+        let before = client.current_url().clone();
+        let provider = VpnApiClientProvider::new(client);
+        let no_urls = nym_network_defaults::v2::NymNetworkDetails::new_empty();
+
+        let result = provider
+            .update_network(&no_urls, &"test/1.0/linux/abc".parse().unwrap())
+            .await;
+
+        assert!(result.is_err());
+        assert_eq!(provider.get_client().current_url(), &before);
+    }
 }
