@@ -27,20 +27,6 @@ import TunnelStatus
         }
     }
 
-    // MARK: - Management
-
-    private func loadTunnels() async throws {
-        do {
-            let loaded = try await loadAllTunnelManagers()
-            activeTunnel = loaded.first
-            isLoaded = .success(())
-        } catch {
-            logger.log(level: .error, "Failed loading tunnel managers with \(error)")
-            isLoaded = .failure(error)
-            throw error
-        }
-    }
-
     public func removeAllTunnels() async {
         do {
             let tunnelProviderManagers = try await NETunnelProviderManager.loadAllFromPreferences()
@@ -75,16 +61,12 @@ import TunnelStatus
             return tunnel
         } catch {
             logger.log(level: .error, "Saving configuration failed: \(error)")
-            try? MixnetConfigStorage.delete()
+            do {
+                try MixnetConfigStorage.delete()
+            } catch {
+                logger.error("Failed to delete config: \(error)")
+            }
             throw TunnelsManagerError.addTunnel(error: error)
-        }
-    }
-
-    private func loadAllTunnelManagers() async throws -> [Tunnel] {
-        do {
-            return try await NETunnelProviderManager.loadAllFromPreferences().map { Tunnel(tunnelProviderManager: $0) }
-        } catch {
-            throw TunnelsManagerError.tunnelList(error: error)
         }
     }
 
@@ -109,11 +91,30 @@ import TunnelStatus
         activeTunnel.disconnect()
 #endif
     }
-}
 
-// MARK: - Observation
-private extension TunnelsManager {
-    func observeTunnelStatuses() {
+    private func loadTunnels() async throws {
+        do {
+            let loaded = try await loadAllTunnelManagers()
+            activeTunnel = loaded.first
+            isLoaded = .success(())
+        } catch {
+            logger.log(level: .error, "Failed loading tunnel managers with \(error)")
+            isLoaded = .failure(error)
+            throw error
+        }
+    }
+
+    private func loadAllTunnelManagers() async throws -> [Tunnel] {
+        do {
+            return try await NETunnelProviderManager.loadAllFromPreferences().map { Tunnel(tunnelProviderManager: $0) }
+        } catch {
+            throw TunnelsManagerError.tunnelList(error: error)
+        }
+    }
+
+    // MARK: - Observation
+
+    private func observeTunnelStatuses() {
         $activeTunnel
             .compactMap { $0?.vpnStatusDidChange }
             .flatMap { $0 }
@@ -123,7 +124,7 @@ private extension TunnelsManager {
             .store(in: &cancellables)
     }
 
-    func updateLastTunnelErrorIfNeeded(status: TunnelStatus) {
+    private func updateLastTunnelErrorIfNeeded(status: TunnelStatus) {
         guard status == .disconnecting else { return }
 
         if let error = activeTunnel?.lastError as? NSError {

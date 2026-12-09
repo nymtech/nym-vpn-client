@@ -70,75 +70,28 @@ import TunnelStatus
     public func saveToPreferences() async throws {
         try await tunnelProviderManager.saveToPreferences()
 
-        // Newly created tunnels need to be reloaded to obtain the persistent reference to `NETunnelProviderManager` and start receiving VPN status events.
-        // This is harmless for existing tunnels.
+        // Newly created tunnels must be reloaded to obtain the persistent reference to `NETunnelProviderManager`
+        // and start receiving VPN status events. This is harmless for existing tunnels.
         try await tunnelProviderManager.loadFromPreferences()
     }
 
-    func connect(recursionCount: UInt = 0, lastError: Error? = nil) async throws {
-        self.lastError = nil
+    func connect() async throws {
+        logger.log(level: .info, "Connect tunnel")
+        lastError = nil
         startPollingTunnelStatus()
 
-        if recursionCount >= 8 {
-            logger.log(level: .error, "Connecting failed after 8 attempts. Last error: \(String(describing: lastError))")
-            if let lastError {
-                throw lastError
-            } else {
-                return
-            }
-        }
-
-        logger.log(level: .info, "Connecting tunnel")
-        status = .connecting
-
-        guard tunnelProviderManager.isEnabled else {
-            logger.log(level: .info, "Connecting. Enabling tunnel.")
-            tunnelProviderManager.isEnabled = true
-
-            do {
-                try await tunnelProviderManager.saveToPreferences()
-            } catch {
-                self.logger.log(level: .error, "Connecting. Error saving tunnel after re-enabling: \(error)")
-                self.status = .disconnected
-                throw error
-            }
-
-            logger.log(level: .info, "Connecting Tunnel saved after re-enabling, invoking connect")
-            try? await connect(
-                recursionCount: recursionCount + 1,
-                lastError: NEVPNError(NEVPNError.configurationUnknown)
-            )
-            return
-        }
-
         do {
-            logger.log(level: .info, "Connecting starting tunnel...")
             try tunnelProviderManager.connection.startVPNTunnel()
-            logger.log(level: .info, "Connecting starting tunnel success")
-            status = TunnelStatus(from: tunnelProviderManager.connection.status)
         } catch let error {
-            logger.log(level: .error, "Failed to start tunnel: \(error)")
-            status = .disconnected
+            logger.error("Failed to start tunnel: \(error)")
+            status = TunnelStatus(from: tunnelProviderManager.connection.status)
 
-            if let systemError = error as? NEVPNError,
-               systemError.code == .configurationInvalid || systemError.code == .configurationStale {
-                logger.log(level: .info, "Connecting - reloading tunnel")
-                do {
-                    try await tunnelProviderManager.loadFromPreferences()
-                } catch {
-                    logger.log(level: .error, "Connecting. Error reloading tunnel: \(error)")
-                    status = .disconnected
-                }
-                logger.log(level: .info, "Connecting - reconnecting")
-                try await connect(recursionCount: recursionCount + 1, lastError: systemError)
-            } else {
-                throw error
-            }
+            throw error
         }
     }
 
     func disconnect() {
-        logger.log(level: .info, "Disconnecting tunnel")
+        logger.log(level: .info, "Disconnect tunnel")
         stopPollingTunnelStatus()
         lastError = nil
         tunnelProviderManager.connection.stopVPNTunnel()
