@@ -78,20 +78,24 @@ actor TunnelActor {
             if canReassert {
                 tunnelProvider?.reasserting = true
             }
+
         case .connected:
             if canReassert {
                 tunnelProvider?.reasserting = false
             }
             canReassert = true
-        case let .error(errorStateReason):
-            if canReassert, errorStateReason != .needsRelaxedIndependenceCriteria {
-                tunnelProvider?.cancelTunnelWithError(PacketTunnelProviderError.errorState)
+
+        case .error, .offline:
+            if canReassert {
+                tunnelProvider?.reasserting = false
             }
-            tunnelState = .error(errorStateReason)
-            return
-        case .disconnecting(.error):
-            await NotificationMessages.scheduleDisconnectNotification()
-        default:
+
+        case let .disconnecting(afterDisconnect):
+            if case .error = afterDisconnect {
+                await NotificationMessages.scheduleDisconnectNotification()
+            }
+
+        case .disconnected:
             break
         }
 

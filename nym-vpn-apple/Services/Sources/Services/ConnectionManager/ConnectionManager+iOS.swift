@@ -154,14 +154,10 @@ extension ConnectionManager {
 
     @MainActor func connect(with config: MixnetConfig) async throws {
         credentialsManager.shutdownControllers()
-        do {
-            let tunnel = try await tunnelsManager.setupTunnel(tunnelConfig: config, isAlwaysOnEnabled: true)
-            activeTunnel = tunnel
-            try await tunnelsManager.connect()
-            appSettings.statisticsConnectionCount += 1
-        } catch {
-            throw error
-        }
+
+        let options = TunnelConnectOptions(config: config, isAlwaysOnEnabled: true)
+        tunnelsManager.connect(options: options)
+        appSettings.statisticsConnectionCount += 1
     }
 
     func disconnectActiveTunnel() async throws {

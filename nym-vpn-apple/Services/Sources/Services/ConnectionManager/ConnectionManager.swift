@@ -330,3 +330,8 @@ private extension ConnectionManager {
         exitRouter = connectionStorage.exitRouter
     }
 }
+
+func connectionTimerAnchor(isConnected: Bool, tunnelConnectedAt: Date?) -> Date? {
+    guard isConnected, let tunnelConnectedAt else { return nil }
+    return tunnelConnectedAt
+}
