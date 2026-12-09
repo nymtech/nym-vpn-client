@@ -117,7 +117,7 @@ internal class VpnNotificationManager private constructor(private val context: C
 			// Set per notification: channel lockscreenVisibility alone isn't reliably honored.
 			.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
 			.setPublicVersion(publicNotification)
-			.setContentIntent(contentIntent())
+			.setContentIntent(NotificationIntent.VPN_STATUS.create(context))
 			.addAction(R.drawable.ic_stop, context.getString(R.string.disconnect), stopPendingIntent)
 			.setCategory(Notification.CATEGORY_SERVICE)
 			.build()
@@ -133,6 +133,7 @@ internal class VpnNotificationManager private constructor(private val context: C
 			.setOngoing(true)
 			.setContentTitle(title)
 			.setSmallIcon(R.drawable.ic_stat_name)
+			.setContentIntent(NotificationIntent.VPN_STATUS.create(context))
 			// Consistent with the full VPN notification's lock screen policy.
 			.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
 			.setCategory(Notification.CATEGORY_SERVICE)
@@ -153,21 +154,6 @@ internal class VpnNotificationManager private constructor(private val context: C
 			}
 		}
 	}
-
-	private fun contentIntent(): PendingIntent {
-		val intent = Intent().apply {
-			setClassName(context.packageName, "net.nymtech.nymvpn.ui.MainActivity")
-			flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-			action = Intent.ACTION_MAIN
-		}
-
-		return PendingIntent.getActivity(context, 0, intent, pendingIntentFlags)
-	}
-
-	// Immutable: apps with notification access can read contentIntent; if mutable they could
-	// fill in data/extras (e.g. a nymvpn:// auth deep link) and send it as our app.
-	private val pendingIntentFlags =
-		PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
 	private fun formatEntry(entry: EntryPoint, gateways: List<NymGateway>?): String {
 		val (name, city, countryIso) = when (entry) {

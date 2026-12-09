@@ -29,18 +29,18 @@ RULES = [
     (r"fastlane/metadata/android/[^/]+/short_description\.txt$",     80,   "Play short description","chars"),
     (r"fastlane/metadata/android/[^/]+/full_description\.txt$",      4000, "Play full description", "chars"),
     (r"fastlane/metadata/android/[^/]+/changelogs/[^/]+\.txt$",      500,  "Play changelog",        "chars"),
-    # --- Apple App Store (nym-vpn-apple/fastlane/metadata/<locale>/...) ---
-    (r"nym-vpn-apple/fastlane/metadata/[^/]+/name\.txt$",            30,   "App Store name",        "chars"),
-    (r"nym-vpn-apple/fastlane/metadata/[^/]+/subtitle\.txt$",        30,   "App Store subtitle",    "chars"),
-    (r"nym-vpn-apple/fastlane/metadata/[^/]+/promotional_text\.txt$",170,  "App Store promo text",  "chars"),
-    (r"nym-vpn-apple/fastlane/metadata/[^/]+/keywords\.txt$",        100,  "App Store keywords",    "bytes"),
-    (r"nym-vpn-apple/fastlane/metadata/[^/]+/description\.txt$",     4000, "App Store description", "chars"),
-    (r"nym-vpn-apple/fastlane/metadata/[^/]+/release_notes\.txt$",   4000, "App Store release notes","chars"),
+    # --- Apple App Store (fastlane/metadata/ios/<locale>/...) ---
+    (r"fastlane/metadata/ios/[^/]+/name\.txt$",            30,   "App Store name",        "chars"),
+    (r"fastlane/metadata/ios/[^/]+/subtitle\.txt$",        30,   "App Store subtitle",    "chars"),
+    (r"fastlane/metadata/ios/[^/]+/promotional_text\.txt$",170,  "App Store promo text",  "chars"),
+    (r"fastlane/metadata/ios/[^/]+/keywords\.txt$",        100,  "App Store keywords",    "bytes"),
+    (r"fastlane/metadata/ios/[^/]+/description\.txt$",     4000, "App Store description", "chars"),
+    (r"fastlane/metadata/ios/[^/]+/release_notes\.txt$",   4000, "App Store release notes","chars"),
 ]
 COMPILED = [(re.compile(p), lim, label, unit) for p, lim, label, unit in RULES]
 
 # Roots walked by --all
-SCAN_DIRS = ["fastlane/metadata/android", "nym-vpn-apple/fastlane/metadata"]
+SCAN_DIRS = ["fastlane/metadata/android", "fastlane/metadata/ios"]
 
 
 def rule_for(rel_path):

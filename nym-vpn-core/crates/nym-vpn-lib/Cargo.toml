@@ -49,7 +49,6 @@ nym-sdk.workspace = true
 nym-validator-client.workspace = true
 nym-wireguard-types.workspace = true
 nym-apple-network.workspace = true
-nym-authenticator-client.workspace = true
 nym-authorization-service.workspace = true
 nym-common.workspace = true
 nym-conflict.workspace = true
@@ -74,17 +73,14 @@ nym-vpn-network-config.workspace = true
 nym-vpn-store.workspace = true
 nym-wg-go = { workspace = true, features = ["amnezia"] }
 nym-wg-metadata-client.workspace = true
+nym-wireguard-private-metadata-shared.workspace = true
 nym-file-updater.workspace = true
 nym-favorites.workspace = true
 opentelemetry.workspace = true
 opentelemetry_sdk.workspace = true
 rand.workspace = true
 reqwest = { workspace = true, features = ["socks", "rustls", "stream"] }
-rustls = { workspace = true, features = [
-    "std",
-    "ring",
-    "logging",
-] }
+rustls = { workspace = true, features = ["std", "ring", "logging"] }
 serde.workspace = true
 serde_json.workspace = true
 semver = { workspace = true }
@@ -124,7 +120,7 @@ tun = { workspace = true, features = ["async"] }
 url.workspace = true
 urlencoding.workspace = true
 
-nym-bridges = {workspace = true, features = ["serde"] }
+nym-bridges = { workspace = true, features = ["serde"] }
 
 # UNIX-specific dependencies
 [target.'cfg(unix)'.dependencies]
@@ -195,11 +191,7 @@ tracing-test.workspace = true
 [build-dependencies]
 sqlx = { workspace = true, features = ["runtime-tokio", "sqlite"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
-vergen-gitcl = { workspace = true, features = [
-    "build",
-    "cargo",
-    "rustc",
-] }
+vergen-gitcl = { workspace = true, features = ["build", "cargo", "rustc"] }
 
 
 [features]

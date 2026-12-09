@@ -51,8 +51,9 @@ STORE_PLATFORMS = {
     "android": {"android"},
     "apple":   {"ios", "ipados"},   # the iOS App Store + TestFlight; macOS has no store
 }
+# `cli` = the `nym-vpnc` command-line tool, which ships with the desktop daemon only.
 PLATFORM_TOKENS = {
-    "ios", "ipados", "macos", "android", "linux", "windows", "tvos", "watchos", "desktop",
+    "ios", "ipados", "macos", "android", "linux", "windows", "tvos", "watchos", "desktop", "cli",
 }
 
 SYSTEM = """You write app-store "What's new" release notes for the NymVPN apps, from the \

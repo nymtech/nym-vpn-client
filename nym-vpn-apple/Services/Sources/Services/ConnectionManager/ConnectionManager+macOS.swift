@@ -120,6 +120,14 @@ extension ConnectionManager {
         }
         appSettings.customDns = daemonConfig.customDns.dnsServers.map(\.address)
         appSettings.isCustomDnsEnabled = daemonConfig.customDns.isEnabled && !daemonConfig.customDns.dnsServers.isEmpty
+        if let isStatisticsEnabled = try? await grpcManager.isNetworkStatisticsEnabled() {
+            appSettings.isStatisticsEnabled = isStatisticsEnabled
+        }
+        // Every assignment restarts the app's Sentry SDK, so only assign a change.
+        if let isErrorReportingOn = try? await grpcManager.isErrorReportingEnabled(),
+           isErrorReportingOn != appSettings.isErrorReportingOn {
+            appSettings.isErrorReportingOn = isErrorReportingOn
+        }
     }
 }
 

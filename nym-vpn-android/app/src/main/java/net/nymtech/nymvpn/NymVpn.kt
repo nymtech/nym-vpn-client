@@ -36,6 +36,7 @@ import net.nymtech.nymvpn.di.qualifiers.ApplicationScope
 import net.nymtech.nymvpn.di.qualifiers.IoDispatcher
 import net.nymtech.nymvpn.di.qualifiers.MainDispatcher
 import net.nymtech.nymvpn.manager.backend.BackendManager
+import net.nymtech.nymvpn.ui.MainActivity
 import net.nymtech.nymvpn.util.Constants
 import net.nymtech.nymvpn.util.logs.ExitReasons
 import net.nymtech.nymvpn.util.GraphicsFallback
@@ -44,6 +45,7 @@ import net.nymtech.nymvpn.util.extensions.requestTileServiceStateUpdate
 import net.nymtech.nymvpn.util.logs.timber.DebugTree
 import net.nymtech.nymvpn.util.logs.timber.NoLogTree
 import net.nymtech.nymvpn.util.logs.timber.ReleaseTree
+import net.nymtech.vpn.util.notifications.NotificationIntent
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -120,6 +122,7 @@ class NymVpn : Application() {
 		GraphicsFallback.applyIfNeeded()
 		super.onCreate()
 		NymVpnLib.initContext(applicationContext)
+		NotificationIntent.activity = MainActivity::class.java
 
 		instance = this
 		AppLifecycleObserver.init()

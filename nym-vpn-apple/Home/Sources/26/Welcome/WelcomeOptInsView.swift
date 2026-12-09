@@ -1,6 +1,9 @@
 import SwiftUI
 import AppSettings
 import Constants
+#if os(macOS)
+import GRPCManager
+#endif
 import ImpactGenerator
 import Theme
 import UIComponents
@@ -14,6 +17,9 @@ public struct WelcomeOptInsView: View {
     private var isErrorReportingOn = false
 
     @EnvironmentObject private var appSettings: AppSettings
+#if os(macOS)
+    @EnvironmentObject private var grpcManager: GRPCManager
+#endif
 
     @State private var infoContent: TelemetryInfoContent?
 
@@ -123,15 +129,30 @@ private extension WelcomeOptInsView {
     var continueButton: some View {
         NymButton("welcome.continue".localizedString, style: .primary) {
             ImpactGenerator.shared.softImpact()
+#if os(macOS)
+            sendChoicesToDaemon()
+#endif
             onContinue()
         }
     }
+
+#if os(macOS)
+    func sendChoicesToDaemon() {
+        Task {
+            try? await grpcManager.updateNetworkStatisticsIfNeeded(with: isStatisticsEnabled)
+            try? await grpcManager.updateErrorReportingIfNeeded(with: isErrorReportingOn)
+        }
+    }
+#endif
 }
 
 #if DEBUG
 #Preview {
     WelcomeOptInsView(onContinue: {})
         .environmentObject(AppSettings.shared)
+#if os(macOS)
+        .environmentObject(GRPCManager.shared)
+#endif
         .background(Color.Nym.surface)
 }
 #endif

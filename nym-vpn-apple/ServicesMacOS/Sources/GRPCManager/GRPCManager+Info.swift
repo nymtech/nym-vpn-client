@@ -13,6 +13,14 @@ extension GRPCManager {
         try await client.networkStatsSetEnabled(enabled: isEnabled)
     }
 
+    public func isErrorReportingEnabled() async throws -> Bool {
+        try await client.isSentryEnabled()
+    }
+
+    public func isNetworkStatisticsEnabled() async throws -> Bool {
+        try await client.getConfig().networkStats.enabled
+    }
+
     public func needFullDiskAccess() async throws -> Bool {
         try await client.needFullDiskPermissions()
     }
