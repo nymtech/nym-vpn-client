@@ -144,6 +144,11 @@ function AntiCensorship() {
     try {
       await invoke('set_bridge_mode', { mode });
       dispatch({ type: 'set-bridge-mode', mode });
+      // Auto hides the transport picker, so it must not keep a pin the user can no longer see
+      if (mode === 'auto' && transportPreference !== null) {
+        await invoke('set_transport_preference', { transport: null });
+        dispatch({ type: 'set-transport-preference', transport: null });
+      }
     } catch (err: unknown) {
       console.error('Failed to set bridge mode', err);
       add({
@@ -257,7 +262,7 @@ function AntiCensorship() {
           </div>
         </SettingsMenuCardBig>
       )}
-      {backendFlags.bridgeTransports && bridgeMode !== 'off' && (
+      {backendFlags.bridgeTransports && bridgeMode === 'on' && (
         <SettingsMenuCardBig
           header={
             <p className="text-text-primary truncate px-5 pt-4 text-base select-none">
@@ -273,11 +278,6 @@ function AntiCensorship() {
               value={toTransportChoice(transportPreference)}
               onChange={onTransportPreferenceChange}
             />
-            {bridgeMode === 'auto' && transportPreference !== null && (
-              <p className="text-status-warning text-sm">
-                {t('anti-censorship.transport-preference.auto-mode-disclaimer')}
-              </p>
-            )}
           </div>
         </SettingsMenuCardBig>
       )}
