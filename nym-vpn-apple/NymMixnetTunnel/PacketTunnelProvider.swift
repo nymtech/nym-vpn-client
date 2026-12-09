@@ -66,10 +66,6 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
         logger.info("Stop tunnel... \(reason.rawValue)")
 
         await tunnelActor.cancelRelaxConsent()
-
-        if reason == .userInitiated {
-            await tunnelActor.clearError()
-        }
         await tunnelActor.shutdownVpnService()
         await tunnelActor.setTunnelProvider(nil)
     }
@@ -96,7 +92,6 @@ extension PacketTunnelProvider {
 
         await tunnelActor.reportNeedsRelaxedIndependence()
         try await tunnelActor.awaitRelaxConsent()
-        await tunnelActor.clearError()
     }
 
     func setup(vpnConfig: VpnConfig) async throws {

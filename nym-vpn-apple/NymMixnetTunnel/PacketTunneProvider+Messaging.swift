@@ -18,65 +18,53 @@ extension PacketTunnelProvider {
             return await handleStatusMessage()
 
         case let .setProfile(profile):
-            await runCommand { try await $0.setProfile(profile: profile.toCoreProfile()) }
-            return nil
+            return await runCommand { try await $0.setProfile(profile: profile.toCoreProfile()) }
 
         case let .setCustomDns(addrs):
-            await runCommand {
+            return await runCommand {
                 try await $0.setCustomDns(dnsServers: [DnsServer](plainDnsAddresses: addrs))
             }
-            return nil
 
         case let .setEnableCustomDns(enabled):
-            await runCommand { try await $0.setEnableCustomDns(enableCustomDns: enabled) }
-            return nil
+            return await runCommand { try await $0.setEnableCustomDns(enableCustomDns: enabled) }
 
         case let .setEnableTwoHop(enabled):
-            await runCommand { try await $0.setEnableTwoHop(enableTwoHop: enabled) }
-            return nil
+            return await runCommand { try await $0.setEnableTwoHop(enableTwoHop: enabled) }
 
         case let .setEnableAdBlocking(enabled):
-            await runCommand { try await $0.setEnableAdBlocking(enableAdBlocking: enabled) }
-            return nil
+            return await runCommand { try await $0.setEnableAdBlocking(enableAdBlocking: enabled) }
 
         case let .setBridgeMode(mode):
-            await runCommand { try await $0.setBridgeMode(bridgeMode: mode.bridgeMode) }
-            return nil
+            return await runCommand { try await $0.setBridgeMode(bridgeMode: mode.bridgeMode) }
 
         case let .setEntryPoint(entry):
-            await runCommand { try await $0.setEntryPoint(entryPoint: entry.entryPoint) }
-            return nil
+            return await runCommand { try await $0.setEntryPoint(entryPoint: entry.entryPoint) }
 
         case let .setExitPoint(exit):
-            await runCommand { try await $0.setExitPoint(exitPoint: exit.exitPoint) }
-            return nil
+            return await runCommand { try await $0.setExitPoint(exitPoint: exit.exitPoint) }
 
         case let .setFrontingModeEnabled(enabled):
-            await runCommand {
+            return await runCommand {
                 try await $0.setFrontingMode(frontingMode: enabled ? .always : .onRetry)
             }
-            return nil
 
         case let .setTransportPreference(preference):
-            await runCommand {
+            return await runCommand {
                 try await $0.setTransportPreference(transportPreference: preference.bridgeTransport)
             }
-            return nil
 
         case let .setDisableIpv6(disabled):
-            await runCommand { try await $0.setDisableIpv6(disableIpv6: disabled) }
-            return nil
+            return await runCommand { try await $0.setDisableIpv6(disableIpv6: disabled) }
 
         case let .setMixnetTrafficConfig(config):
-            await runCommand {
+            return await runCommand {
                 try await $0.setMixnetTrafficConfig(
                     mixnetTrafficConfig: config.mixnetTrafficConfig()
                 )
             }
-            return nil
 
         case let .setGatewayIndependence(isEnabled):
-            await runCommand {
+            let reply = await runCommand {
                 try await $0.setEnableGatewayIndependence(enableGatewayIndependence: isEnabled)
             }
             if !isEnabled {
@@ -89,60 +77,49 @@ extension PacketTunnelProvider {
                 // then proceeds to connectTunnel).
                 let resumedPreflight = await tunnelActor.resumeRelaxConsent()
                 if !resumedPreflight {
-                    await tunnelActor.clearError()
-                    await runCommand {
+                    _ = await runCommand {
                         _ = try await $0.connectTunnel()
                     }
                 }
             }
-            return nil
+            return reply
 
         case let .setGatewayIndependenceNotifications(enabled):
-            await runCommand {
+            return await runCommand {
                 try await $0.setGatewayIndependenceNotifications(enableNotifications: enabled)
             }
-            return nil
         }
     }
 }
 
 private extension PacketTunnelProvider {
-    func runCommand(_ block: @Sendable (NymVpnServiceCommandSender) async throws -> Void) async {
+    func runCommand(_ block: @Sendable (NymVpnServiceCommandSender) async throws -> Void) async -> Data? {
+        let reply: TunnelProviderReply<TunnelProviderVoid>
         do {
             _ = try await tunnelActor.withCommandSender(block)
+            reply = .success(TunnelProviderVoid())
         } catch {
             logger.error("Tunnel command failed: \(error.localizedDescription)")
+            reply = .failure(error.localizedDescription)
         }
+        return encodeReply(reply)
     }
 
     func handleStatusMessage() async -> Data? {
-        guard let tunnelState = await tunnelActor.tunnelState else { return nil }
+        let reply: TunnelProviderReply<TunnelStatus> = if let tunnelState = await tunnelActor.tunnelState {
+            .success(TunnelStatus(tunnelState))
+        } else {
+            .failure("Tunnel state is not available")
+        }
+        return encodeReply(reply)
+    }
+
+    func encodeReply<Value>(_ reply: TunnelProviderReply<Value>) -> Data? {
         do {
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            return try encoder.encode(TunnelStatus2(tunnelState))
+            return try reply.encode()
         } catch {
             logger.error("AppMessage: \(error.localizedDescription)")
             return nil
-        }
-    }
-}
-
-private extension TunnelStatus2 {
-    init(_ tunnelState: TunnelState) {
-        switch tunnelState {
-        case .disconnected:
-            self = .disconnected
-        case let .connecting(_, state, _, _, _):
-            self = .connecting(state)
-        case let .connected(connectionData):
-            self = .connected(connectionData)
-        case let .disconnecting(afterDisconnect):
-            self = .disconnecting(afterDisconnect)
-        case let .error(reason):
-            self = .error(reason)
-        case let .offline(reconnect):
-            self = .offline(reconnect: reconnect)
         }
     }
 }

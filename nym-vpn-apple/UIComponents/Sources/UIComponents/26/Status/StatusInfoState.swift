@@ -24,13 +24,13 @@ public enum StatusInfoState: Equatable {
         switch tunnelStatus {
         case .connected:
             self = .connectionTime
-        case .connecting, .reasserting, .restarting:
+        case .connecting:
             self = .connecting(retryAttempt: retryAttempt, tunnelConnectingState: tunnelConnectingState)
         case .disconnected, .disconnecting, .unknown:
             self = isOnline ? .unknown : .noInternet
-        case .offline:
+        case .offline(reconnect: false):
             self = .noInternet
-        case .offlineReconnect:
+        case .offline(reconnect: true):
             self = .noInternetReconnect
         case .error:
             self = .error(message: subscriptionStatus == .pending ? "confirmingPayment".localizedString : " ")

@@ -30,7 +30,7 @@ extension CredentialsManager {
     }
 
     var isTunnelActive: Bool {
-        AccountTunnelPrefetchGate.isTunnelActive(status: TunnelsManager.shared.activeTunnel?.status)
+        TunnelManager.shared.tunnelStatus == .disconnected
     }
 
     func withController<T>(_ body: (NymAccountController) async throws -> T) async throws -> T {

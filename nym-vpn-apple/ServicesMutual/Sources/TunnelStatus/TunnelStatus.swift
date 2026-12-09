@@ -1,39 +1,7 @@
 import NetworkExtension
 import NymVPNLib
 
-public enum TunnelStatus: Int, Equatable, Codable {
-    case connected
-    case connecting
-    case disconnected
-    case disconnecting
-    case error
-    case reasserting
-    case restarting
-    case offline
-    case offlineReconnect
-    case unknown
-
-    public init(from systemStatus: NEVPNStatus) {
-        switch systemStatus {
-        case .connected:
-            self = .connected
-        case .connecting:
-            self = .connecting
-        case .disconnected:
-            self = .disconnected
-        case .disconnecting:
-            self = .disconnecting
-        case .reasserting:
-            self = .reasserting
-        case .invalid:
-            self = .disconnected
-        @unknown default:
-            fatalError("Unknown TunnelStatus")
-        }
-    }
-}
-
-public enum TunnelStatus2: Equatable, Codable {
+public enum TunnelStatus: Equatable, Codable {
     case connecting(EstablishConnectionState?)
     case connected(ConnectionData?)
     case disconnected
@@ -41,6 +9,41 @@ public enum TunnelStatus2: Equatable, Codable {
     case error(ErrorStateReason)
     case offline(reconnect: Bool)
     case unknown
+}
+
+public extension TunnelStatus {
+    init(_ tunnelState: TunnelState) {
+        switch tunnelState {
+        case .disconnected:
+            self = .disconnected
+        case let .connecting(_, state, _, _, _):
+            self = .connecting(state)
+        case let .connected(connectionData):
+            self = .connected(connectionData)
+        case let .disconnecting(afterDisconnect):
+            self = .disconnecting(afterDisconnect)
+        case let .error(reason):
+            self = .error(reason)
+        case let .offline(reconnect):
+            self = .offline(reconnect: reconnect)
+        }
+    }
+
+    var isConnected: Bool {
+        if case .connected = self { true } else { false }
+    }
+
+    var isConnecting: Bool {
+        if case .connecting = self { true } else { false }
+    }
+
+    var isDisconnecting: Bool {
+        if case .disconnecting = self { true } else { false }
+    }
+
+    var isError: Bool {
+        if case .error = self { true } else { false }
+    }
 }
 
 extension ConnectionData: @retroactive Codable {

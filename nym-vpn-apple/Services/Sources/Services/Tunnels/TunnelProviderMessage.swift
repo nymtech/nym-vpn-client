@@ -19,16 +19,41 @@ public enum TunnelProviderMessage: Codable {
     case setGatewayIndependenceNotifications(Bool)
 
     public init(messageData: Data) throws {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-
-        self = try decoder.decode(Self.self, from: messageData)
+        self = try makeDecoder().decode(Self.self, from: messageData)
     }
 
     public func encode() throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-
-        return try encoder.encode(self)
+        try makeEncoder().encode(self)
     }
+}
+
+/// Network extension reply to a message.
+public enum TunnelProviderReply<Value: Codable>: Codable {
+    case success(Value)
+    case failure(String)
+
+    public init(replyData: Data) throws {
+        self = try makeDecoder().decode(Self.self, from: replyData)
+    }
+
+    public func encode() throws -> Data {
+        try makeEncoder().encode(self)
+    }
+}
+
+/// Reply value for messages that produce no result.
+public struct TunnelProviderVoid: Codable {
+    public init() {}
+}
+
+private func makeDecoder() -> JSONDecoder {
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    return decoder
+}
+
+private func makeEncoder() -> JSONEncoder {
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .iso8601
+    return encoder
 }

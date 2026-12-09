@@ -23,7 +23,7 @@ extension ConnectionManager {
 extension ConnectionManager {
     @MainActor public func connectDisconnect() async throws {
         if MockMode.isEnabled {
-            if currentTunnelStatus == .connected || currentTunnelStatus == .connecting {
+            if currentTunnelStatus.isConnected || currentTunnelStatus.isConnecting {
                 MockConnectionState.shared.disconnect()
             } else if !ConfigurationManager.shared.blocksConnectForAppUpdate {
                 MockConnectionState.shared.connect()
@@ -31,9 +31,9 @@ extension ConnectionManager {
             return
         }
         switch grpcManager.tunnelStatus {
-        case .connected, .connecting, .offlineReconnect, .error:
+        case .connected, .connecting, .offline(reconnect: true), .error, .disconnecting(.reconnect):
             try await grpcManager.disconnect()
-        case .disconnected, .disconnecting, .reasserting, .restarting, .offline, .unknown:
+        case .disconnected, .disconnecting, .offline, .unknown:
             if ConfigurationManager.shared.blocksConnectForAppUpdate {
                 return
             }
@@ -57,46 +57,15 @@ extension ConnectionManager {
 
         grpcManager.$tunnelStatus.sink { [weak self] status in
             Task { @MainActor [weak self] in
-                guard self?.currentTunnelStatus != status else { return }
-                self?.currentTunnelStatus = status
-                self?.scheduleNotificationIfNeeded()
-                self?.updateTimeConnected(connectedAt: self?.grpcManager.connectedDate)
+                guard let self else { return }
+                let previousStatus = currentTunnelStatus
+                applyTunnelStatus(status)
+                if currentTunnelStatus != previousStatus {
+                    scheduleNotificationIfNeeded()
+                }
             }
         }
         .store(in: &cancellables)
-
-        grpcManager.$connectedDate
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] connectedAt in
-                MainActor.assumeIsolated {
-                    self?.updateTimeConnected(connectedAt: connectedAt)
-                }
-            }
-            .store(in: &cancellables)
-
-        grpcManager.$connectionRetryAttempt
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] attempt in
-                MainActor.assumeIsolated {
-                    self?.connectionRetryAttempt = attempt
-                }
-            }
-            .store(in: &cancellables)
-
-        grpcManager.$tunnelConnectingState
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] newState in
-                MainActor.assumeIsolated {
-                    self?.tunnelConnectingState = newState
-                }
-            }
-            .store(in: &cancellables)
-
-        grpcManager.$connectionInfoData
-            .removeDuplicates()
-            .receive(on: DispatchQueue.main)
-            .assign(to: \.connectionInfoData, on: self)
-            .store(in: &cancellables)
     }
 
     @MainActor func fetchDaemonConfig() async {
@@ -131,20 +100,10 @@ extension ConnectionManager {
     }
 }
 
-// MARK: - Time connected -
-extension ConnectionManager {
-    func updateTimeConnected(connectedAt: Date?) {
-        connectedDate = connectionTimerAnchor(
-            isConnected: grpcManager.tunnelStatus == .connected,
-            tunnelConnectedAt: connectedAt
-        )
-    }
-}
-
 // MARK: - Notification -
 private extension ConnectionManager {
     func scheduleNotificationIfNeeded() {
-        guard currentTunnelStatus == .disconnecting else { return }
+        guard currentTunnelStatus.isDisconnecting else { return }
         Task {
             await NotificationMessages.scheduleDisconnectNotification()
         }

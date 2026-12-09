@@ -13,7 +13,7 @@ extension ConnectionManager {
         appSettings.serverFamilyRemindersEnabled = enabled
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setGatewayIndependenceNotifications(enabled))
+            try? await sendAfterPersistingConfig { try await $0.setGatewayIndependenceNotifications(enabled) }
 #elseif os(macOS)
             try? await grpcManager.setGatewayIndependenceNotifications(enabled)
 #endif
@@ -24,7 +24,7 @@ extension ConnectionManager {
         appSettings.customDns = dns
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setCustomDns(dns))
+            try? await sendAfterPersistingConfig { try await $0.setCustomDns(dns) }
 #elseif os(macOS)
             try? await grpcManager.setCustomDns(dnsServers: dns)
 #endif
@@ -35,7 +35,7 @@ extension ConnectionManager {
         appSettings.isCustomDnsEnabled = enabled
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setEnableCustomDns(enabled))
+            try? await sendAfterPersistingConfig { try await $0.setEnableCustomDns(enabled) }
 #elseif os(macOS)
             try? await grpcManager.setEnableCustomDns(enable: enabled)
 #endif
@@ -47,7 +47,7 @@ extension ConnectionManager {
         connectionConfig.enableTwoHop = enabled
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setEnableTwoHop(enabled))
+            try? await sendAfterPersistingConfig { try await $0.setEnableTwoHop(enabled) }
 #elseif os(macOS)
             try? await grpcManager.setEnableTwoHop(enabled)
 #endif
@@ -59,7 +59,7 @@ extension ConnectionManager {
         connectionConfig.enableAdBlocking = enabled
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setEnableAdBlocking(enabled))
+            try? await sendAfterPersistingConfig { try await $0.setEnableAdBlocking(enabled) }
 #elseif os(macOS)
             try? await grpcManager.setEnableAdBlocking(enabled)
 #endif
@@ -71,7 +71,7 @@ extension ConnectionManager {
         connectionConfig.bridgeMode = mode
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setBridgeMode(mode))
+            try? await sendAfterPersistingConfig { try await $0.setBridgeMode(mode) }
 #elseif os(macOS)
             try? await grpcManager.setBridgeMode(mode)
 #endif
@@ -83,7 +83,7 @@ extension ConnectionManager {
         connectionConfig.entry = entry
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setEntryPoint(entry))
+            try? await sendAfterPersistingConfig { try await $0.setEntryPoint(entry) }
 #elseif os(macOS)
             try? await grpcManager.setEntryPoint(entry)
 #endif
@@ -95,7 +95,7 @@ extension ConnectionManager {
         connectionConfig.exit = exit
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setExitPoint(exit))
+            try? await sendAfterPersistingConfig { try await $0.setExitPoint(exit) }
 #elseif os(macOS)
             try? await grpcManager.setExitPoint(exit)
 #endif
@@ -117,7 +117,7 @@ extension ConnectionManager {
         appSettings.isStealthApiEnabled = profile.stealthMode
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setProfile(profile))
+            try? await sendAfterPersistingConfig { try await $0.setProfile(profile) }
 #elseif os(macOS)
             try? await grpcManager.setProfile(profile)
             await fetchDaemonConfig()
@@ -129,7 +129,7 @@ extension ConnectionManager {
         appSettings.isStealthApiEnabled = enabled
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setFrontingModeEnabled(enabled))
+            try? await sendAfterPersistingConfig { try await $0.setFrontingModeEnabled(enabled) }
 #elseif os(macOS)
             try? await grpcManager.setStealthApiEnabled(enabled)
 #endif
@@ -140,7 +140,7 @@ extension ConnectionManager {
         appSettings.transportPreference = preference
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setTransportPreference(preference))
+            try? await sendAfterPersistingConfig { try await $0.setTransportPreference(preference) }
 #elseif os(macOS)
             try? await grpcManager.setTransportPreference(preference)
 #endif
@@ -164,7 +164,7 @@ extension ConnectionManager {
         connectionConfig.disableIpv6 = !enabled
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setDisableIpv6(!enabled))
+            try? await sendAfterPersistingConfig { try await $0.setDisableIpv6(!enabled) }
 #elseif os(macOS)
             try? await grpcManager.setDisableIpv6(!enabled)
 #endif
@@ -175,7 +175,7 @@ extension ConnectionManager {
         connectionConfig.mixnetTuningConfig = config
         Task {
 #if os(iOS)
-            try? await sendAfterPersistingConfig(.setMixnetTrafficConfig(config))
+            try? await sendAfterPersistingConfig { try await $0.setMixnetTrafficConfig(config) }
 #elseif os(macOS)
             try? await grpcManager.setMixnetTrafficConfig(config)
 #endif

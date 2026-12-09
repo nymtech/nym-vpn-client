@@ -255,14 +255,14 @@ struct AccountPrefetchGateCoverageTests {
     }
 
     @Test func remainingLiveTunnelStatusesAreActive() {
-        let active: [TunnelStatus] = [.restarting, .offlineReconnect, .error]
+        let active: [TunnelStatus] = [.offline(reconnect: true), .error(.tunnelProvider)]
         for status in active {
             #expect(AccountTunnelPrefetchGate.isTunnelActive(status: status))
         }
     }
 
     @Test func remainingIdleTunnelStatusesAreInactive() {
-        let inactive: [TunnelStatus] = [.offline, .unknown]
+        let inactive: [TunnelStatus] = [.offline(reconnect: false), .unknown]
         for status in inactive {
             #expect(!AccountTunnelPrefetchGate.isTunnelActive(status: status))
         }

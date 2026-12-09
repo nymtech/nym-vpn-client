@@ -133,13 +133,6 @@ actor TunnelActor {
         relaxConsentContinuation = nil
     }
 
-    /// The app reads the error from `tunnelState`, so leave the error state.
-    func clearError() {
-        if case .error = tunnelState {
-            tunnelState = nil
-        }
-    }
-
     /// Wait until the tunnel state shifted into either connected, disconnected or error state.
     func waitUntilStarted() async throws {
         var stateStream = $tunnelState.values.makeAsyncIterator()

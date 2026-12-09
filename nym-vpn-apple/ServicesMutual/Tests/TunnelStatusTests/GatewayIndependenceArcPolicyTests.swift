@@ -28,7 +28,7 @@ struct GatewayIndependenceArcPolicyTests {
     @Test func errorStatusWithIndependenceDoesNotUseFailedArc() {
         #expect(
             !GatewayIndependenceArcPolicy.shouldUseFailedArc(
-                status: .error,
+                status: .error(.tunnelProvider),
                 lastError: ErrorReason(.needsRelaxedIndependenceCriteria)
             )
         )
@@ -37,7 +37,7 @@ struct GatewayIndependenceArcPolicyTests {
     @Test func errorStatusWithGenericErrorUsesFailedArc() {
         #expect(
             GatewayIndependenceArcPolicy.shouldUseFailedArc(
-                status: .error,
+                status: .error(.tunnelProvider),
                 lastError: ErrorReason(.internalUnknown)
             )
         )
@@ -59,19 +59,19 @@ struct GatewayIndependenceArcPolicyTests {
     @Test func independenceConsentUsesAwaitingGatewayConsentArc() {
         #expect(
             GatewayIndependenceArcPolicy.shouldUseAwaitingGatewayConsentArc(
-                status: .error,
+                status: .error(.tunnelProvider),
                 lastError: ErrorReason(.needsRelaxedIndependenceCriteria)
             )
         )
         #expect(
             !GatewayIndependenceArcPolicy.shouldUseAwaitingGatewayConsentArc(
-                status: .error,
+                status: .error(.tunnelProvider),
                 lastError: ErrorReason(.internalUnknown)
             )
         )
         #expect(
             !GatewayIndependenceArcPolicy.shouldUseAwaitingGatewayConsentArc(
-                status: .connecting,
+                status: .connecting(nil),
                 lastError: ErrorReason(.needsRelaxedIndependenceCriteria)
             )
         )
@@ -85,12 +85,12 @@ struct GatewayIndependenceArcPolicyTests {
         )
         #expect(
             !GatewayIndependenceArcPolicy.shouldAppInitiateConnectAfterRelaxConsent(
-                status: .error
+                status: .error(.tunnelProvider)
             )
         )
         #expect(
             !GatewayIndependenceArcPolicy.shouldAppInitiateConnectAfterRelaxConsent(
-                status: .connecting
+                status: .connecting(nil)
             )
         )
     }
@@ -99,13 +99,13 @@ struct GatewayIndependenceArcPolicyTests {
         let error = ErrorReason(.needsRelaxedIndependenceCriteria)
         #expect(
             GatewayIndependenceArcPolicy.shouldPreserveIndependenceConsentError(
-                status: .error,
+                status: .error(.tunnelProvider),
                 lastError: error
             )
         )
         #expect(
             !GatewayIndependenceArcPolicy.shouldPreserveIndependenceConsentError(
-                status: .error,
+                status: .error(.tunnelProvider),
                 lastError: ErrorReason(.internalUnknown)
             )
         )

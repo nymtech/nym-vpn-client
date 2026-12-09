@@ -39,7 +39,7 @@ private extension NetworkMonitor {
             Task { @MainActor [weak self] in
                 guard let self else { return }
 
-                guard self.connectionManager.currentTunnelStatus != .connected,
+                guard !self.connectionManager.currentTunnelStatus.isConnected,
                       isConnected != self.isAvailable || interfaceType != self.connectionType
                 else {
                     return
@@ -58,9 +58,9 @@ private extension NetworkMonitor {
                 guard let self else { return }
 
                 switch status {
-                case .connected, .connecting, .reasserting, .restarting, .unknown:
+                case .connected, .connecting, .unknown:
                     isAvailable = true
-                case .offline, .offlineReconnect:
+                case .offline:
                     isAvailable = false
                 case .disconnected, .disconnecting, .error:
                     break
