@@ -1018,6 +1018,10 @@ impl SharedState {
     }
 
     async fn set_tunnel_settings(&mut self, tunnel_settings: TunnelSettings, use_bridges: bool) {
+        if self.tunnel_settings.wireguard_tunnel_options != tunnel_settings.wireguard_tunnel_options
+        {
+            self.failed_bridge_transports.clear();
+        }
         self.tunnel_settings = tunnel_settings.clone();
         if let Err(err) = self
             .gateway_provider
