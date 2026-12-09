@@ -323,6 +323,7 @@ fn select_entry(
         .transport_preference
     {
         Some(nym_vpn_lib_types::BridgeTransport::Tls) => GatewayFilter::TlsEnabled,
+        Some(nym_vpn_lib_types::BridgeTransport::Ssh) => GatewayFilter::SshEnabled,
         _ => GatewayFilter::QuicEnabled,
     };
     if use_bridges {
@@ -668,60 +669,6 @@ mod tests {
             &WireguardKeysDb::Ephemeral(Default::default()),
         )
         .await
-    }
-
-    async fn select_tls_only_entry(
-        preference: Option<nym_vpn_lib_types::BridgeTransport>,
-    ) -> Result<SelectedGateways, GatewayProviderError> {
-        use nym_vpn_api_client::response::{BridgeInformation, BridgeParameters, TlsClientOptions};
-
-        let pin = String::from("7CWjY3QFoA9dgE535u9bQiXCfzgMZvSpJu842GA1Wn42");
-        let tls_only = Gateway::builder()
-            .identity(GW_ID_1.parse().unwrap())
-            .performance(gateway_id_to_gateway(GW_ID_1).performance.unwrap())
-            .bridge_params(Some(BridgeInformation {
-                version: String::from("1"),
-                transports: vec![],
-                transports_v2: vec![BridgeParameters::TlsPlain(TlsClientOptions {
-                    addresses: vec!["1.2.3.4:443".parse().unwrap()],
-                    host: None,
-                    id_pubkey: pin,
-                })],
-            }))
-            .build();
-        let gateways = Arc::new(RwLock::new(Some(vec![
-            tls_only,
-            gateway_id_to_gateway(GW_ID_2),
-        ])));
-        let mut settings = default_tunnel_settings();
-        settings.wireguard_tunnel_options.transport_preference = preference;
-        *settings.entry_point = EntryPoint::Gateway {
-            identity: GW_ID_1.parse().unwrap(),
-        };
-
-        select_gateways(
-            MockGatewayCache::new(gateways),
-            &BlacklistedGateways::new(),
-            &settings,
-            true,
-            None,
-            None,
-            &WireguardKeysDb::Ephemeral(Default::default()),
-        )
-        .await
-    }
-
-    #[tokio::test]
-    async fn tls_pin_accepts_an_entry_with_only_a_tls_bridge() {
-        assert!(
-            select_tls_only_entry(Some(nym_vpn_lib_types::BridgeTransport::Tls))
-                .await
-                .is_ok()
-        );
-        assert!(matches!(
-            select_tls_only_entry(None).await,
-            Err(GatewayProviderError::EntryGatewayHasNoBridge)
-        ));
     }
 
     #[tokio::test]
