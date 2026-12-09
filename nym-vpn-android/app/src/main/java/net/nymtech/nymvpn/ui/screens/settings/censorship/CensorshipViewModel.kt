@@ -33,6 +33,8 @@ class CensorshipViewModel @Inject constructor(private val vpnConfigRepository: V
 		runCatching {
 			settingsRepository.setBridgeMode(mode)
 			vpnConfigRepository.apply(CoreVpnConfigUpdate.SetBridgeMode(mode))
+			// Auto hides the transport picker, so it must not keep a pin the user can no longer see
+			if (mode == BridgeMode.AUTO) vpnConfigRepository.apply(CoreVpnConfigUpdate.SetTransportPreference(null))
 		}.onFailure {
 			Timber.e(it, "Failed to update bridge mode setting")
 		}
