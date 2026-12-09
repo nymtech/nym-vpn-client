@@ -4,22 +4,13 @@ import SwiftUI
 import Logging
 import TunnelStatus
 
-@MainActor public final class Tunnel: NSObject, ObservableObject {
+public final class Tunnel {
     let tunnelProviderManager: NETunnelProviderManager
 
-    @Published public var status: TunnelStatus
-    @Published public var retryAttempt: Int?
-    @Published public var afterDisconnectAction: AfterDisconnectAction?
-    @Published public var lastError: Error?
-    @Published public var tunnelConnectingState: TunnelConnectingState?
-    @Published public var connectionInfoData: ConnectionInfoData?
-    @Published public var connectedAt: Date?
-
     private var logger: Logger
-    private var pollingTask: Task<Void, Never>?
     private var vpnStatusObserver: AnyCancellable?
 
-    let vpnStatusDidChange = PassthroughSubject<TunnelStatus, Never>()
+    public let status: CurrentValueSubject<NEVPNStatus, Never>
 
     public var onDemandEnabled: Bool {
         tunnelProviderManager.isOnDemandEnabled
@@ -27,17 +18,13 @@ import TunnelStatus
 
     public init(tunnelProviderManager: NETunnelProviderManager) {
         self.tunnelProviderManager = tunnelProviderManager
-        self.status = TunnelStatus(from: tunnelProviderManager.connection.status)
+        self.status = .init(tunnelProviderManager.connection.status)
         self.logger = Logger(label: "Tunnel")
-        super.init()
 
-        if status != .disconnected {
-            startPollingTunnelStatus()
-        }
         observeVPNStatus()
     }
 
-    public convenience override init() {
+    public convenience init() {
         // swiftlint:disable:next force_unwrapping
         let appId = Bundle.main.bundleIdentifier!
         let protocolConfig = NETunnelProviderProtocol()
@@ -64,6 +51,7 @@ import TunnelStatus
     }
 
     public func setExcludeLocalNetworks(_ exclude: Bool) {
+        tunnelProviderManager.protocolConfiguration?.enforceRoutes = true
         tunnelProviderManager.protocolConfiguration?.excludeLocalNetworks = exclude
     }
 
@@ -77,14 +65,11 @@ import TunnelStatus
 
     func connect() async throws {
         logger.log(level: .info, "Connect tunnel")
-        lastError = nil
-        startPollingTunnelStatus()
 
         do {
             try tunnelProviderManager.connection.startVPNTunnel()
         } catch let error {
             logger.error("Failed to start tunnel: \(error)")
-            status = TunnelStatus(from: tunnelProviderManager.connection.status)
 
             throw error
         }
@@ -92,17 +77,7 @@ import TunnelStatus
 
     func disconnect() {
         logger.log(level: .info, "Disconnect tunnel")
-        stopPollingTunnelStatus()
-        lastError = nil
         tunnelProviderManager.connection.stopVPNTunnel()
-    }
-
-    func updateStatus() {
-        status = TunnelStatus(from: tunnelProviderManager.connection.status)
-        if status == .disconnected {
-            stopPollingTunnelStatus()
-        }
-        vpnStatusDidChange.send(self.status)
     }
 
     /// Send a message to the network extension.
@@ -167,55 +142,10 @@ import TunnelStatus
         vpnStatusObserver = NotificationCenter.default.publisher(for: .NEVPNStatusDidChange)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] note in
-                MainActor.assumeIsolated {
-                    if let self, let session = note.object as? NETunnelProviderSession, session.manager == self.tunnelProviderManager {
-                        self.updateStatus()
-                    }
+                if let self, let session = note.object as? NETunnelProviderSession, session.manager == self.tunnelProviderManager {
+                    self.status.send(session.status)
                 }
             }
-    }
-
-    // MARK: - Polling
-
-    func startPollingTunnelStatus() {
-        pollingTask?.cancel()
-        pollingTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let self else { return }
-                await pollTunnelStatus()
-                try? await Task.sleep(for: .seconds(3))
-            }
-        }
-    }
-
-    func stopPollingTunnelStatus() {
-        pollingTask?.cancel()
-        pollingTask = nil
-    }
-
-    func pollTunnelStatus() async {
-        do {
-            let state: TunnelStateResponse = try await sendWithResponse(message: .status)
-            guard !Task.isCancelled else { return }
-
-            self.retryAttempt = state.retryAttempt
-            self.afterDisconnectAction = state.afterDisconnectAction
-            self.tunnelConnectingState = state.tunnelConnectingState
-            self.connectionInfoData = state.connectionInfoData
-            if self.connectedAt != state.connectedAt {
-                self.connectedAt = state.connectedAt
-            }
-
-            let newStatus = TunnelStatus(state)
-            if newStatus == .error, self.status != .error, case let .error(reason) = state {
-                self.lastError = reason
-            }
-            if self.status != newStatus {
-                self.status = newStatus
-            }
-        } catch {
-            logger.error("Failed to poll status: \(error)")
-        }
     }
 
     static func == (lhs: Tunnel, rhs: Tunnel) -> Bool {

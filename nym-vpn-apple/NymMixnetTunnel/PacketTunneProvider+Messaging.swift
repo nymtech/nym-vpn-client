@@ -120,7 +120,7 @@ private extension PacketTunnelProvider {
         do {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
-            return try encoder.encode(TunnelStateResponse(tunnelState))
+            return try encoder.encode(TunnelStatus2(tunnelState))
         } catch {
             logger.error("AppMessage: \(error.localizedDescription)")
             return nil
@@ -128,98 +128,21 @@ private extension PacketTunnelProvider {
     }
 }
 
-private extension TunnelStateResponse {
+private extension TunnelStatus2 {
     init(_ tunnelState: TunnelState) {
         switch tunnelState {
         case .disconnected:
             self = .disconnected
-        case let .connecting(
-            retryAttempt: attempt,
-            state: establishConnectionState,
-            selectorFallbackState: _, // todo: must be used
-            tunnelType: tunnelType,
-            connectionData: connectionData
-        ):
-            self = .connecting(
-                retryAttempt: Int(attempt),
-                state: TunnelConnectingState(with: establishConnectionState),
-                connectionInfo: ConnectionInfoData(
-                    entryGatewayId: connectionData?.entryGateway.id,
-                    exitGatewayId: connectionData?.exitGateway.id,
-                    tunnelType: ConnectionTunnelType(tunnelType),
-                    bridgeTransport: connectionData?.tunnel?.bridgeTransportName
-                )
-            )
-        case let .connected(connectionData: connectionData):
-            self = .connected(
-                connectionInfo: ConnectionInfoData(
-                    entryGatewayId: connectionData.entryGateway.id,
-                    exitGatewayId: connectionData.exitGateway.id,
-                    tunnelType: ConnectionTunnelType(connectionData.tunnel),
-                    bridgeTransport: connectionData.tunnel.bridgeTransportName
-                ),
-                connectedAt: Date(timeIntervalSince1970: TimeInterval(connectionData.connectedAt))
-            )
-        case let .disconnecting(afterDisconnect: action):
-            self = .disconnecting(afterDisconnect: AfterDisconnectAction.convert(from: action))
+        case let .connecting(_, state, _, _, _):
+            self = .connecting(state)
+        case let .connected(connectionData):
+            self = .connected(connectionData)
+        case let .disconnecting(afterDisconnect):
+            self = .disconnecting(afterDisconnect)
         case let .error(reason):
-            self = .error(ErrorReason(with: reason))
+            self = .error(reason)
         case let .offline(reconnect):
             self = .offline(reconnect: reconnect)
-        }
-    }
-}
-
-private extension ConnectionTunnelType {
-    init(_ tunnelType: NymVPNLib.TunnelType) {
-        switch tunnelType {
-        case .mixnet:
-            self = .mixnet
-        case .wireguard:
-            self = .wireguard
-        }
-    }
-
-    init(_ data: TunnelConnectionData) {
-        switch data {
-        case .mixnet:
-            self = .mixnet
-        case .wireguard:
-            self = .wireguard
-        }
-    }
-}
-
-private extension AfterDisconnectAction {
-    static func convert(from action: ActionAfterDisconnect) -> AfterDisconnectAction? {
-        switch action {
-        case .nothing, .error:
-            nil
-        case .reconnect:
-            .reconnect
-        case .offline:
-            .offline
-        }
-    }
-}
-
-private extension TunnelConnectingState {
-    init(with establishConnectionState: EstablishConnectionState) {
-        switch establishConnectionState {
-        case .resolvingApiAddresses:
-            self = .resolvingApiAddresses
-        case .awaitingAccountReadiness:
-            self = .awaitingAccountReadiness
-        case .awaitingCredentialsAvailability:
-            self = .awaitingCredentialsAvailability
-        case .refreshingGateways:
-            self = .refreshingGateways
-        case .selectingGateways:
-            self = .selectingGateways
-        case .connectingTunnel:
-            self = .connectingTunnel
-        case .registeringWithGateways:
-            self = .registeringWithGateways
         }
     }
 }
