@@ -572,7 +572,7 @@ impl TunnelMonitor {
 
         let rc_builder = RegistrationClientBuilder::new(rc_builder_config);
 
-        // The mixnet startup timeout drops its nym-api request, so the shared client learns dead addresses here first.
+        // Only warms the shared nym-api client, the result is dropped: the start-up timer below would cancel its first request mid-walk.
         if mode == RegistrationMode::Mixnet {
             self.shutdown_token
                 .run_until_cancelled(
