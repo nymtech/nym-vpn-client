@@ -317,8 +317,16 @@ fn select_entry(
         GatewayFilters::from(&[GatewayFilter::NotBlacklisted(blacklisted_gateways.clone())])
     };
 
+    // The entry needs a bridge of the transport the user pinned, QUIC otherwise.
+    let bridge_filter = match tunnel_settings
+        .wireguard_tunnel_options
+        .transport_preference
+    {
+        Some(nym_vpn_lib_types::BridgeTransport::Tls) => GatewayFilter::TlsEnabled,
+        _ => GatewayFilter::QuicEnabled,
+    };
     if use_bridges {
-        entry_filters.add(GatewayFilter::QuicEnabled);
+        entry_filters.add(bridge_filter.clone());
     }
 
     let entry_ordering_criteria = OrderingCriteria::new_entry(
@@ -334,7 +342,7 @@ fn select_entry(
         &entry_filters,
     );
     if entry_gateway.is_err() && use_bridges {
-        entry_filters.remove(&GatewayFilter::QuicEnabled);
+        entry_filters.remove(&bridge_filter);
         if find_best_entry_gateway(&entry_gateways, entry_ordering_criteria, &entry_filters).is_ok()
         {
             return Err(GatewayProviderError::EntryGatewayHasNoBridge);
@@ -660,6 +668,60 @@ mod tests {
             &WireguardKeysDb::Ephemeral(Default::default()),
         )
         .await
+    }
+
+    async fn select_tls_only_entry(
+        preference: Option<nym_vpn_lib_types::BridgeTransport>,
+    ) -> Result<SelectedGateways, GatewayProviderError> {
+        use nym_vpn_api_client::response::{BridgeInformation, BridgeParameters, TlsClientOptions};
+
+        let pin = String::from("7CWjY3QFoA9dgE535u9bQiXCfzgMZvSpJu842GA1Wn42");
+        let tls_only = Gateway::builder()
+            .identity(GW_ID_1.parse().unwrap())
+            .performance(gateway_id_to_gateway(GW_ID_1).performance.unwrap())
+            .bridge_params(Some(BridgeInformation {
+                version: String::from("1"),
+                transports: vec![],
+                transports_v2: vec![BridgeParameters::TlsPlain(TlsClientOptions {
+                    addresses: vec!["1.2.3.4:443".parse().unwrap()],
+                    host: None,
+                    id_pubkey: pin,
+                })],
+            }))
+            .build();
+        let gateways = Arc::new(RwLock::new(Some(vec![
+            tls_only,
+            gateway_id_to_gateway(GW_ID_2),
+        ])));
+        let mut settings = default_tunnel_settings();
+        settings.wireguard_tunnel_options.transport_preference = preference;
+        *settings.entry_point = EntryPoint::Gateway {
+            identity: GW_ID_1.parse().unwrap(),
+        };
+
+        select_gateways(
+            MockGatewayCache::new(gateways),
+            &BlacklistedGateways::new(),
+            &settings,
+            true,
+            None,
+            None,
+            &WireguardKeysDb::Ephemeral(Default::default()),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn tls_pin_accepts_an_entry_with_only_a_tls_bridge() {
+        assert!(
+            select_tls_only_entry(Some(nym_vpn_lib_types::BridgeTransport::Tls))
+                .await
+                .is_ok()
+        );
+        assert!(matches!(
+            select_tls_only_entry(None).await,
+            Err(GatewayProviderError::EntryGatewayHasNoBridge)
+        ));
     }
 
     #[tokio::test]
