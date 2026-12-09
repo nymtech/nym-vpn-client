@@ -29,8 +29,7 @@ import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
 import nym_vpn_lib_types.ContinuousTrafficSendingRate
 
-// Slowest rate (0.7 Mbps) on the left, fastest (2 Mbps) on the right: a higher rate is a denser
-// cover stream, so "+ Anonymity" sits on the right as on the other tuning sliders.
+// Slowest (0.7 Mbps) to fastest (2 Mbps): a denser cover stream is "+ Anonymity", on the right
 private val RATES = ContinuousTrafficSendingRate.entries
 
 @Composable

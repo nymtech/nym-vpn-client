@@ -80,7 +80,7 @@ fun <T> DiscreteTuningSlider(items: List<T>, selected: T, onSelectedChange: (T) 
 	)
 }
 
-/** Dims a tuning slider and its labels while its toggle is off (matches Apple's 0.5 opacity). */
+/** Dims a tuning slider and its labels while its toggle is off. */
 fun sliderAlpha(enabled: Boolean): Float = if (enabled) 1f else 0.5f
 
 /** The start / end labels shown above a tuning slider (default "Faster" / "+ Anonymity"). */

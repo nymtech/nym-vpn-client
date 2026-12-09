@@ -65,7 +65,7 @@ fun MixnetTuningScreen(appUiState: AppUiState, viewModel: MixnetTuningViewModel 
 		}
 	}
 
-	// Whole numbers drop the ".0", and the separator is "." in every locale, as on Apple and desktop
+	// No ".0" on whole numbers and always "." as the separator, as on Apple and desktop
 	val mbps = uiState.calculatedSpeedMbps
 	val mbpsText = if (mbps % 1f == 0f) mbps.toInt().toString() else String.format(Locale.US, "%.1f", mbps)
 	val speedStr = if (uiState.continuousTrafficEnabled) {
@@ -74,7 +74,7 @@ fun MixnetTuningScreen(appUiState: AppUiState, viewModel: MixnetTuningViewModel 
 		stringResource(R.string.mixnet_tuning_internet_speed)
 	}
 
-	// Rounding ((val + 9) / 10) * 10
+	// Round up to the nearest 10 ms
 	val roundedLatency = ((uiState.calculatedLatencyMs + 9) / 10).toInt() * 10
 	val latencyStr = stringResource(R.string.mixnet_tuning_latency_at_least, roundedLatency.toString())
 
@@ -202,7 +202,6 @@ fun MixnetTuningScreen(
 			shape = RoundedCornerShape(12.dp),
 		)
 
-		// Always shown, greyed out while everything is at its default (as on Apple and desktop)
 		OutlineStyledButton(
 			onClick = onRestoreDefaultClick,
 			enabled = restoreButtonEnabled,
