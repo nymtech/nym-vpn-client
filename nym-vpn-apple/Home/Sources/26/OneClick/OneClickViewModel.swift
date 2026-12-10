@@ -115,7 +115,6 @@ public final class OneClickViewModel {
 
     func connectButtonTapped() {
         guard !isConnectDisconnectInFlight else { return }
-        guard !connectionManager.currentTunnelStatus.isDisconnecting else { return }
 
         // Blocked: Disconnect ends the held session instead of starting a connect.
         if connectState == .blocked {
@@ -127,7 +126,8 @@ public final class OneClickViewModel {
         impactGenerator.impact()
         snackbarManager.clear()
 
-        let isConnectingTap = !connectionManager.currentTunnelStatus.isConnected
+        let status = connectionManager.currentTunnelStatus
+        let isConnectingTap = !(status.isConnected || status.isConnecting || status.isError)
 
         connectDisconnectTask?.cancel()
         connectDisconnectTask = Task { @MainActor [weak self] in

@@ -41,7 +41,7 @@ enum TunnelManagerState {
     case connected
 
     /// Tunnel is disconnecting
-    /// Tunnel will reconnect automatically on disconnect when `reconnectOptions` are set
+    /// Tunnel will reconnect automatically on disconnect when `reconnectOptions` is set
     case disconnecting(reconnectOptions: TunnelConnectOptions?)
 
     /// Tunnel is disconnected
@@ -52,6 +52,21 @@ enum TunnelManagerState {
             return true
         } else {
             return false
+        }
+    }
+}
+
+extension TunnelManagerState: CustomDebugStringConvertible {
+    var debugDescription: String {
+        switch self {
+        case .connecting:
+            "connecting"
+        case .connected:
+            "connected"
+        case let .disconnecting(reconnectOptions):
+            "disconnecting(reconnect: \(reconnectOptions != nil))"
+        case .disconnected:
+            "disconnected"
         }
     }
 }
@@ -73,13 +88,23 @@ enum TunnelManagerState {
         }
     }
     private var activeTunnel: Tunnel? {
-        didSet { observeActiveTunnelStatus() }
+        didSet {
+            logger.info("Tunnel is updated")
+
+            // Avoid re-subscription to prevent current tunnel state replay
+            if activeTunnel !== oldValue {
+                observeActiveTunnelStatus()
+            }
+        }
     }
 
     private let eventSender: AsyncStream<TunnelManagerEvent>.Continuation
     private var statusTask: Task<Void, Error>?
     private var tunnelStateRefresh: Task<Void, Error>?
     private var tunnelStatusSink: AnyCancellable?
+
+    private static let coldStartPollingDelay: Duration = .seconds(3)
+    private static let pollingInterval: Duration = .seconds(3)
 
     var logger = Logger(label: "TunnelsManager")
 
@@ -131,6 +156,7 @@ enum TunnelManagerState {
     private func handleConnect(options: TunnelConnectOptions) async {
         switch state {
         case .connecting, .connected:
+            // Do nothing if already connecting or connected
             break
 
         case .disconnecting:
@@ -147,6 +173,7 @@ enum TunnelManagerState {
                 state = .connecting
             } catch {
                 logger.error("Failed to connect tunnel: \(error)")
+                tunnelStatus = .disconnected
             }
         }
     }
@@ -157,11 +184,16 @@ enum TunnelManagerState {
 
         switch state {
         case .connecting, .connected:
+            stopPollingStatus()
             state = .disconnecting(reconnectOptions: nil)
             activeTunnel?.disconnect()
 
         case .disconnecting:
             state = .disconnecting(reconnectOptions: nil)
+
+            if case .disconnecting = tunnelStatus {
+                tunnelStatus = .disconnecting(.nothing)
+            }
 
         case .disconnected:
             break
@@ -184,7 +216,11 @@ enum TunnelManagerState {
     private func setupTunnel(options: TunnelConnectOptions) async throws -> Tunnel {
         try MixnetConfigStorage.save(options.config)
 
-        let tunnel = try await loadAllTunnelManagers().first ?? Tunnel()
+        let tunnel = if let activeTunnel {
+            activeTunnel
+        } else {
+            try await loadAllTunnelManagers().first ?? Tunnel()
+        }
         tunnel.setEnabled(true)
         tunnel.setAlwaysOn(options.isAlwaysOnEnabled)
         tunnel.setExcludeLocalNetworks(options.config.isLanBypassEnabled)
@@ -232,7 +268,7 @@ enum TunnelManagerState {
     private func handleEvent(_ event: TunnelManagerEvent) async {
         switch event {
         case let .vpnStatus(status):
-            await handleVpnStatusChange(status)
+            await onVpnStatusChange(status)
 
         case let .tunnelStatus(tunnelStatus):
             onTunnelStatusChange(status: tunnelStatus)
@@ -282,7 +318,9 @@ enum TunnelManagerState {
         }
     }
 
-    private func handleVpnStatusChange(_ status: NEVPNStatus) async {
+    private func onVpnStatusChange(_ status: NEVPNStatus) async {
+        logger.info("VPN status changed: \(status)")
+
         switch status {
         case .invalid:
             // Drop active tunnel since it's no longer valid
@@ -293,51 +331,67 @@ enum TunnelManagerState {
             stopPollingStatus()
 
         case .disconnected:
-            tunnelStatus = .disconnected
             stopPollingStatus()
 
             switch state {
-            case .connecting, .connected:
+            case let .disconnecting(.some(reconnectOptions)):
                 state = .disconnected
+                await handleConnect(options: reconnectOptions)
 
-            case let .disconnecting(reconnectOptions):
+            case .connecting, .connected, .disconnecting:
                 state = .disconnected
-                if let reconnectOptions {
-                    await handleConnect(options: reconnectOptions)
-                }
+                tunnelStatus = .disconnected
 
             case .disconnected:
-                break
+                tunnelStatus = .disconnected
             }
 
         case .connecting:
-            markConnectingIfDisconnected()
+            if case .disconnected = state {
+                // Poll request will pick the accurrate status shortly
+                state = .connecting
+            }
 
             // Set initial connecting state, then fetch the actual status from network extension
             tunnelStatus = .connecting(nil)
-
-            // Network extension while running is our source of truth
-            startPollingStatusIfNeeded()
+            startPollingStatusIfNeeded(isColdStart: true)
 
         case .connected:
-            markConnectingIfDisconnected()
-
-            // Network extension while running is our source of truth
+            switch state {
+            case .connecting, .connected, .disconnecting:
+                // State should be reconciled automatically on poll
+                break
+            case .disconnected:
+                // The tunnel was connected outside of the app
+                // Poll request will pick the accurrate status shortly
+                state = .connecting
+            }
             startPollingStatusIfNeeded()
 
         case .reasserting:
-            markConnectingIfDisconnected()
+            switch state {
+            case .connected, .connecting:
+                // Poll immediately since reasserting is the only back channel
+                // for network extension that delivers timely updates
+                refreshTunnelState()
 
-            // Poll immediately since reasserting is the only back channel
-            // for network extension that delivers timely updates
-            refreshTunnelState()
+            case .disconnecting:
+                break
+
+            case .disconnected:
+                // Accurate status will be picked up from network extension
+                state = .connecting
+
+                // The tunnel was connected outside of the app
+                startPollingStatusIfNeeded()
+            }
 
         case .disconnecting:
-            // Tunnel stopped outside of `disconnect()`, e.g. from system settings or by the extension itself.
             switch state {
-            case .connecting, .connected:
+            case .connecting, .connected, .disconnected:
+                // Probably the tunnel was disconnected outside of the app
                 state = .disconnecting(reconnectOptions: nil)
-            case .disconnecting, .disconnected:
+            case .disconnecting:
                 break
             }
 
@@ -350,21 +404,19 @@ enum TunnelManagerState {
         }
     }
 
-    /// Tunnel started outside of `connect()`, e.g. by on-demand rules or before the app launched.
-    private func markConnectingIfDisconnected() {
-        if case .disconnected = state {
-            state = .connecting
-        }
-    }
-
-    private func startPollingStatusIfNeeded() {
+    private func startPollingStatusIfNeeded(isColdStart: Bool = false) {
         guard statusTask == nil else { return }
 
         stopPollingStatus()
         statusTask = Task { @MainActor [weak self]  in
+            if isColdStart {
+                // Network extension needs a moment to start handling messages on cold start
+                try await Task.sleep(for: Self.coldStartPollingDelay)
+            }
+
             while !Task.isCancelled {
                 self?.refreshTunnelState()
-                try await Task.sleep(for: .seconds(3))
+                try await Task.sleep(for: Self.pollingInterval)
             }
         }
     }
