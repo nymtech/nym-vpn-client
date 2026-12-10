@@ -756,7 +756,7 @@ pub struct SharedState {
     /// Tracks pre-handshake connection failures to attribute blame to the entry gateway.
     entry_blame: entry_blame::EntryBlameTracker<NodeIdentity>,
     /// Bridge transports that connected but carried no traffic, skipped until the network is lost or the tunnel is disconnected.
-    failed_bridge_transports: Vec<nym_vpn_lib_types::BridgeTransport>,
+    bridge_failover: transport_preference::BridgeFailover,
     topology_service: VpnTopologyServiceHandle,
     recents_manager: RecentsManager<GatewayCacheHandle>,
     discovery_refresher_command_tx: mpsc::UnboundedSender<DiscoveryRefresherCommand>,
@@ -1006,9 +1006,7 @@ impl SharedState {
     /// The tunnel settings with the transport that Auto moved on to after a bridge failure.
     fn effective_tunnel_settings(&self) -> TunnelSettings {
         let mut tunnel_settings = self.tunnel_settings.clone();
-        if let Some(transport) =
-            transport_preference::next_after_failures(&self.failed_bridge_transports)
-        {
+        if let Some(transport) = self.bridge_failover.next_transport() {
             tunnel_settings
                 .wireguard_tunnel_options
                 .transport_preference
@@ -1020,7 +1018,7 @@ impl SharedState {
     async fn set_tunnel_settings(&mut self, tunnel_settings: TunnelSettings, use_bridges: bool) {
         if self.tunnel_settings.wireguard_tunnel_options != tunnel_settings.wireguard_tunnel_options
         {
-            self.failed_bridge_transports.clear();
+            self.bridge_failover.clear();
         }
         self.tunnel_settings = tunnel_settings.clone();
         if let Err(err) = self
@@ -1426,7 +1424,7 @@ impl TunnelStateMachine {
             gateway_provider: args.gateway_provider,
             default_dns_servers: args.default_dns_servers,
             entry_blame: entry_blame::EntryBlameTracker::default(),
-            failed_bridge_transports: Vec::new(),
+            bridge_failover: Default::default(),
             topology_service: args.topology_service,
             recents_manager: args.recents_manager,
             discovery_refresher_command_tx: args.discovery_refresher_command_tx,
