@@ -25,8 +25,7 @@ struct MixnetTuningView: View {
         )
     }
     private var continuousTrafficOptions: [ContinuousTrafficSendingRate] {
-        // Slowest rate (0.7 Mbps) on the left, fastest (2 Mbps) on the right: a higher rate is a
-        // denser cover stream, so "+ Anonymity" sits on the right as on the other tuning sliders.
+        // Slowest (0.7 Mbps) to fastest (2 Mbps): a denser cover stream is "+ Anonymity", on the right
         mixnetDefaults.allContinuousTraffic()
     }
 
@@ -254,19 +253,19 @@ private extension MixnetTuningView {
             .frame(height: 16)
         HStack(spacing: 0) {
             Text("\("mixnetTuning.low".localizedString)\n")
-                .nymText(color: Color.Nym.textPrimary, style: .Body.Medium.regular)
+                .nymText(color: rateLabelColor(index: 0, selectedIndex: safeCoverTrafficIndex), style: .Body.Medium.regular)
                 .multilineTextAlignment(.center)
             Spacer()
             Text("\("mixnetTuning.balanced".localizedString)\n5x")
-                .nymText(color: Color.Nym.textPrimary, style: .Body.Medium.regular)
+                .nymText(color: rateLabelColor(index: 1, selectedIndex: safeCoverTrafficIndex), style: .Body.Medium.regular)
                 .multilineTextAlignment(.center)
             Spacer()
             Text("\("mixnetTuning.medium".localizedString)\n10x")
-                .nymText(color: Color.Nym.textPrimary, style: .Body.Medium.regular)
+                .nymText(color: rateLabelColor(index: 2, selectedIndex: safeCoverTrafficIndex), style: .Body.Medium.regular)
                 .multilineTextAlignment(.center)
             Spacer()
             Text("\("mixnetTuning.high".localizedString)\n20x")
-                .nymText(color: Color.Nym.textPrimary, style: .Body.Medium.regular)
+                .nymText(color: rateLabelColor(index: 3, selectedIndex: safeCoverTrafficIndex), style: .Body.Medium.regular)
                 .multilineTextAlignment(.center)
         }
     }
@@ -308,7 +307,7 @@ private extension MixnetTuningView {
                     Spacer()
                 }
                 Text("\(option.uiThroughput) Mbps")
-                    .nymText(color: Color.Nym.textPrimary, style: .Body.Medium.regular)
+                    .nymText(color: rateLabelColor(index: index, selectedIndex: safeContinuousTrafficIndex), style: .Body.Medium.regular)
                     .multilineTextAlignment(.center)
             }
         }
@@ -466,6 +465,11 @@ private extension MixnetTuningView {
         default:
             "mixnetTuning.low".localizedString
         }
+    }
+
+    /// The value under a slider for its current position is highlighted, as on Android and desktop.
+    func rateLabelColor(index: Int, selectedIndex: Int) -> Color {
+        index == selectedIndex ? Color.Nym.primary : Color.Nym.textPrimary
     }
 
     var continuousTrafficAccessibilityValue: String {
