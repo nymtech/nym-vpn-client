@@ -418,7 +418,11 @@ impl TunnelMonitor {
         let user_agent = self.tunnel_parameters.user_agent.clone();
         let gateway_directory_client = GatewayClient::with_vpn_api_client(
             gateway_config.clone(),
-            self.tunnel_parameters.nym_config.vpn_api_client.clone(),
+            self.tunnel_parameters
+                .nym_config
+                .vpn_api_client
+                .get_client()
+                .await,
             self.custom_topology_provider.nym_api_client(),
         )
         .map_err(Error::GatewayDirectoryClient)?;

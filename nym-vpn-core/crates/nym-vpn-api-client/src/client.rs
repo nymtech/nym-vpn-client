@@ -1,7 +1,7 @@
 // Copyright 2024 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use backon::Retryable;
 use futures::TryFutureExt;
@@ -26,6 +26,7 @@ use time::{
     Date, OffsetDateTime,
     format_description::{BorrowedFormatItem, well_known::Rfc2822},
 };
+use tokio::sync::Mutex;
 
 use crate::{
     api_urls_to_urls,
@@ -1522,6 +1523,37 @@ impl VpnApiClient {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct VpnApiClientProvider {
+    inner: Arc<Mutex<VpnApiClient>>,
+}
+
+impl VpnApiClientProvider {
+    pub fn new(client: VpnApiClient) -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(client)),
+        }
+    }
+
+    pub async fn get_client(&self) -> VpnApiClient {
+        self.inner.lock().await.clone()
+    }
+
+    #[cfg(feature = "network-defaults")]
+    pub async fn update_network(
+        &self,
+        network: &nym_network_defaults::v2::NymNetworkDetails,
+        user_agent: &UserAgent,
+    ) -> Result<()> {
+        let skew_manager = self.get_client().await.skew_manager;
+        let client = VpnApiClient::from_network(network, Some(user_agent.clone()))
+            .await?
+            .with_skew_manager(skew_manager);
+        *self.inner.lock().await = client;
+        Ok(())
+    }
+}
+
 fn jwt_error(error: &str) -> bool {
     error.to_lowercase().contains("jwt")
 }
@@ -1915,5 +1947,20 @@ mod tests {
         let err = result.unwrap_err();
         assert_eq!(endpoint_failure_message(&err), "JWT expired");
         assert_eq!(attempts, vec![None, Some(2)]);
+    }
+
+    #[tokio::test]
+    async fn provider_keeps_its_client_when_the_update_fails() {
+        let (client, _remote_calls) = test_client(device_time());
+        let before = client.current_url().clone();
+        let provider = VpnApiClientProvider::new(client);
+        let no_urls = nym_network_defaults::v2::NymNetworkDetails::new_empty();
+
+        let result = provider
+            .update_network(&no_urls, &"test/1.0/linux/abc".parse().unwrap())
+            .await;
+
+        assert!(result.is_err());
+        assert_eq!(provider.get_client().await.current_url(), &before);
     }
 }

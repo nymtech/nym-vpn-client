@@ -41,7 +41,7 @@ use nym_vpn_account_controller::{
     AccountCommandSender, AccountController, AccountControllerChannels, AccountControllerClients,
     AccountControllerConfig, AccountStateReceiver, NyxdClient,
 };
-use nym_vpn_api_client::{api_urls_to_urls, fronted_http_client};
+use nym_vpn_api_client::{VpnApiClientProvider, api_urls_to_urls, fronted_http_client};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::ErrorStateReason;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -421,6 +421,7 @@ pub struct NymVpnService {
     // Startup gateway config and the shared vpn-api client, installed in the gateway cache on SOCKS5 enable
     gateway_config: gateway_directory::Config,
     nym_vpn_api_client: nym_vpn_api_client::VpnApiClient,
+    vpn_api_client_provider: VpnApiClientProvider,
 
     // Configuration Manager
     config_manager: VpnServiceConfigManager,
@@ -734,11 +735,12 @@ impl NymVpnService {
         .map_err(Error::CreateGatewayClient)?;
 
         let (network_tx, network_rx) = watch::channel(network_env.clone());
+        let vpn_api_client_provider = VpnApiClientProvider::new(nym_vpn_api_client.clone());
         let nym_config = NymConfig {
             paths: paths.clone(),
             gateway_config: gateway_config.clone(),
             network_rx,
-            vpn_api_client: nym_vpn_api_client.clone(),
+            vpn_api_client: vpn_api_client_provider.clone(),
         };
 
         let urls = api_urls_to_urls(&nym_api_urls).map_err(Error::ConvertApiUrls)?;
@@ -889,6 +891,7 @@ impl NymVpnService {
             topology_service_join_handle,
             gateway_config,
             nym_vpn_api_client,
+            vpn_api_client_provider,
             config_manager,
             command_sender,
             event_receiver,
@@ -1160,6 +1163,13 @@ impl NymVpnService {
         }
 
         tracing::info!("Network environment updated");
+        if let Err(err) = self
+            .vpn_api_client_provider
+            .update_network(new_network.nym_network_details(), &self.user_agent)
+            .await
+        {
+            tracing::warn!("Failed to rebuild the VPN API client: {err}");
+        }
 
         // Point the gateway client at the refreshed API endpoints
         crate::cache_refresh::update_caches_for_network(
