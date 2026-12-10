@@ -78,7 +78,6 @@ extension ConnectionManager {
             bridgeMode: appSettings.bridgeMode,
             isStealthApiEnabled: appSettings.isStealthApiEnabled,
             transportPreference: appSettings.transportPreference,
-            isLanBypassEnabled: appSettings.isLanBypassEnabled,
             isAdBlockingEnabled: appSettings.isAdBlockerEnabled,
             isTwoHopEnabled: connectionType == .wireguard,
             gatewaySelectionAlgorithmConfig: algorithmConfig,
