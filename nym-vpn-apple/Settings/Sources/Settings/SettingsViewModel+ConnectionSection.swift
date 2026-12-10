@@ -20,21 +20,23 @@ extension SettingsViewModel {
                 action: {}
             )
         )
+        viewModels.append(
+            SettingsListItemViewModel(
+                accessory: .toggle(
+                    isOn: Binding(
+                        get: { [appSettings] in appSettings.isLanBypassEnabled },
+                        set: { [connectionManager] newValue in connectionManager.setLanBypassEnabled(newValue) }
+                    )
+                ),
+                title: "settings.lanBypass.title".localizedString,
+                subtitle: "settings.lanBypass.subtitle".localizedString,
+                imageName: "lan",
+                action: {}
+            )
+        )
 #endif
         viewModels.append(
             contentsOf: [
-                SettingsListItemViewModel(
-                    accessory: .toggle(
-                        isOn: Binding(
-                            get: { [appSettings] in appSettings.isLanBypassEnabled },
-                            set: { [connectionManager] newValue in connectionManager.setLanBypassEnabled(newValue) }
-                        )
-                    ),
-                    title: "settings.lanBypass.title".localizedString,
-                    subtitle: "settings.lanBypass.subtitle".localizedString,
-                    imageName: "lan",
-                    action: {}
-                ),
                 SettingsListItemViewModel(
                     accessory: .arrow,
                     title: "settings.censorship.title".localizedString,
