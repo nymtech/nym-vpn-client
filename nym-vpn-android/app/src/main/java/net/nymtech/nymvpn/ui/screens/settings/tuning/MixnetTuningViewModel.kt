@@ -3,16 +3,16 @@ package net.nymtech.nymvpn.ui.screens.settings.tuning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.data.SettingsRepository
 import net.nymtech.nymvpn.data.domain.Settings
-import net.nymtech.nymvpn.ui.common.snackbar.SnackbarController
-import net.nymtech.nymvpn.util.StringValue
 import nym_vpn_lib_types.BackgroundCoverTrafficRate
 import nym_vpn_lib_types.ContinuousTrafficSendingRate
 import nym_vpn_lib_types.MixnetTrafficConfig
@@ -26,6 +26,10 @@ class MixnetTuningViewModel @Inject constructor(private val settingsRepository: 
 	private val _uiState = MutableStateFlow(MixnetTuningUiState())
 	val uiState: StateFlow<MixnetTuningUiState> = _uiState.asStateFlow()
 	private var savedConfig: MixnetTrafficConfig = Settings.MIXNET_CONFIG_DEFAULT
+
+	// true when the settings were stored, false when the write failed
+	private val _saveResult = Channel<Boolean>(Channel.BUFFERED)
+	val saveResult: Flow<Boolean> = _saveResult.receiveAsFlow()
 
 	init {
 		viewModelScope.launch {
@@ -90,13 +94,17 @@ class MixnetTuningViewModel @Inject constructor(private val settingsRepository: 
 
 		try {
 			newConfig.validate()
+			// On a failed write the changes stay unsaved, so Save stays available to retry
+			if (!settingsRepository.setMixnetTrafficConfig(newConfig)) {
+				Timber.e("Failed to store mixnet configuration")
+				_saveResult.send(false)
+				return@launch
+			}
 			savedConfig = newConfig
 			_uiState.update {
 				it.checkState(savedConfig).copy(validationError = null)
 			}
-
-			settingsRepository.setMixnetTrafficConfig(newConfig)
-			SnackbarController.showMessage(StringValue.StringResource(R.string.mixnet_tuning_saved))
+			_saveResult.send(true)
 		} catch (e: Exception) {
 			Timber.e(e, "Invalid mixnet configuration")
 			_uiState.update {

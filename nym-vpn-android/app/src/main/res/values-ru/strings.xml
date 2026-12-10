@@ -608,6 +608,9 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ Защита по времени сейчас отключена и может повлиять на вашу приватность.</string>
 	<string name="mixnet_tuning_delays_title">Смешивание пакетов</string>
 	<string name="mixnet_tuning_delays_description">Настройте временные задержки, определяющие степень перемешивания ваших пакетов.</string>
+	<string name="mixnet_tuning_delays_min">Низкая\n%1$s мс</string>
+	<string name="mixnet_tuning_delays_max">Высокая\n%1$s мс</string>
+	<string name="mixnet_tuning_delays_default_value">По умолчанию\n%1$s мс</string>
 	<string name="mixnet_tuning_delays_current">Текущее\n%1$s мс</string>
 	<string name="mixnet_tuning_slider_faster_label">Быстрее</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Анонимность</string>

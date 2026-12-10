@@ -600,6 +600,9 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ محافظت زمان‌بندی در حال حاضر خاموش است و ممکن است بر حریم خصوصی شما اثر بگذارد.</string>
 	<string name="mixnet_tuning_delays_title">تلفیق بسته‌ها</string>
 	<string name="mixnet_tuning_delays_description">با تنظیم تأخیر زمانی، میزان اختلاط بسته‌های خود را تغییر دهید.</string>
+	<string name="mixnet_tuning_delays_min">پایین\n%1$s میلی‌ثانیه</string>
+	<string name="mixnet_tuning_delays_max">زیاد\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">پیش‌فرض\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">جاری\n%1$s میلی‌ثانیه</string>
 	<string name="mixnet_tuning_slider_faster_label">سریع‌تر</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ ناشناس‌بودن</string>

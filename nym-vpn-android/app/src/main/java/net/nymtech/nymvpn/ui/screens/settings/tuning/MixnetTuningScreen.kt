@@ -58,6 +58,14 @@ fun MixnetTuningScreen(appUiState: AppUiState, viewModel: MixnetTuningViewModel 
 	val uiState by viewModel.uiState.collectAsState()
 	val context = LocalContext.current
 
+	val savedText = stringResource(R.string.mixnet_tuning_saved)
+	val saveFailedText = stringResource(R.string.mixnet_tuning_save_failed)
+	LaunchedEffect(Unit) {
+		viewModel.saveResult.collect { saved ->
+			Toast.makeText(context, if (saved) savedText else saveFailedText, Toast.LENGTH_SHORT).show()
+		}
+	}
+
 	LaunchedEffect(uiState.validationError) {
 		uiState.validationError?.let { error ->
 			Toast.makeText(context, error, Toast.LENGTH_LONG).show()

@@ -600,6 +600,9 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ La protezione temporale è attualmente disattivata e potrebbe compromettere la tua privacy.</string>
 	<string name="mixnet_tuning_delays_title">Mixing dei pacchetti</string>
 	<string name="mixnet_tuning_delays_description">Regola i ritardi di tempo per modificare la qualità di miscelazione dei pacchetti.</string>
+	<string name="mixnet_tuning_delays_min">Basso\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_max">Alto\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">Predefinito\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Attuale\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Più veloce</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonimato</string>

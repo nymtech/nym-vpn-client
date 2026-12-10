@@ -596,6 +596,9 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ 時序保護目前已關閉，可能會影響您的隱私。</string>
 	<string name="mixnet_tuning_delays_title">封包混合</string>
 	<string name="mixnet_tuning_delays_description">調整時間延遲以改變您的數據包混合的程度。</string>
+	<string name="mixnet_tuning_delays_min">低\n%1$s 毫秒</string>
+	<string name="mixnet_tuning_delays_max">高\n%1$s 毫秒</string>
+	<string name="mixnet_tuning_delays_default_value">默認\n%1$s 毫秒</string>
 	<string name="mixnet_tuning_delays_current">當前\n%1$s 毫秒</string>
 	<string name="mixnet_tuning_slider_faster_label">更快</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ 匿名性</string>

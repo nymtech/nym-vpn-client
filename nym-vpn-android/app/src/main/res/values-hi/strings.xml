@@ -599,6 +599,9 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ टाइमिंग सुरक्षा अभी बंद है, और इससे आपकी गोपनीयता पर असर पड़ सकता है।</string>
 	<string name="mixnet_tuning_delays_title">पैकेट मिक्सिंग</string>
 	<string name="mixnet_tuning_delays_description">पैकेटों के मिश्रण की गुणवत्ता को बदलने के लिए समय विलंब को समायोजित करें।</string>
+	<string name="mixnet_tuning_delays_min">निम्न\n%1$s मिलीसेकंड</string>
+	<string name="mixnet_tuning_delays_max">उच्च\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">डिफ़ॉल्ट\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">वर्तमान\n%1$s मिलीसेकंड</string>
 	<string name="mixnet_tuning_slider_faster_label">तेज़</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ गुमनामी</string>
