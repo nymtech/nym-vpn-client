@@ -13,6 +13,7 @@ const icons: Record<Profile, FunctionComponent<SVGProps<SVGSVGElement>>> = {
   random: ProfileDiceIcon,
   mostPrivate: ProfileTurtleIcon,
   fastest: ProfileRabbitIcon,
+  restricted: ProfileCompassIcon,
 };
 
 // each glyph sits at its native dimensions inside a 28x28 viewBox, so a 28px

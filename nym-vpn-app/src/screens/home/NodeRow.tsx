@@ -46,7 +46,12 @@ type NodeRowProps = {
 function autoSelectionLabelKey(
   node: SelectedAuto,
   type: 'entry' | 'exit',
-): 'safest-server-selection' | 'fastest-server-selection' {
+  restricted: boolean,
+):
+  | 'safest-server-selection'
+  | 'fastest-server-selection'
+  | 'restricted-server-selection' {
+  if (restricted) return 'restricted-server-selection';
   return isSafestAuto(node, type)
     ? 'safest-server-selection'
     : 'fastest-server-selection';
@@ -67,6 +72,7 @@ export function NodeRow({ type }: NodeRowProps) {
 
   const {
     state,
+    restricted,
     userSelectedNode,
     tunnel,
     connectingState,
@@ -80,6 +86,7 @@ export function NodeRow({ type }: NodeRowProps) {
   } = useAppStore(
     useShallow((s) => ({
       state: s.state,
+      restricted: s.bridgeMode === 'on' && s.transportPreference === 'tls',
       userSelectedNode: type === 'entry' ? s.entryNode : s.exitNode,
       tunnel: s.tunnel,
       connectingState: s.connectingState,
@@ -185,6 +192,8 @@ export function NodeRow({ type }: NodeRowProps) {
     [getCountryName, gwFlags],
   );
 
+  const isRestricted = restricted && vpnMode === 'wg';
+
   const nodeData = useCallback(
     (selected: SelectedNode, gw: Gateway | null): SelectedNodeDisplayProps => {
       if (selected === 'random') {
@@ -197,7 +206,7 @@ export function NodeRow({ type }: NodeRowProps) {
       }
       if (isAuto(selected)) {
         return {
-          name: t(autoSelectionLabelKey(selected, type)),
+          name: t(autoSelectionLabelKey(selected, type, isRestricted)),
           ip: '',
           ...gwFlags(gw),
         };
@@ -221,7 +230,7 @@ export function NodeRow({ type }: NodeRowProps) {
         ...gwFlags(gw),
       };
     },
-    [getGatewayInfo, getLocationInfo, gwFlags, t, type],
+    [getGatewayInfo, getLocationInfo, gwFlags, isRestricted, t, type],
   );
 
   // `lookupGw` is a stable store function — depending on it alone won't re-run
@@ -301,13 +310,14 @@ export function NodeRow({ type }: NodeRowProps) {
     if (gateway) return null;
     if (userSelectedNode === 'random') return 'random';
     if (isAuto(userSelectedNode)) {
-      return autoSelectionLabelKey(userSelectedNode, type) ===
+      if (isRestricted) return 'restricted';
+      return autoSelectionLabelKey(userSelectedNode, type, false) ===
         'safest-server-selection'
         ? 'safest'
         : 'fastest';
     }
     return null;
-  }, [gateway, type, userSelectedNode]);
+  }, [gateway, isRestricted, type, userSelectedNode]);
 
   const descriptionLabel = useMemo(() => {
     if (showLoading) return null;

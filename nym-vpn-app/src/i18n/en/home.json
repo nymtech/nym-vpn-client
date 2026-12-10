@@ -27,6 +27,7 @@
   "random-server": "Random server",
   "safest-server-selection": "Auto server selection",
   "fastest-server-selection": "Fastest server selection",
+  "restricted-server-selection": "Restricted server selection",
   "mode-toggle": {
     "fast": "dVPN",
     "mixnet": "Mixnet"

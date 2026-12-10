@@ -486,6 +486,7 @@ pub enum Profile {
     MostPrivate,
     Fastest,
     Random,
+    Restricted,
 }
 
 impl From<Profile> for lib::Profile {
@@ -495,6 +496,7 @@ impl From<Profile> for lib::Profile {
             Profile::MostPrivate => lib::Profile::MostPrivate,
             Profile::Fastest => lib::Profile::Fastest,
             Profile::Random => lib::Profile::Random,
+            Profile::Restricted => lib::Profile::Restricted,
         }
     }
 }
