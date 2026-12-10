@@ -15687,6 +15687,17 @@
         }
       }
     },
+    "homePill.exitIp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exit IP"
+          }
+        }
+      }
+    },
     "incl" : {
       "extractionState" : "manual",
       "localizations" : {

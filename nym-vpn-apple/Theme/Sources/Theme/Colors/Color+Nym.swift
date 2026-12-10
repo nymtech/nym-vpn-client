@@ -32,6 +32,8 @@ public extension Color {
         public static let surfaceAlt      = Color("Nym.SurfaceAlt", bundle: .module)
         /// `surface-pressed` — pressed / sunken surface. D #141414 / L #E8E8F2
         public static let surfacePressed  = Color("Nym.SurfacePressed", bundle: .module)
+        /// `pill-fill` — home screen pills. D #211F26 / L #E8E8EA
+        public static let pillFill        = Color("Nym.PillFill", bundle: .module)
         /// `border` — outline / stroke. D #3A3A3C / L #DCDCE6
         public static let border          = Color("Nym.Border", bundle: .module)
         /// `divider` — 1px separators. D #3A3A3C / L #EBEBF2

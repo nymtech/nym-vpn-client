@@ -13,5 +13,8 @@ public extension Font {
         public static let bodySmallBold   = Font.custom("LabGrotesque-Bold", size: 12, relativeTo: .caption)
 
         public static let subheading      = Font.custom("LabGrotesque-Regular", size: 12, relativeTo: .caption)
+
+        public static let pillLabel       = Font.custom("LabGrotesque-Regular", size: 11, relativeTo: .caption2)
+        public static let pillValue       = Font.custom("LabGrotesqueMono-Regular", size: 11, relativeTo: .caption2)
     }
 }

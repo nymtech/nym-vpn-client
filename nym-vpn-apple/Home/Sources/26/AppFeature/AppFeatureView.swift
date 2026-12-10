@@ -226,6 +226,12 @@ private extension AppFeatureView {
                     bottomSafeAreaInset: bottomSafeAreaInset
                 )
             }
+            // overlay, so the rings don't move when it appears
+            .overlay(alignment: .top) {
+                ExitIpPill(exitIp: viewModel.connectionStatus.connectedExitIp)
+                    .padding(.top, 12)
+                    .padding(.horizontal, 16)
+            }
             .clipped()
             if viewModel.purchaseTransitionOverlayVisible {
                 Color.Nym.background

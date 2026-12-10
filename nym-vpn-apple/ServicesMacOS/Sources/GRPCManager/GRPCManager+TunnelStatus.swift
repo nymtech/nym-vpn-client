@@ -15,7 +15,8 @@ extension GRPCManager {
                 entryGatewayId: details.entryGateway.id,
                 exitGatewayId: details.exitGateway.id,
                 tunnelType: ConnectionTunnelType(details.tunnel),
-                bridgeTransport: details.tunnel.bridgeTransportName
+                bridgeTransport: details.tunnel.bridgeTransportName,
+                exitIp: details.tunnel.exitIp
             )
         case let .connecting(
             retryAttempt: retryAttempt,
