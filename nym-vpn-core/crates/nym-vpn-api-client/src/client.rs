@@ -1535,10 +1535,7 @@ impl VpnApiClient {
 
 // Reads opt in to every address per request with `all_endpoints`, a write is sent once.
 fn vpn_api_http_client(urls: Vec<Url>, user_agent: Option<UserAgent>) -> Result<Client> {
-    Ok(
-        fronted_http_client(urls, user_agent, Some(NYM_VPN_API_TIMEOUT))?
-            .with_retry_strategy(RetryStrategy::ClientLimit),
-    )
+    fronted_http_client(urls, user_agent, Some(NYM_VPN_API_TIMEOUT))
 }
 
 fn jwt_error(error: &str) -> bool {

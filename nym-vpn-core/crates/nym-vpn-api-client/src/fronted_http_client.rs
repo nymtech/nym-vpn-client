@@ -16,14 +16,18 @@ pub fn fronted_http_client(
     user_agent: Option<UserAgent>,
     timeout: Option<Duration>,
 ) -> Result<Client, VpnApiClientError> {
-    let builder = fronted_http_client_builder(urls, user_agent, timeout)?;
+    Ok(fronted_http_client_builder(urls, user_agent, timeout)?.build()?)
+}
 
-    // The address list is the only way through a blocked network, so every request may use all of it.
-    let client = builder
-        .build()?
-        .with_retry_strategy(RetryStrategy::AllEndpoints);
-
-    Ok(client)
+/// For a client that only reads: the address list is the only way through a blocked network, so
+/// every request may use all of it. A client that writes picks the strategy per request instead.
+pub fn fronted_read_only_http_client(
+    urls: Vec<Url>,
+    user_agent: Option<UserAgent>,
+    timeout: Option<Duration>,
+) -> Result<Client, VpnApiClientError> {
+    Ok(fronted_http_client(urls, user_agent, timeout)?
+        .with_retry_strategy(RetryStrategy::AllEndpoints))
 }
 
 pub fn fronted_http_client_builder(
