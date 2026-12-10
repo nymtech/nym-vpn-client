@@ -1691,9 +1691,6 @@ pub enum Error {
     #[error("wireguard key database")]
     WireguardKeyDb(#[source] nym_vpn_store::keys::wireguard::KeysDbError),
 
-    #[error("failed to create gateway directory client")]
-    GatewayDirectoryClient(#[source] nym_gateway_directory::Error),
-
     #[error("failed to create icmp probe")]
     CreateIcmpProbe(#[source] nym_connection_monitor::IcmpProbeError),
 
@@ -1760,7 +1757,6 @@ impl Error {
             Self::Account(e) => e.error_state_reason()?,
             Self::Ipv6Unavailable => ErrorStateReason::Ipv6Unavailable,
             Self::WireguardKeyDb(e) => ErrorStateReason::Internal(e.to_string()),
-            Self::GatewayDirectoryClient(e) => ErrorStateReason::Internal(e.to_string()),
             Self::CreateIcmpProbe(e) => ErrorStateReason::Internal(e.to_string()),
             Self::CreateTcpProbe(e) => ErrorStateReason::Internal(e.to_string()),
             Self::ProbeRequiresIPv4Addr => ErrorStateReason::Internal(self.to_string()),

@@ -4,7 +4,6 @@
 use std::{path::PathBuf, sync::Arc};
 
 use nym_common::{ErrorExt, trace_err_chain};
-use nym_platform_metadata::new_user_agent;
 use nym_sdk::mixnet::StoragePaths;
 use nym_vpn_account_controller::{CreateDeeplinkParams, Deeplink};
 use nym_vpn_api_client::{
@@ -23,7 +22,9 @@ use nym_vpn_store::{
     keys::{device::DeviceKeyStore, wireguard::DB_NAME},
 };
 
-use crate::{NymEnvironment, VpnError, deeplink::NymDeeplinkMnemonic};
+use crate::{
+    NymEnvironment, VpnError, deeplink::NymDeeplinkMnemonic, vpn_api_client::NymVpnApiClient,
+};
 
 /// Raw API that directly accesses storage without going through the account controller.
 /// This API places the responsibility of ensuring the account controller is not running on
@@ -38,18 +39,24 @@ pub struct NymVpnAccountStorage {
     storage_path: PathBuf,
     storage: VpnClientOnDiskStorage,
     environment: Arc<NymEnvironment>,
+    vpn_api_client: Arc<NymVpnApiClient>,
 }
 
 #[uniffi::export(async_runtime = "tokio")]
 impl NymVpnAccountStorage {
     #[uniffi::constructor]
-    pub fn new(data_dir: PathBuf, environment: Arc<NymEnvironment>) -> Self {
+    pub fn new(
+        data_dir: PathBuf,
+        environment: Arc<NymEnvironment>,
+        vpn_api_client: Arc<NymVpnApiClient>,
+    ) -> Self {
         // todo: ensure account controller is not running?
         let storage_path = data_dir.join(environment.network_name());
         Self {
             storage: VpnClientOnDiskStorage::new(&storage_path),
             storage_path,
             environment,
+            vpn_api_client,
         }
     }
 
@@ -59,7 +66,7 @@ impl NymVpnAccountStorage {
         let storable_account = StorableAccount::try_from(request).map_err(VpnError::internal)?;
         let account = VpnAccount::try_from(storable_account.clone()).map_err(VpnError::internal)?;
 
-        let vpn_api_client = self.environment.vpn_api_client(new_user_agent!()).await?;
+        let vpn_api_client = self.vpn_api_client.provider.get_client().await;
         vpn_api_client.get_account(&account).await.map_err(|err| {
             if err.is_account_not_found() {
                 VpnError::AccountNotRegistered
@@ -100,7 +107,7 @@ impl NymVpnAccountStorage {
                         details: err.to_string(),
                     })?;
 
-                let vpn_api_client = self.environment.vpn_api_client(new_user_agent!()).await?;
+                let vpn_api_client = self.vpn_api_client.provider.get_client().await;
 
                 let current_account = self
                     .storage
@@ -322,7 +329,7 @@ impl NymVpnAccountStorage {
         match vpn_account.mode() {
             VpnAccountMode::Api | VpnAccountMode::Decentralised => Ok(vpn_account.id().to_string()),
             VpnAccountMode::Privy => {
-                let vpn_api_client = self.environment.vpn_api_client(new_user_agent!()).await?;
+                let vpn_api_client = self.vpn_api_client.provider.get_client().await;
                 let response = vpn_api_client
                     .get_canonical_account_identity(&vpn_account)
                     .await
@@ -436,7 +443,7 @@ impl NymVpnAccountStorage {
             account.id()
         );
 
-        let vpn_api_client = self.environment.vpn_api_client(new_user_agent!()).await?;
+        let vpn_api_client = self.vpn_api_client.provider.get_client().await;
 
         let api_summary = vpn_api_client
             .get_account_summary_with_device(account, device)
@@ -460,7 +467,7 @@ impl NymVpnAccountStorage {
         account: &VpnAccount,
         platform: Platform,
     ) -> Result<NymVpnRegisterAccountResponse, VpnError> {
-        let vpn_api_client = self.environment.vpn_api_client(new_user_agent!()).await?;
+        let vpn_api_client = self.vpn_api_client.provider.get_client().await;
         vpn_api_client
             .register_account(account, platform)
             .await
@@ -492,7 +499,7 @@ impl NymVpnAccountStorage {
             })?
             .ok_or(VpnError::NoAccountStored)?;
         let account = VpnAccount::try_from(account).map_err(VpnError::internal)?;
-        let vpn_api_client = self.environment.vpn_api_client(new_user_agent!()).await?;
+        let vpn_api_client = self.vpn_api_client.provider.get_client().await;
         vpn_api_client
             .update_device(&account, &device, DeviceStatus::DeleteMe)
             .await
