@@ -50,11 +50,6 @@ import TunnelStatus
         tunnelProviderManager.onDemandRules = [alwaysOnRule]
     }
 
-    public func setExcludeLocalNetworks(_ exclude: Bool) {
-        tunnelProviderManager.protocolConfiguration?.enforceRoutes = true
-        tunnelProviderManager.protocolConfiguration?.excludeLocalNetworks = exclude
-    }
-
     public func saveToPreferences() async throws {
         try await tunnelProviderManager.saveToPreferences()
 

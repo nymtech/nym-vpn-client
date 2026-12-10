@@ -223,7 +223,6 @@ extension TunnelManagerState: CustomDebugStringConvertible {
         }
         tunnel.setEnabled(true)
         tunnel.setAlwaysOn(options.isAlwaysOnEnabled)
-        tunnel.setExcludeLocalNetworks(options.config.isLanBypassEnabled)
 
         do {
             try await tunnel.saveToPreferences()

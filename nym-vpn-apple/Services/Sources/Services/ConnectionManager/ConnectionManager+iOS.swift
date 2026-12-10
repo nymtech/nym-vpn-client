@@ -99,13 +99,6 @@ extension ConnectionManager {
         tunnelManager.disconnect()
     }
 
-    /// Applies settings the system reads only at tunnel start, such as `excludeLocalNetworks`.
-    func restartActiveTunnel() async throws {
-        guard shouldDisconnectActiveTunnel() else { return }
-        try await disconnectActiveTunnel()
-        try await connect(with: generateConfig())
-    }
-
     func shouldDisconnectActiveTunnel() -> Bool {
         switch currentTunnelStatus {
         case .connected, .connecting, .offline(reconnect: true), .error:

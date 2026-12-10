@@ -150,13 +150,11 @@ extension ConnectionManager {
     public func setLanBypassEnabled(_ enabled: Bool) {
         appSettings.isLanBypassEnabled = enabled
         connectionConfig.allowLan = enabled
+#if os(macOS)
         Task {
-#if os(iOS)
-            try? await restartActiveTunnel()
-#elseif os(macOS)
             try? await grpcManager.setAllowLan(enabled)
-#endif
         }
+#endif
     }
 
     public func setIPv6TrafficEnabled(_ enabled: Bool) {
