@@ -5,6 +5,7 @@
 
 use nym_gateway_directory::{Config as GatewayConfig, GatewayClient, GatewayMinPerformance};
 use nym_http_api_client::UserAgent;
+use nym_vpn_api_client::VpnApiClientProvider;
 use nym_vpn_network_config::Network;
 
 use crate::gateway_directory::GatewayCacheHandle;
@@ -18,6 +19,7 @@ pub async fn update_caches_for_network(
     gateway_cache_handle: &GatewayCacheHandle,
     min_gateway_performance: Option<GatewayMinPerformance>,
     user_agent: &UserAgent,
+    vpn_api_client: &VpnApiClientProvider,
 ) {
     let network_name = &network.nym_network.network_name;
     tracing::info!(
@@ -65,7 +67,11 @@ pub async fn update_caches_for_network(
         }
     };
 
-    let new_gateway_client = match GatewayClient::new(gateway_config, user_agent.clone()) {
+    let new_gateway_client = match GatewayClient::with_provider(
+        gateway_config,
+        vpn_api_client.clone(),
+        user_agent.clone(),
+    ) {
         Ok(client) => client,
         Err(e) => {
             tracing::error!(

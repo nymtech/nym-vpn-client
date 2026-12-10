@@ -66,9 +66,12 @@ impl NymGatewayCache {
         )
         .map_err(VpnError::internal)?;
         let vpn_api_client = environment.vpn_api_client(user_agent).await?;
-        let gateway_client =
-            GatewayClient::with_vpn_api_client(directory_config, vpn_api_client, api_client)
-                .map_err(VpnError::internal)?;
+        let gateway_client = GatewayClient::with_vpn_api_client(
+            directory_config,
+            nym_vpn_api_client::VpnApiClientProvider::new(vpn_api_client),
+            api_client,
+        )
+        .map_err(VpnError::internal)?;
         let (gateway_cache_handle, join_handle) = GatewayCache::spawn(
             gateway_client,
             offline_monitor.inner(),
