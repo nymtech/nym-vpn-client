@@ -89,22 +89,25 @@ class MixnetTuningViewModel @Inject constructor(private val settingsRepository: 
 	}
 
 	fun onSaveSettingsClick() = viewModelScope.launch {
-		val currentState = _uiState.value
-		val newConfig = currentState.toConfig(original = savedConfig)
+		val newConfig = _uiState.value.toConfig(original = savedConfig)
 
 		try {
 			newConfig.validate()
-			// On a failed write the changes stay unsaved, so Save stays available to retry
-			if (!settingsRepository.setMixnetTrafficConfig(newConfig)) {
-				Timber.e("Failed to store mixnet configuration")
-				_saveResult.send(false)
-				return@launch
-			}
+			val previousConfig = savedConfig
 			savedConfig = newConfig
 			_uiState.update {
 				it.checkState(savedConfig).copy(validationError = null)
 			}
-			_saveResult.send(true)
+
+			if (settingsRepository.setMixnetTrafficConfig(newConfig)) {
+				_saveResult.send(true)
+			} else {
+				// Write failed: restore the old baseline so Save stays available, unless a newer save replaced it
+				Timber.e("Failed to store mixnet configuration")
+				if (savedConfig == newConfig) savedConfig = previousConfig
+				_uiState.update { it.checkState(savedConfig) }
+				_saveResult.send(false)
+			}
 		} catch (e: Exception) {
 			Timber.e(e, "Invalid mixnet configuration")
 			_uiState.update {
