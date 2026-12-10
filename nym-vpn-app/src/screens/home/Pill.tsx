@@ -12,17 +12,17 @@ type PillProps = {
 // Home pill: a small label and its value; a button when it leads somewhere.
 function Pill({ label, value, dim, onClick, testId }: PillProps) {
   const className = clsx(
-    'group bg-surface-elev flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2.5 text-xs leading-none',
+    'group bg-surface-elev flex h-6 max-w-full min-w-0 items-center rounded-full px-2.5 text-xs',
     onClick
       ? 'focus-visible:ring-brand-primary cursor-pointer outline-none focus-visible:ring-2'
       : 'cursor-default select-text',
   );
   const content = (
-    <>
+    <span className="flex min-w-0 items-baseline gap-1.5">
       <span
         className={clsx(
           'text-text-tertiary font-medium tracking-[0.3px] whitespace-nowrap',
-          onClick && 'group-hover:text-text-secondary',
+          onClick && 'group-hover:text-text-primary',
         )}
       >
         {label}
@@ -36,7 +36,7 @@ function Pill({ label, value, dim, onClick, testId }: PillProps) {
       >
         {value}
       </span>
-    </>
+    </span>
   );
 
   return onClick ? (
