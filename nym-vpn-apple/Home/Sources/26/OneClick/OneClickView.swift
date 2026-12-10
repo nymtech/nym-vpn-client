@@ -375,16 +375,14 @@ private extension OneClickView {
 
     var connectButtonLabel: String {
         switch viewModel.connectState {
-        case .disconnected:
+        case .disconnected, .disconnecting:
             "oneClick.connectButton.disconnected".localizedString
         case .connecting:
-            "oneClick.connectButton.connecting".localizedString
+            "cancel".localizedString
         case .stop:
             "stop".localizedString
         case .connected:
             "oneClick.connectButton.connected".localizedString
-        case .disconnecting:
-            "disconnecting".localizedString
         case .noInternet:
             "offline".localizedString
         case .blocked:
@@ -396,11 +394,11 @@ private extension OneClickView {
 
     var connectButtonStyle: NymButton.Style {
         switch viewModel.connectState {
-        case .disconnected, .noSubscription:
+        case .disconnected, .disconnecting, .noSubscription:
             .primary
-        case .connecting, .disconnecting, .noInternet:
+        case .noInternet:
             .connecting
-        case .stop:
+        case .connecting, .stop:
             .destructive
         case .connected, .blocked:
             .connected
