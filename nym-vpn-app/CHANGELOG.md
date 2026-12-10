@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [Linux] The deb package now depends on `polkit-1-auth-agent`, so a polkit authentication agent is installed together with the app. This dependency used to come with `nym-vpnd` (https://github.com/nymtech/nym-vpn-client/pull/7175)
 - Split tunneling shows one warning above the app list instead of several notes (https://github.com/nymtech/nym-vpn-client/pull/7229)
 
+### Fixed
+
+- Home screen: the selected connection mode now shows in the brand colour with an outline, so it is clear which one is on, also in dark mode. In light mode the label takes the darker brand green so it stays readable (https://github.com/nymtech/nym-vpn-client/pull/7189)
+
 ## [2026.16.1] - 2026-11-19
 
 ### Fixed
