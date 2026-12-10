@@ -2,6 +2,7 @@
 import Foundation
 import ErrorHandler
 import NymVPNLib
+import NymVpnApiClientStore
 import PathManager
 import AppVersionProvider
 

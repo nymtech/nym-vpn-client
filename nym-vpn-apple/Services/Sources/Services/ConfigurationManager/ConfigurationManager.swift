@@ -5,6 +5,7 @@ import Device
 #if os(iOS)
 import AppVersionProvider
 import NymVPNLib
+import NymVpnApiClientStore
 #elseif os(macOS)
 import GRPCManager
 #endif
