@@ -5,7 +5,7 @@ import net.nymtech.vpn.model.config.CoreVpnConfig
 import nym_vpn_lib_types.BridgeMode
 import nym_vpn_lib_types.BridgeTransport
 
-/** A setting the user changed, shown on the home screen. */
+/** A setting that is off its default, shown on the home screen. */
 sealed interface HomePill {
 	/** [transport] is the pinned transport, null when left on Auto. */
 	data class Bridge(val mode: BridgeMode, val transport: BridgeTransport?) : HomePill
@@ -19,10 +19,10 @@ sealed interface HomePill {
 	data object Dns : HomePill
 }
 
-/** The pills in display order. Bridge is dVPN only and hidden on Auto; Tuning is Mixnet only. */
+/** The pills in display order. Bridge is dVPN only, Tuning Mixnet only. */
 fun homePills(settings: Settings, config: CoreVpnConfig, bypassedApps: Int): List<HomePill> = buildList {
 	if (config.mode.isTwoHop()) {
-		if (settings.bridgeMode != BridgeMode.AUTO) add(HomePill.Bridge(settings.bridgeMode, config.transportPreference))
+		if (settings.bridgeMode != BridgeMode.OFF) add(HomePill.Bridge(settings.bridgeMode, config.transportPreference))
 	} else {
 		if (settings.mixnetTrafficConfig != Settings.MIXNET_CONFIG_DEFAULT) add(HomePill.Tuning)
 	}

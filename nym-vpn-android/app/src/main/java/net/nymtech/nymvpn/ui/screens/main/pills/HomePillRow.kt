@@ -55,13 +55,12 @@ fun HomePillRow(pills: List<HomePill>, onPillClick: (HomePill) -> Unit, modifier
 	}
 }
 
-// with bridges on, a pinned transport replaces "On"
-private fun HomePill.Bridge.valueRes(): Int = when {
-	mode == BridgeMode.OFF -> R.string.censorship_bridge_off_title
-	transport == BridgeTransport.QUIC -> R.string.censorship_transport_quic_title
-	transport == BridgeTransport.TLS -> R.string.censorship_transport_tls_title
-	transport == BridgeTransport.SSH -> R.string.censorship_transport_ssh_title
-	else -> R.string.censorship_bridge_on_title
+// a pinned transport shows only with bridges on; otherwise "Auto"
+private fun HomePill.Bridge.valueRes(): Int = when (transport.takeIf { mode == BridgeMode.ON }) {
+	BridgeTransport.QUIC -> R.string.censorship_transport_quic_title
+	BridgeTransport.TLS -> R.string.censorship_transport_tls_title
+	BridgeTransport.SSH -> R.string.censorship_transport_ssh_title
+	null -> R.string.censorship_bridge_auto_title
 }
 
 @Composable
