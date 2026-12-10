@@ -9,11 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Home screen: pills under the timer show changed connection settings; tap one to open it
+- Home screen: pills under the timer show changed connection settings such as custom DNS or split tunneling; tap one to open that setting ([#7474](https://github.com/nymtech/nym-vpn-client/pull/7474))
 
 ### Changed
 
-- Home screen: the exit IP moves into a pill at the top, and the connection marker gets new motion
+- Home screen: the exit IP now appears in a pill at the top, with updated connection marker animation ([#7474](https://github.com/nymtech/nym-vpn-client/pull/7474))
 - Anti-censorship: the automatic bridge transport option reads "Auto" instead of "Default", as on iOS and macOS (https://github.com/nymtech/nym-vpn-client/pull/7311)
 
 ## [2026.17.0] - 2026-12-03
