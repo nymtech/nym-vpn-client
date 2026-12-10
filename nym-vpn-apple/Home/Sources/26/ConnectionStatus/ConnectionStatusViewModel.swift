@@ -47,7 +47,7 @@ import UIKit
     ) {
         self.connectionManager = connectionManager
         self.networkMonitor = networkMonitor
-        self.isOnline = networkMonitor.isAvailable
+        self.isOnline = networkMonitor.isNetworkReachable
         seedFromCurrentValues()
         observe()
     }
@@ -163,11 +163,11 @@ private extension ConnectionStatusViewModel {
             }
             .store(in: &cancellables)
 
-        networkMonitor.$isAvailable
+        networkMonitor.$isNetworkReachable
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] isAvailable in
-                self?.isOnline = isAvailable
+            .sink { [weak self] isNetworkReachable in
+                self?.isOnline = isNetworkReachable
             }
             .store(in: &cancellables)
     }

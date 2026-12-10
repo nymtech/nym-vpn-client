@@ -4,78 +4,113 @@ import Network
 import NetworkExtension
 import ConnectionManager
 import TunnelStatus
+import Logging
 
-@MainActor public final class NetworkMonitor: ObservableObject {
-    private let connectionManager: ConnectionManager
-    private let monitor = NWPathMonitor()
-    private let monitorQueue = DispatchQueue(label: String(describing: NetworkMonitor.self))
+@MainActor public final class NetworkMonitor {
+#if os(iOS)
+    private var pathMonitor: NWPathMonitor?
+    private var isPathSatisfied: Bool?
+#endif
 
-    @Published public private(set) var isAvailable = true
-    @Published public private(set) var connectionType: NWInterface.InterfaceType?
-    private var cancellables = Set<AnyCancellable>()
+    private var tunnelStatus: TunnelStatus?
+    private var tunnelStatusSink: AnyCancellable?
+
+    private let logger = Logger(label: "NetworkMonitor")
+
+    @Published public private(set) var isNetworkReachable = true
 
     public static let shared = NetworkMonitor(connectionManager: .shared)
 
     init(connectionManager: ConnectionManager) {
-        self.connectionManager = connectionManager
-        setup()
-    }
-}
-
-// MARK: - Setup -
-private extension NetworkMonitor {
-    func setup() {
-        setupNetworkMonitor()
-        setupCurrentTunnelStatusObserver()
-
-        monitor.start(queue: monitorQueue)
-    }
-
-    func setupNetworkMonitor() {
-        monitor.pathUpdateHandler = { [weak self] path in
-            let isConnected = path.status == .satisfied || path.status == .requiresConnection
-            let interfaceType = NWInterface.InterfaceType.allCases.first { path.usesInterfaceType($0) }
-
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-
-                guard !self.connectionManager.currentTunnelStatus.isConnected,
-                      isConnected != self.isAvailable || interfaceType != self.connectionType
-                else {
-                    return
-                }
-
-                self.isAvailable = isConnected
-                self.connectionType = interfaceType
+        tunnelStatusSink = connectionManager.$currentTunnelStatus
+            .removeDuplicates()
+            .sink { [weak self] status in
+                self?.handleTunnelStatusUpdate(status)
             }
+    }
+
+    private func handleTunnelStatusUpdate(_ status: TunnelStatus) {
+        tunnelStatus = status
+#if os(iOS)
+        updatePathMonitor(for: status)
+#endif
+        reconcile()
+    }
+
+    private func reconcile() {
+        guard let tunnelStatus else { return }
+
+        switch tunnelStatus {
+        case .disconnected:
+#if os(iOS)
+            if let isPathSatisfied {
+                update(isNetworkReachable: isPathSatisfied)
+            }
+#else
+            update(isNetworkReachable: true)
+#endif
+
+        case .connected, .connecting, .error:
+            update(isNetworkReachable: true)
+
+        case .offline:
+            update(isNetworkReachable: false)
+
+        case .disconnecting, .unknown:
+            break
         }
     }
 
-    func setupCurrentTunnelStatusObserver() {
-        connectionManager.$currentTunnelStatus
-            .removeDuplicates()
-            .sink { [weak self] status in
-                guard let self else { return }
-
-                switch status {
-                case .connected, .connecting, .unknown:
-                    isAvailable = true
-                case .offline:
-                    isAvailable = false
-                case .disconnected, .disconnecting, .error:
-                    break
-                }
-            }
-        .store(in: &cancellables)
+    private func update(isNetworkReachable: Bool) {
+        if self.isNetworkReachable != isNetworkReachable {
+            self.isNetworkReachable = isNetworkReachable
+        }
     }
 }
 
-extension NWInterface.InterfaceType: @retroactive CaseIterable {
-    public static let allCases: [NWInterface.InterfaceType] = [
-        .other,
-        .wifi,
-        .cellular,
-        .loopback,
-        .wiredEthernet
-    ]
+#if os(iOS)
+extension NetworkMonitor {
+    private func updatePathMonitor(for status: TunnelStatus) {
+        // Network extension isn't running when disconnected, so the path monitor fills in
+        switch status {
+        case .disconnected:
+            startPathMonitor()
+
+        case .connecting, .connected, .disconnecting, .error, .offline, .unknown:
+            stopPathMonitor()
+        }
+    }
+
+    private func startPathMonitor() {
+        guard pathMonitor == nil else { return }
+
+        logger.info("Start path monitor")
+
+        let pathMonitor = NWPathMonitor()
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            MainActor.assumeIsolated {
+                self?.handlePathUpdate(path)
+            }
+        }
+        pathMonitor.start(queue: .main)
+        self.pathMonitor = pathMonitor
+    }
+
+    private func stopPathMonitor() {
+        if let pathMonitor {
+            logger.info("Stop path monitor")
+
+            pathMonitor.cancel()
+            self.pathMonitor = nil
+        }
+        isPathSatisfied = nil
+    }
+
+    private func handlePathUpdate(_ path: Network.NWPath) {
+        let isSatisfied = path.status == .satisfied || path.status == .requiresConnection
+        logger.info("Path changed: \(isSatisfied ? "satisfied" : "unsatisfied")")
+        isPathSatisfied = isSatisfied
+        reconcile()
+    }
 }
+#endif
