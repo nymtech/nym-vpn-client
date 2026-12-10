@@ -50,6 +50,10 @@ carry each entry along — no diff/batch logic anywhere.**
 A PR still milestoned to that closed release fails with a clear message to re-milestone (or
 cherry-pick before the stamp), rather than silently orphaning its entry into the next release.
 
+**Drafting failures don't block, but they show.** If the model can't be reached (API down, rate limit,
+no credit), the job warns and passes, and posts one PR comment saying no entry was drafted. The next
+run that drafts removes it. The run log carries the API's own error message.
+
 Core `CHANGELOG.md` files are English-only; they are never translated.
 
 > **One stamper.** The app changelog is stamped only by the unified `add-changelog-release`
