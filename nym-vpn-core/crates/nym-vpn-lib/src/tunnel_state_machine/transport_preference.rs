@@ -5,35 +5,47 @@ use nym_vpn_lib_types::{BridgeMode, BridgeTransport};
 
 use crate::tunnel_state_machine::tunnel::transports::ClientConfig;
 
-/// The first of QUIC and TLS that has not failed, `None` while nothing failed or both have.
-pub(super) fn next_after_failures(failed: &[BridgeTransport]) -> Option<BridgeTransport> {
-    if failed.is_empty() {
-        return None;
-    }
-    [BridgeTransport::Quic, BridgeTransport::Tls]
-        .into_iter()
-        .find(|transport| !failed.contains(transport))
+/// The bridge transports that connected but carried no traffic, which Auto moves on from.
+#[derive(Default)]
+pub(super) struct BridgeFailover {
+    failed: Vec<BridgeTransport>,
 }
 
-/// Whether a fresh connect starts through a bridge: always for On, and for Auto once a transport
-/// failed while another one is left to try.
-pub(super) fn use_bridges(mode: BridgeMode, failed: &[BridgeTransport]) -> bool {
-    mode == BridgeMode::On || (mode == BridgeMode::Auto && next_after_failures(failed).is_some())
-}
-
-/// Records a bridge transport that connected but carried no traffic, `false` when the user chose
-/// a transport or it is already recorded.
-pub(super) fn record_failure(
-    failed: &mut Vec<BridgeTransport>,
-    preference: Option<BridgeTransport>,
-    transport: BridgeTransport,
-) -> bool {
-    if preference.is_some() || failed.contains(&transport) {
-        return false;
+impl BridgeFailover {
+    /// The first of QUIC and TLS that has not failed, `None` while nothing failed or both have.
+    pub(super) fn next_transport(&self) -> Option<BridgeTransport> {
+        if self.failed.is_empty() {
+            return None;
+        }
+        [BridgeTransport::Quic, BridgeTransport::Tls]
+            .into_iter()
+            .find(|transport| !self.failed.contains(transport))
     }
-    tracing::warn!("The {transport:?} bridge carried no traffic, trying another transport");
-    failed.push(transport);
-    true
+
+    /// Whether a fresh connect starts through a bridge: always for On, and for Auto once a
+    /// transport failed while another one is left to try.
+    pub(super) fn use_bridges(&self, mode: BridgeMode) -> bool {
+        mode == BridgeMode::On || (mode == BridgeMode::Auto && self.next_transport().is_some())
+    }
+
+    /// Records a bridge transport that connected but carried no traffic, `false` when the user
+    /// chose a transport or it is already recorded.
+    pub(super) fn record_failure(
+        &mut self,
+        preference: Option<BridgeTransport>,
+        transport: BridgeTransport,
+    ) -> bool {
+        if preference.is_some() || self.failed.contains(&transport) {
+            return false;
+        }
+        tracing::warn!("The {transport:?} bridge carried no traffic, trying another transport");
+        self.failed.push(transport);
+        true
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.failed.clear();
+    }
 }
 
 /// Narrows candidates to `preference`'s transport; `None` leaves both lists untouched.
@@ -67,33 +79,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn next_after_failures_walks_quic_then_tls() {
+    fn bridge_failover_walks_quic_then_tls() {
         use BridgeTransport::{Quic, Tls};
 
-        assert_eq!(next_after_failures(&[]), None);
-        assert_eq!(next_after_failures(&[Quic]), Some(Tls));
-        assert_eq!(next_after_failures(&[Quic, Tls]), None);
-    }
+        let mut failover = BridgeFailover::default();
+        assert_eq!(failover.next_transport(), None);
+        assert!(!failover.use_bridges(BridgeMode::Auto));
+        assert!(failover.use_bridges(BridgeMode::On));
 
-    #[test]
-    fn record_failure_skips_a_chosen_transport_and_repeats() {
-        use BridgeTransport::{Quic, Tls};
+        assert!(!failover.record_failure(Some(Tls), Quic));
+        assert!(failover.record_failure(None, Quic));
+        assert!(!failover.record_failure(None, Quic));
+        assert_eq!(failover.next_transport(), Some(Tls));
+        assert!(failover.use_bridges(BridgeMode::Auto));
+        assert!(!failover.use_bridges(BridgeMode::Off));
 
-        let mut failed = Vec::new();
-        assert!(!record_failure(&mut failed, Some(Tls), Quic));
-        assert!(record_failure(&mut failed, None, Quic));
-        assert!(!record_failure(&mut failed, None, Quic));
-        assert_eq!(failed, [Quic]);
-    }
-
-    #[test]
-    fn use_bridges_in_auto_only_while_a_transport_is_left() {
-        use BridgeTransport::{Quic, Tls};
-
-        assert!(use_bridges(BridgeMode::On, &[]));
-        assert!(!use_bridges(BridgeMode::Off, &[Quic]));
-        assert!(!use_bridges(BridgeMode::Auto, &[]));
-        assert!(use_bridges(BridgeMode::Auto, &[Quic]));
-        assert!(!use_bridges(BridgeMode::Auto, &[Quic, Tls]));
+        assert!(failover.record_failure(None, Tls));
+        assert_eq!(failover.next_transport(), None);
+        assert!(!failover.use_bridges(BridgeMode::Auto));
     }
 }

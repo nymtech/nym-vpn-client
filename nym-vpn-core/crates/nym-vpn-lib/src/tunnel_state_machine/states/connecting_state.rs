@@ -18,12 +18,10 @@ use tokio_util::sync::CancellationToken;
 use crate::tunnel_state_machine::Error;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use crate::tunnel_state_machine::gateway_ext::GatewayExt;
-use crate::tunnel_state_machine::transport_preference;
 use crate::tunnel_state_machine::{
     ErrorStateReason, NextTunnelState, PrivateActionAfterDisconnect, PrivateTunnelState, Result,
     SharedState, TunnelCommand, TunnelInterface, TunnelStateHandler,
     states::{ConnectedState, DisconnectingState, ErrorState, OfflineState},
-    transport_preference,
     tunnel::{
         SelectedGateways, Tombstone,
         gateway_provider::{GatewayProviderEvent, GatewayProviderEventReceiver},
@@ -96,12 +94,11 @@ impl ConnectingState {
         selected_gateways: Option<SelectedGateways>,
         shared_state: &mut SharedState,
     ) -> (Box<dyn TunnelStateHandler>, PrivateTunnelState) {
-        let use_bridges = transport_preference::use_bridges(
+        let use_bridges = shared_state.bridge_failover.use_bridges(
             shared_state
                 .tunnel_settings
                 .wireguard_tunnel_options
                 .bridge_mode,
-            &shared_state.failed_bridge_transports,
         );
         Self::enter_with_bridges(retry_attempt, use_bridges, selected_gateways, shared_state).await
     }
@@ -338,11 +335,7 @@ impl ConnectingState {
                 {
                     // Stay on a bridge while a transport is left to try after one carried no traffic.
                     BridgeMode::Auto => {
-                        !self.use_bridges
-                            || transport_preference::next_after_failures(
-                                &shared_state.failed_bridge_transports,
-                            )
-                            .is_some()
+                        !self.use_bridges || shared_state.bridge_failover.next_transport().is_some()
                     }
                     BridgeMode::On => true,
                     BridgeMode::Off => false,
@@ -892,8 +885,7 @@ impl TunnelStateHandler for ConnectingState {
                         // A bridge that connected but carried no traffic is the transport's fault, not the gateways'.
                         if let Some(transport) = bridge_transport
                             && self.bridge_fallback
-                            && transport_preference::record_failure(
-                                &mut shared_state.failed_bridge_transports,
+                            && shared_state.bridge_failover.record_failure(
                                 shared_state.tunnel_settings.wireguard_tunnel_options.transport_preference,
                                 transport,
                             )

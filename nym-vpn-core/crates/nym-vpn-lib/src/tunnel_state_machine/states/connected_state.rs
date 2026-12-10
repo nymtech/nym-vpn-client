@@ -17,7 +17,6 @@ use crate::tunnel_state_machine::{
     ConnectionData, NextTunnelState, PrivateActionAfterDisconnect, PrivateTunnelState, SharedState,
     TunnelCommand, TunnelInterface, TunnelStateHandler,
     states::{ConnectingState, DisconnectingState},
-    transport_preference,
     tunnel::SelectedGateways,
     tunnel_monitor::{TunnelMonitorEvent, TunnelMonitorEventReceiver, TunnelMonitorHandle},
 };
@@ -472,8 +471,7 @@ impl TunnelStateHandler for ConnectedState {
                         self.handle_tunnel_down(error_state_reason, shared_state).await
                     }
                     TunnelMonitorEvent::ConnectionFailed { bridge_transport: Some(transport), .. } => {
-                        self.bridge_failed |= transport_preference::record_failure(
-                            &mut shared_state.failed_bridge_transports,
+                        self.bridge_failed |= shared_state.bridge_failover.record_failure(
                             shared_state.tunnel_settings.wireguard_tunnel_options.transport_preference,
                             transport,
                         );
