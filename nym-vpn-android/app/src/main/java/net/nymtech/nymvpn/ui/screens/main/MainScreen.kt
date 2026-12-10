@@ -57,6 +57,8 @@ import net.nymtech.nymvpn.ui.model.ConnectionState
 import net.nymtech.nymvpn.ui.AuthRoute
 import net.nymtech.nymvpn.ui.screens.main.bottomsheet.MainBottomSheetContent
 import net.nymtech.nymvpn.ui.screens.main.components.ConnectionStatus
+import net.nymtech.nymvpn.ui.screens.main.components.ExitIpPill
+import net.nymtech.nymvpn.ui.screens.main.components.exitIp
 import net.nymtech.nymvpn.ui.screens.main.panel.ConnectAction
 import net.nymtech.nymvpn.ui.screens.main.panel.ConnectMode
 import net.nymtech.nymvpn.ui.screens.main.panel.ConnectPanel
@@ -448,8 +450,8 @@ private fun MainScreenContent(
 ) {
 	val context = LocalContext.current
 	val connectMode = appUiState.vpnConfig.mode.toConnectMode()
-	val wireguardTunnel = (appUiState.managerState.connectionData?.tunnel as? TunnelConnectionData.Wireguard)
-		.takeIf { connectionState == ConnectionState.Connected }
+	val connectedTunnel = appUiState.managerState.connectionData?.tunnel.takeIf { connectionState == ConnectionState.Connected }
+	val wireguardTunnel = connectedTunnel as? TunnelConnectionData.Wireguard
 	val bridgeTransport = wireguardTunnel?.v1?.entryBridgeAddr?.transport
 	val bridgeText = when {
 		bridgeTransport != null -> stringResource(R.string.connection_status_bridge, bridgeTransport.name)
@@ -512,6 +514,14 @@ private fun MainScreenContent(
 				connectionTime = connectionTime,
 			)
 		}
+
+		// overlay, so the rings don't move when it appears
+		ExitIpPill(
+			exitIp = connectedTunnel?.exitIp(),
+			modifier = Modifier
+				.align(Alignment.TopCenter)
+				.padding(top = 12.dp, start = 16.dp, end = 16.dp),
+		)
 
 		Surface(
 			color = MaterialTheme.colorScheme.background,
