@@ -1,7 +1,7 @@
-import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store';
 import { TunnelData, TunnelState, isWireguardData } from '../../types';
+import Pill from './Pill';
 
 // The exit gateway's public address: what websites see. Shared by everyone
 // on that exit.
@@ -39,22 +39,12 @@ function ExitAddress() {
   return (
     <div className="mt-3 flex h-6 shrink-0 justify-center px-4">
       {shown && (
-        <div
-          className="bg-surface-elev flex h-6 max-w-full min-w-0 cursor-default items-center gap-1.5 rounded-full px-2.5 text-[11px] leading-none select-text"
-          data-testid="exit-address"
-        >
-          <span className="text-text-tertiary font-medium tracking-[0.3px] whitespace-nowrap">
-            {t('exit-ip')}
-          </span>
-          <span
-            className={clsx(
-              'min-w-0 truncate font-mono tabular-nums',
-              ip ? 'text-text-secondary' : 'text-text-tertiary',
-            )}
-          >
-            {ip ?? '–'}
-          </span>
-        </div>
+        <Pill
+          label={t('exit-ip')}
+          value={ip ?? '–'}
+          dim={!ip}
+          testId="exit-address"
+        />
       )}
     </div>
   );

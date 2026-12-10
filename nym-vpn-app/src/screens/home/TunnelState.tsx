@@ -12,6 +12,7 @@ import {
 } from '../../hooks';
 import { setToString } from '../../util';
 import ConnectionTimer from './ConnectionTimer';
+import SettingPills from './SettingPills';
 import { MarkerFace } from './marker/MarkerFace';
 import { markerFromTunnel, markerMode } from './marker/markerState';
 
@@ -387,6 +388,7 @@ export function TunnelState() {
             )}
           </div>
         </div>
+        <SettingPills />
       </div>
     </div>
   );
