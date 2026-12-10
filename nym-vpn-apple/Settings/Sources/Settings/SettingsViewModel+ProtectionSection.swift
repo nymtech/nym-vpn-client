@@ -29,14 +29,6 @@ extension SettingsViewModel {
             viewModels: [
                 adBlockViewModel,
                 SettingsListItemViewModel(
-                    accessory: .empty,
-                    title: "settings.killswitch.title".localizedString,
-                    subtitle: "settings.killswitch.subtitle".localizedString,
-                    systemImageName: "power",
-                    isHoveredHighlightDisabled: true,
-                    action: {}
-                ),
-                SettingsListItemViewModel(
                     accessory: .arrow,
                     title: "settings.mixnetTuning.title".localizedString,
                     subtitle: "settings.mixnetTuning.subtitle".localizedString,
@@ -45,6 +37,14 @@ extension SettingsViewModel {
                     action: { [weak self] in
                         self?.navigate(to: .mixnetTuning)
                     }
+                ),
+                SettingsListItemViewModel(
+                    accessory: .empty,
+                    title: "settings.killswitch.title".localizedString,
+                    subtitle: "settings.killswitch.subtitle".localizedString,
+                    systemImageName: "power",
+                    isHoveredHighlightDisabled: true,
+                    action: {}
                 )
             ]
         )

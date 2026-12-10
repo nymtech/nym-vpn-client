@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - iOS, macOS: Home screen: new connection marker animation
+- iOS, macOS: Settings: Mixnet tuning moves above Kill switch in Protection
 - iOS, macOS: Home screen: the server card no longer shows which bridge is in use; the Bridge pill shows the bridge setting instead
 - Mixnet tuning: the continuous traffic slider now runs from Less data (0.7 Mbps) to + Anonymity (2 Mbps) (https://github.com/nymtech/nym-vpn-client/pull/7238)
 - Mixnet tuning: the screen now matches Android and desktop (https://github.com/nymtech/nym-vpn-client/pull/7238)

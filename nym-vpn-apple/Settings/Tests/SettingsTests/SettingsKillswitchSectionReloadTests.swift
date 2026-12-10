@@ -79,7 +79,7 @@ final class SettingsKillswitchSectionReloadTests: XCTestCase {
         XCTAssertEqual(viewModel.blocks(for: .account), [.getStarted])
         XCTAssertEqual(
             titles(.protection),
-            ["settings.adblock.title", "settings.killswitch.title", "settings.mixnetTuning.title"].map(\.localizedString)
+            ["settings.adblock.title", "settings.mixnetTuning.title", "settings.killswitch.title"].map(\.localizedString)
         )
         XCTAssertEqual(
             titles(.connection).map { Array($0.suffix(3)) },
