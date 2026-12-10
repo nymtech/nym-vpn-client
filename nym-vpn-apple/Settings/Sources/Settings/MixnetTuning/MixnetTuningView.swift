@@ -17,12 +17,7 @@ struct MixnetTuningView: View {
         mixnetDefaults.allBackgroundTraffic()
     }
     private var defaultConfig: MixnetTuningConfig {
-        MixnetTuningConfig(
-            backgroundTraffic: mixnetDefaults.defaultBackgroundTraffic(),
-            continuousTraffic: mixnetDefaults.defaultContinuousTraffic(),
-            dissablePoissonRate: mixnetDefaults.defaultDisablePoissionRate(),
-            averagePacketDelay: Int(mixnetDefaults.defaultMixingDelay().defaultValue)
-        )
+        .defaults
     }
     private var continuousTrafficOptions: [ContinuousTrafficSendingRate] {
         // Slowest (0.7 Mbps) to fastest (2 Mbps): a denser cover stream is "+ Anonymity", on the right

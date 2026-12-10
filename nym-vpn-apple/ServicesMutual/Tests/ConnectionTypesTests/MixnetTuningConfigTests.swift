@@ -27,4 +27,11 @@ import NymVPNLib
         #expect(fromDaemon.disableBackgroundCoverTraffic)
         #expect(fromDaemon.mixnetTrafficConfig().disableBackgroundCoverTraffic)
     }
+
+    @Test func coreDefaultsAreDefault() {
+        #expect(MixnetTuningConfig.defaults.isDefault)
+        var changed = MixnetTuningConfig.defaults
+        changed.disableBackgroundCoverTraffic = true
+        #expect(!changed.isDefault)
+    }
 }

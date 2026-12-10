@@ -100,7 +100,12 @@ public struct AppFeatureView: View {
 #endif
 
 private struct ConnectionStatusBackdropLayer: View {
+    /// Between the timer and the pills.
+    private static let pillsTopSpacing: CGFloat = 14
+
     let connectionStatus: ConnectionStatusViewModel
+    let pills: [HomePill]
+    let onPillTap: (HomePill) -> Void
     let drawerContentIsNil: Bool
     let drawerHeight: CGFloat
     let bottomSafeAreaInset: CGFloat
@@ -112,18 +117,34 @@ private struct ConnectionStatusBackdropLayer: View {
                 0,
                 innerGeometry.size.height + bottomSafeAreaInset - effectiveDrawerHeight
             )
-            ConnectionStatusBackdrop(
-                viewModel: connectionStatus,
-                availableHeight: availableHeight
-            )
-            .position(
-                x: innerGeometry.size.width / 2,
-                y: availableHeight / 2
-            )
+            // the pills keep their room under the timer; the rings scale down to make it
+            let pillsHeight = pills.isEmpty ? 0 : Self.pillsTopSpacing + HomePillRow.maxHeight
+            let arcHeight = max(0, availableHeight - pillsHeight)
+            let pillsTop = arcHeight / 2
+                + ArcProgressView.timerBottomFromCenter * ArcProgressView.contentScale(availableHeight: arcHeight)
+                + Self.pillsTopSpacing
+            ZStack(alignment: .topLeading) {
+                ConnectionStatusBackdrop(
+                    viewModel: connectionStatus,
+                    availableHeight: arcHeight
+                )
+                .position(
+                    x: innerGeometry.size.width / 2,
+                    y: arcHeight / 2
+                )
+                if !pills.isEmpty {
+                    HomePillRow(pills: pills, onTap: onPillTap)
+                        .padding(.horizontal, 16)
+                        .frame(width: innerGeometry.size.width)
+                        .offset(y: pillsTop)
+                        .transition(.opacity)
+                }
+            }
             .animation(
                 .spring(response: 0.35, dampingFraction: 0.85),
                 value: effectiveDrawerHeight
             )
+            .animation(.easeInOut(duration: 0.25), value: pills.isEmpty)
         }
     }
 }
@@ -221,6 +242,8 @@ private extension AppFeatureView {
                 background
                 ConnectionStatusBackdropLayer(
                     connectionStatus: viewModel.connectionStatus,
+                    pills: viewModel.homePills.pills,
+                    onPillTap: { viewModel.openPill($0) },
                     drawerContentIsNil: viewModel.drawerContent == nil,
                     drawerHeight: drawerHeight,
                     bottomSafeAreaInset: bottomSafeAreaInset
@@ -563,7 +586,8 @@ private extension AppFeatureView {
             externalLinkManager: externalLinkManager,
             featureFlagsManager: featureFlagsManager,
             impactGenerator: impactGenerator,
-            purchasesManager: purchasesManager
+            purchasesManager: purchasesManager,
+            highlight: viewModel.settingsHighlight
         )
         settingsViewModel.onSessionEvent = { [viewModel] event in
             viewModel.handleSessionEvent(event)
@@ -581,7 +605,8 @@ private extension AppFeatureView {
             credentialsManager: credentialsManager,
             externalLinkManager: externalLinkManager,
             featureFlagsManager: featureFlagsManager,
-            impactGenerator: impactGenerator
+            impactGenerator: impactGenerator,
+            highlight: viewModel.settingsHighlight
         )
         settingsViewModel.onSessionEvent = { [viewModel] event in
             viewModel.handleSessionEvent(event)

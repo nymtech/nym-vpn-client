@@ -25,6 +25,8 @@ import Theme
     private let externalLinkManager: ExternalLinkManager
     private let featureFlagsManager: FeatureFlagsManager
     let impactGenerator: ImpactGenerator
+    /// The row a home pill came through, tinted and scrolled to.
+    let highlight: SettingsHighlight?
 #if os(iOS)
     let purchasesManager: PurchasesManager
 #endif
@@ -61,7 +63,8 @@ import Theme
         externalLinkManager: ExternalLinkManager,
         featureFlagsManager: FeatureFlagsManager,
         impactGenerator: ImpactGenerator,
-        purchasesManager: PurchasesManager
+        purchasesManager: PurchasesManager,
+        highlight: SettingsHighlight? = nil
     ) {
         self.appSettings = appSettings
         self.configurationManager = configurationManager
@@ -71,6 +74,7 @@ import Theme
         self.featureFlagsManager = featureFlagsManager
         self.impactGenerator = impactGenerator
         self.purchasesManager = purchasesManager
+        self.highlight = highlight
         super.init(path: path)
         setup()
     }
@@ -84,7 +88,8 @@ import Theme
         credentialsManager: CredentialsManager,
         externalLinkManager: ExternalLinkManager,
         featureFlagsManager: FeatureFlagsManager,
-        impactGenerator: ImpactGenerator
+        impactGenerator: ImpactGenerator,
+        highlight: SettingsHighlight? = nil
     ) {
         _isServing = isServing
         self.appSettings = appSettings
@@ -94,6 +99,7 @@ import Theme
         self.externalLinkManager = externalLinkManager
         self.featureFlagsManager = featureFlagsManager
         self.impactGenerator = impactGenerator
+        self.highlight = highlight
         super.init(path: path)
         setup()
     }

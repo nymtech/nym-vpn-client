@@ -75,6 +75,11 @@ import Theme
                     try await grpcManager.setGeoExclusionExcludedCountries(GeoExclusionConfig.defaultExcludedCountries)
                     try await grpcManager.setGeoExclusionListenPort(listenPort)
                 }
+                // the daemon has it; mirror it so home shows the change without a config refetch
+                connectionManager.connectionConfig.geoExclusionConfig.isEnabled = enabled
+                if enabled {
+                    connectionManager.connectionConfig.geoExclusionConfig.excludedCountries = GeoExclusionConfig.defaultExcludedCountries
+                }
                 failedToStart = false
             } catch {
                 failedToStart = true

@@ -87,11 +87,7 @@ extension ConnectionStorage {
             enableAdBlocking: false,
             netstack: false,
             residentialExit: false,
-            mixnetTuningConfig: MixnetTuningConfig(
-                backgroundTraffic: .ms200,
-                continuousTraffic: .ms20,
-                dissablePoissonRate: false
-            ),
+            mixnetTuningConfig: .defaults,
             splitTunnelConfig: SplitTunnelConfig(),
             gatewaySelectionAlgorithmConfig: NymGatewaySelectionAlgorithmConfig(
                 enableGeoLocation: true

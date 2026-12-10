@@ -3,6 +3,9 @@ import AppSettings
 import Theme
 
 public struct SettingsListItem: View {
+    /// Scroll target of the highlighted row.
+    public static let highlightID = "settings.highlightedRow"
+
     @ObservedObject private var viewModel: SettingsListItemViewModel
 
     @State private var isHovered = false
@@ -59,6 +62,11 @@ public struct SettingsListItem: View {
                 topTrailingRadius: viewModel.topRadius
             )
             .fill(viewModel.type.backgroundColor.opacity(isHovered ? 0.7 : 1))
+            .overlay {
+                if viewModel.isHighlighted {
+                    Color.Nym.primary.opacity(0.1)
+                }
+            }
         }
         .overlay {
             UnevenRoundedRectangle(
@@ -97,6 +105,7 @@ public struct SettingsListItem: View {
         .accessibilityValue(viewModel.accessory.accessibilityValue)
         .accessibilityHint(viewModel.accessory.accessibilityHint)
         .accessibilityAddTraits([.isButton])
+        .id(viewModel.isHighlighted ? AnyHashable(Self.highlightID) : AnyHashable(ObjectIdentifier(viewModel)))
     }
 }
 

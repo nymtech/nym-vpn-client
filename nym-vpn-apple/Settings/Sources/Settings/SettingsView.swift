@@ -16,6 +16,7 @@ public struct SettingsView: View {
     @EnvironmentObject private var connectionManager: ConnectionManager
     @StateObject private var viewModel: SettingsViewModel
     @State private var searchText = ""
+    @State private var didScrollToHighlight = false
     @FocusState private var isSearchFocused: Bool
 #if os(macOS)
     @State private var autologinState = AutologinState()
@@ -35,25 +36,33 @@ private extension SettingsView {
     func content() -> some View {
         VStack(spacing: 0) {
             navbar()
-            ScrollView {
-                VStack(spacing: 0) {
-                    Spacer()
-                        .frame(height: NymSpacing.section)
-                    if Self.isSearchEnabled {
-                        SearchView(
-                            searchText: $searchText,
-                            isSearchFocused: $isSearchFocused,
-                            placeholder: "settings.search.placeholder".localizedString
-                        )
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
                         Spacer()
                             .frame(height: NymSpacing.section)
+                        if Self.isSearchEnabled {
+                            SearchView(
+                                searchText: $searchText,
+                                isSearchFocused: $isSearchFocused,
+                                placeholder: "settings.search.placeholder".localizedString
+                            )
+                            Spacer()
+                                .frame(height: NymSpacing.section)
+                        }
+                        settingsList()
                     }
-                    settingsList()
+                    .padding(.horizontal, NymSpacing.large)
                 }
-                .padding(.horizontal, NymSpacing.large)
+                .scrollIndicators(.never)
+                .frame(maxWidth: MagicNumbers.maxWidth)
+                .onAppear {
+                    // once, when back from the page a home pill opened
+                    guard viewModel.highlight != nil, !didScrollToHighlight else { return }
+                    didScrollToHighlight = true
+                    proxy.scrollTo(SettingsListItem.highlightID, anchor: .center)
+                }
             }
-            .scrollIndicators(.never)
-            .frame(maxWidth: MagicNumbers.maxWidth)
         }
         .navigationBarBackButtonHidden(true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
