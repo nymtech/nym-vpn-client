@@ -13,11 +13,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.ui.common.buttons.surface.SelectionItem
 import net.nymtech.nymvpn.ui.screens.settings.SettingsActions
+import net.nymtech.nymvpn.ui.screens.settings.SettingsHighlight
+import net.nymtech.nymvpn.ui.screens.settings.SettingsValues
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
 
 @Composable
-fun routingEntries(actions: SettingsActions): List<SettingsEntry> = buildList {
+fun routingEntries(values: SettingsValues, actions: SettingsActions): List<SettingsEntry> = buildList {
 	add(
 		SettingsRow(
 			section = SettingsSection.ROUTING,
@@ -36,6 +38,7 @@ fun routingEntries(actions: SettingsActions): List<SettingsEntry> = buildList {
 					SettingsTitle(stringResource(R.string.settings_split_tunneling_title))
 				},
 				onClick = actions.onSplitTunnelingClick,
+				highlighted = values.highlight == SettingsHighlight.SPLIT_TUNNELING,
 			),
 		),
 	)
@@ -67,6 +70,7 @@ fun routingEntries(actions: SettingsActions): List<SettingsEntry> = buildList {
 					)
 				},
 				onClick = actions.onGeoExclusionClick,
+				highlighted = values.highlight == SettingsHighlight.GEO_EXCLUSION,
 			),
 		),
 	)
@@ -76,6 +80,6 @@ fun routingEntries(actions: SettingsActions): List<SettingsEntry> = buildList {
 @Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
 internal fun PreviewRoutingEntries() {
 	NymVPNTheme(Theme.default()) {
-		SettingsEntryList(entries = routingEntries(SettingsActions()))
+		SettingsEntryList(entries = routingEntries(SettingsValues(), SettingsActions()))
 	}
 }

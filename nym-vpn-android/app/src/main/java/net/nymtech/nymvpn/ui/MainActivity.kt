@@ -256,7 +256,7 @@ class MainActivity : AppCompatActivity() {
 
 								composable<Route.Settings> {
 									val args = it.toRoute<Route.Settings>()
-									SettingsScreen(appState, appViewModel, args.showVpnSettings)
+									SettingsScreen(appState, appViewModel, args.showVpnSettings, args.highlight)
 								}
 
 								composable<Route.EntryServer> {

@@ -15,6 +15,7 @@ import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.ui.common.buttons.ScaledSwitch
 import net.nymtech.nymvpn.ui.common.buttons.surface.SelectionItem
 import net.nymtech.nymvpn.ui.screens.settings.SettingsActions
+import net.nymtech.nymvpn.ui.screens.settings.SettingsHighlight
 import net.nymtech.nymvpn.ui.screens.settings.SettingsValues
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
@@ -72,6 +73,7 @@ fun connectionEntries(values: SettingsValues, actions: SettingsActions): List<Se
 					SettingsTitle(stringResource(R.string.settings_censorship_title))
 				},
 				onClick = actions.onCensorshipClick,
+				highlighted = values.highlight == SettingsHighlight.CENSORSHIP,
 			),
 		),
 	)
@@ -125,6 +127,7 @@ fun connectionEntries(values: SettingsValues, actions: SettingsActions): List<Se
 					SettingsTitle(stringResource(R.string.settings_dns_title))
 				},
 				onClick = actions.onDnsClick,
+				highlighted = values.highlight == SettingsHighlight.DNS,
 			),
 		),
 	)

@@ -24,6 +24,7 @@ import net.nymtech.connectivity.NetworkStatus
 import net.nymtech.connectivity.NetworkService
 import net.nymtech.nymvpn.NymVpn
 import net.nymtech.nymvpn.data.SettingsRepository
+import net.nymtech.nymvpn.data.SplitTunnelingRepository
 import net.nymtech.nymvpn.data.config.VpnConfigRepository
 import net.nymtech.nymvpn.manager.backend.BackendManager
 import net.nymtech.nymvpn.manager.backend.VpnServiceConnectionManager
@@ -32,6 +33,7 @@ import net.nymtech.nymvpn.manager.backend.model.BackendUiEvent
 import net.nymtech.nymvpn.manager.backend.model.TunnelManagerState
 import net.nymtech.nymvpn.ui.model.ConnectionState
 import net.nymtech.nymvpn.ui.screens.main.panel.PanelState
+import net.nymtech.nymvpn.ui.screens.main.pills.homePills
 import net.nymtech.vpn.backend.Tunnel
 import net.nymtech.vpn.config.CoreVpnConfigUpdate
 import nym_vpn_lib_types.ErrorStateReason
@@ -46,6 +48,7 @@ class MainViewModel
 constructor(
 	private val settingsRepository: SettingsRepository,
 	private val vpnConfigRepository: VpnConfigRepository,
+	splitTunnelingRepository: SplitTunnelingRepository,
 	private val backendManager: BackendManager,
 	private val networkService: NetworkService,
 	private val serviceConnection: VpnServiceConnectionManager,
@@ -81,11 +84,19 @@ constructor(
 	private val _events = MutableSharedFlow<MainUiEvent>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 	val events = _events.asSharedFlow()
 
+	private val pills = combine(
+		settingsRepository.settingsFlow,
+		vpnConfigRepository.configFlow,
+		splitTunnelingRepository.appInfoFlow.map { apps -> apps.count { !it.passThroughVpn } },
+		::homePills,
+	).distinctUntilChanged()
+
 	val uiState: StateFlow<MainUiState> = combine(
 		backendManager.stateFlow,
 		networkService.networkStatus,
-	) { managerState, networkStatus ->
-		MainUiState(connectionState = resolveConnectionState(managerState, networkStatus))
+		pills,
+	) { managerState, networkStatus, pills ->
+		MainUiState(connectionState = resolveConnectionState(managerState, networkStatus), pills = pills)
 	}.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MainUiState())
 
 	val isAppInForeground = NymVpn.AppLifecycleObserver.isInForeground

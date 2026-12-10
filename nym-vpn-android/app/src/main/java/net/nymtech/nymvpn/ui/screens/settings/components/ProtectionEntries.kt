@@ -16,6 +16,7 @@ import net.nymtech.nymvpn.ui.common.buttons.ScaledSwitch
 import net.nymtech.nymvpn.ui.common.buttons.surface.SelectionItem
 import net.nymtech.nymvpn.ui.common.functions.boldMarkupText
 import net.nymtech.nymvpn.ui.screens.settings.SettingsActions
+import net.nymtech.nymvpn.ui.screens.settings.SettingsHighlight
 import net.nymtech.nymvpn.ui.screens.settings.SettingsValues
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
@@ -57,37 +58,6 @@ fun protectionEntries(values: SettingsValues, actions: SettingsActions): List<Se
 		),
 	)
 
-	val killSwitchDescription = boldMarkupText(stringResource(R.string.settings_kill_switch_description))
-	add(
-		SettingsRow(
-			section = SettingsSection.PROTECTION,
-			title = stringResource(R.string.settings_kill_switch_title),
-			description = killSwitchDescription.text,
-			item = SelectionItem(
-				leading = {
-					SettingsIcon(
-						Icons.Outlined.Power,
-						stringResource(R.string.settings_kill_switch_title),
-					)
-				},
-				trailing = {
-					SettingsArrowIcon()
-				},
-				title = {
-					SettingsTitle(stringResource(R.string.settings_kill_switch_title))
-				},
-				onClick = actions.onKillSwitchClick,
-				description = {
-					Text(
-						killSwitchDescription,
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onBackground,
-					)
-				},
-			),
-		),
-	)
-
 	val mixnetTuningDescription = stringResource(R.string.settings_mixnet_tuning_description)
 	add(
 		SettingsRow(
@@ -115,6 +85,38 @@ fun protectionEntries(values: SettingsValues, actions: SettingsActions): List<Se
 					SettingsTitle(stringResource(R.string.settings_mixnet_tuning_title))
 				},
 				onClick = actions.onMixnetTuningClick,
+				highlighted = values.highlight == SettingsHighlight.MIXNET_TUNING,
+			),
+		),
+	)
+
+	val killSwitchDescription = boldMarkupText(stringResource(R.string.settings_kill_switch_description))
+	add(
+		SettingsRow(
+			section = SettingsSection.PROTECTION,
+			title = stringResource(R.string.settings_kill_switch_title),
+			description = killSwitchDescription.text,
+			item = SelectionItem(
+				leading = {
+					SettingsIcon(
+						Icons.Outlined.Power,
+						stringResource(R.string.settings_kill_switch_title),
+					)
+				},
+				trailing = {
+					SettingsArrowIcon()
+				},
+				title = {
+					SettingsTitle(stringResource(R.string.settings_kill_switch_title))
+				},
+				onClick = actions.onKillSwitchClick,
+				description = {
+					Text(
+						killSwitchDescription,
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onBackground,
+					)
+				},
 			),
 		),
 	)

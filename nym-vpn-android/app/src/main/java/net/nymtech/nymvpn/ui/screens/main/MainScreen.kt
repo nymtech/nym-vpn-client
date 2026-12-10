@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -66,7 +67,10 @@ import net.nymtech.nymvpn.ui.screens.main.panel.ConnectPanelState
 import net.nymtech.nymvpn.ui.screens.main.panel.NodeSelectionType
 import net.nymtech.nymvpn.ui.screens.main.panel.PanelState
 import net.nymtech.nymvpn.ui.screens.main.panel.ServerNode
+import net.nymtech.nymvpn.ui.screens.main.pills.HomePill
+import net.nymtech.nymvpn.ui.screens.main.pills.HomePillRow
 import net.nymtech.nymvpn.ui.screens.permission.Permission
+import net.nymtech.nymvpn.ui.screens.settings.SettingsHighlight
 import net.nymtech.nymvpn.ui.screens.settings.components.ExpiryState
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
@@ -313,6 +317,13 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 		initialPanelState = if (appUiState.settings.panelCollapsed) PanelState.COLLAPSED else PanelState.FULL,
 		contentPadding = padding,
 		lockdown = lockdown,
+		pills = uiState.pills,
+		onPillClick = { pill ->
+			// Settings goes under the page, so back lands on Settings with the row highlighted
+			val (highlight, page) = pill.settingsPage()
+			navController.goFromRoot(Route.Settings(showVpnSettings = false, highlight = highlight))
+			navController.navigate(page)
+		},
 		onAction = { action ->
 			when (action) {
 				ConnectAction.CONNECT -> onConnectPressed()
@@ -419,6 +430,14 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 	)
 }
 
+private fun HomePill.settingsPage(): Pair<SettingsHighlight, Route> = when (this) {
+	is HomePill.Bridge -> SettingsHighlight.CENSORSHIP to Route.Censorship
+	HomePill.Tuning -> SettingsHighlight.MIXNET_TUNING to Route.MixnetTuning
+	is HomePill.SplitTunnel -> SettingsHighlight.SPLIT_TUNNELING to Route.SplitTunneling
+	is HomePill.Excluded -> SettingsHighlight.GEO_EXCLUSION to Route.GeoExclusion
+	HomePill.Dns -> SettingsHighlight.DNS to Route.Dns
+}
+
 private fun nodeSelectionType(isAuto: Boolean, isRandom: Boolean, currentProfile: Profile?): NodeSelectionType = when {
 	isRandom -> NodeSelectionType.RANDOM
 	isAuto -> when (currentProfile) {
@@ -447,6 +466,8 @@ private fun MainScreenContent(
 	contentPadding: PaddingValues = PaddingValues(),
 	previewAlertMessage: AlertMessage? = null,
 	lockdown: Boolean = false,
+	pills: List<HomePill> = emptyList(),
+	onPillClick: (HomePill) -> Unit = {},
 ) {
 	val context = LocalContext.current
 	val connectMode = appUiState.vpnConfig.mode.toConnectMode()
@@ -500,18 +521,29 @@ private fun MainScreenContent(
 			.fillMaxSize()
 			.padding(bottom = contentPadding.calculateBottomPadding()),
 	) {
-		Box(
+		Column(
+			horizontalAlignment = Alignment.CenterHorizontally,
 			modifier = Modifier
 				.fillMaxWidth()
-				.fillMaxHeight(0.40f)
 				.align(Alignment.TopCenter),
-			contentAlignment = Alignment.BottomCenter,
 		) {
-			ConnectionStatus(
-				connectionState = connectionState,
-				lockdown = lockdown,
-				vpnMode = appUiState.vpnConfig.mode,
-				connectionTime = connectionTime,
+			Box(
+				modifier = Modifier
+					.fillMaxWidth()
+					.fillMaxHeight(0.40f),
+				contentAlignment = Alignment.BottomCenter,
+			) {
+				ConnectionStatus(
+					connectionState = connectionState,
+					lockdown = lockdown,
+					vpnMode = appUiState.vpnConfig.mode,
+					connectionTime = connectionTime,
+				)
+			}
+			HomePillRow(
+				pills = pills,
+				onPillClick = onPillClick,
+				modifier = Modifier.padding(top = 14.dp, start = 16.dp, end = 16.dp),
 			)
 		}
 
