@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - iOS, macOS: Data, privacy & logs is reordered to match desktop and Android, and Run diagnostics now sits on it and starts the run as soon as the diagnostic screen opens (https://github.com/nymtech/nym-vpn-client/pull/7242)
 - iOS: "Your troubleshooting detail" is now "Your debug logs" (https://github.com/nymtech/nym-vpn-client/pull/7242)
 - iOS, macOS: Logs is now "View & share logs", with a line saying logs stay on this device, and its "Export all" button reads "Share logs", as on Android and desktop (https://github.com/nymtech/nym-vpn-client/pull/7242)
+- iOS: Onboarding also offers "Your debug logs", after the two data-sharing choices (https://github.com/nymtech/nym-vpn-client/pull/7165)
+
+### Fixed
+
+- iOS TestFlight: the "Your debug logs" toggle, which is always on there, no longer looks faded next to the other toggles (https://github.com/nymtech/nym-vpn-client/pull/7165)
 
 ## [2026.17.0] - 2026-12-03
 
