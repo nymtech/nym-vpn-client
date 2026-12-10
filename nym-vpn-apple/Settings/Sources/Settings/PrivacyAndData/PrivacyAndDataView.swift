@@ -1,9 +1,7 @@
 import SwiftUI
 import AppSettings
 import ImpactGenerator
-#if os(iOS)
-import ConfigurationManager
-#elseif os(macOS)
+#if os(macOS)
 import GRPCManager
 #endif
 import Theme
@@ -32,7 +30,7 @@ public struct PrivacyAndDataView: View {
                     Spacer()
                         .frame(height: 24)
 #if os(iOS)
-                    diagnosticsSection()
+                    DiagnosticsOptInCard(onInfo: { infoContent = $0 })
                     Spacer()
                         .frame(height: 24)
 #endif
@@ -91,32 +89,6 @@ private extension PrivacyAndDataView {
             )
         )
     }
-
-#if os(iOS)
-    func diagnosticsSection() -> some View {
-        // TestFlight builds always log at debug level, so show the toggle locked on.
-        let isTestFlight = ConfigurationManager.shared.isTestFlight
-        return TelemetryOptInCard(
-            icon: "doc.text.magnifyingglass",
-            title: "welcomeOptIns.diagnostics.title".localizedString,
-            subtitle: isTestFlight
-                ? "welcomeOptIns.diagnostics.testFlight".localizedString
-                : "welcomeOptIns.diagnostics.subtitle".localizedString,
-            isOn: isTestFlight ? .constant(true) : $appSettings.isDebugLogsOn,
-            isDisabled: isTestFlight,
-            onInfo: { infoContent = diagnosticsInfo() }
-        )
-    }
-
-    func diagnosticsInfo() -> TelemetryInfoContent {
-        .telemetry(
-            id: "diagnostics",
-            sharesKey: "welcomeOptIns.diagnostics.shares",
-            neverKey: nil,
-            handlingKey: "welcomeOptIns.diagnostics.handling"
-        )
-    }
-#endif
 
     func diagnosticToolSection() -> some View {
         GenericButton(title: "settings.diagnosticTool.run".localizedString)

@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - [iOS, macOS] Data, privacy & logs matches desktop and Android, and Run diagnostics starts from it (https://github.com/nymtech/nym-vpn-client/pull/7242)
+- [iOS] Onboarding also offers "Your debug logs", after the two data-sharing choices (https://github.com/nymtech/nym-vpn-client/pull/7165)
+
+### Fixed
+
+- [iOS] TestFlight: the "Your debug logs" toggle, which is always on there, no longer looks faded next to the other toggles (https://github.com/nymtech/nym-vpn-client/pull/7165)
 
 ## [2026.17.0] - 2026-12-03
 
