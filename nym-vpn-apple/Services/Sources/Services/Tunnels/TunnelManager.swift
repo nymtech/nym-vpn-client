@@ -244,6 +244,12 @@ extension TunnelManagerState: CustomDebugStringConvertible {
         do {
             let loaded = try await loadAllTunnelManagers()
             activeTunnel = loaded.first
+
+            // Set tunnel status to disconnected when VPN profile does not exist
+            if activeTunnel == nil {
+                tunnelStatus = .disconnected
+            }
+
             isLoaded = .success(())
         } catch {
             logger.log(level: .error, "Failed loading tunnel managers with \(error)")
