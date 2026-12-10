@@ -754,8 +754,7 @@ impl NymVpnService {
             gateway_config.clone(),
             vpn_api_client_provider.clone(),
             nym_api_client.clone(),
-        )
-        .map_err(Error::CreateGatewayClient)?;
+        );
         let (gateway_cache_handle, gateway_cache_join_handle) = GatewayCache::spawn(
             gateway_directory_client.clone(),
             connectivity_handle.clone(),
@@ -2047,8 +2046,7 @@ impl NymVpnService {
             gateway_config,
             VpnApiClientProvider::new(self.nym_vpn_api_client.clone()),
             self.topology_service.nym_api_client(),
-        )
-        .map_err(|e| Socks5Error::InvalidConfig(e.to_string()))?;
+        );
         self.gateway_cache_handle
             .replace_gateway_client(gateway_client)
             .ok();

@@ -171,9 +171,6 @@ pub struct GatewayClient {
     api_client: nym_http_api_client::Client,
     vpn_api_client: VpnApiClientProvider,
 
-    #[allow(unused)]
-    nyxd_url: Url,
-
     min_gateway_performance: Option<GatewayMinPerformance>,
     config: Config,
 }
@@ -190,7 +187,11 @@ impl GatewayClient {
         let api_client = fronted_http_client(nym_urls, Some(user_agent), None)
             .map_err(Error::VpnApiClientError)?;
 
-        Self::with_vpn_api_client(config, vpn_api_client, api_client)
+        Ok(Self::with_vpn_api_client(
+            config,
+            vpn_api_client,
+            api_client,
+        ))
     }
 
     /// Like [`Self::new`], with the given nym-api client; its urls win over the config's.
@@ -198,14 +199,13 @@ impl GatewayClient {
         config: Config,
         vpn_api_client: VpnApiClientProvider,
         api_client: nym_http_api_client::Client,
-    ) -> Result<Self> {
-        Ok(GatewayClient {
+    ) -> Self {
+        GatewayClient {
             api_client,
             vpn_api_client,
-            nyxd_url: config.nyxd_url.clone(),
             min_gateway_performance: config.min_gateway_performance,
             config,
-        })
+        }
     }
 
     /// Return the config of this instance.
