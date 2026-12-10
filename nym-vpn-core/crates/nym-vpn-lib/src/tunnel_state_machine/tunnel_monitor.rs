@@ -421,7 +421,8 @@ impl TunnelMonitor {
             self.tunnel_parameters
                 .nym_config
                 .vpn_api_client
-                .get_client(),
+                .get_client()
+                .await,
             self.custom_topology_provider.nym_api_client(),
         )
         .map_err(Error::GatewayDirectoryClient)?;

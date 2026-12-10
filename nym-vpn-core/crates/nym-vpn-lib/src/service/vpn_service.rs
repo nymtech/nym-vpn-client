@@ -1163,10 +1163,13 @@ impl NymVpnService {
         }
 
         tracing::info!("Network environment updated");
-        self.vpn_api_client_provider
+        if let Err(err) = self
+            .vpn_api_client_provider
             .update_network(new_network.nym_network_details(), &self.user_agent)
             .await
-            .unwrap_or_else(|err| tracing::warn!("Failed to rebuild the VPN API client: {err}"));
+        {
+            tracing::warn!("Failed to rebuild the VPN API client: {err}");
+        }
 
         // Point the gateway client at the refreshed API endpoints
         crate::cache_refresh::update_caches_for_network(

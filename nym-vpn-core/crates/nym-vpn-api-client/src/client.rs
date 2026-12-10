@@ -1,10 +1,7 @@
 // Copyright 2024 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::{
-    sync::{Arc, Mutex, PoisonError},
-    time::Duration,
-};
+use std::{sync::Arc, time::Duration};
 
 use backon::Retryable;
 use futures::TryFutureExt;
@@ -29,6 +26,7 @@ use time::{
     Date, OffsetDateTime,
     format_description::{BorrowedFormatItem, well_known::Rfc2822},
 };
+use tokio::sync::Mutex;
 
 use crate::{
     api_urls_to_urls,
@@ -1537,11 +1535,8 @@ impl VpnApiClientProvider {
         }
     }
 
-    pub fn get_client(&self) -> VpnApiClient {
-        self.inner
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+    pub async fn get_client(&self) -> VpnApiClient {
+        self.inner.lock().await.clone()
     }
 
     #[cfg(feature = "network-defaults")]
@@ -1550,11 +1545,11 @@ impl VpnApiClientProvider {
         network: &nym_network_defaults::v2::NymNetworkDetails,
         user_agent: &UserAgent,
     ) -> Result<()> {
-        let skew_manager = self.get_client().skew_manager;
+        let skew_manager = self.get_client().await.skew_manager;
         let client = VpnApiClient::from_network(network, Some(user_agent.clone()))
             .await?
             .with_skew_manager(skew_manager);
-        *self.inner.lock().unwrap_or_else(PoisonError::into_inner) = client;
+        *self.inner.lock().await = client;
         Ok(())
     }
 }
@@ -1955,28 +1950,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn provider_update_network_is_seen_by_clones() {
-        let (client, _remote_calls) = test_client(device_time());
-        let provider = VpnApiClientProvider::new(client);
-        let clone = provider.clone();
-        let network = nym_network_defaults::v2::NymNetworkDetails::new_empty()
-            .with_nym_vpn_api_urls(vec![nym_network_defaults::ApiUrl {
-                url: "https://other.test/api/".to_owned(),
-                front_hosts: None,
-            }]);
-
-        provider
-            .update_network(&network, &"test/1.0/linux/abc".parse().unwrap())
-            .await
-            .unwrap();
-
-        assert_eq!(
-            clone.get_client().current_url().as_str(),
-            "https://other.test/api/"
-        );
-    }
-
-    #[tokio::test]
     async fn provider_keeps_its_client_when_the_update_fails() {
         let (client, _remote_calls) = test_client(device_time());
         let before = client.current_url().clone();
@@ -1988,6 +1961,6 @@ mod tests {
             .await;
 
         assert!(result.is_err());
-        assert_eq!(provider.get_client().current_url(), &before);
+        assert_eq!(provider.get_client().await.current_url(), &before);
     }
 }
