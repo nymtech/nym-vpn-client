@@ -752,7 +752,7 @@ impl NymVpnService {
         // Shared with the account controller and topology, so all know the addresses any has found.
         let gateway_directory_client = GatewayClient::with_vpn_api_client(
             gateway_config.clone(),
-            nym_vpn_api_client.clone(),
+            vpn_api_client_provider.clone(),
             nym_api_client.clone(),
         )
         .map_err(Error::CreateGatewayClient)?;
@@ -1168,7 +1168,9 @@ impl NymVpnService {
             .update_network(new_network.nym_network_details(), &self.user_agent)
             .await
         {
+            // The cache keeps the old clients, so it never mixes old and new addresses.
             tracing::warn!("Failed to rebuild the VPN API client: {err}");
+            return;
         }
 
         // Point the gateway client at the refreshed API endpoints
@@ -1181,6 +1183,7 @@ impl NymVpnService {
                     .gateway_performance_options,
             ),
             &self.user_agent,
+            &self.vpn_api_client_provider,
         )
         .await;
     }
@@ -2042,7 +2045,7 @@ impl NymVpnService {
         }
         let gateway_client = GatewayClient::with_vpn_api_client(
             gateway_config,
-            self.nym_vpn_api_client.clone(),
+            VpnApiClientProvider::new(self.nym_vpn_api_client.clone()),
             self.topology_service.nym_api_client(),
         )
         .map_err(|e| Socks5Error::InvalidConfig(e.to_string()))?;

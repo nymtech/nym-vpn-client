@@ -14,7 +14,7 @@ use nym_validator_client::{
     nym_nodes::SkimmedNodesWithMetadata,
 };
 use nym_vpn_api_client::{
-    ResolverOverrides, api_urls_to_urls, fronted_http_client,
+    ResolverOverrides, VpnApiClientProvider, api_urls_to_urls, fronted_http_client,
     types::{GatewayMinPerformance, Percent},
     url_to_socket_addr,
 };
@@ -169,7 +169,7 @@ impl ResolvedConfig {
 #[derive(Clone)]
 pub struct GatewayClient {
     api_client: nym_http_api_client::Client,
-    vpn_api_client: nym_vpn_api_client::VpnApiClient,
+    vpn_api_client: VpnApiClientProvider,
 
     #[allow(unused)]
     nyxd_url: Url,
@@ -181,11 +181,23 @@ pub struct GatewayClient {
 impl GatewayClient {
     pub fn new(config: Config, user_agent: UserAgent) -> Result<Self> {
         let nym_vpn_urls = api_urls_to_urls(config.nym_vpn_api_urls())?;
-
         let vpn_api_client =
             nym_vpn_api_client::VpnApiClient::new(nym_vpn_urls, Some(user_agent.clone()))
                 .map_err(Error::VpnApiClientError)?;
 
+        Self::with_provider(
+            config,
+            VpnApiClientProvider::new(vpn_api_client),
+            user_agent,
+        )
+    }
+
+    /// Like [`Self::new`], with a VPN API client that follows the network through the provider.
+    pub fn with_provider(
+        config: Config,
+        vpn_api_client: VpnApiClientProvider,
+        user_agent: UserAgent,
+    ) -> Result<Self> {
         let nym_urls = api_urls_to_urls(config.nym_api_urls())?;
         let api_client = fronted_http_client(nym_urls, Some(user_agent), None)
             .map_err(Error::VpnApiClientError)?;
@@ -193,10 +205,10 @@ impl GatewayClient {
         Self::with_vpn_api_client(config, vpn_api_client, api_client)
     }
 
-    /// Like [`Self::new`], with the given clients; their urls win over the config's.
+    /// Like [`Self::with_provider`], with the given nym-api client; its urls win over the config's.
     pub fn with_vpn_api_client(
         config: Config,
-        vpn_api_client: nym_vpn_api_client::VpnApiClient,
+        vpn_api_client: VpnApiClientProvider,
         api_client: nym_http_api_client::Client,
     ) -> Result<Self> {
         Ok(GatewayClient {
@@ -221,11 +233,13 @@ impl GatewayClient {
         let api_client = fronted_http_client(nym_urls, Some(user_agent.clone()), None)
             .map_err(Error::VpnApiClientError)?;
 
-        let vpn_api_client = nym_vpn_api_client::VpnApiClient::from_network(
-            network_details,
-            Some(user_agent.clone()),
-        )
-        .await?;
+        let vpn_api_client = VpnApiClientProvider::new(
+            nym_vpn_api_client::VpnApiClient::from_network(
+                network_details,
+                Some(user_agent.clone()),
+            )
+            .await?,
+        );
 
         Ok(GatewayClient {
             api_client,
@@ -385,6 +399,8 @@ impl GatewayClient {
         debug!("Fetching NymNodes from nym-vpn-api for SOCKS5 selection (with probe data)...");
         let vpn_gateways = self
             .vpn_api_client
+            .get_client()
+            .await
             .get_gateways(self.min_gateway_performance)
             .await?
             .into_inner();
@@ -470,6 +486,8 @@ impl GatewayClient {
         debug!("Fetching gateway ip from nym-vpn-api...");
         let gateway = self
             .vpn_api_client
+            .get_client()
+            .await
             .get_gateways(None)
             .await?
             .into_iter()
@@ -492,6 +510,8 @@ impl GatewayClient {
         debug!("Fetching all gateways from nym-vpn-api...");
         let gateways: Vec<_> = self
             .vpn_api_client
+            .get_client()
+            .await
             .get_gateways(self.min_gateway_performance)
             .await?
             .into_iter()
@@ -514,6 +534,8 @@ impl GatewayClient {
         debug!("Fetching {gw_type} gateways from nym-vpn-api...");
         let raw_gateways = self
             .vpn_api_client
+            .get_client()
+            .await
             .get_gateways_by_type(gw_type.into(), self.min_gateway_performance)
             .await?;
 
