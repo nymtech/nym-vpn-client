@@ -14,7 +14,9 @@ public struct CenteredFlowLayout: Layout {
         let rows = rows(for: subviews, maxWidth: proposal.width ?? .infinity)
         let width = rows.map(\.width).max() ?? 0
         let height = rows.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(0, rows.count - 1))
-        return CGSize(width: proposal.width ?? width, height: height)
+        // fill a finite proposal; otherwise hug the widest row
+        let proposedWidth = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        return CGSize(width: proposedWidth ?? width, height: height)
     }
 
     public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
@@ -50,7 +52,11 @@ private extension CenteredFlowLayout {
         var row = Row()
         for (index, subview) in subviews.enumerated() {
             var size = subview.sizeThatFits(.unspecified)
-            size.width = min(size.width, maxWidth)
+            if size.width > maxWidth {
+                // narrower can mean taller
+                size = subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+                size.width = min(size.width, maxWidth)
+            }
             let width = row.items.isEmpty ? size.width : row.width + spacing + size.width
             if width > maxWidth, !row.items.isEmpty {
                 rows.append(row)

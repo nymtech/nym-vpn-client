@@ -82,6 +82,10 @@ import Theme
                 }
                 failedToStart = false
             } catch {
+                if enabled {
+                    // a later step failed; turn it back off so the daemon matches the screen and home
+                    try? await grpcManager.setGeoExclusionEnabled(false)
+                }
                 failedToStart = true
                 isEnabled = false
             }
