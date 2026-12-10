@@ -55,9 +55,9 @@ fun HomePillRow(pills: List<HomePill>, onPillClick: (HomePill) -> Unit, modifier
 	}
 }
 
-// Auto bridges only after a failed direct connection, so a pinned transport shows only when bridges are always on
+// with bridges on, a pinned transport replaces "On"
 private fun HomePill.Bridge.valueRes(): Int = when {
-	mode != BridgeMode.ON -> R.string.censorship_bridge_auto_title
+	mode == BridgeMode.OFF -> R.string.censorship_bridge_off_title
 	transport == BridgeTransport.QUIC -> R.string.censorship_transport_quic_title
 	transport == BridgeTransport.TLS -> R.string.censorship_transport_tls_title
 	transport == BridgeTransport.SSH -> R.string.censorship_transport_ssh_title

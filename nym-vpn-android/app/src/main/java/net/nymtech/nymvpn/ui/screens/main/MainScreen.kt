@@ -76,6 +76,7 @@ import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
 import net.nymtech.nymvpn.util.extensions.convertSecondsToTimeString
 import net.nymtech.nymvpn.util.extensions.goFromRoot
+import net.nymtech.nymvpn.util.extensions.isCurrentRoute
 import net.nymtech.nymvpn.util.extensions.launchScreenLockSetup
 import net.nymtech.nymvpn.util.extensions.openWebUrl
 import net.nymtech.nymvpn.util.extensions.prepareVpn
@@ -84,11 +85,9 @@ import net.nymtech.nymvpn.util.extensions.toConnectMode
 import net.nymtech.vpn.backend.Tunnel
 import nym_vpn_lib_types.AccountControllerErrorStateReason
 import nym_vpn_lib_types.AccountControllerState
-import nym_vpn_lib_types.BridgeMode
 import nym_vpn_lib_types.DeeplinkKind
 import nym_vpn_lib_types.EntryPoint
 import nym_vpn_lib_types.ExitPoint
-import nym_vpn_lib_types.TunnelConnectionData
 
 @Composable
 fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Boolean, authRoute: AuthRoute? = null, loginProcessing: Boolean = false, viewModel: MainViewModel = hiltViewModel()) {
@@ -319,10 +318,12 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 		lockdown = lockdown,
 		pills = uiState.pills,
 		onPillClick = { pill ->
-			// Settings goes under the page, so back lands on Settings with the row highlighted
-			val (highlight, page) = pill.settingsPage()
-			navController.goFromRoot(Route.Settings(showVpnSettings = false, highlight = highlight))
-			navController.navigate(page)
+			// new Settings entry, not a restored one, so back shows the highlight
+			if (navController.currentBackStackEntry.isCurrentRoute(Route.Main::class)) {
+				val (highlight, page) = pill.settingsPage()
+				navController.navigate(Route.Settings(showVpnSettings = false, highlight = highlight))
+				navController.navigate(page)
+			}
 		},
 		onAction = { action ->
 			when (action) {
@@ -472,17 +473,8 @@ private fun MainScreenContent(
 	val context = LocalContext.current
 	val connectMode = appUiState.vpnConfig.mode.toConnectMode()
 	val connectedTunnel = appUiState.managerState.connectionData?.tunnel.takeIf { connectionState == ConnectionState.Connected }
-	val wireguardTunnel = connectedTunnel as? TunnelConnectionData.Wireguard
-	val bridgeTransport = wireguardTunnel?.v1?.entryBridgeAddr?.transport
-	val bridgeText = when {
-		bridgeTransport != null -> stringResource(R.string.connection_status_bridge, bridgeTransport.name)
-		wireguardTunnel != null && appUiState.settings.bridgeMode == BridgeMode.AUTO ->
-			stringResource(R.string.connection_status_direct)
-		else -> null
-	}
 
 	val panelState = ConnectPanelState(
-		bridgeText = bridgeText,
 		connectionState = connectionState,
 		accountState = appUiState.managerState.accountState,
 		isMnemonicStored = appUiState.managerState.isMnemonicStored,
