@@ -25,7 +25,7 @@ import Theme
     private let externalLinkManager: ExternalLinkManager
     private let featureFlagsManager: FeatureFlagsManager
     let impactGenerator: ImpactGenerator
-    /// The row a home pill came through, tinted and scrolled to.
+    /// The row a home pill came through.
     let highlight: SettingsHighlight?
 #if os(iOS)
     let purchasesManager: PurchasesManager

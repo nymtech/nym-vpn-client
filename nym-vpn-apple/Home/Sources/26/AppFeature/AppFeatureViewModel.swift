@@ -33,7 +33,7 @@ import GRPCManager
             }
         }
     }
-    /// The Settings row to highlight, set while a pill's page is open over Settings.
+    /// The Settings row a pill came through; cleared back on home.
     private(set) var settingsHighlight: SettingsHighlight?
     public private(set) var navigationIntent: NavigationIntent?
     public private(set) var planPurchaseNavigationToken: UInt = 0
@@ -375,7 +375,7 @@ import GRPCManager
 
     /// Settings goes under the pill's page, so back lands on Settings with the row highlighted.
     func openPill(_ pill: HomePill) {
-        // from home only, so a double tap can't stack a second copy
+        // from home only, so a double tap can't open it twice
         guard path.isEmpty else { return }
         let destination = pill.destination
         settingsHighlight = destination.highlight

@@ -1,7 +1,7 @@
 import NymVPNLib
 
 public extension MixnetTuningConfig {
-    /// The core's defaults; Restore default settings and the home Tuning pill compare against these.
+    /// The core's defaults.
     static var defaults: MixnetTuningConfig {
         let defaults = MixnetTrafficDefaults()
         return MixnetTuningConfig(

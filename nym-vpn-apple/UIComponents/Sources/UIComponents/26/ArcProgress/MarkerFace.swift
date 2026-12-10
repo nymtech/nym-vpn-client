@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// dVPN: a packet goes device, entry, exit, service and back, swelling each node it pauses in.
-/// Mixnet: two packets leave opposite ends, cross the three mix layers and come home; the route changes each pass.
+/// Mixnet: two packets cross the three mix layers and come home; the route changes each pass.
 /// Decorative. `lit` is true only while connected; `playing` runs the packet motion.
 public struct MarkerFace: View {
     public let mode: ArcProgressMode

@@ -26,7 +26,7 @@ import AppKit
 
 private extension HomePillsViewModel {
     func observe() {
-        // @Published sends before the value is stored, so read it back on the next main-queue turn
+        // @Published fires before the value is set, so read it on the next main-queue turn
         let changes: [AnyPublisher<Void, Never>] = [
             connectionManager.$connectionType.map { _ in () }.eraseToAnyPublisher(),
             connectionManager.$connectionConfig.map { _ in () }.eraseToAnyPublisher(),

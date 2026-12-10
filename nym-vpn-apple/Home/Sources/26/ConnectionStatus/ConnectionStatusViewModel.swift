@@ -26,7 +26,7 @@ import UIKit
     var status: TunnelStatus = .unknown
     var connectedDate: Date?
     var showsIndependenceWarning = false
-    /// The exit gateway's public address, kept while the tunnel reports one.
+    /// The exit gateway's public address.
     var exitIp: String?
 
     @ObservationIgnored private var lastErrorSignature: ErrorSignature?
