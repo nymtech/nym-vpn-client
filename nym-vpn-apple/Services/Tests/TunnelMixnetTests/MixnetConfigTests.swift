@@ -16,7 +16,6 @@ import Testing
             "isAdBlockingEnabled": false,
             "isErrorReportingEnabled": false,
             "isStatisticsEnabled": false,
-            "isLanBypassEnabled": false,
             "name": "NymVPN"
         ]
         object.merge(bridge) { _, new in new }
