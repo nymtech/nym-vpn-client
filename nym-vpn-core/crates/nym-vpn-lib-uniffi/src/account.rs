@@ -3,7 +3,7 @@
 
 use crate::{
     environment::NymEnvironment, error::VpnError, offline_monitor::NymOfflineMonitor,
-    vpn_service::TunnelStatusListener,
+    vpn_api_client::NymVpnApiClient, vpn_service::TunnelStatusListener,
 };
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
@@ -26,7 +26,7 @@ use nym_vpn_lib::storage::VpnClientOnDiskStorage;
 use nym_vpn_lib_types::{
     AccountControllerState, AutologinResponse, DeeplinkClient, DeeplinkKind, GetDeeplinkParams,
     QrPairingConfirmation, QrUrl, RegisterAccountRequest, RegisterAccountResponse, StorableAccount,
-    StoreAccountRequest, StoredAccountMode, TunnelEvent, UserAgent, VpnAccountSummary,
+    StoreAccountRequest, StoredAccountMode, TunnelEvent, VpnAccountSummary,
 };
 
 struct State {
@@ -50,8 +50,8 @@ impl NymAccountController {
     #[uniffi::constructor]
     pub async fn new(
         data_dir: PathBuf,
-        user_agent: UserAgent,
         network_env: Arc<NymEnvironment>,
+        vpn_api_client: Arc<NymVpnApiClient>,
         offline_monitor: Arc<NymOfflineMonitor>,
         event_listener: Arc<dyn TunnelStatusListener>,
     ) -> Result<Self, VpnError> {
@@ -78,7 +78,7 @@ impl NymAccountController {
             tokio::spawn(bandwidth_controller.run(shutdown_token.child_token().into()));
 
         // AC setup
-        let nym_vpn_api_client = network_env.vpn_api_client(user_agent.into()).await?;
+        let nym_vpn_api_client = vpn_api_client.provider.get_client().await;
 
         let nyxd_client = NyxdClient::new(network_env.inner());
         let account_controller_config = nym_vpn_account_controller::AccountControllerConfig {
