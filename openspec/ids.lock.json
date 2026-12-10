@@ -1,0 +1,6 @@
+{
+  "_comment": "High-water marks for NYM-VPN identifier sequences. Machine-owned; managed by openspec/scripts/check_ids.py. Never hand-edit downward: a retired number is never reused. See openspec/config.yaml.",
+  "REQ": 500,
+  "SCE": 1622,
+  "DEC": 0
+}
