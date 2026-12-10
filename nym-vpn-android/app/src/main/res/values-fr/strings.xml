@@ -598,9 +598,6 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ La protection temporelle est actuellement désactivée, ce qui pourrait nuire à votre vie privée.</string>
 	<string name="mixnet_tuning_delays_title">Mélange de paquets</string>
 	<string name="mixnet_tuning_delays_description">Ajustez les délais pour modifier la qualité du mixage de vos paquets.</string>
-	<string name="mixnet_tuning_delays_low">Faible\n0 ms</string>
-	<string name="mixnet_tuning_delays_high">Élevé\n200 ms</string>
-	<string name="mixnet_tuning_delays_default">Par défaut\n15 ms</string>
 	<string name="mixnet_tuning_delays_current">Actuel\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Plus rapide</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonymat</string>

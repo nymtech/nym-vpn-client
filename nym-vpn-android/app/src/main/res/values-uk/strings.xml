@@ -606,9 +606,6 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ Захист на основі часових характеристик наразі вимкнено; це може вплинути на вашу конфіденційність.</string>
 	<string name="mixnet_tuning_delays_title">Змішування пакетів</string>
 	<string name="mixnet_tuning_delays_description">Налаштуйте затримки синхронізації, щоб змінити якість змішування пакетів.</string>
-	<string name="mixnet_tuning_delays_low">Низький\n0 ms</string>
-	<string name="mixnet_tuning_delays_high">Високий\n200 мс</string>
-	<string name="mixnet_tuning_delays_default">За замовчуванням\n15 мс</string>
 	<string name="mixnet_tuning_delays_current">Поточний\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Швидше</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Анонімність</string>

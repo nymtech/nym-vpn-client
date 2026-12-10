@@ -595,9 +595,6 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ Perlindungan waktu saat ini dinonaktifkan dan dapat memengaruhi privasi Anda.</string>
 	<string name="mixnet_tuning_delays_title">Pencampuran paket</string>
 	<string name="mixnet_tuning_delays_description">Sesuaikan penundaan waktu untuk mengubah seberapa baik paket-paket Anda dicampur.</string>
-	<string name="mixnet_tuning_delays_low">Rendah\n0 ms</string>
-	<string name="mixnet_tuning_delays_high">Tinggi\n200 ms</string>
-	<string name="mixnet_tuning_delays_default">Default\n15 ms</string>
 	<string name="mixnet_tuning_delays_current">Saat ini\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Lebih cepat</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonimitas</string>

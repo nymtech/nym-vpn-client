@@ -599,9 +599,6 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ Zamanlama koruması şu anda devre dışıdır ve gizliliğinizi etkileyebilir.</string>
 	<string name="mixnet_tuning_delays_title">Paket karıştırma</string>
 	<string name="mixnet_tuning_delays_description">Paketlerinizin karışma düzeyini değiştirmek için zamanlama gecikmelerini ayarlayabilirsiniz.</string>
-	<string name="mixnet_tuning_delays_low">Düşük\n0 ms</string>
-	<string name="mixnet_tuning_delays_high">Yüksek\n200 ms</string>
-	<string name="mixnet_tuning_delays_default">Varsayılan\n15 ms</string>
 	<string name="mixnet_tuning_delays_current">Mevcut\n%1$s</string>
 	<string name="mixnet_tuning_slider_faster_label">Daha Hızlı</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonimlik</string>

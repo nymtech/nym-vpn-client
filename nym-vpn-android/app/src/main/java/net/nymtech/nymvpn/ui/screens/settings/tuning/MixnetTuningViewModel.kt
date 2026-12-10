@@ -8,8 +8,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.data.SettingsRepository
 import net.nymtech.nymvpn.data.domain.Settings
+import net.nymtech.nymvpn.ui.common.snackbar.SnackbarController
+import net.nymtech.nymvpn.util.StringValue
 import nym_vpn_lib_types.BackgroundCoverTrafficRate
 import nym_vpn_lib_types.ContinuousTrafficSendingRate
 import nym_vpn_lib_types.MixnetTrafficConfig
@@ -93,6 +96,7 @@ class MixnetTuningViewModel @Inject constructor(private val settingsRepository: 
 			}
 
 			settingsRepository.setMixnetTrafficConfig(newConfig)
+			SnackbarController.showMessage(StringValue.StringResource(R.string.mixnet_tuning_saved))
 		} catch (e: Exception) {
 			Timber.e(e, "Invalid mixnet configuration")
 			_uiState.update {
@@ -101,18 +105,14 @@ class MixnetTuningViewModel @Inject constructor(private val settingsRepository: 
 		}
 	}
 
-	fun onRestoreDefaultClick() = viewModelScope.launch {
-		val defaultConfig = Settings.MIXNET_CONFIG_DEFAULT
-		savedConfig = defaultConfig
-
+	// Resets the controls only; Save applies them, as on Apple and desktop
+	fun onRestoreDefaultClick() {
 		_uiState.update {
-			it.fromConfig(defaultConfig)
+			it.fromConfig(Settings.MIXNET_CONFIG_DEFAULT)
 				.recalculateMetrics()
 				.checkState(savedConfig)
 				.copy(validationError = null)
 		}
-
-		settingsRepository.setMixnetTrafficConfig(defaultConfig)
 	}
 
 	fun clearError() {
