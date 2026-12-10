@@ -9,7 +9,7 @@ Reads:
 
 Writes (paths from locales.json, relative to repo root / cwd):
     Android: fastlane/metadata/android/<android>/changelogs/<versionCode>.txt   (plain lines, blank-separated)
-    Apple:   nym-vpn-apple/fastlane/metadata/<apple>/release_notes.txt
+    Apple:   fastlane/metadata/ios/<apple>/release_notes.txt
 
 Translation: DeepL Pro, one request per (locale, platform), each bullet sent as a separate
 text so structure is preserved. German uses informal "du" (formality=prefer_less).

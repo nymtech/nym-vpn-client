@@ -5,21 +5,19 @@ use anyhow::{Result, anyhow};
 use tabled::Table;
 
 use nym_vpn_lib_types::{
-    EntryPoint, ExitPoint, GatewayFilter, GetRecentGatewaysParams, ListGatewaysOptions,
-    LookupGatewayFilters, NodeIdentity, Recipient,
+    EntryPoint, ExitPoint, GatewayFilter, GetRecentGatewaysParams, LookupGatewayFilters,
+    NodeIdentity, Recipient,
 };
 use nym_vpn_proto::rpc_client::RpcClient;
 
 use crate::{
-    boolean_option::BooleanOption, display_helpers::display_on_off, table_style::TableStyle,
+    boolean_option::BooleanOption,
+    display_helpers::{Rows, display_on_off},
+    table_style::TableStyle,
 };
 
 #[derive(Debug, Clone, clap::Args)]
 pub struct Args {
-    /// Table style output.
-    #[arg(global = true, long, value_enum, default_value_t)]
-    pub table_style: TableStyle,
-
     #[command(subcommand)]
     pub command: Command,
 }
@@ -40,17 +38,12 @@ pub enum Command {
     /// 2. Set both entry and exit gateways
     ///
     /// nym-vpnc gateway set --entry-country US --exit-country CA
+    #[command(arg_required_else_help = true)]
     Set(Box<SetArgs>),
 
     /// List available gateways (mixnet-entry, mixnet-exit, wg)
+    #[command(alias = "list-filtered")]
     List {
-        /// Gateway type
-        #[arg(value_enum)]
-        gateway_type: GatewayType,
-    },
-
-    /// List filtered gateways
-    ListFiltered {
         /// Gateway type
         #[arg(value_enum)]
         gateway_type: GatewayType,
@@ -165,12 +158,11 @@ impl Args {
         match self.command {
             Command::Get => {
                 let config = rpc_client.get_config().await?;
-                println!("Entry point: {:?}", config.entry_point);
-                println!("Exit point: {:?}", config.exit_point);
-                println!(
-                    "Residential exit: {}",
-                    display_on_off(config.residential_exit)
-                );
+                Rows::default()
+                    .row("Entry", display_entry_point(&config.entry_point))
+                    .row("Exit", display_exit_point(&config.exit_point))
+                    .row("Residential exit", display_on_off(config.residential_exit))
+                    .print();
                 Ok(())
             }
             Command::Set(args) => {
@@ -191,15 +183,11 @@ impl Args {
 
                 Ok(())
             }
-            Command::List { gateway_type } => {
-                self.list_gateways(rpc_client, gateway_type).await?;
-                Ok(())
-            }
-            Command::ListFiltered {
+            Command::List {
                 gateway_type,
                 ref filters,
             } => {
-                self.list_filtered_gateways(rpc_client, gateway_type, filters.clone())
+                self.list_gateways(rpc_client, gateway_type, filters.clone())
                     .await?;
                 Ok(())
             }
@@ -210,27 +198,7 @@ impl Args {
         }
     }
 
-    async fn list_gateways(&self, mut rpc_client: RpcClient, gw_type: GatewayType) -> Result<()> {
-        let gateways = rpc_client
-            .list_gateways(ListGatewaysOptions {
-                gw_type: gw_type.into(),
-                user_agent: None,
-            })
-            .await?;
-
-        println!("Gateways available for: {gw_type:?} ({})", gateways.len());
-        let models = gateways
-            .into_iter()
-            .map(|gateway| GatewayModel::new(gateway, gw_type))
-            .collect::<Vec<_>>();
-        let mut table = Table::new(models);
-        self.table_style.apply_style(&mut table);
-        println!("{table}");
-
-        Ok(())
-    }
-
-    async fn list_filtered_gateways(
+    async fn list_gateways(
         &self,
         mut rpc_client: RpcClient,
         gw_type: GatewayType,
@@ -240,16 +208,13 @@ impl Args {
 
         let gateways = rpc_client.list_filtered_gateways(gateway_filters).await?;
 
-        println!(
-            "Filtered gateways available for: {gw_type:?} ({})",
-            gateways.len()
-        );
+        println!("{} gateways ({}):", gw_type.display_name(), gateways.len());
         let models = gateways
             .into_iter()
             .map(|gateway| GatewayModel::new(gateway, gw_type))
             .collect::<Vec<_>>();
         let mut table = Table::new(models);
-        self.table_style.apply_style(&mut table);
+        TableStyle::from_env().apply_style(&mut table);
         println!("{table}");
 
         Ok(())
@@ -267,7 +232,8 @@ impl Args {
             .await?;
 
         println!(
-            "Recent entry gateways for:  {tunnel_type:?} ({})",
+            "Recent {} entry gateways ({}):",
+            tunnel_type.display_name(),
             recent_gateways.entry.len(),
         );
         let gw_type = match tunnel_type {
@@ -280,11 +246,13 @@ impl Args {
             .map(|gateway| GatewayModel::new(gateway, gw_type))
             .collect::<Vec<_>>();
         let mut table = Table::new(models);
-        self.table_style.apply_style(&mut table);
+        TableStyle::from_env().apply_style(&mut table);
         println!("{table}");
 
+        println!();
         println!(
-            "Recent exit gateways for:  {tunnel_type:?} ({})",
+            "Recent {} exit gateways ({}):",
+            tunnel_type.display_name(),
             recent_gateways.exit.len(),
         );
         let gw_type = match tunnel_type {
@@ -297,7 +265,7 @@ impl Args {
             .map(|gateway| GatewayModel::new(gateway, gw_type))
             .collect::<Vec<_>>();
         let mut table = Table::new(models);
-        self.table_style.apply_style(&mut table);
+        TableStyle::from_env().apply_style(&mut table);
         println!("{table}");
 
         Ok(())
@@ -403,6 +371,16 @@ pub enum GatewayType {
     Wg,
 }
 
+impl GatewayType {
+    fn display_name(self) -> &'static str {
+        match self {
+            GatewayType::MixnetEntry => "Mixnet entry",
+            GatewayType::MixnetExit => "Mixnet exit",
+            GatewayType::Wg => "WireGuard",
+        }
+    }
+}
+
 impl From<GatewayType> for nym_vpn_lib_types::GatewayType {
     fn from(value: GatewayType) -> Self {
         match value {
@@ -419,6 +397,15 @@ pub enum TunnelType {
     Mixnet,
     /// Wireguard tunnel
     Wg,
+}
+
+impl TunnelType {
+    fn display_name(self) -> &'static str {
+        match self {
+            TunnelType::Mixnet => "Mixnet",
+            TunnelType::Wg => "WireGuard",
+        }
+    }
 }
 
 impl From<TunnelType> for nym_vpn_lib_types::TunnelType {
@@ -504,5 +491,47 @@ impl GatewayModel {
                 .join(","),
             build_version: gateway.build_version.unwrap_or("N/A".to_owned()),
         }
+    }
+}
+
+fn display_entry_point(entry_point: &EntryPoint) -> String {
+    match entry_point {
+        EntryPoint::Gateway { identity } => format!("gateway {identity}"),
+        EntryPoint::Country {
+            two_letter_iso_country_code,
+        } => format!("country {two_letter_iso_country_code}"),
+        EntryPoint::Region { region } => format!("region {region}"),
+        EntryPoint::Random => "random".to_owned(),
+        EntryPoint::Auto {
+            exclude_user_country,
+        } => display_auto(exclude_user_country.then_some("your jurisdiction")),
+    }
+}
+
+fn display_exit_point(exit_point: &ExitPoint) -> String {
+    match exit_point {
+        ExitPoint::Address { address } => format!("address {address}"),
+        ExitPoint::Gateway { identity } => format!("gateway {identity}"),
+        ExitPoint::Country {
+            two_letter_iso_country_code,
+        } => format!("country {two_letter_iso_country_code}"),
+        ExitPoint::Region { region } => format!("region {region}"),
+        ExitPoint::Random => "random".to_owned(),
+        ExitPoint::Auto {
+            exclude_entry_point_country,
+            exclude_user_country,
+        } => display_auto(match (exclude_entry_point_country, exclude_user_country) {
+            (true, true) => Some("your and the entry gateway's jurisdictions"),
+            (true, false) => Some("the entry gateway's jurisdiction"),
+            (false, true) => Some("your jurisdiction"),
+            (false, false) => None,
+        }),
+    }
+}
+
+fn display_auto(excluded: Option<&str>) -> String {
+    match excluded {
+        Some(excluded) => format!("auto, excluding {excluded}"),
+        None => "auto".to_owned(),
     }
 }

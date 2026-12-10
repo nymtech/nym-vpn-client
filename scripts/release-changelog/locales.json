@@ -2,7 +2,7 @@
   "android_char_limit": 500,
   "version_code_source": "nym-vpn-android/buildSrc/src/main/kotlin/Constants.kt",
   "android_changelog_path": "fastlane/metadata/android/{android}/changelogs/{version_code}.txt",
-  "apple_release_notes_path": "nym-vpn-apple/fastlane/metadata/{apple}/release_notes.txt",
+  "apple_release_notes_path": "fastlane/metadata/ios/{apple}/release_notes.txt",
   "source_locale": "en-US",
   "_formality_note": "House register is informal (du/tu/ты) via DeepL prefer_less for T-V locales; Japanese is the exception (prefer_more = polite です・ます). Formality-unsupported locales ignore it.",
   "locales": {

@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -59,6 +60,7 @@ import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.manager.billing.TrialEligibility
 import net.nymtech.nymvpn.manager.billing.isEligible
 import net.nymtech.nymvpn.manager.billing.isPlayDistribution
+import net.nymtech.nymvpn.ui.AppUiState
 import net.nymtech.nymvpn.ui.AppViewModel
 import net.nymtech.nymvpn.ui.Route
 import net.nymtech.nymvpn.ui.common.buttons.MainStyledButton
@@ -82,7 +84,7 @@ import net.nymtech.qrscanner.isQrCameraAvailable
 import nym_vpn_lib_types.DeeplinkKind
 
 @Composable
-fun SelectPlanScreen(appViewModel: AppViewModel, viewModel: SelectPlanViewModel = hiltViewModel()) {
+fun SelectPlanScreen(appUiState: AppUiState, appViewModel: AppViewModel, viewModel: SelectPlanViewModel = hiltViewModel()) {
 	val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 	val autologinState by appViewModel.autologinState.collectAsStateWithLifecycle()
 	var showSheet by remember { mutableStateOf(false) }
@@ -91,7 +93,14 @@ fun SelectPlanScreen(appViewModel: AppViewModel, viewModel: SelectPlanViewModel 
 	val cameraAvailable = remember(context) { isQrCameraAvailable(context) }
 	var showRedeemCodeSheet by rememberSaveable { mutableStateOf(false) }
 	val deviceAuth = rememberDeviceAuth { action, cryptoObject ->
-		if (action == DeviceAuthAction.RENEW_SUBSCRIPTION) appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
+		if (action == DeviceAuthAction.GET_SUBSCRIPTION || action == DeviceAuthAction.RENEW_SUBSCRIPTION) {
+			appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
+		}
+	}
+	val checkoutAuthAction = if (appUiState.subscription?.isExpiredPlan == true) {
+		DeviceAuthAction.RENEW_SUBSCRIPTION
+	} else {
+		DeviceAuthAction.GET_SUBSCRIPTION
 	}
 
 	when (val autologin = autologinState) {
@@ -131,7 +140,7 @@ fun SelectPlanScreen(appViewModel: AppViewModel, viewModel: SelectPlanViewModel 
 					showSheet = true
 				}
 				isPlayDistribution -> viewModel.connectBilling()
-				else -> deviceAuth.request(DeviceAuthAction.RENEW_SUBSCRIPTION)
+				else -> deviceAuth.request(checkoutAuthAction)
 			}
 		},
 		onDismissSheet = { showSheet = false },
@@ -247,11 +256,21 @@ fun SelectPlanScreen(
 			OutlineStyledButton(
 				onClick = onScanCodeClick,
 				content = {
-					Text(
-						stringResource(R.string.auth_welcome_scan_button),
-						style = MaterialTheme.typography.titleMedium,
-						color = MaterialTheme.colorScheme.onPrimaryContainer,
-					)
+					Row(
+						horizontalArrangement = Arrangement.spacedBy(8.dp),
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						Icon(
+							imageVector = Icons.Outlined.QrCodeScanner,
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.onPrimaryContainer,
+						)
+						Text(
+							stringResource(R.string.auth_welcome_scan_button),
+							style = MaterialTheme.typography.titleMedium,
+							color = MaterialTheme.colorScheme.onPrimaryContainer,
+						)
+					}
 				},
 				modifier = Modifier
 					.fillMaxWidth()

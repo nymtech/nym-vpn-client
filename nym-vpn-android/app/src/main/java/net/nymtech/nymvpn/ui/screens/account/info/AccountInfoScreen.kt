@@ -1,5 +1,6 @@
 package net.nymtech.nymvpn.ui.screens.account.info
 
+import android.widget.Toast
 import android.content.ClipData
 import android.content.res.Configuration
 import androidx.compose.foundation.background
@@ -95,6 +96,7 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 	var loggingOut by remember { mutableStateOf(false) }
 	var showLogoutDialog by remember { mutableStateOf(false) }
 	val supportURL = stringResource(R.string.contact_url)
+	val logoutFailedText = stringResource(R.string.log_out_failed)
 
 	val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -115,12 +117,19 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 		},
 		onConfirm = {
 			loggingOut = true
-			appViewModel.logout {
-				navController.navigate(Route.Main()) {
-					popUpTo(0) { inclusive = true }
-					launchSingleTop = true
-				}
-			}
+			appViewModel.logout(
+				onComplete = {
+					navController.navigate(Route.Main()) {
+						popUpTo(0) { inclusive = true }
+						launchSingleTop = true
+					}
+				},
+				onFailure = {
+					loggingOut = false
+					showLogoutDialog = false
+					Toast.makeText(context, logoutFailedText, Toast.LENGTH_SHORT).show()
+				},
+			)
 		},
 	)
 
@@ -158,7 +167,7 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 	val deviceAuth = rememberDeviceAuth { action, cryptoObject ->
 		when (action) {
 			DeviceAuthAction.MANAGE_SUBSCRIPTION -> appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_VIEW, cryptoObject)
-			DeviceAuthAction.RENEW_SUBSCRIPTION -> appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
+			DeviceAuthAction.GET_SUBSCRIPTION, DeviceAuthAction.RENEW_SUBSCRIPTION -> appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
 			DeviceAuthAction.LINK_SOCIAL -> uiState.accountLinkUrl?.let { context.openWebUrl(it) }
 			DeviceAuthAction.PAIR_DEVICE -> pairDeviceViewModel.start(cryptoObject)
 			DeviceAuthAction.REVEAL_PASSPHRASE, DeviceAuthAction.DELETE_ACCOUNT -> Unit
@@ -187,7 +196,14 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 			}
 		},
 		onRenewClick = {
-			if (isPlayDistribution) navController.goFromRoot(Route.SelectPlan) else deviceAuth.request(DeviceAuthAction.RENEW_SUBSCRIPTION)
+			if (isPlayDistribution) {
+				navController.goFromRoot(Route.SelectPlan)
+			} else {
+				// Get only when there was never a plan; warning, pending and expired plans renew
+				val subscription = appUiState.subscription
+				val hasNoPlan = subscription == null || (subscription.expiryState == ExpiryState.EXPIRED && !subscription.hadSubscription)
+				deviceAuth.request(if (hasNoPlan) DeviceAuthAction.GET_SUBSCRIPTION else DeviceAuthAction.RENEW_SUBSCRIPTION)
+			}
 		},
 		onLinkAccountClick = { deviceAuth.request(DeviceAuthAction.LINK_SOCIAL) },
 		onPairDeviceClick = { deviceAuth.request(DeviceAuthAction.PAIR_DEVICE) },

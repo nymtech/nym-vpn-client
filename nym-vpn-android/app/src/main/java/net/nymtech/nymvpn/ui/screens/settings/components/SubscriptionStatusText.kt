@@ -55,4 +55,7 @@ enum class ExpiryState {
 	PENDING,
 }
 
-data class SubscriptionUiState(val isRecurring: Boolean, val validUntilDate: String, val expiryState: ExpiryState = ExpiryState.NORMAL)
+data class SubscriptionUiState(val isRecurring: Boolean, val validUntilDate: String, val expiryState: ExpiryState = ExpiryState.NORMAL, val hadSubscription: Boolean = false) {
+	// EXPIRED is also set for accounts that never had a plan
+	val isExpiredPlan: Boolean get() = hadSubscription && expiryState == ExpiryState.EXPIRED
+}

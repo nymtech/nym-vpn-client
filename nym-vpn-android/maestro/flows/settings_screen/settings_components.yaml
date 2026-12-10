@@ -1,4 +1,4 @@
-# Every row of the settings screen is present, in section order, and search filters by title.
+# Every row of the settings screen is present, in section order.
 appId: net.nymtech.nymvpn.mock.debug
 tags:
   - ui-validation
@@ -121,11 +121,4 @@ tags:
 - assertVisible:
     text: "App version:.*"
 
-- scrollUntilVisible:
-    element:
-      text: "Search settings"
-    direction: UP
-- tapOn: "Search settings"
-- inputText: "dns"
-- assertVisible: "Customize DNS"
-- assertNotVisible: "Kill switch"
+# Search is hidden until it also reaches subpage settings (#7186); restore its steps with it.

@@ -97,7 +97,8 @@ before it opens its PR. Replaces the old changelog-only, develop-only `check-cha
 `ANTHROPIC_WORKSPACE_ID`) — used by lane 1, lane 2, and lane 3's *draft* step
 (`release-testflight-notes.yml`) — and `DEEPL_AUTH_KEY` (lane 2). The iOS **publish** workflow no
 longer calls the LLM: it reads the human-approved `whats-new.txt`, and with none present falls back
-to the build-metadata note. Apple App Store note *upload* (`deliver`) is Stage 2, still deferred.
+to the build-metadata note. Lane 2 writes App Store notes to `fastlane/metadata/ios/<locale>/release_notes.txt`,
+the folder `publish-nym-vpn-ios-metadata` uploads with `deliver` (see `fastlane/Deliverfile`).
 
 ## Run locally
 

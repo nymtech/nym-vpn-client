@@ -30,7 +30,11 @@ extension GeneratePassphraseView {
     }
 
     var scanCodeButton: some View {
-        GenericButton(title: "welcome.scanQrCode".localizedString, style: .primaryBorderOnly)
+        GenericButton(
+            title: "welcome.scanQrCode".localizedString,
+            style: .primaryBorderOnly,
+            systemImageName: "qrcode.viewfinder"
+        )
             .onTapGesture { openCodeEntry() }
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { openCodeEntry() }
