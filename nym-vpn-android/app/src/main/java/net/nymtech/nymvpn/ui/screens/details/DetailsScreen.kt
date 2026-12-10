@@ -77,7 +77,7 @@ fun DetailsScreen(appUiState: AppUiState, id: String, gatewayLocation: String, v
 	}
 	DetailsScreen(
 		detailsUiState = uiState,
-		isQuicEnabledLocally = appUiState.settings.bridgeMode != BridgeMode.OFF,
+		isQuicEnabledLocally = appUiState.vpnConfig.bridgeMode != BridgeMode.OFF,
 		gatewayType = gatewayType,
 		onSelectServerClick = {
 			viewModel.onSelected(uiState.identity, location)
