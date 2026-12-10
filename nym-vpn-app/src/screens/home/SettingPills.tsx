@@ -54,9 +54,10 @@ function SettingPills() {
     pills.push({
       key: 'bridge',
       label: t('pills.bridge'),
-      // the pinned transport when there is one, else the mode (Auto / On)
+      // the pinned transport only when it is in force (On), else the mode (Auto / On):
+      // Auto uses a bridge only if the direct connection fails
       value:
-        s.bridgeTransports && s.transportPreference
+        s.bridgeMode === 'on' && s.bridgeTransports && s.transportPreference
           ? t(
               `anti-censorship.transport-preference.options.${s.transportPreference}.label`,
               { ns: 'settings' },
