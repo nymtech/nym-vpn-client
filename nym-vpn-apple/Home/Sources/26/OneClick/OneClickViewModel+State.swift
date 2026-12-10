@@ -88,14 +88,14 @@ extension OneClickViewModel {
             }
             .store(in: &cancellables)
 
-        networkMonitor.$isAvailable
+        networkMonitor.$isNetworkReachable
             .removeDuplicates()
             .dropFirst()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] isAvailable in
+            .sink { [weak self] isNetworkReachable in
                 guard let self else { return }
                 recomputeConnectState()
-                if isAvailable {
+                if isNetworkReachable {
                     snackbarManager.clear()
                 } else {
                     presentOfflineAlert()
@@ -134,7 +134,7 @@ extension OneClickViewModel {
         case .connecting:
             return .connecting
         case .disconnected, .unknown:
-            if !networkMonitor.isAvailable {
+            if !networkMonitor.isNetworkReachable {
                 return .noInternet
             }
             if credentialsManager.isValidCredentialImported, !credentialsManager.isAccountActive() {
@@ -167,7 +167,7 @@ extension OneClickViewModel {
 
     func passesConnectPreflight() async -> Bool {
 #if os(iOS)
-        if !networkMonitor.isAvailable {
+        if !networkMonitor.isNetworkReachable {
             presentOfflineAlert()
             return false
         }
