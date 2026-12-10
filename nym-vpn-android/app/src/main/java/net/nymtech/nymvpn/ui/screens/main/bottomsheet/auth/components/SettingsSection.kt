@@ -3,7 +3,6 @@ package net.nymtech.nymvpn.ui.screens.main.bottomsheet.auth.components
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
@@ -65,9 +64,7 @@ fun SettingsSection(
 						)
 						IconButton(
 							onClick = { onInfo(TelemetryInfoKind.CONNECTION) },
-							modifier = Modifier
-								.padding(start = 8.dp)
-								.size(24.dp),
+							modifier = Modifier.size(24.dp),
 						) {
 							Icon(
 								Icons.Outlined.Info,
@@ -111,9 +108,7 @@ fun SettingsSection(
 						)
 						IconButton(
 							onClick = { onInfo(TelemetryInfoKind.MONITORING) },
-							modifier = Modifier
-								.padding(start = 8.dp)
-								.size(24.dp),
+							modifier = Modifier.size(24.dp),
 						) {
 							Icon(
 								Icons.Outlined.Info,

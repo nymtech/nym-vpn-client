@@ -80,9 +80,7 @@ fun TelemetryToggleCard(
 					)
 					IconButton(
 						onClick = { onInfo(kind) },
-						modifier = Modifier
-							.padding(start = 8.dp)
-							.size(24.dp),
+						modifier = Modifier.size(24.dp),
 					) {
 						Icon(
 							Icons.Outlined.Info,
