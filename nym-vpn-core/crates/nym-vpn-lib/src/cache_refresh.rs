@@ -67,21 +67,18 @@ pub async fn update_caches_for_network(
         }
     };
 
-    let new_gateway_client = match GatewayClient::with_provider(
-        gateway_config,
-        vpn_api_client.clone(),
-        user_agent.clone(),
-    ) {
-        Ok(client) => client,
-        Err(e) => {
-            tracing::error!(
-                network = %network_name,
-                error = %e,
-                "Failed to create gateway client for new environment"
-            );
-            return;
-        }
-    };
+    let new_gateway_client =
+        match GatewayClient::new(gateway_config, vpn_api_client.clone(), user_agent.clone()) {
+            Ok(client) => client,
+            Err(e) => {
+                tracing::error!(
+                    network = %network_name,
+                    error = %e,
+                    "Failed to create gateway client for new environment"
+                );
+                return;
+            }
+        };
 
     // Replace the gateway client in the cache
     if let Err(e) = gateway_cache_handle.replace_gateway_client(new_gateway_client) {

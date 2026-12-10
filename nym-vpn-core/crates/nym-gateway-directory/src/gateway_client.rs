@@ -179,21 +179,9 @@ pub struct GatewayClient {
 }
 
 impl GatewayClient {
-    pub fn new(config: Config, user_agent: UserAgent) -> Result<Self> {
-        let nym_vpn_urls = api_urls_to_urls(config.nym_vpn_api_urls())?;
-        let vpn_api_client =
-            nym_vpn_api_client::VpnApiClient::new(nym_vpn_urls, Some(user_agent.clone()))
-                .map_err(Error::VpnApiClientError)?;
-
-        Self::with_provider(
-            config,
-            VpnApiClientProvider::new(vpn_api_client),
-            user_agent,
-        )
-    }
-
-    /// Like [`Self::new`], with a VPN API client that follows the network through the provider.
-    pub fn with_provider(
+    /// A gateway client is only built with the VPN API client provider, so every consumer shares
+    /// the one client that follows the network.
+    pub fn new(
         config: Config,
         vpn_api_client: VpnApiClientProvider,
         user_agent: UserAgent,
@@ -205,42 +193,12 @@ impl GatewayClient {
         Self::with_vpn_api_client(config, vpn_api_client, api_client)
     }
 
-    /// Like [`Self::with_provider`], with the given nym-api client; its urls win over the config's.
+    /// Like [`Self::new`], with the given nym-api client; its urls win over the config's.
     pub fn with_vpn_api_client(
         config: Config,
         vpn_api_client: VpnApiClientProvider,
         api_client: nym_http_api_client::Client,
     ) -> Result<Self> {
-        Ok(GatewayClient {
-            api_client,
-            vpn_api_client,
-            nyxd_url: config.nyxd_url.clone(),
-            min_gateway_performance: config.min_gateway_performance,
-            config,
-        })
-    }
-
-    // So this function is pretty much the same as new_with_resolver_overrides(),
-    // except it uses the network_details.nym_vpn_api_urls to create the vpn_api_client.
-    pub async fn from_network(
-        config: Config,
-        network_details: &nym_network_defaults::v2::NymNetworkDetails,
-        user_agent: UserAgent,
-    ) -> Result<Self> {
-        let nym_urls = api_urls_to_urls(&config.nym_api_urls)?;
-
-        // No resolver overrides for this client?
-        let api_client = fronted_http_client(nym_urls, Some(user_agent.clone()), None)
-            .map_err(Error::VpnApiClientError)?;
-
-        let vpn_api_client = VpnApiClientProvider::new(
-            nym_vpn_api_client::VpnApiClient::from_network(
-                network_details,
-                Some(user_agent.clone()),
-            )
-            .await?,
-        );
-
         Ok(GatewayClient {
             api_client,
             vpn_api_client,
@@ -644,7 +602,15 @@ mod test {
 
     fn mainnet_gateway_client() -> GatewayClient {
         let config = new_mainnet();
-        GatewayClient::new(config, user_agent()).unwrap()
+        let urls = api_urls_to_urls(config.nym_vpn_api_urls()).unwrap();
+        let vpn_api_client =
+            nym_vpn_api_client::VpnApiClient::new(urls, Some(user_agent())).unwrap();
+        GatewayClient::new(
+            config,
+            VpnApiClientProvider::new(vpn_api_client),
+            user_agent(),
+        )
+        .unwrap()
     }
 
     #[tokio::test]
