@@ -1119,7 +1119,6 @@ message DeleteLogFileResponse {
 message EnableSocks5Request {
   Socks5Settings socks5_settings = 1;
   HttpRpcSettings http_rpc_settings = 2;
-  ExitNode exit = 3;
 }
 
 // SOCKS5 proxy status
