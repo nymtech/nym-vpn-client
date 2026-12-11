@@ -86,11 +86,6 @@ test.describe('Settings', () => {
     await expect(settingsPage.row('Appearance')).toContainText(
       'Includes Dark theme',
     );
-
-    await settingsPage.search('disguise');
-    await expect(settingsPage.row('Anti-censorship')).toContainText(
-      'Includes Disguise your traffic',
-    );
   });
 
   test('search ignores accents and case in keywords', async () => {
@@ -100,66 +95,33 @@ test.describe('Settings', () => {
     );
   });
 
-  test('transport keywords count only while the transport card shows', async ({
-    page,
-  }) => {
-    // bridge mode starts off, so the transport card is not on the subpage
-    await settingsPage.search('tls');
-    await expect(settingsPage.row('Anti-censorship')).toBeHidden();
-    await expect(settingsPage.noResults).toBeVisible();
-
-    await settingsPage.search('');
-    await settingsPage.openRow('Anti-censorship');
-    await settingsPage.bridgeModeOption('auto').click();
-    await settingsPage.backButton.click();
-    await expect(page).toHaveURL(/\/settings$/);
-
-    await settingsPage.search('tls');
-    await expect(settingsPage.row('Anti-censorship')).toContainText(
-      'Includes TLS',
+  test('search matches a keyword only where a word starts', async () => {
+    await settingsPage.search('pack');
+    await expect(settingsPage.row('Mixnet tuning')).toContainText(
+      'Includes Packet mixing',
     );
-    await settingsPage.search('ransport');
+    await settingsPage.search('acket');
+    await expect(settingsPage.row('Mixnet tuning')).toBeHidden();
+  });
+
+  test('search skips settings a subpage shows only under a condition', async () => {
+    await settingsPage.search('tls');
     await expect(settingsPage.row('Anti-censorship')).toBeHidden();
 
-    // the hit leads to a subpage where the control it names is shown
-    await settingsPage.search('tls');
+    await settingsPage.search('socks');
+    await expect(settingsPage.row('Geo-exclusion')).toBeHidden();
+  });
+
+  test('a keyword hit leads to the subpage that shows it', async ({ page }) => {
+    await settingsPage.search('disguise');
+    await expect(settingsPage.row('Anti-censorship')).toContainText(
+      'Includes Disguise your traffic',
+    );
     await settingsPage.openRow('Anti-censorship');
     await expect(page).toHaveURL(/\/settings\/anti-censorship/);
-    await expect(settingsPage.transportOption('tls')).toBeVisible();
-  });
-
-  test('geo-exclusion keywords count only while geo-exclusion is on', async ({
-    page,
-  }) => {
-    await settingsPage.search('socks');
-    await expect(settingsPage.row('Geo-exclusion')).toBeHidden();
-
-    await settingsPage.search('');
-    await settingsPage.openRow('Geo-exclusion');
-    await settingsPage.geoExclusionToggle.click();
-    await expect(page.getByText('SOCKS5 port', { exact: true })).toBeVisible();
-    await settingsPage.backButton.click();
-    await expect(page).toHaveURL(/\/settings$/);
-
-    // a keyword matches where a word starts: "socks" and "port" do, "ock"
-    // inside SOCKS5 does not
-    await settingsPage.search('socks');
-    await expect(settingsPage.row('Geo-exclusion')).toContainText(
-      'Includes SOCKS5 port',
-    );
-    await settingsPage.search('port');
-    await expect(settingsPage.row('Geo-exclusion')).toContainText(
-      'Includes SOCKS5 port',
-    );
-    await settingsPage.search('ock');
-    await expect(settingsPage.row('Geo-exclusion')).toBeHidden();
-  });
-
-  test('proxy URL keywords count only while the proxy is connected', async () => {
-    // the dev mocks never report the proxy as connected
-    await settingsPage.search('rpc');
-    await expect(settingsPage.row('App & wallet proxy')).toBeHidden();
-    await expect(settingsPage.noResults).toBeVisible();
+    await expect(
+      page.getByText('Disguise your traffic', { exact: true }),
+    ).toBeVisible();
   });
 
   test('a query found nowhere shows no results', async () => {

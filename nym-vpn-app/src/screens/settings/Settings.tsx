@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useAutostart, useToast } from '../../hooks';
 import { routes } from '../../router';
-import { dispatch, useAppStore, useMainState } from '../../store';
+import { dispatch, useMainState } from '../../store';
 import { useExit } from '../../state';
 import {
   BetaPill,
@@ -29,11 +29,7 @@ function Settings() {
     enableConflictDetection,
     account,
     accountState,
-    backendFlags,
-    bridgeMode,
-    geoExclusion,
   } = useMainState();
-  const proxyState = useAppStore((s) => s.status?.state);
 
   const navigate = useNavigate();
   const { t } = useTranslation('settings');
@@ -101,39 +97,6 @@ function Settings() {
       });
     }
   };
-  // search only what is visible: a keyword counts only while its subpage
-  // renders the control it names, under the same state and flags
-  // AntiCensorship.tsx: without QUIC or domain fronting the page only says the
-  // feature is not available; the bridge mode card needs QUIC; the transport
-  // card needs bridge transports and a bridge mode other than off
-  const antiCensorshipAvailable =
-    backendFlags.quic || backendFlags.domainFronting;
-  const antiCensorshipKeywords = antiCensorshipAvailable
-    ? [
-        ...(backendFlags.bridgeTransports && bridgeMode !== 'off'
-          ? [
-              t('anti-censorship.transport-preference.options.tls.label'),
-              t('anti-censorship.transport-preference.options.quic.label'),
-              t('anti-censorship.transport-preference.options.ssh.label'),
-              t('anti-censorship.transport-preference.label'),
-            ]
-          : []),
-        ...(backendFlags.quic ? [t('anti-censorship.bridge-mode.label')] : []),
-      ]
-    : [];
-  // GeoExclusion.tsx: the port and regions cards show only while enabled
-  const geoExclusionKeywords = geoExclusion.enabled
-    ? [
-        t('geo-exclusion.port.socks5-port'),
-        t('geo-exclusion.excluded-regions.title'),
-      ]
-    : [];
-  // Socks5.tsx: the URL rows show only while the proxy is connected
-  const proxyConnected = proxyState === 'idle' || proxyState === 'connected';
-  const appProxyKeywords = proxyConnected
-    ? [t('app-proxy.socks5.url-title'), t('app-proxy.http-rpc.url-title')]
-    : [];
-
   const chevron = <MsIcon icon="chevron_right" className="text-text-primary" />;
 
   const sections: { key: string; title: string; settings: Setting[] }[] = [
@@ -207,7 +170,7 @@ function Settings() {
           leadingIcon: 'campaign',
           onClick: () => navigate(routes.antiCensorship),
           trailing: chevron,
-          keywords: antiCensorshipKeywords,
+          keywords: [t('anti-censorship.bridge-mode.label')],
         },
         {
           title: t('profiles.title', { ns: 'common' }),
@@ -244,7 +207,6 @@ function Settings() {
           leadingIcon: 'public',
           onClick: () => navigate(routes.geoExclusion),
           trailing: chevron,
-          keywords: geoExclusionKeywords,
         },
         {
           title: t('app-proxy.title'),
@@ -253,7 +215,6 @@ function Settings() {
           leadingIcon: 'alt_route',
           onClick: () => navigate(routes.socks5),
           trailing: chevron,
-          keywords: appProxyKeywords,
         },
       ],
     },
