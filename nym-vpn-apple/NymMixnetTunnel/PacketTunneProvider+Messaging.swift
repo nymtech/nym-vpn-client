@@ -94,10 +94,10 @@ extension PacketTunnelProvider {
 
 private extension PacketTunnelProvider {
     func runCommand(_ block: @Sendable (NymVpnServiceCommandSender) async throws -> Void) async -> Data? {
-        let reply: TunnelProviderReply<TunnelProviderVoid>
+        let reply: TunnelProviderReply<EmptyTunnelProviderReply>
         do {
             _ = try await tunnelActor.withCommandSender(block)
-            reply = .success(TunnelProviderVoid())
+            reply = .success(EmptyTunnelProviderReply())
         } catch {
             logger.error("Tunnel command failed: \(error.localizedDescription)")
             reply = .failure(error.localizedDescription)

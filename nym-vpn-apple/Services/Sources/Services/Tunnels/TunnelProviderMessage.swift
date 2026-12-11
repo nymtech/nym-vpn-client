@@ -42,7 +42,7 @@ public enum TunnelProviderReply<Value: Codable>: Codable {
 }
 
 /// Reply value for messages that produce no result.
-public struct TunnelProviderVoid: Codable {
+public struct EmptyTunnelProviderReply: Codable {
     public init() {}
 }
 

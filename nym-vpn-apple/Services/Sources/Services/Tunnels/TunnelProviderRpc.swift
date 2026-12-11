@@ -79,7 +79,7 @@ extension Tunnel: TunnelProviderMessageSender {}
     }
 
     private func sendRequest(_ message: TunnelProviderMessage) async throws {
-        let _: TunnelProviderVoid = try await sendRequest(message)
+        let _: EmptyTunnelProviderReply = try await sendRequest(message)
     }
 
     private func sendRequest<Value: Codable>(_ message: TunnelProviderMessage) async throws -> Value {
