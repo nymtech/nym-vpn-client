@@ -6,6 +6,8 @@ struct QRScannerOverlay: View {
     let invalidMessage: String?
     let isValidating: Bool
     let secondaryAction: QRScanAction?
+    /// Shown above the secondary action; disabled while a code is checked.
+    let bottomContent: ((_ isEnabled: Bool) -> AnyView)?
 
     var body: some View {
         GeometryReader { geometry in
@@ -86,6 +88,8 @@ private extension QRScannerOverlay {
             .scrollIndicators(.never)
             .animation(.easeInOut, value: invalidMessage)
             .animation(.easeInOut, value: isValidating)
+
+            bottomContent?(!isValidating)
 
             if let secondaryAction {
                 // A code being checked can't be overtaken by another.
