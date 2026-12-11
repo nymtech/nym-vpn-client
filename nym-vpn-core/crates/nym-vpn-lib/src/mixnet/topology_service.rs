@@ -8,7 +8,6 @@ use nym_client_core::{NymTopology, client::topology_control::nym_api_provider::C
 use nym_common::trace_err_chain;
 use nym_http_api_client::Client;
 use nym_sdk::{NymApiTopologyProvider, TopologyProvider};
-use nym_validator_client::nym_api::NymApiClientExt;
 use tokio::{
     sync::{
         mpsc::{self, UnboundedReceiver, UnboundedSender},
@@ -108,7 +107,6 @@ impl VpnTopologyService {
             shutdown_token,
         };
 
-        service.warm_up();
         let join_handle = tokio::spawn(service.run());
         let service_handle = VpnTopologyServiceHandle::new(tx, nym_api_client);
 
@@ -148,19 +146,6 @@ impl VpnTopologyService {
                 _ = self.shutdown_token.cancelled() => break,
             }
         }
-    }
-
-    /// Send one detached request through the shared client, so that it has found out which
-    /// addresses are unreachable by the time a connect needs it. Nothing waits for it.
-    fn warm_up(&self) {
-        let client = self.nym_api_client.clone();
-        let shutdown_token = self.shutdown_token.clone();
-        tokio::spawn(async move {
-            tokio::select! {
-                _ = client.get_key_rotation_info() => {}
-                _ = shutdown_token.cancelled() => {}
-            }
-        });
     }
 
     /// Get cached topology or fetch one from network if cached topology has expired or if there is no cached topology.
