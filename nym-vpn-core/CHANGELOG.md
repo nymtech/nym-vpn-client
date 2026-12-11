@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The VPN API client no longer sends the nym HTTP client internal host marker header on the wire (https://github.com/nymtech/nym-vpn-client/pull/7419)
 - Changing the bridge mode no longer disconnects and reconnects the tunnel in Mixnet mode, where bridges are not used
 - Choosing TLS or SSH as the bridge transport now selects entry gateways that have that bridge, instead of only gateways that have QUIC (https://github.com/nymtech/nym-vpn-client/pull/7460)
+- Changing the bridge mode no longer disconnects and reconnects the tunnel in Mixnet mode, where bridges are not used (https://github.com/nymtech/nym-vpn-client/pull/7464)
+- With no transport chosen, a bridge that connects but carries no traffic now makes the client try TLS and pick entry gateways that have a TLS bridge, instead of blaming the gateways and giving up
 - [Linux] When no polkit authentication agent is running to prompt for a password, `nym-vpnc` now says so and suggests starting one or adding your user to the `nym-vpn` group, instead of reporting a generic authentication failure (https://github.com/nymtech/nym-vpn-client/pull/7402)
 
 
