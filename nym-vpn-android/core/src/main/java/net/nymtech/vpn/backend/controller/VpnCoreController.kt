@@ -35,6 +35,7 @@ import nym_vpn_lib.NymVpnServiceCommandException
 import nym_vpn_lib.NymVpnServiceCommandSender
 import nym_vpn_lib.VpnConfig
 import nym_vpn_lib.initLogger
+import nym_vpn_lib_types.ApiRoute
 import nym_vpn_lib_types.DnsServer
 import nym_vpn_lib_types.EntryPoint
 import nym_vpn_lib_types.ExitPoint
@@ -294,7 +295,9 @@ class VpnCoreController(
 			when (event) {
 				is TunnelEvent.NewState -> handleTunnelState(event)
 				is TunnelEvent.MixnetState -> handleMixnetEvent(event)
-				is TunnelEvent.ApiRouteChanged -> Unit
+				is TunnelEvent.ApiRouteChanged -> (coreTunnelState.value as? TunnelState.Connecting)?.let { connecting ->
+					events.tryEmit(ConnectingRoute(event.v1.takeIf { it != ApiRoute.MAIN }, connecting.tunnelType))
+				}
 				is TunnelEvent.AccountState -> events.tryEmit(AccountStateChanged(event.v1))
 				is TunnelEvent.ConfigChanged -> {
 					currentEntry = event.v1.entryPoint
