@@ -242,6 +242,8 @@ pub enum TunnelMonitorEvent {
         entry_gateway_id: NodeIdentity,
         /// Exit gateway used during the failed attempt.
         exit_gateway_id: NodeIdentity,
+        /// Bridge transport the entry gateway was reached through, if any.
+        bridge_transport: Option<nym_vpn_lib_types::BridgeTransport>,
     },
 }
 
@@ -859,6 +861,13 @@ impl TunnelMonitor {
             tunnel: tunnel_conn_data,
         });
 
+        let bridge_transport = match &connection_data.tunnel {
+            TunnelConnectionData::Wireguard(data) => {
+                data.entry_bridge_addr.as_ref().map(|addr| addr.transport)
+            }
+            TunnelConnectionData::Mixnet(_) => None,
+        };
+
         loop {
             tokio::select! {
                 event = tunnel_connection_monitor_rx.recv() => {
@@ -890,6 +899,7 @@ impl TunnelMonitor {
                                 self.send_event(TunnelMonitorEvent::ConnectionFailed {
                                     entry_gateway_id: selected_gateways.entry_gateway().identity(),
                                     exit_gateway_id: selected_gateways.exit_gateway().identity(),
+                                    bridge_transport,
                                 });
                                 break;
                             }
@@ -908,6 +918,7 @@ impl TunnelMonitor {
                         self.send_event(TunnelMonitorEvent::ConnectionFailed {
                             entry_gateway_id: selected_gateways.entry_gateway().identity(),
                             exit_gateway_id: selected_gateways.exit_gateway().identity(),
+                            bridge_transport: None,
                         });
                         break;
                     } else {

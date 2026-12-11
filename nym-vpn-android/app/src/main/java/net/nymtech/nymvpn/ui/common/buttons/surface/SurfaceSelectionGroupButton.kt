@@ -1,6 +1,7 @@
 package net.nymtech.nymvpn.ui.common.buttons.surface
 
 import android.content.res.Configuration
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
@@ -24,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +40,9 @@ import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
 import net.nymtech.nymvpn.util.extensions.scaledHeight
 import net.nymtech.nymvpn.util.extensions.scaledWidth
+
+// tint for the row the user came back to
+private const val HIGHLIGHT_ALPHA = 0.1f
 
 @Composable
 fun SurfaceSelectionGroupButton(
@@ -53,10 +60,13 @@ fun SurfaceSelectionGroupButton(
 		colors = CardDefaults.cardColors(containerColor = background),
 	) {
 		items.mapIndexed { index, it ->
+			val bringIntoView = remember { BringIntoViewRequester() }
+			if (it.highlighted) LaunchedEffect(Unit) { bringIntoView.bringIntoView() }
 			Box(
 				contentAlignment = Alignment.Center,
 				modifier =
 				Modifier
+					.bringIntoViewRequester(bringIntoView)
 					.clickable(
 						interactionSource = interactionSource,
 						indication = null,
@@ -69,6 +79,7 @@ fun SurfaceSelectionGroupButton(
 						color = if (it.selected) MaterialTheme.colorScheme.primary else Color.Transparent,
 						shape = RoundedCornerShape(14.dp),
 					)
+					.background(if (it.highlighted) MaterialTheme.colorScheme.primary.copy(alpha = HIGHLIGHT_ALPHA) else Color.Transparent)
 					.padding(horizontal = 8.dp, vertical = 6.dp),
 			) {
 				Row(

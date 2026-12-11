@@ -392,7 +392,6 @@ impl TunnelSettingsDiffFields {
             Self::EnableIpv6
             | Self::TunnelType
             | Self::ResidentialExit
-            | Self::QUIC
             | Self::EntryPoint
             | Self::ExitPoint
             | Self::GatewayPerformanceOptions
@@ -416,7 +415,8 @@ impl TunnelSettingsDiffFields {
                 tunnel_type == TunnelType::Mixnet
             }
             // As LP is only Wg mode, only reconnect if two-hop mode. This will change in the future
-            Self::WireguardTunnelOptions => tunnel_type == TunnelType::Wireguard,
+            // Bridges are Wg only too, so the bridge mode does not matter in Mixnet.
+            Self::WireguardTunnelOptions | Self::QUIC => tunnel_type == TunnelType::Wireguard,
         }
     }
 }
@@ -755,6 +755,8 @@ pub struct SharedState {
     user_location_rx: watch::Receiver<Option<Location>>,
     /// Tracks pre-handshake connection failures to attribute blame to the entry gateway.
     entry_blame: entry_blame::EntryBlameTracker<NodeIdentity>,
+    /// Bridge transports that connected but carried no traffic, skipped until the network is lost or the tunnel is disconnected.
+    bridge_failover: transport_preference::BridgeFailover,
     topology_service: VpnTopologyServiceHandle,
     recents_manager: RecentsManager<GatewayCacheHandle>,
     discovery_refresher_command_tx: mpsc::UnboundedSender<DiscoveryRefresherCommand>,
@@ -1001,7 +1003,38 @@ impl SharedState {
             .map_err(|err| nym_split_tunnel::SplitTunnelErrorCause::from(&err))
     }
 
+    fn bridge_fallback_enabled(&self) -> bool {
+        self.nym_config
+            .network_rx
+            .borrow()
+            .bridge_transports_enabled()
+            .unwrap_or(false)
+    }
+
+    /// The tunnel settings with the transport that Auto moved on to after a bridge failure.
+    fn effective_tunnel_settings(&self) -> TunnelSettings {
+        let mut tunnel_settings = self.tunnel_settings.clone();
+        if self
+            .nym_config
+            .network_rx
+            .borrow()
+            .bridge_transports_enabled()
+            .unwrap_or(false)
+            && let Some(transport) = self.bridge_failover.next_transport()
+        {
+            tunnel_settings
+                .wireguard_tunnel_options
+                .transport_preference
+                .get_or_insert(transport);
+        }
+        tunnel_settings
+    }
+
     async fn set_tunnel_settings(&mut self, tunnel_settings: TunnelSettings, use_bridges: bool) {
+        if self.tunnel_settings.wireguard_tunnel_options != tunnel_settings.wireguard_tunnel_options
+        {
+            self.bridge_failover.clear();
+        }
         self.tunnel_settings = tunnel_settings.clone();
         if let Err(err) = self
             .gateway_provider
@@ -1407,6 +1440,7 @@ impl TunnelStateMachine {
             gateway_provider: args.gateway_provider,
             default_dns_servers: args.default_dns_servers,
             entry_blame: entry_blame::EntryBlameTracker::default(),
+            bridge_failover: Default::default(),
             topology_service: args.topology_service,
             recents_manager: args.recents_manager,
             discovery_refresher_command_tx: args.discovery_refresher_command_tx,
@@ -1911,5 +1945,18 @@ impl From<tunnel::transports::TransportError> for Error {
 impl From<nym_registration_client::RegistrationClientError> for Error {
     fn from(value: nym_registration_client::RegistrationClientError) -> Self {
         Self::Tunnel(Box::new(tunnel::Error::RegistrationClient(Box::new(value))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tunnel_settings_diff_bridge_mode_reconnects_only_for_wireguard() {
+        let diff = TunnelSettingsDiff(HashSet::from([TunnelSettingsDiffFields::QUIC]));
+
+        assert!(diff.should_reconnect(TunnelType::Wireguard));
+        assert!(!diff.should_reconnect(TunnelType::Mixnet));
     }
 }
