@@ -11,6 +11,8 @@ import {
   GatewaysByCountry,
   NetworkCompat,
   RecentGateways,
+  Socks5State,
+  Socks5Status,
   TAccountMode,
   TAccountState,
   TTunnelState,
@@ -52,6 +54,7 @@ let isLoggedIn = true;
 let accountState: TAccountState = isLoggedIn ? 'ready' : 'logged-out';
 let accountMode: TAccountMode = 'decentralised';
 let autostart = true;
+let socks5State: Socks5State = 'disabled';
 // note: compat check is skipped if DEV_MODE=true
 const networkCompat: NetworkCompat = {
   tauri: true,
@@ -311,6 +314,24 @@ export function mockTauriIPC() {
 
       if (cmd === 'feature_flags') {
         return new Promise((resolve) => resolve(featureFlags));
+      }
+
+      if (cmd === 'enable_socks5') {
+        socks5State = 'connected';
+      }
+      if (cmd === 'disable_socks5') {
+        socks5State = 'disabled';
+      }
+      if (cmd === 'get_socks5_status') {
+        return new Promise<Socks5Status>((resolve) =>
+          resolve({
+            state: socks5State,
+            socks5Settings: null,
+            httpRpcSettings: null,
+            errorMessage: null,
+            activeConnections: 0,
+          }),
+        );
       }
 
       if (cmd === 'plugin:autostart|is_enabled') {

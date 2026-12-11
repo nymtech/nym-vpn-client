@@ -113,6 +113,16 @@ class SettingsPage {
     await this.searchInput.fill(term);
   }
 
+  /** The element that shows an entry of the settings index, on any page. */
+  setting(id: string): Locator {
+    return this.page.locator(`[data-setting="${id}"]`);
+  }
+
+  /** The control a search result opened: unlike the result, it is marked. */
+  searchTarget(id: string): Locator {
+    return this.page.locator(`[data-setting="${id}"][data-search-target]`);
+  }
+
   /** Log out, confirming in the dialog that Log out opens. */
   async logout() {
     await this.logoutButton.click();
