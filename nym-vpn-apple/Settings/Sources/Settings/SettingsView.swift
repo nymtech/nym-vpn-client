@@ -9,7 +9,7 @@ import UIComponents
 import Theme
 
 public struct SettingsView: View {
-    // Hidden until search also reaches subpage settings (#7186)
+    // Hidden until toggling ad blocking no longer crashes the list with duplicate section ids
     private static let isSearchEnabled = false
 
     @EnvironmentObject private var credentialsManager: CredentialsManager
@@ -45,6 +45,8 @@ private extension SettingsView {
                             isSearchFocused: $isSearchFocused,
                             placeholder: "settings.search.placeholder".localizedString
                         )
+                        // setting names are not prose: autocorrect would rewrite typed terms
+                        .autocorrectionDisabled()
                         Spacer()
                             .frame(height: NymSpacing.section)
                     }

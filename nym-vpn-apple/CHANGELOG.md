@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- _pending changelog_
+
 ### Changed
 
 - Mixnet tuning: the continuous traffic slider now runs from Less data (0.7 Mbps) to + Anonymity (2 Mbps) (https://github.com/nymtech/nym-vpn-client/pull/7238)

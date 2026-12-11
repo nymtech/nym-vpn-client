@@ -126,6 +126,8 @@ public final class SettingsListItemViewModel: ObservableObject, Hashable {
     let isHoveredHighlightDisabled: Bool
     let accessory: Accessory
     let action: (() -> Void)
+    /// Names of settings on the subpage this row opens, so search can reach them.
+    public let searchKeywords: [String]
 
     @Published public var subtitle: AttributedString?
     var position: SettingsListItemPosition
@@ -142,6 +144,7 @@ public final class SettingsListItemViewModel: ObservableObject, Hashable {
         type: ItemType = .regular,
         isHoveredHighlightDisabled: Bool = false,
         position: SettingsListItemPosition = SettingsListItemPosition(isFirst: false, isLast: false),
+        searchKeywords: [String] = [],
         action: @escaping (() -> Void)
     ) {
         self.title = title
@@ -160,7 +163,26 @@ public final class SettingsListItemViewModel: ObservableObject, Hashable {
         self.accessory = accessory
         self.isHoveredHighlightDisabled = isHoveredHighlightDisabled
         self.position = position
+        self.searchKeywords = searchKeywords
         self.action = action
+    }
+
+    /// A copy of this row showing `subtitle` in place of its own, for example a search hint.
+    public func withSubtitle(_ subtitle: String) -> SettingsListItemViewModel {
+        SettingsListItemViewModel(
+            accessory: accessory,
+            title: title,
+            subtitle: subtitle,
+            multilineText: multilineText,
+            imageName: imageName,
+            systemImageName: systemImageName,
+            badge: badge,
+            type: type,
+            isHoveredHighlightDisabled: isHoveredHighlightDisabled,
+            position: position,
+            searchKeywords: searchKeywords,
+            action: action
+        )
     }
 
     public var topRadius: CGFloat {

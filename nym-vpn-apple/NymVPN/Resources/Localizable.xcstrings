@@ -28471,6 +28471,17 @@
         }
       }
     },
+    "settings.search.includes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includes %@"
+          }
+        }
+      }
+    },
     "settings.search.placeholder" : {
       "extractionState" : "manual",
       "localizations" : {
