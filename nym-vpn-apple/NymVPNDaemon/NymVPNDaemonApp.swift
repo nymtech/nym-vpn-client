@@ -198,7 +198,7 @@ private extension NymVPNDaemonApp {
         switch status {
         case .connected:
             menuBarImageName = "menubarConnected"
-        case .connecting:
+        case .connecting, .disconnecting(.reconnect):
             menuBarImageName = "menubarConnecting"
         case .disconnected, .offline, .unknown:
             menuBarImageName = "menubarDisconnected"
