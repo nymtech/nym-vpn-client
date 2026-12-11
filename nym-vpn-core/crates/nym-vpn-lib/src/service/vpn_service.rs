@@ -418,9 +418,8 @@ pub struct NymVpnService {
     // Topology service join handle
     topology_service_join_handle: JoinHandle<()>,
 
-    // Startup gateway config and the shared vpn-api client, installed in the gateway cache on SOCKS5 enable
+    // Startup gateway config, installed with the shared provider in the gateway cache on SOCKS5 enable
     gateway_config: gateway_directory::Config,
-    nym_vpn_api_client: nym_vpn_api_client::VpnApiClient,
     vpn_api_client_provider: VpnApiClientProvider,
 
     // Configuration Manager
@@ -877,7 +876,6 @@ impl NymVpnService {
             topology_service,
             topology_service_join_handle,
             gateway_config,
-            nym_vpn_api_client,
             vpn_api_client_provider,
             config_manager,
             command_sender,
@@ -2032,7 +2030,7 @@ impl NymVpnService {
         }
         let gateway_client = GatewayClient::with_vpn_api_client(
             gateway_config,
-            VpnApiClientProvider::new(self.nym_vpn_api_client.clone()),
+            self.vpn_api_client_provider.clone(),
             self.topology_service.nym_api_client(),
         );
         self.gateway_cache_handle

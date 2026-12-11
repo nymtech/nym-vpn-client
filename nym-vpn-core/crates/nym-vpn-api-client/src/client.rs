@@ -1547,10 +1547,14 @@ impl VpnApiClientProvider {
         network: &nym_network_defaults::v2::NymNetworkDetails,
         user_agent: &UserAgent,
     ) -> Result<()> {
-        let skew_manager = self.get_client().await.skew_manager;
+        let current = self.get_client().await;
         let client = VpnApiClient::from_network(network, Some(user_agent.clone()))
             .await?
-            .with_skew_manager(skew_manager);
+            .with_skew_manager(current.skew_manager.clone());
+        // Ignored when the address list changed, so only a position that still fits is kept.
+        client
+            .as_ref()
+            .start_at(*current.as_ref().address_state().borrow());
         *self.inner.lock().await = client;
         Ok(())
     }
