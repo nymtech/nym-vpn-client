@@ -9,8 +9,8 @@ use nym_credential_proxy_requests::api::v1::ticketbook::models::{
     MasterVerificationKeyResponse, PartialVerificationKeysResponse,
 };
 use nym_http_api_client::{
-    ApiClient, ApiClientCore, Client, HttpClientError, NO_PARAMS, Params, PathSegments,
-    RetryStrategy, Url, UserAgent,
+    ApiClient, ApiClientCore, Client, HttpClientError, MANAGED_MARKER_HEADER, NO_PARAMS, Params,
+    PathSegments, RetryStrategy, Url, UserAgent,
     reqwest::{
         RequestBuilder, Response,
         header::{DATE, HeaderMap},
@@ -205,7 +205,9 @@ impl VpnApiClient {
     async fn send(&self, request: RequestBuilder) -> Result<Response, HttpClientError> {
         // never resent: a failure before any answer only moves the next request to the next address
         let (client, request) = request.build_split();
-        Ok(client.execute(request?).await.inspect_err(|err| {
+        let mut request = request?;
+        request.headers_mut().remove(MANAGED_MARKER_HEADER);
+        Ok(client.execute(request).await.inspect_err(|err| {
             if err.is_timeout() || err.is_connect() {
                 tracing::warn!(
                     skip_sentry = true,
