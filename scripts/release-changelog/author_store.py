@@ -142,9 +142,11 @@ def _platform_tag(bullet):
     m = re.match(r"\[([^\]]+)\]", b)
     if m:
         return {t.strip().lower() for t in m.group(1).split(",")} & PLATFORM_TOKENS
-    m = re.match(r"([A-Za-z]+):\s", b)
-    if m and m.group(1).lower() in PLATFORM_TOKENS:
-        return {m.group(1).lower()}
+    m = re.match(r"([A-Za-z]+(?:\s*,\s*[A-Za-z]+)*):\s", b)  # legacy `iOS:` / `iOS, macOS:` prefix
+    if m:
+        names = {t.strip().lower() for t in m.group(1).split(",")}
+        if names <= PLATFORM_TOKENS:
+            return names
     return set()
 
 
