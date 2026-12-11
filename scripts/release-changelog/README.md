@@ -30,7 +30,9 @@ qualifies for). For **one** PR it:
 3. **Drafts the entry.** Description-first, backed by the diff (fills gaps when the description is
    thin/vague/jargon, stays conservative), strips internal language, applies the terminology in
    `style.md`, classifies Added/Changed/Fixed/Security, for each component `CHANGELOG.md` the PR's **changed
-   paths** route to.
+   paths** route to. A change that applies to only some platforms starts with a bracket tag:
+   `[iOS] …`, `[macOS] …`, `[Linux, macOS] …`, `[CLI] …`. An `iOS: …` prefix from the model is
+   rewritten to `[iOS] …`. The store notes use the tag to keep each store's copy to its platform.
 4. **Posts it as a suggestion.** On the dev's `- _pending changelog_` stub line (placed under the
    heading they judge right), the bot posts a committable GitHub **suggestion** — one click applies it
    as the dev's own commit. No stub? It posts one PR comment with the entry to paste. **CI never
