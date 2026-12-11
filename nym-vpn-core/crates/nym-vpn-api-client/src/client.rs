@@ -970,7 +970,11 @@ impl VpnApiClient {
         expiration_date: String,
         ticketbook_type: String,
     ) -> Result<NymVpnZkNymPost> {
-        tracing::debug!("Requesting zk-nym for type: {ticketbook_type}");
+        // The body's ecash_pubkey is derived from the account mnemonic, so it is a stable
+        // per-account identifier: log only the non-identifying fields.
+        tracing::debug!(
+            "Requesting zk-nym for type: {ticketbook_type}, expiration date: {expiration_date}"
+        );
         let body = RequestZkNymRequestBody {
             withdrawal_request,
             ecash_pubkey,
@@ -978,7 +982,6 @@ impl VpnApiClient {
             ticketbook_type,
             epoch_aware: true,
         };
-        tracing::debug!("Request body: {body:#?}");
 
         self.post_authorized(
             &[
