@@ -9,10 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Home screen: pills under the timer show changed connection settings such as custom DNS or split tunneling; tap one to open that setting ([#7474](https://github.com/nymtech/nym-vpn-client/pull/7474))
 - Settings search now reaches settings inside subpages, matching on keywords and showing a hint for which subpage contains a match. Search ignores accents and case, matches at word starts, and shows a clear no-results state when nothing matches ([#7478](https://github.com/nymtech/nym-vpn-client/pull/7478))
 
 ### Changed
 
+- Home screen: the exit IP now appears in a pill at the top, with updated connection marker animation ([#7474](https://github.com/nymtech/nym-vpn-client/pull/7474))
 - Anti-censorship: the automatic bridge transport option reads "Auto" instead of "Default", as on iOS and macOS (https://github.com/nymtech/nym-vpn-client/pull/7311)
 - Home screen: while the kill switch is blocking traffic the button reads "Tap to disconnect" instead of "Tap to cancel", and after a disconnect the rings stay faded while they empty instead of flashing back to full strength, as on iOS and Android (https://github.com/nymtech/nym-vpn-client/pull/7254)
 - Split tunneling shows one warning above the app list instead of several notes (https://github.com/nymtech/nym-vpn-client/pull/7229)

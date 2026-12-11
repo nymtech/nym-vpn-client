@@ -7,6 +7,7 @@ import {
   useGatewayIndependenceWatcher,
 } from '../../hooks';
 import DiagnosticsSuggestedDialog from './DiagnosticsSuggestedDialog';
+import ExitAddress from './ExitAddress';
 import ExpiryReminderDialog from './ExpiryReminderDialog';
 import GatewayIndependenceWarningDialog from './GatewayIndependenceWarningDialog';
 import NetworkUpdateDialog from './NetworkUpdateDialog';
@@ -72,6 +73,7 @@ function Home() {
         transition={{ duration: 0.2, ease: 'easeOut' }}
         className="flex h-full flex-col"
       >
+        <ExitAddress />
         <div className="flex min-h-0 grow flex-col items-center justify-center">
           <TunnelState />
         </div>
