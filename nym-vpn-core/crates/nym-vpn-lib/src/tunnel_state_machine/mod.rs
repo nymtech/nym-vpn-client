@@ -1006,8 +1006,14 @@ impl SharedState {
     /// The tunnel settings with the transport that Auto moved on to after a bridge failure.
     fn effective_tunnel_settings(&self) -> TunnelSettings {
         let mut tunnel_settings = self.tunnel_settings.clone();
-        if let Some(transport) =
-            transport_preference::next_after_failures(&self.failed_bridge_transports)
+        if self
+            .nym_config
+            .network_rx
+            .borrow()
+            .bridge_transports_enabled()
+            .unwrap_or(false)
+            && let Some(transport) =
+                transport_preference::next_after_failures(&self.failed_bridge_transports)
         {
             tunnel_settings
                 .wireguard_tunnel_options
