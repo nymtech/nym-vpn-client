@@ -74,6 +74,9 @@ import net.nymtech.nymvpn.util.extensions.scaledWidth
 import net.nymtech.qrscanner.isQrCameraAvailable
 import kotlin.Boolean
 
+// Hidden until search also reaches subpage settings (#7186)
+private const val SETTINGS_SEARCH_ENABLED = false
+
 @Composable
 fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSettings: Boolean = false, viewModel: SettingsViewModel = hiltViewModel()) {
 	val context = LocalContext.current
@@ -81,6 +84,7 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 
 	var loggingOut by remember { mutableStateOf(false) }
 	var showLogoutDialog by remember { mutableStateOf(false) }
+	val logoutFailedText = stringResource(R.string.log_out_failed)
 	var showPrivateDnsDialog by remember { mutableStateOf(false) }
 	var showRedeemCodeSheet by rememberSaveable { mutableStateOf(false) }
 	val cameraAvailable = remember(context) { isQrCameraAvailable(context) }
@@ -111,12 +115,19 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 		onConfirm = {
 			loggingOut = true
 			AlertController.dismiss()
-			appViewModel.logout {
-				navController.navigate(Route.Main()) {
-					popUpTo(0) { inclusive = true }
-					launchSingleTop = true
-				}
-			}
+			appViewModel.logout(
+				onComplete = {
+					navController.navigate(Route.Main()) {
+						popUpTo(0) { inclusive = true }
+						launchSingleTop = true
+					}
+				},
+				onFailure = {
+					loggingOut = false
+					showLogoutDialog = false
+					Toast.makeText(context, logoutFailedText, Toast.LENGTH_SHORT).show()
+				},
+			)
 		},
 	)
 
@@ -272,29 +283,31 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 					onAppVersionClick = actions.onAppVersionClick,
 				)
 			val sectionTitles = SettingsSection.entries.associateWith { section -> section.title?.let { stringResource(it) } }
-			CustomTextField(
-				value = query,
-				onValueChange = { query = it },
-				modifier = Modifier.fillMaxWidth(),
-				placeholder = {
-					Text(
-						stringResource(R.string.settings_search_placeholder),
-						color = MaterialTheme.colorScheme.onBackground,
-					)
-				},
-				singleLine = true,
-				leading = {
-					Icon(
-						Icons.Rounded.Search,
-						contentDescription = stringResource(R.string.search),
-						modifier = Modifier.size(iconSize),
-					)
-				},
-				label = {},
-				showClearIcon = true,
-				textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),
-				containerColor = MaterialTheme.colorScheme.background,
-			)
+			if (SETTINGS_SEARCH_ENABLED) {
+				CustomTextField(
+					value = query,
+					onValueChange = { query = it },
+					modifier = Modifier.fillMaxWidth(),
+					placeholder = {
+						Text(
+							stringResource(R.string.settings_search_placeholder),
+							color = MaterialTheme.colorScheme.onBackground,
+						)
+					},
+					singleLine = true,
+					leading = {
+						Icon(
+							Icons.Rounded.Search,
+							contentDescription = stringResource(R.string.search),
+							modifier = Modifier.size(iconSize),
+						)
+					},
+					label = {},
+					showClearIcon = true,
+					textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),
+					containerColor = MaterialTheme.colorScheme.background,
+				)
+			}
 			val visibleSections = filterSettingsEntries(entries, query) { sectionTitles.getValue(it) }
 			visibleSections.forEach { (section, sectionEntries) ->
 				sectionTitles.getValue(section)?.let { GroupLabel(it) }

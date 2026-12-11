@@ -7,21 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2026.17.0] - TBD
+### Changed
+- Mixnet tuning: the Send continuous traffic slider now runs from 0.7 Mbps (Less data) to 2 Mbps (+ Anonymity), traffic sliders are dimmed and locked while their switch is off, and Restore default settings is always shown (https://github.com/nymtech/nym-vpn-client/pull/7240)
+
+### Fixed
+- The background cover traffic switch in Mixnet tuning is saved on its own instead of following the continuous traffic switch (https://github.com/nymtech/nym-vpn-client/pull/7240)
+- Tapping a VPN alert notification returns to the open app instead of opening a second copy, and dismisses the alert (https://github.com/nymtech/nym-vpn-client/pull/7411)
+- Tapping the VPN notification while the connection is starting now opens the app (https://github.com/nymtech/nym-vpn-client/pull/7411)
+
+## [2026.17.0] - 2026-12-03
 
 ### Added
 - Connect after redeeming a free pass or signing in with a QR code, with a checkbox to opt out (https://github.com/nymtech/nym-vpn-client/pull/7236)
+- Anti-censorship: pin the bridge transport to QUIC, TLS or SSH, or let the app pick automatically (https://github.com/nymtech/nym-vpn-client/pull/7131)
 
 ### Changed
 - Home screen shows the new connection marker: step-by-step connecting rings, a mode face for dVPN and Mixnet, and a blocked state when "Block connections without VPN" holds traffic offline (https://github.com/nymtech/nym-vpn-client/pull/7092)
 - Free pass errors come from the core instead of matching API responses in the app (https://github.com/nymtech/nym-vpn-client/pull/7197)
 - QR sign-in: take PIN code from event stream instead of return value of library call (https://github.com/nymtech/nym-vpn-client/pull/7193)
 - Split tunneling shows one warning above the app list instead of two notes (https://github.com/nymtech/nym-vpn-client/pull/7230)
-- Settings are now grouped into labeled sections with a search field to find any setting by its name, description or section (https://github.com/nymtech/nym-vpn-client/pull/7170)
+- Anti-censorship: the automatic bridge transport option reads "Auto" instead of "Default", as on iOS and macOS (https://github.com/nymtech/nym-vpn-client/pull/7299)
+- Settings are now grouped into labeled sections. Settings search stays hidden until it also finds settings on subpages (https://github.com/nymtech/nym-vpn-client/pull/7170, https://github.com/nymtech/nym-vpn-client/pull/7305)
 
 ### Fixed
 - Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode
 - Prevent crash on connect when another VPN is set as always-on; show a warning instead (https://github.com/nymtech/nym-vpn-client/pull/7181)                                 
+- Choosing a plan asks to confirm "Get a subscription"; "Renew" is kept only for an expired plan (https://github.com/nymtech/nym-vpn-client/pull/7302)
+- Anti-censorship: Bridge transport sits under "Disguise your traffic", above "Disguise your Nym connection", as on desktop (https://github.com/nymtech/nym-vpn-client/pull/7300)
+- Logging out while connected no longer fails silently: the app disconnects the VPN first, and shows an error if logout fails (https://github.com/nymtech/nym-vpn-client/pull/7274)
 
 ## [2026.16.0] - 2026-11-18
 

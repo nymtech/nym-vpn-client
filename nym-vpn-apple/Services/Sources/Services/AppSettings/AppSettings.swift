@@ -102,7 +102,7 @@ import ConnectionTypes
         didSet { serverFamilyRemindersEnabledPublisher = serverFamilyRemindersEnabled }
     }
 
-    // iOS passes this into the tunnel config at connect. macOS pushes it to nym-vpnd. Same default.
+    // iOS passes this into the tunnel config at connect. macOS reads it from nym-vpnd. Same default.
     @AppStorage(AppSettingKey.statistics.rawValue)
     public var isStatisticsEnabled = false
 

@@ -50,6 +50,10 @@ carry each entry along — no diff/batch logic anywhere.**
 A PR still milestoned to that closed release fails with a clear message to re-milestone (or
 cherry-pick before the stamp), rather than silently orphaning its entry into the next release.
 
+**Drafting failures don't block, but they show.** If the model can't be reached (API down, rate limit,
+no credit), the job warns and passes, and posts one PR comment saying no entry was drafted. The next
+run that drafts removes it. The run log carries the API's own error message.
+
 Core `CHANGELOG.md` files are English-only; they are never translated.
 
 > **One stamper.** The app changelog is stamped only by the unified `add-changelog-release`
@@ -97,7 +101,8 @@ before it opens its PR. Replaces the old changelog-only, develop-only `check-cha
 `ANTHROPIC_WORKSPACE_ID`) — used by lane 1, lane 2, and lane 3's *draft* step
 (`release-testflight-notes.yml`) — and `DEEPL_AUTH_KEY` (lane 2). The iOS **publish** workflow no
 longer calls the LLM: it reads the human-approved `whats-new.txt`, and with none present falls back
-to the build-metadata note. Apple App Store note *upload* (`deliver`) is Stage 2, still deferred.
+to the build-metadata note. Lane 2 writes App Store notes to `fastlane/metadata/ios/<locale>/release_notes.txt`,
+the folder `publish-nym-vpn-ios-metadata` uploads with `deliver` (see `fastlane/Deliverfile`).
 
 ## Run locally
 

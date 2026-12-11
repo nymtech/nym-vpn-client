@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript-bindings")]
 use ts_rs::TS;
 
-#[derive(Clone, Debug, Eq, PartialEq, Copy)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Copy)]
 #[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Record))]
 #[cfg_attr(
     feature = "typescript-bindings",
@@ -31,15 +31,6 @@ pub struct NetworkStatisticsConfig {
     // We thus need this option to allow users to report even if they can't connect (i.e. if they're being censored)
     /// Allow statistics sending, even if not connected to the mixnet/vpn
     pub allow_disconnected: bool,
-}
-
-impl Default for NetworkStatisticsConfig {
-    fn default() -> Self {
-        NetworkStatisticsConfig {
-            enabled: true,
-            allow_disconnected: false,
-        }
-    }
 }
 
 impl fmt::Display for NetworkStatisticsConfig {
@@ -69,4 +60,16 @@ pub struct NetworkStatisticsIdentity {
 
     /// Actual ID used
     pub id: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_is_opted_out() {
+        let config = NetworkStatisticsConfig::default();
+        assert!(!config.enabled);
+        assert!(!config.allow_disconnected);
+    }
 }

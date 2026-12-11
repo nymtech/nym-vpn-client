@@ -107,9 +107,15 @@ platform :ios do
 
 		# Static options (app_identifier, metadata_path, skip_binary_upload, skip_screenshots,
 		# force, …) live in fastlane/Deliverfile. Only the runtime bits are passed here.
-		deliver(
-			api_key: api_key,
-			submit_for_review: submit
-		)
+		deliver_options = { api_key: api_key, submit_for_review: submit }
+
+		# Set by the release flow. Without app_version, deliver only edits a version already
+		# in an editable state and fails when there is none; with it, deliver creates that
+		# version, or renames the editable one. metadata_path overrides the Deliverfile's,
+		# e.g. a staged folder holding only release_notes.txt.
+		deliver_options[:app_version] = options[:app_version] unless options[:app_version].to_s.empty?
+		deliver_options[:metadata_path] = options[:metadata_path] unless options[:metadata_path].to_s.empty?
+
+		deliver(deliver_options)
 	end
 end

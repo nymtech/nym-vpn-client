@@ -317,8 +317,17 @@ fn select_entry(
         GatewayFilters::from(&[GatewayFilter::NotBlacklisted(blacklisted_gateways.clone())])
     };
 
+    // The entry needs a bridge of the transport the user pinned, QUIC otherwise.
+    let bridge_filter = match tunnel_settings
+        .wireguard_tunnel_options
+        .transport_preference
+    {
+        Some(nym_vpn_lib_types::BridgeTransport::Tls) => GatewayFilter::TlsEnabled,
+        Some(nym_vpn_lib_types::BridgeTransport::Ssh) => GatewayFilter::SshEnabled,
+        _ => GatewayFilter::QuicEnabled,
+    };
     if use_bridges {
-        entry_filters.add(GatewayFilter::QuicEnabled);
+        entry_filters.add(bridge_filter.clone());
     }
 
     let entry_ordering_criteria = OrderingCriteria::new_entry(
@@ -334,7 +343,7 @@ fn select_entry(
         &entry_filters,
     );
     if entry_gateway.is_err() && use_bridges {
-        entry_filters.remove(&GatewayFilter::QuicEnabled);
+        entry_filters.remove(&bridge_filter);
         if find_best_entry_gateway(&entry_gateways, entry_ordering_criteria, &entry_filters).is_ok()
         {
             return Err(GatewayProviderError::EntryGatewayHasNoBridge);

@@ -89,11 +89,12 @@ End-users should use either the CLI client, nym-vpnc, or the GUI client, nym-vpn
 maintainer-scripts = "linux/scripts"
 recommends = "nym-vpnc"
 depends = "$auto, adduser, policykit-1 | polkit | polkitd"
+# [source, dest, mode] arrays, not inline tables: Dependabot's TOML writer breaks on tables mixed with "$auto"
 assets = [
     "$auto",
-    { source = "target/release/nym-exclude", dest = "usr/bin/nym-exclude", mode = "755" },
-    { source = "target/release/nym-socks5-proxy", dest = "usr/bin/nym-socks5-proxy", mode = "755" },
-    { source = "linux/sysusers.d/nym-vpn.conf", dest = "usr/lib/sysusers.d/nym-vpn.conf", mode = "644" },
+    ["target/release/nym-exclude", "usr/bin/nym-exclude", "755"],
+    ["target/release/nym-socks5-proxy", "usr/bin/nym-socks5-proxy", "755"],
+    ["linux/sysusers.d/nym-vpn.conf", "usr/lib/sysusers.d/nym-vpn.conf", "644"],
 ]
 revision = ""
 

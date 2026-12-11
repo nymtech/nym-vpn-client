@@ -9,16 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Anti-censorship: the automatic bridge transport option reads "Auto" instead of "Default", as on iOS and macOS (https://github.com/nymtech/nym-vpn-client/pull/7311)
 - _pending changelog_
 
-## [2026.17.0] - TBD
+## [2026.17.0] - 2026-12-03
+
+### Added
+
+- While connected, the home screen shows "Your Nym IP is" and the exit gateway's public address under the connection timer (https://github.com/nymtech/nym-vpn-client/pull/7095)
+- Anti-censorship: pin the bridge transport to QUIC, TLS or SSH, or let the app pick automatically (https://github.com/nymtech/nym-vpn-client/pull/7130)
 
 ### Changed
 
-- Settings are now grouped into labeled sections with a search field that finds any setting, Log out and Quit included, by its name, its description or its section (https://github.com/nymtech/nym-vpn-client/pull/7169)
+- Settings are now grouped into labeled sections. Settings search stays hidden until it also finds settings on subpages (https://github.com/nymtech/nym-vpn-client/pull/7169, https://github.com/nymtech/nym-vpn-client/pull/7304)
 - Settings: switches come first in each section, Mixnet tuning moves into Protection, Account becomes "Your account", Profiles becomes "Connection profiles", and a grey Log out button sits at the bottom of Settings. Log out now asks first, here and on the account screen, since it disconnects the VPN and removes the account from this device, as on Android and iOS (https://github.com/nymtech/nym-vpn-client/pull/7169)
 - Home screen: the connection rings show the new connection marker. Connecting fills the rings in yellow step by step, an error breaks every ring at the same point, and losing the network mid-session shows "Kill switch is blocking traffic" instead of an error. The centre shows the mode: two linked blocks for dVPN, the mix layers for Mixnet, with the route playing while connected. The connecting steps drop the "(n/7)" counter and use a smaller label than the state words. Connected shows "dVPN protection" or "Mixnet protection" in green above the timer, stopping reads "Disconnecting", and the rings fill more slowly in Mixnet mode, as on iOS and Android. (https://github.com/nymtech/nym-vpn-client/pull/7094)
+- Home screen: while the kill switch is blocking traffic the button reads "Tap to disconnect" instead of "Tap to cancel", and after a disconnect the rings stay faded while they empty instead of flashing back to full strength, as on iOS and Android (https://github.com/nymtech/nym-vpn-client/pull/7254)
 - [Linux] The deb package now depends on `polkit-1-auth-agent`, so a polkit authentication agent is installed together with the app. This dependency used to come with `nym-vpnd` (https://github.com/nymtech/nym-vpn-client/pull/7175)
+- Split tunneling shows one warning above the app list instead of several notes (https://github.com/nymtech/nym-vpn-client/pull/7229)
+
+### Fixed
+
+- Home screen: the selected connection mode now shows in the brand colour with an outline, so it is clear which one is on, also in dark mode. In light mode the label takes the darker brand green so it stays readable (https://github.com/nymtech/nym-vpn-client/pull/7189)
 
 ## [2026.16.1] - 2026-11-19
 

@@ -207,6 +207,7 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
             NyxdCredentialFetcher::new(
                 client,
                 &self.config.storage_paths.credential_requests_database_path,
+                None,
                 ecash_seed,
             )
             .await

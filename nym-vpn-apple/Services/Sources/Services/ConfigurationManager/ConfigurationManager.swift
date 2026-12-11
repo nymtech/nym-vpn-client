@@ -289,9 +289,6 @@ private extension ConfigurationManager {
         )
         logger.info("Configured environment: \(currentEnvString)")
         lastConfiguredEnvString = currentEnvString
-#else
-        try? await updateErrorReportingIfNeeded()
-        try? await updateNetworkStatisticsIfNeeded()
 #endif
         updateAccountLinks()
         updateCompatibilityVersions()
@@ -324,14 +321,4 @@ private extension ConfigurationManager {
             }
         }
     }
-
-#if os(macOS)
-    func updateErrorReportingIfNeeded() async throws {
-        try await grpcManager.updateErrorReportingIfNeeded(with: appSettings.isErrorReportingOn)
-    }
-
-    func updateNetworkStatisticsIfNeeded() async throws {
-        try await grpcManager.updateNetworkStatisticsIfNeeded(with: appSettings.isStatisticsEnabled)
-    }
-#endif
 }

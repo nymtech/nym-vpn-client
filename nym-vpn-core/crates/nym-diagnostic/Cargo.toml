@@ -13,7 +13,6 @@ workspace = true
 
 
 [dependencies]
-nym-authenticator-client.workspace = true
 nym-bandwidth-controller.workspace = true
 nym-bin-common.workspace = true
 nym-client-core.workspace = true
@@ -67,8 +66,4 @@ url.workspace = true
 
 
 [build-dependencies]
-vergen-gitcl = { workspace = true, features = [
-    "build",
-    "cargo",
-    "rustc",
-] }
+vergen-gitcl = { workspace = true, features = ["build", "cargo", "rustc"] }

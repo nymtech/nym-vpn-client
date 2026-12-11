@@ -18,6 +18,9 @@ import { AccountSettingRow, LogoutButton } from './account';
 import { InfoData } from './info-data';
 import SettingsGroup, { Setting } from './SettingsGroup';
 
+// Hidden until search also reaches subpage settings (#7186)
+const SEARCH_ENABLED = false;
+
 function Settings() {
   const {
     ipv6Support,
@@ -305,14 +308,16 @@ function Settings() {
 
   return (
     <PageAnim className="flex h-full flex-col gap-4">
-      <TextInput
-        value={query}
-        onChange={setQuery}
-        placeholder={t('search.placeholder')}
-        leftIcon="search"
-        spellCheck={false}
-        clearable
-      />
+      {SEARCH_ENABLED && (
+        <TextInput
+          value={query}
+          onChange={setQuery}
+          placeholder={t('search.placeholder')}
+          leftIcon="search"
+          spellCheck={false}
+          clearable
+        />
+      )}
       {showAccount && (
         <SettingsSection title={t('sections.account')}>
           <AccountSettingRow />
