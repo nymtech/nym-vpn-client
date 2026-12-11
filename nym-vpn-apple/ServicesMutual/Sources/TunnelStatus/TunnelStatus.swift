@@ -136,19 +136,27 @@ extension ActionAfterDisconnect: @retroactive Codable {
 
     public init(from decoder: Decoder) throws {
         switch try decoder.singleValueContainer().decode(Value.self) {
-        case .nothing: self = .nothing
-        case .reconnect: self = .reconnect
-        case .offline: self = .offline
-        case .error: self = .error
+        case .nothing:
+            self = .nothing
+        case .reconnect:
+            self = .reconnect
+        case .offline:
+            self = .offline
+        case .error:
+            self = .error
         }
     }
 
     public func encode(to encoder: Encoder) throws {
         let value: Value = switch self {
-        case .nothing: .nothing
-        case .reconnect: .reconnect
-        case .offline: .offline
-        case .error: .error
+        case .nothing:
+            .nothing
+        case .reconnect:
+            .reconnect
+        case .offline:
+            .offline
+        case .error:
+            .error
         }
         var container = encoder.singleValueContainer()
         try container.encode(value)
@@ -199,35 +207,64 @@ extension ErrorStateReason: @retroactive Codable {
             self = .internal(message)
         } else {
             switch try container.decode(Value.self, forKey: .reason) {
-            case .setFirewallPolicy: self = .setFirewallPolicy
-            case .setRouting: self = .setRouting
-            case .setDns: self = .setDns
-            case .tunDevice: self = .tunDevice
-            case .tunnelProvider: self = .tunnelProvider
-            case .setLocalDnsResolverConfig: self = .setLocalDnsResolverConfig
-            case .ipv6Unavailable: self = .ipv6Unavailable
-            case .sameEntryAndExitGateway: self = .sameEntryAndExitGateway
-            case .performantEntryGatewayUnavailable: self = .performantEntryGatewayUnavailable
-            case .performantExitGatewayUnavailable: self = .performantExitGatewayUnavailable
-            case .invalidEntryGatewayIdentity: self = .invalidEntryGatewayIdentity
-            case .invalidExitGatewayIdentity: self = .invalidExitGatewayIdentity
-            case .entryGatewayHasNoBridge: self = .entryGatewayHasNoBridge
-            case .invalidEntryGatewayCountry: self = .invalidEntryGatewayCountry
-            case .invalidExitGatewayCountry: self = .invalidExitGatewayCountry
-            case .credentialWastedOnEntryGateway: self = .credentialWastedOnEntryGateway
-            case .credentialWastedOnExitGateway: self = .credentialWastedOnExitGateway
-            case .bandwidthExceeded: self = .bandwidthExceeded
-            case .credentialFetchingFailed: self = .credentialFetchingFailed
-            case .noCredentialAvailable: self = .noCredentialAvailable
-            case .inactiveAccount: self = .inactiveAccount
-            case .inactiveSubscription: self = .inactiveSubscription
-            case .maxDevicesReached: self = .maxDevicesReached
-            case .deviceLoggedOut: self = .deviceLoggedOut
-            case .needFullDiskPermissions: self = .needFullDiskPermissions
-            case .splitTunnel: self = .splitTunnel
-            case .needsRelaxedIndependenceCriteria: self = .needsRelaxedIndependenceCriteria
-            case .needsDeviceLocation: self = .needsDeviceLocation
-            case .connectionAttemptsExceeded: self = .connectionAttemptsExceeded
+            case .setFirewallPolicy:
+                self = .setFirewallPolicy
+            case .setRouting:
+                self = .setRouting
+            case .setDns:
+                self = .setDns
+            case .tunDevice:
+                self = .tunDevice
+            case .tunnelProvider:
+                self = .tunnelProvider
+            case .setLocalDnsResolverConfig:
+                self = .setLocalDnsResolverConfig
+            case .ipv6Unavailable:
+                self = .ipv6Unavailable
+            case .sameEntryAndExitGateway:
+                self = .sameEntryAndExitGateway
+            case .performantEntryGatewayUnavailable:
+                self = .performantEntryGatewayUnavailable
+            case .performantExitGatewayUnavailable:
+                self = .performantExitGatewayUnavailable
+            case .invalidEntryGatewayIdentity:
+                self = .invalidEntryGatewayIdentity
+            case .invalidExitGatewayIdentity:
+                self = .invalidExitGatewayIdentity
+            case .entryGatewayHasNoBridge:
+                self = .entryGatewayHasNoBridge
+            case .invalidEntryGatewayCountry:
+                self = .invalidEntryGatewayCountry
+            case .invalidExitGatewayCountry:
+                self = .invalidExitGatewayCountry
+            case .credentialWastedOnEntryGateway:
+                self = .credentialWastedOnEntryGateway
+            case .credentialWastedOnExitGateway:
+                self = .credentialWastedOnExitGateway
+            case .bandwidthExceeded:
+                self = .bandwidthExceeded
+            case .credentialFetchingFailed:
+                self = .credentialFetchingFailed
+            case .noCredentialAvailable:
+                self = .noCredentialAvailable
+            case .inactiveAccount:
+                self = .inactiveAccount
+            case .inactiveSubscription:
+                self = .inactiveSubscription
+            case .maxDevicesReached:
+                self = .maxDevicesReached
+            case .deviceLoggedOut:
+                self = .deviceLoggedOut
+            case .needFullDiskPermissions:
+                self = .needFullDiskPermissions
+            case .splitTunnel:
+                self = .splitTunnel
+            case .needsRelaxedIndependenceCriteria:
+                self = .needsRelaxedIndependenceCriteria
+            case .needsDeviceLocation:
+                self = .needsDeviceLocation
+            case .connectionAttemptsExceeded:
+                self = .connectionAttemptsExceeded
             }
         }
     }
@@ -235,36 +272,66 @@ extension ErrorStateReason: @retroactive Codable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         let value: Value? = switch self {
-        case .setFirewallPolicy: .setFirewallPolicy
-        case .setRouting: .setRouting
-        case .setDns: .setDns
-        case .tunDevice: .tunDevice
-        case .tunnelProvider: .tunnelProvider
-        case .setLocalDnsResolverConfig: .setLocalDnsResolverConfig
-        case .ipv6Unavailable: .ipv6Unavailable
-        case .sameEntryAndExitGateway: .sameEntryAndExitGateway
-        case .performantEntryGatewayUnavailable: .performantEntryGatewayUnavailable
-        case .performantExitGatewayUnavailable: .performantExitGatewayUnavailable
-        case .invalidEntryGatewayIdentity: .invalidEntryGatewayIdentity
-        case .invalidExitGatewayIdentity: .invalidExitGatewayIdentity
-        case .entryGatewayHasNoBridge: .entryGatewayHasNoBridge
-        case .invalidEntryGatewayCountry: .invalidEntryGatewayCountry
-        case .invalidExitGatewayCountry: .invalidExitGatewayCountry
-        case .credentialWastedOnEntryGateway: .credentialWastedOnEntryGateway
-        case .credentialWastedOnExitGateway: .credentialWastedOnExitGateway
-        case .bandwidthExceeded: .bandwidthExceeded
-        case .credentialFetchingFailed: .credentialFetchingFailed
-        case .noCredentialAvailable: .noCredentialAvailable
-        case .inactiveAccount: .inactiveAccount
-        case .inactiveSubscription: .inactiveSubscription
-        case .maxDevicesReached: .maxDevicesReached
-        case .deviceLoggedOut: .deviceLoggedOut
-        case .needFullDiskPermissions: .needFullDiskPermissions
-        case .splitTunnel: .splitTunnel
-        case .needsRelaxedIndependenceCriteria: .needsRelaxedIndependenceCriteria
-        case .needsDeviceLocation: .needsDeviceLocation
-        case .connectionAttemptsExceeded: .connectionAttemptsExceeded
-        case .internal: nil
+        case .setFirewallPolicy:
+            .setFirewallPolicy
+        case .setRouting:
+            .setRouting
+        case .setDns:
+            .setDns
+        case .tunDevice:
+            .tunDevice
+        case .tunnelProvider:
+            .tunnelProvider
+        case .setLocalDnsResolverConfig:
+            .setLocalDnsResolverConfig
+        case .ipv6Unavailable:
+            .ipv6Unavailable
+        case .sameEntryAndExitGateway:
+            .sameEntryAndExitGateway
+        case .performantEntryGatewayUnavailable:
+            .performantEntryGatewayUnavailable
+        case .performantExitGatewayUnavailable:
+            .performantExitGatewayUnavailable
+        case .invalidEntryGatewayIdentity:
+            .invalidEntryGatewayIdentity
+        case .invalidExitGatewayIdentity:
+            .invalidExitGatewayIdentity
+        case .entryGatewayHasNoBridge:
+            .entryGatewayHasNoBridge
+        case .invalidEntryGatewayCountry:
+            .invalidEntryGatewayCountry
+        case .invalidExitGatewayCountry:
+            .invalidExitGatewayCountry
+        case .credentialWastedOnEntryGateway:
+            .credentialWastedOnEntryGateway
+        case .credentialWastedOnExitGateway:
+            .credentialWastedOnExitGateway
+        case .bandwidthExceeded:
+            .bandwidthExceeded
+        case .credentialFetchingFailed:
+            .credentialFetchingFailed
+        case .noCredentialAvailable:
+            .noCredentialAvailable
+        case .inactiveAccount:
+            .inactiveAccount
+        case .inactiveSubscription:
+            .inactiveSubscription
+        case .maxDevicesReached:
+            .maxDevicesReached
+        case .deviceLoggedOut:
+            .deviceLoggedOut
+        case .needFullDiskPermissions:
+            .needFullDiskPermissions
+        case .splitTunnel:
+            .splitTunnel
+        case .needsRelaxedIndependenceCriteria:
+            .needsRelaxedIndependenceCriteria
+        case .needsDeviceLocation:
+            .needsDeviceLocation
+        case .connectionAttemptsExceeded:
+            .connectionAttemptsExceeded
+        case .internal:
+            nil
         }
         if let value {
             try container.encode(value, forKey: .reason)
@@ -288,25 +355,39 @@ extension EstablishConnectionState: @retroactive Codable {
 
     public init(from decoder: Decoder) throws {
         switch try decoder.singleValueContainer().decode(Value.self) {
-        case .resolvingApiAddresses: self = .resolvingApiAddresses
-        case .awaitingAccountReadiness: self = .awaitingAccountReadiness
-        case .awaitingCredentialsAvailability: self = .awaitingCredentialsAvailability
-        case .refreshingGateways: self = .refreshingGateways
-        case .selectingGateways: self = .selectingGateways
-        case .registeringWithGateways: self = .registeringWithGateways
-        case .connectingTunnel: self = .connectingTunnel
+        case .resolvingApiAddresses:
+            self = .resolvingApiAddresses
+        case .awaitingAccountReadiness:
+            self = .awaitingAccountReadiness
+        case .awaitingCredentialsAvailability:
+            self = .awaitingCredentialsAvailability
+        case .refreshingGateways:
+            self = .refreshingGateways
+        case .selectingGateways:
+            self = .selectingGateways
+        case .registeringWithGateways:
+            self = .registeringWithGateways
+        case .connectingTunnel:
+            self = .connectingTunnel
         }
     }
 
     public func encode(to encoder: Encoder) throws {
         let value: Value = switch self {
-        case .resolvingApiAddresses: .resolvingApiAddresses
-        case .awaitingAccountReadiness: .awaitingAccountReadiness
-        case .awaitingCredentialsAvailability: .awaitingCredentialsAvailability
-        case .refreshingGateways: .refreshingGateways
-        case .selectingGateways: .selectingGateways
-        case .registeringWithGateways: .registeringWithGateways
-        case .connectingTunnel: .connectingTunnel
+        case .resolvingApiAddresses:
+            .resolvingApiAddresses
+        case .awaitingAccountReadiness:
+            .awaitingAccountReadiness
+        case .awaitingCredentialsAvailability:
+            .awaitingCredentialsAvailability
+        case .refreshingGateways:
+            .refreshingGateways
+        case .selectingGateways:
+            .selectingGateways
+        case .registeringWithGateways:
+            .registeringWithGateways
+        case .connectingTunnel:
+            .connectingTunnel
         }
         var container = encoder.singleValueContainer()
         try container.encode(value)
@@ -342,15 +423,19 @@ extension TunnelType: @retroactive Codable {
 
     public init(from decoder: Decoder) throws {
         switch try decoder.singleValueContainer().decode(Value.self) {
-        case .mixnet: self = .mixnet
-        case .wireguard: self = .wireguard
+        case .mixnet:
+            self = .mixnet
+        case .wireguard:
+            self = .wireguard
         }
     }
 
     public func encode(to encoder: Encoder) throws {
         let value: Value = switch self {
-        case .mixnet: .mixnet
-        case .wireguard: .wireguard
+        case .mixnet:
+            .mixnet
+        case .wireguard:
+            .wireguard
         }
         var container = encoder.singleValueContainer()
         try container.encode(value)
@@ -543,17 +628,23 @@ extension BridgeTransport: @retroactive Codable {
 
     public init(from decoder: Decoder) throws {
         switch try decoder.singleValueContainer().decode(Value.self) {
-        case .quic: self = .quic
-        case .tls: self = .tls
-        case .ssh: self = .ssh
+        case .quic:
+            self = .quic
+        case .tls:
+            self = .tls
+        case .ssh:
+            self = .ssh
         }
     }
 
     public func encode(to encoder: Encoder) throws {
         let value: Value = switch self {
-        case .quic: .quic
-        case .tls: .tls
-        case .ssh: .ssh
+        case .quic:
+            .quic
+        case .tls:
+            .tls
+        case .ssh:
+            .ssh
         }
         var container = encoder.singleValueContainer()
         try container.encode(value)
