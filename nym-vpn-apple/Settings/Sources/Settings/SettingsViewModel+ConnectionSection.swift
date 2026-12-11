@@ -39,7 +39,7 @@ extension SettingsViewModel {
                     accessory: .arrow,
                     title: "settings.censorship.title".localizedString,
                     imageName: "domain",
-                    searchKeywords: { [appSettings] in SearchKeywords.antiCensorship(isBridgeModeOn: appSettings.bridgeMode != .off) },
+                    searchKeywords: SearchKeywords.antiCensorship,
                     action: { [weak self] in
                         Task { @MainActor in
                             self?.navigate(to: .censorship)

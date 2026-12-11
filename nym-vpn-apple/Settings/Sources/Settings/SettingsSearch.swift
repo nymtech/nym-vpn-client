@@ -8,7 +8,6 @@ struct SettingsSearchSection: Hashable {
     let blocks: [SettingsBlock]
 }
 
-@MainActor
 enum SettingsSearch {
     /// Matching rows and blocks per section, in display order; a section title match keeps the whole section as it is.
     /// A row listed only because of one of its subpage keywords shows the hint ("Includes {keyword}") in place of its subtitle.
@@ -48,15 +47,15 @@ enum SettingsSearch {
         }
     }
 
-    /// The first of the row's keywords, as they stand now, that `query` matches, or nil.
+    /// The first of the row's keywords that `query` matches, or nil.
     static func matchedKeyword(_ row: SettingsListItemViewModel, query: String) -> String? {
-        row.searchKeywords().first { matchesKeyword($0, query: query) }
+        row.searchKeywords.first { matchesKeyword($0, query: query) }
     }
 
     /// True when `query` starts a word in `keyword`, ignoring case and accents:
     /// "ssh" finds SSH and "crash" finds "errors & crashes", but a fragment inside a word finds nothing.
     /// Han, kana and Hangul text has no spaces between words, so a match next to one of those counts too.
-    nonisolated static func matchesKeyword(_ keyword: String, query: String) -> Bool {
+    static func matchesKeyword(_ keyword: String, query: String) -> Bool {
         let text = fold(keyword)
         let search = fold(query.trimmingCharacters(in: .whitespaces))
         guard !search.isEmpty else { return false }
@@ -76,17 +75,17 @@ enum SettingsSearch {
 
     /// Case and accent folding with no locale, so the result does not depend on the user's region:
     /// under a Turkish locale "QUIC" would fold to "quıc" and "quic" would miss it.
-    nonisolated static func fold(_ text: String) -> String {
+    static func fold(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 }
 
 private extension SettingsSearch {
-    nonisolated static func isWordCharacter(_ character: Character) -> Bool {
+    static func isWordCharacter(_ character: Character) -> Bool {
         character.isLetter || character.isNumber
     }
 
-    nonisolated static func isCJK(_ character: Character) -> Bool {
+    static func isCJK(_ character: Character) -> Bool {
         String(character).range(of: "^[\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Hangul}]", options: .regularExpression) != nil
     }
 }

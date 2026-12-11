@@ -3,7 +3,6 @@ import Theme
 import UIComponents
 @testable import Settings
 
-@MainActor
 final class SettingsSearchTests: XCTestCase {
     private func row(_ title: String, _ subtitle: String? = nil) -> SettingsListItemViewModel {
         SettingsListItemViewModel(accessory: .arrow, title: title, subtitle: subtitle, action: {})
@@ -77,12 +76,18 @@ final class SettingsSearchTests: XCTestCase {
     // MARK: - Subpage keywords (#7186)
 
     private func keywordRow(_ title: String, _ subtitle: String? = nil, keywords: [String]) -> SettingsListItemViewModel {
-        SettingsListItemViewModel(accessory: .arrow, title: title, subtitle: subtitle, searchKeywords: { keywords }, action: {})
+        SettingsListItemViewModel(accessory: .arrow, title: title, subtitle: subtitle, searchKeywords: keywords, action: {})
     }
 
     /// The English hint from the app's string catalog: the test bundle has none, so the code's default would be the bare key.
     private let hintFormat = "Includes %@"
 
+    /// English catalog values of the app's own keyword lists, so the tests search what the app ships.
+    private func english(_ keys: [String]) -> [String] {
+        keys.map { (try? catalogEnglish($0)) ?? $0 }
+    }
+
+    /// The rows that carry keywords, with their English titles and subtitles; Geo-exclusion carries none.
     private var keywordSections: [SettingsSection<AppSettingsSectionKind>] {
         [
             SettingsSection(
@@ -92,36 +97,32 @@ final class SettingsSearchTests: XCTestCase {
                     keywordRow(
                         "Mixnet tuning",
                         "Customize traffic patterns of Mixnet mode",
-                        keywords: ["Background cover traffic rate", "Packet mixing"]
+                        keywords: english(SearchKeywords.mixnetTuningKeys)
                     )
                 ]
             ),
             SettingsSection(
                 kind: .connection,
-                viewModels: [
-                    keywordRow(
-                        "Anti-censorship",
-                        keywords: ["TLS", "QUIC", "SSH", "Bridge transport", "Disguise your traffic"]
-                    )
-                ]
+                viewModels: [keywordRow("Anti-censorship", keywords: english(SearchKeywords.antiCensorshipKeys))]
             ),
             SettingsSection(
                 kind: .routing,
                 viewModels: [
+                    row("Geo-exclusion", "Specific IP ranges connect directly"),
                     keywordRow(
-                        "Geo-exclusion",
-                        "Specific IP ranges connect directly",
-                        keywords: ["SOCKS5 port", "Excluded regions"]
+                        "App & wallet proxy",
+                        "Route app traffic through mixnet",
+                        keywords: english(SearchKeywords.proxyKeys)
                     )
                 ]
             ),
             SettingsSection(
                 kind: .app,
-                viewModels: [keywordRow("Appearance", keywords: ["Dark theme", "Light theme", "Thème sombre"])]
+                viewModels: [keywordRow("Appearance", keywords: english(SearchKeywords.appearanceKeys))]
             ),
             SettingsSection(
                 kind: .helpAndData,
-                viewModels: [keywordRow("Data, privacy & logs", keywords: ["Your app errors & crashes", "Diagnostic tool"])]
+                viewModels: [keywordRow("Data, privacy & logs", keywords: english(SearchKeywords.privacyAndDataKeys))]
             )
         ]
     }
@@ -149,9 +150,25 @@ final class SettingsSearchTests: XCTestCase {
         XCTAssertEqual(hint(query), includes(keyword), file: file, line: line)
     }
 
-    func testTlsFindsAntiCensorshipWithHint() {
-        XCTAssertEqual(keywordTitles("tls"), ["Anti-censorship"])
-        assertHint("tls", "TLS")
+    func testDisguiseFindsAntiCensorshipWithHint() {
+        XCTAssertEqual(keywordTitles("disguise"), ["Anti-censorship"])
+        assertHint("disguise", "Disguise your traffic")
+    }
+
+    /// Bridge transports show only while bridge mode is on, so they are not keywords.
+    func testTlsGivesNoKeywordHit() {
+        XCTAssertTrue(keywordFilter("tls").isEmpty)
+        XCTAssertTrue(keywordFilter("ssh").isEmpty)
+    }
+
+    /// Geo-exclusion draws its SOCKS5 port only while enabled, so it carries no keywords;
+    /// "socks" reaches only the proxy row, whose SOCKS5 proxy title is always drawn.
+    func testSocksGivesNoKeywordHitOnGeoExclusion() {
+        XCTAssertFalse(keywordTitles("socks").contains("Geo-exclusion"))
+        XCTAssertEqual(keywordTitles("socks"), ["App & wallet proxy"])
+        assertHint("socks", "SOCKS5 proxy (for apps)")
+        XCTAssertTrue(keywordFilter("port").isEmpty)
+        XCTAssertTrue(keywordFilter("excluded").isEmpty)
     }
 
     func testCrashFindsTheLogsRow() {
@@ -164,40 +181,30 @@ final class SettingsSearchTests: XCTestCase {
         assertHint("dark", "Dark theme")
     }
 
-    func testSocksFindsGeoExclusion() {
-        XCTAssertEqual(keywordTitles("socks"), ["Geo-exclusion"])
-        assertHint("socks", "SOCKS5 port")
-    }
-
-    func testPortStartsAWordInSocks5Port() {
-        XCTAssertEqual(keywordTitles("port"), ["Geo-exclusion"])
-        assertHint("port", "SOCKS5 port")
-    }
-
     func testFragmentInsideAWordFindsNothing() {
-        XCTAssertTrue(keywordFilter("ransport").isEmpty)
+        XCTAssertTrue(keywordFilter("isguise").isEmpty)
         XCTAssertTrue(keywordFilter("ock").isEmpty)
-        XCTAssertFalse(SettingsSearch.matchesKeyword("Bridge transport", query: "ridge"))
-        XCTAssertTrue(SettingsSearch.matchesKeyword("Bridge transport", query: "bridge tr"))
-        XCTAssertFalse(SettingsSearch.matchesKeyword("TLS", query: " "))
+        XCTAssertFalse(SettingsSearch.matchesKeyword("Disguise your traffic", query: "raffic"))
+        XCTAssertTrue(SettingsSearch.matchesKeyword("Disguise your traffic", query: "your tr"))
+        XCTAssertFalse(SettingsSearch.matchesKeyword("Dark theme", query: " "))
     }
 
     func testKeywordMatchIgnoresCaseAndAccents() {
         XCTAssertEqual(keywordTitles("DÀRK"), ["Appearance"])
-        XCTAssertEqual(keywordTitles("sombre"), ["Appearance"])
-        assertHint("THEME SOMBRE", "Thème sombre")
+        let sections = [SettingsSection<AppSettingsSectionKind>(kind: .app, viewModels: [keywordRow("Apparence", keywords: ["Thème sombre"])])]
+        let rows = SettingsSearch.filter(sections, query: "THEME SOMBRE", hintFormat: hintFormat).flatMap(\.rows)
+        XCTAssertEqual(rows.map(\.title), ["Apparence"])
+        XCTAssertEqual(rows.first?.subtitle.map { String($0.characters) }, includes("Thème sombre"))
     }
 
     func testNoHintWhenTheRowsOwnTextMatches() {
         XCTAssertEqual(keywordTitles("censorship"), ["Anti-censorship"])
         XCTAssertNil(hint("censorship"))
-        XCTAssertEqual(keywordTitles("traffic"), ["Mixnet tuning", "Anti-censorship"])
+        XCTAssertEqual(keywordTitles("traffic"), ["Mixnet tuning", "Anti-censorship", "App & wallet proxy"])
         XCTAssertEqual(
             keywordFilter("traffic").flatMap(\.rows).map { $0.subtitle.map { String($0.characters) } },
-            ["Customize traffic patterns of Mixnet mode", includes("Disguise your traffic")]
+            ["Customize traffic patterns of Mixnet mode", includes("Disguise your traffic"), "Route app traffic through mixnet"]
         )
-        let antiCensorship = keywordFilter("traffic").flatMap(\.rows)[1]
-        XCTAssertEqual(SettingsSearch.matchedKeyword(antiCensorship, query: "traffic"), "Disguise your traffic")
     }
 
     func testNerdFindsNothing() {
@@ -206,8 +213,22 @@ final class SettingsSearchTests: XCTestCase {
 
     func testBlankQueryShowsEveryRowWithoutHints() {
         let rows = keywordFilter("").flatMap(\.rows)
-        XCTAssertEqual(rows.map(\.title), ["Kill switch", "Mixnet tuning", "Anti-censorship", "Geo-exclusion", "Appearance", "Data, privacy & logs"])
-        XCTAssertEqual(rows.map { $0.subtitle.map { String($0.characters) } }, [nil, "Customize traffic patterns of Mixnet mode", nil, "Specific IP ranges connect directly", nil, nil])
+        XCTAssertEqual(
+            rows.map(\.title),
+            ["Kill switch", "Mixnet tuning", "Anti-censorship", "Geo-exclusion", "App & wallet proxy", "Appearance", "Data, privacy & logs"]
+        )
+        XCTAssertEqual(
+            rows.map { $0.subtitle.map { String($0.characters) } },
+            [
+                nil,
+                "Customize traffic patterns of Mixnet mode",
+                nil,
+                "Specific IP ranges connect directly",
+                "Route app traffic through mixnet",
+                nil,
+                nil
+            ]
+        )
     }
 
     func testHintIsBuiltFromTheCatalogFormat() throws {
@@ -235,7 +256,6 @@ final class SettingsSearchTests: XCTestCase {
         XCTAssertNotEqual(turkish, "quic")
         XCTAssertEqual(SettingsSearch.fold("QUIC"), "quic")
         XCTAssertTrue(SettingsSearch.matchesKeyword("QUIC", query: "quic"))
-        XCTAssertEqual(keywordTitles("quic"), ["Anti-censorship"])
         let ipv6 = [SettingsSection<AppSettingsSectionKind>(kind: .connection, viewModels: [row("Support IPv6")])]
         XCTAssertEqual(titles(SettingsSearch.filter(ipv6, query: "ipv6")), [["Support IPv6"]])
     }
@@ -245,8 +265,8 @@ final class SettingsSearchTests: XCTestCase {
         XCTAssertTrue(SettingsSearch.matchesKeyword("ダークモード", query: "モード"))
         XCTAssertTrue(SettingsSearch.matchesKeyword("다크모드", query: "모드"))
         XCTAssertTrue(SettingsSearch.matchesKeyword("SOCKS5ポート", query: "ポート"))
-        XCTAssertFalse(SettingsSearch.matchesKeyword("Bridge transport", query: "ransport"))
-        XCTAssertFalse(SettingsSearch.matchesKeyword("SOCKS5 port", query: "ock"))
+        XCTAssertFalse(SettingsSearch.matchesKeyword("Disguise your traffic", query: "isguise"))
+        XCTAssertFalse(SettingsSearch.matchesKeyword("SOCKS5 proxy (for apps)", query: "ock"))
     }
 
     func testHanKeywordFindsItsRowWithHint() {
@@ -255,59 +275,6 @@ final class SettingsSearchTests: XCTestCase {
         XCTAssertEqual(rows.map(\.title), ["外观"])
         XCTAssertEqual(rows.first.flatMap { SettingsSearch.matchedKeyword($0, query: "模式") }, "黑夜模式")
         XCTAssertEqual(rows.first?.subtitle.map { String($0.characters) }, includes("黑夜模式"))
-    }
-
-    // MARK: - Keywords follow what the subpage draws
-
-    func testBridgeTransportsOnlyWhileBridgeModeIsOn() {
-        XCTAssertEqual(SearchKeywords.antiCensorship(isBridgeModeOn: false), ["censorship.quic.title".localizedString])
-        XCTAssertEqual(
-            SearchKeywords.antiCensorship(isBridgeModeOn: true),
-            (SearchKeywords.bridgeTransportKeys + ["censorship.quic.title"]).map(\.localizedString)
-        )
-
-        var isBridgeModeOn = false
-        let sections = [
-            SettingsSection<AppSettingsSectionKind>(
-                kind: .connection,
-                viewModels: [
-                    SettingsListItemViewModel(
-                        accessory: .arrow,
-                        title: "Anti-censorship",
-                        searchKeywords: { SearchKeywords.antiCensorship(isBridgeModeOn: isBridgeModeOn) },
-                        action: {}
-                    )
-                ]
-            )
-        ]
-        let hidden = SettingsSearch.filter(sections, query: "ssh")
-        XCTAssertTrue(hidden.isEmpty)
-        isBridgeModeOn = true
-        XCTAssertEqual(SettingsSearch.filter(sections, query: "ssh").flatMap(\.rows).map(\.title), ["Anti-censorship"])
-    }
-
-    func testGeoExclusionControlsOnlyWhileEnabled() {
-        XCTAssertEqual(SearchKeywords.geoExclusion(isEnabled: false), [])
-        XCTAssertEqual(SearchKeywords.geoExclusion(isEnabled: true), SearchKeywords.geoExclusionEnabledKeys.map(\.localizedString))
-
-        var isEnabled = false
-        let sections = [
-            SettingsSection<AppSettingsSectionKind>(
-                kind: .routing,
-                viewModels: [
-                    SettingsListItemViewModel(
-                        accessory: .arrow,
-                        title: "Geo-exclusion",
-                        searchKeywords: { SearchKeywords.geoExclusion(isEnabled: isEnabled) },
-                        action: {}
-                    )
-                ]
-            )
-        ]
-        let hidden = SettingsSearch.filter(sections, query: "socks5")
-        XCTAssertTrue(hidden.isEmpty)
-        isEnabled = true
-        XCTAssertEqual(SettingsSearch.filter(sections, query: "socks5").flatMap(\.rows).map(\.title), ["Geo-exclusion"])
     }
 
     // MARK: - Catalog
