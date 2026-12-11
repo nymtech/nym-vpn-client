@@ -75,6 +75,12 @@ private extension RedeemCodeView {
                     .foregroundStyle(Color.Nym.error)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            NymCheckbox(
+                "redeemCode.connectAfter".localizedString,
+                isOn: $viewModel.connectAfter,
+                isEnabled: !viewModel.isLoading
+            )
+            .frame(maxWidth: .infinity)
             submitButton
         }
     }

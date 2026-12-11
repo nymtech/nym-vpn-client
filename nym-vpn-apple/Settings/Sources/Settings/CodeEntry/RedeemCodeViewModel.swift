@@ -16,6 +16,8 @@ final class RedeemCodeViewModel {
     }
     private(set) var errorMessage: String?
     private(set) var isLoading = false
+    /// Shared with the scanner, so it outlives `reset()`.
+    var connectAfter = true
 
     var canSubmit: Bool {
         !isLoading && !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
