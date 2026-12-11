@@ -9,9 +9,27 @@ private fun foldForSearch(text: String) = Normalizer.normalize(text, Normalizer.
 /** True when [text] contains [query], ignoring case and accents. */
 fun matchesSearch(text: String, query: String): Boolean = foldForSearch(text).contains(foldForSearch(query))
 
+private val unspacedScripts = setOf(
+	Character.UnicodeScript.HAN,
+	Character.UnicodeScript.HIRAGANA,
+	Character.UnicodeScript.KATAKANA,
+	Character.UnicodeScript.HANGUL,
+)
+
+/** True for scripts written without spaces between words, where any character may start a word. */
+private fun isUnspaced(codePoint: Int) = Character.UnicodeScript.of(codePoint) in unspacedScripts
+
+/** True when a word may start at [at] in [text]: at the start, after a non-letter, or inside unspaced script. */
+private fun startsWordAt(text: String, at: Int): Boolean {
+	if (at == 0) return true
+	val before = text.codePointBefore(at)
+	return !Character.isLetterOrDigit(before) || isUnspaced(before) || isUnspaced(text.codePointAt(at))
+}
+
 /**
  * True when [query] starts a word in [keyword], ignoring case and accents: "ssh" finds SSH and "crash" finds
  * "errors & crashes", but a fragment inside a word does not, so keywords stay precise.
+ * Chinese, Japanese and Korean put no spaces between words, so there a match may start at any character ("主题" finds "深色主题").
  */
 fun matchesKeyword(keyword: String, query: String): Boolean {
 	val text = foldForSearch(keyword)
@@ -19,7 +37,7 @@ fun matchesKeyword(keyword: String, query: String): Boolean {
 	if (search.isEmpty()) return false
 	var at = text.indexOf(search)
 	while (at >= 0) {
-		if (at == 0 || !text[at - 1].isLetterOrDigit()) return true
+		if (startsWordAt(text, at)) return true
 		at = text.indexOf(search, at + 1)
 	}
 	return false

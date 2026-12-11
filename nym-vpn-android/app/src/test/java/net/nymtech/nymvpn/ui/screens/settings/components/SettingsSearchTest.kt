@@ -1,5 +1,6 @@
 package net.nymtech.nymvpn.ui.screens.settings.components
 
+import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.ui.common.buttons.surface.SelectionItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -177,5 +178,89 @@ class SettingsSearchTest {
 	@Test
 	fun `nothing is hidden, every row shows in the browse view`() {
 		assertEquals(listOf("Kill switch", "Anti-censorship", "Geo-exclusion", "Appearance", "Logs & data"), keywordFilter(""))
+	}
+
+	@Test
+	fun `in Chinese, Japanese and Korean a keyword matches from any character`() {
+		assertTrue(matchesKeyword("深色主题", "主题"))
+		assertTrue(matchesKeyword("ダークテーマ", "テーマ"))
+		assertTrue(matchesKeyword("다크테마", "테마"))
+		assertFalse(matchesKeyword("深色主题", "外观"))
+	}
+
+	@Test
+	fun `in Latin script a fragment inside a word still finds nothing`() {
+		assertFalse(matchesKeyword("Bridge transport", "ransport"))
+		assertFalse(matchesKeyword("SOCKS5 port", "ock"))
+		assertFalse(matchesKeyword("深色主题 theme", "heme"))
+	}
+
+	// Search only what is visible: a keyword counts while its control is shown on the subpage
+
+	private val englishLabels = mapOf(
+		R.string.censorship_transport_tls_title to "TLS",
+		R.string.censorship_transport_quic_title to "QUIC",
+		R.string.censorship_transport_ssh_title to "SSH",
+		R.string.censorship_transport_title to "Bridge transport",
+		R.string.censorship_quic_title to "Disguise your traffic",
+		R.string.geo_exclusion_sock55_title to "SOCKS5 port",
+		R.string.geo_exclusion_excluded_regions_label to "Excluded regions",
+	)
+
+	private fun visibleEntries(bridgeOn: Boolean, geoExclusionOn: Boolean) = listOf(
+		row(SettingsSection.PROTECTION, "Kill switch"),
+		SettingsRow(
+			section = SettingsSection.CONNECTION,
+			title = "Anti-censorship",
+			item = SelectionItem(title = {}),
+			keywords = SearchKeywords.antiCensorship(bridgeOn).map(englishLabels::getValue),
+		),
+		SettingsRow(
+			section = SettingsSection.ROUTING,
+			title = "Geo-exclusion",
+			description = "Specific IP ranges connect directly",
+			item = SelectionItem(title = {}),
+			keywords = SearchKeywords.geoExclusion(geoExclusionOn).map(englishLabels::getValue),
+		),
+	)
+
+	private fun visibleFilter(query: String, bridgeOn: Boolean = false, geoExclusionOn: Boolean = false) =
+		filterSettingsEntries(visibleEntries(bridgeOn, geoExclusionOn), query) { sectionTitles.getValue(it) }.values.flatten()
+
+	@Test
+	fun `with the bridge off, the transport picker is hidden and tls finds nothing`() {
+		assertTrue(visibleFilter("tls", bridgeOn = false).isEmpty())
+		assertTrue(visibleFilter("bridge transport", bridgeOn = false).isEmpty())
+	}
+
+	@Test
+	fun `with the bridge on, tls finds Anti-censorship and names TLS`() {
+		val found = visibleFilter("tls", bridgeOn = true)
+		assertEquals(listOf("Anti-censorship"), found.map { it.title })
+		assertEquals("TLS", matchedKeyword(found.single(), "tls"))
+	}
+
+	@Test
+	fun `Disguise your traffic is always shown, so it is always found`() {
+		listOf(false, true).forEach { bridgeOn ->
+			val found = visibleFilter("disguise", bridgeOn = bridgeOn)
+			assertEquals(listOf("Anti-censorship"), found.map { it.title })
+			assertEquals("Disguise your traffic", matchedKeyword(found.single(), "disguise"))
+		}
+	}
+
+	@Test
+	fun `with geo-exclusion off, socks and port find nothing`() {
+		assertTrue(visibleFilter("socks", geoExclusionOn = false).isEmpty())
+		assertTrue(visibleFilter("port", geoExclusionOn = false).isEmpty())
+		assertTrue(visibleFilter("excluded", geoExclusionOn = false).isEmpty())
+	}
+
+	@Test
+	fun `with geo-exclusion on, socks finds Geo-exclusion and names SOCKS5 port`() {
+		val found = visibleFilter("socks", geoExclusionOn = true)
+		assertEquals(listOf("Geo-exclusion"), found.map { it.title })
+		assertEquals("SOCKS5 port", matchedKeyword(found.single(), "socks"))
+		assertEquals("Excluded regions", matchedKeyword(visibleFilter("excluded", geoExclusionOn = true).single(), "excluded"))
 	}
 }

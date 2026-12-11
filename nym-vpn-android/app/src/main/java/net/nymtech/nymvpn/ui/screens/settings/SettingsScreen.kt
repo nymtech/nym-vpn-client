@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -75,6 +76,7 @@ import net.nymtech.nymvpn.util.extensions.launchPrivateDnsSettings
 import net.nymtech.nymvpn.util.extensions.launchVpnSettings
 import net.nymtech.nymvpn.util.extensions.scaledWidth
 import net.nymtech.qrscanner.isQrCameraAvailable
+import nym_vpn_lib_types.BridgeMode
 import kotlin.Boolean
 
 // Search reaches subpage settings through each entry's keywords (#7186)
@@ -169,6 +171,8 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 			appDeviceStartupEnabled = false,
 			appVersion = BuildConfig.VERSION_NAME,
 			subscription = appUiState.subscription,
+			bridgeOn = appUiState.settings.bridgeMode != BridgeMode.OFF,
+			geoExclusionEnabled = appUiState.vpnConfig.geoExclusionEnabled,
 		),
 		SettingsActions(
 			onGetStartedClick = {
@@ -266,7 +270,8 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 				.fillMaxSize()
 				.padding(top = 24.dp)
 				.padding(horizontal = 16.dp.scaledWidth())
-				.navigationBarsPadding(),
+				.navigationBarsPadding()
+				.imePadding(),
 		) {
 			var query by rememberSaveable { mutableStateOf("") }
 			val entries = accountEntries(
@@ -276,7 +281,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 				onAccountClick = actions.onAccountClick,
 				onPassphraseClick = actions.onPassphraseClick,
 				onRedeemCodeClick = actions.onRedeemCodeClick,
-			) + protectionEntries(values, actions) + connectionEntries(values, actions) + routingEntries(actions) + appEntries(values, actions) +
+			) + protectionEntries(values, actions) + connectionEntries(values, actions) + routingEntries(values, actions) + appEntries(values, actions) +
 				helpDataEntries(onSupportClick = actions.onSupportClick, onPrivacyClick = actions.onPrivacyClick, onLegalClick = actions.onLegalClick) +
 				footerEntries(
 					isMnemonicStored = values.isMnemonicStored,

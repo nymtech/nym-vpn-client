@@ -12,4 +12,6 @@ data class SettingsValues(
 	val appDeviceStartupEnabled: Boolean = false,
 	val appVersion: String = "",
 	val subscription: SubscriptionUiState? = null,
+	val bridgeOn: Boolean = false,
+	val geoExclusionEnabled: Boolean = false,
 )
