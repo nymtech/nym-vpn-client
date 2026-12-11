@@ -50,7 +50,7 @@ private extension MarkerFace {
     var content: some View {
         if isPlaying {
             let start = playStart
-            TimelineView(.animation) { context in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
                 canvas(elapsed: max(0, context.date.timeIntervalSince(start)))
             }
         } else {

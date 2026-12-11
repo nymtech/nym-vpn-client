@@ -1,4 +1,5 @@
 import SwiftUI
+import Theme
 import UIComponents
 
 /// Wraps into centred rows; past two rows it scrolls, with a fade at the bottom while more is below.
@@ -21,19 +22,26 @@ struct HomePillRow: View {
         ScrollView(.vertical) {
             CenteredFlowLayout(spacing: Self.gap, lineSpacing: Self.gap) {
                 ForEach(pills, id: \.self) { pill in
-                    Pill(label: pill.label, value: pill.value) { onTap(pill) }
+                    Pill(
+                        label: pill.label,
+                        value: pill.value,
+                        accessibilityHint: "homePill.hint".localizedString
+                    ) { onTap(pill) }
                 }
             }
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frame in
                 contentHeight = frame.height
-                scrollOffset = -frame.minY
+                scrollOffset = Pill.hitSlop - frame.minY
             }
+            // room for the pills' hit area, so the scroll view doesn't cut it off
+            .padding(.vertical, Pill.hitSlop)
         }
         .coordinateSpace(name: Self.space)
         .scrollIndicators(.never)
         .scrollDisabled(contentHeight <= Self.maxHeight)
-        .frame(height: min(contentHeight, Self.maxHeight))
+        .frame(height: min(contentHeight, Self.maxHeight) + 2 * Pill.hitSlop)
+        .padding(.vertical, -Pill.hitSlop)
         .mask {
             LinearGradient(
                 stops: [

@@ -97,14 +97,14 @@ enum HomePill: Hashable {
         }
     }
 
-    /// A pinned transport shows only with bridges on; otherwise "Auto".
+    /// A pinned transport shows only with bridges on; otherwise the bridge mode.
     private static func bridgeValue(mode: BridgeModeSetting, transport: TransportPreferenceSetting) -> String {
         guard mode == .on else {
             return "censorship.bridge.auto.label".localizedString
         }
         switch transport {
         case .auto:
-            return "censorship.transport.auto".localizedString
+            return "general.on".localizedString
         case .quic:
             return "censorship.transport.quic".localizedString
         case .tls:

@@ -15765,6 +15765,17 @@
         }
       }
     },
+    "homePill.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens this setting"
+          }
+        }
+      }
+    },
     "homePill.regions" : {
       "extractionState" : "manual",
       "localizations" : {
