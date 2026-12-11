@@ -20,6 +20,19 @@ public enum ZkNymPrefetchResult: Equatable, Sendable {
     }
 }
 
+/// When the network extension tunnel is alive, the app must not start its own account controller.
+public enum AccountTunnelPrefetchGate: Equatable, Sendable {
+    public static func isTunnelActive(status: TunnelStatus?) -> Bool {
+        guard let status else { return false }
+        switch status {
+        case .connecting, .connected, .disconnecting, .offline(reconnect: true), .error:
+            return true
+        case .disconnected, .offline(reconnect: false), .unknown:
+            return false
+        }
+    }
+}
+
 /// Pure gates for when the app should prefetch zk-nyms (processing, background refresh).
 public enum AccountZkNymPrefetchGate: Equatable, Sendable {
     public enum BackgroundRefreshPlan: Equatable, Sendable {
