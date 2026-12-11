@@ -1080,6 +1080,17 @@
         }
       }
     },
+    "accessibility.tunnelStatus.reconnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reconnecting"
+          }
+        }
+      }
+    },
     "accountToken.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2587,6 +2598,17 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Not protected"
+          }
+        }
+      }
+    },
+    "arcProgress.reconnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reconnecting"
           }
         }
       }

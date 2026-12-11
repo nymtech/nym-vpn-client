@@ -87,7 +87,9 @@ import UIKit
             return .step(lastDisplayedStep ?? .choosingBestServers)
         case .connecting:
             return .step(lastDisplayedStep ?? .initializingNym)
-        case .disconnecting:
+        case .disconnecting(.reconnect):
+            return .reconnecting(lastDisplayedStep ?? .initializingNym)
+        case .disconnecting(.nothing), .disconnecting(.offline), .disconnecting(.error):
             return .canceling(lastDisplayedStep)
         case .disconnected, .unknown:
             return hasFailure ? .failed : .disconnected
@@ -202,7 +204,7 @@ private extension ConnectionStatusViewModel {
             }
             fireConnectionFailedIfReady()
 
-        case .disconnecting:
+        case .disconnecting(.nothing), .disconnecting(.offline), .disconnecting(.error):
             hasFailure = false
             cancelQueue()
 
@@ -216,7 +218,7 @@ private extension ConnectionStatusViewModel {
             showsIndependenceWarning = false
             cancelQueue()
 
-        case .connecting, .offline(reconnect: true):
+        case .connecting, .offline(reconnect: true), .disconnecting(.reconnect):
             hasFailure = false
             if !wasConnecting {
                 if resumeFromIndependenceConsent {
@@ -323,7 +325,9 @@ private extension ConnectionStatusViewModel {
             return "accessibility.tunnelStatus.connected"
         case .connecting:
             return "accessibility.tunnelStatus.connecting"
-        case .disconnecting:
+        case .disconnecting(.reconnect):
+            return "accessibility.tunnelStatus.reconnecting"
+        case .disconnecting(.nothing), .disconnecting(.offline), .disconnecting(.error):
             return "accessibility.tunnelStatus.disconnecting"
         case .disconnected:
             return "accessibility.tunnelStatus.disconnected"
@@ -425,7 +429,7 @@ private extension TunnelStatus {
     /// `true` for any status the arc treats as "in progress".
     var isConnectingLike: Bool {
         switch self {
-        case .connecting, .offline(reconnect: true):
+        case .connecting, .offline(reconnect: true), .disconnecting(.reconnect):
             return true
         default:
             return false

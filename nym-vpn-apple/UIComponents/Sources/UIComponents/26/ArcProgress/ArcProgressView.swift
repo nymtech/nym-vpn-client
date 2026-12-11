@@ -193,10 +193,12 @@ private extension ArcProgressView {
     }
 
     var isConnectingStep: Bool {
-        if case .step = state {
+        switch state {
+        case .step, .reconnecting:
             return true
+        case .disconnected, .offline, .blocked, .connected, .failed, .canceling, .awaitingGatewayConsent:
+            return false
         }
-        return false
     }
 
     /// A mode switch updates `mode` at once, but the tunnel stays up in the previous mode until it
@@ -205,7 +207,7 @@ private extension ArcProgressView {
         switch state {
         case .connected, .canceling:
             return true
-        case .disconnected, .offline, .blocked, .step, .awaitingGatewayConsent, .failed:
+        case .disconnected, .offline, .blocked, .step, .reconnecting, .awaitingGatewayConsent, .failed:
             return false
         }
     }
@@ -218,7 +220,7 @@ private extension ArcProgressView {
         switch state {
         case .failed, .blocked:
             return Color.Nym.error
-        case .step, .awaitingGatewayConsent:
+        case .step, .reconnecting, .awaitingGatewayConsent:
             return colorScheme == .dark ? Constants.setupDark : Constants.setupLight
         case .disconnected, .offline, .connected, .canceling:
             return Constants.fastFill
@@ -236,7 +238,7 @@ private extension ArcProgressView {
             return Constants.stoppingFillOpacity
         case .failed, .blocked:
             return Constants.errorFillOpacity
-        case .step, .awaitingGatewayConsent, .connected:
+        case .step, .reconnecting, .awaitingGatewayConsent, .connected:
             return 1.0
         }
     }
@@ -247,7 +249,7 @@ private extension ArcProgressView {
             return 0.85
         case .canceling:
             return 0.7
-        case .step, .awaitingGatewayConsent, .connected, .blocked, .failed:
+        case .step, .reconnecting, .awaitingGatewayConsent, .connected, .blocked, .failed:
             return 1.0
         }
     }
@@ -282,6 +284,8 @@ private extension ArcProgressView {
             return "gatewayIndependence.warning.title".localizedString
         case .step(let step):
             return stepLabel(step)
+        case .reconnecting:
+            return "arcProgress.reconnecting".localizedString
         }
     }
 
@@ -303,10 +307,12 @@ private extension ArcProgressView {
         }
         // Only while connecting: the connected state owns the timer overlay
         // that sits where this caption would render.
-        if case .step = state {
+        switch state {
+        case .step, .reconnecting:
             return true
+        case .disconnected, .offline, .blocked, .connected, .failed, .canceling, .awaitingGatewayConsent:
+            return false
         }
-        return false
     }
 
     var labelColor: Color {
@@ -315,7 +321,7 @@ private extension ArcProgressView {
             return Color.Nym.error
         case .connected, .awaitingGatewayConsent:
             return Color.Nym.primary
-        case .step:
+        case .step, .reconnecting:
             return Color.Nym.textSecondary
         case .blocked:
             return Color.Nym.textSecondary
@@ -336,7 +342,7 @@ private extension ArcProgressView {
             return ring == .outer ? 1.0 : 0.0
         case .awaitingGatewayConsent(let step):
             return progressForStep(step, ring: ring)
-        case .step(let step):
+        case .step(let step), .reconnecting(let step):
             return progressForStep(step, ring: ring)
         case .canceling(let step):
             return progressForStep(step, ring: ring)

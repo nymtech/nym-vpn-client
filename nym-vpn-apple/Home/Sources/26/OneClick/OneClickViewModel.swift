@@ -127,7 +127,7 @@ public final class OneClickViewModel {
         snackbarManager.clear()
 
         let status = connectionManager.currentTunnelStatus
-        let isConnectingTap = !(status.isConnected || status.isConnecting || status.isError)
+        let isConnectingTap = !(status.isConnected || status.isConnecting || status.isReconnecting || status.isError)
 
         connectDisconnectTask?.cancel()
         connectDisconnectTask = Task { @MainActor [weak self] in
