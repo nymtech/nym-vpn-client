@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Anti-censorship: the automatic bridge transport option reads "Auto" instead of "Default", as on iOS and macOS (https://github.com/nymtech/nym-vpn-client/pull/7311)
-- _pending changelog_
+- Settings › Mixnet tuning: the Send continuous traffic slider now runs low to high ("Less data", 0.7 Mbps, on the left; "+ Anonymity", 2 Mbps, on the right), matching the other tuning sliders, and the mixing delay card reads "Default" at 15 ms. With the slider off, packet rate shows "Up to internet speed" and only the cover-traffic warning is displayed (https://github.com/nymtech/nym-vpn-client/pull/7239)
 
 ## [2026.17.0] - 2026-12-03
 
