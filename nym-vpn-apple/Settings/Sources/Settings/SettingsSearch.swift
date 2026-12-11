@@ -12,10 +12,8 @@ struct SettingsSearchSection: Identifiable {
 }
 
 enum SettingsSearch {
-    /// Matching rows and blocks per section, in display order; a section title match keeps the whole section as it is.
-    /// `keywords` maps a row title to the subpage settings it opens. A row listed only through one of them
-    /// shows the hint ("Includes {keyword}") in place of its subtitle.
-    /// `keywords` and `hintFormat` are for tests; nil reads the catalog, only once a row needs them.
+    /// Matching rows and blocks per section; a row found only through a subpage keyword shows "Includes {keyword}".
+    /// `keywords` and `hintFormat` default to the string catalog.
     static func filter(
         _ sections: [AnySettingsSection<AppSettingsSectionKind>],
         query: String,
@@ -50,36 +48,19 @@ enum SettingsSearch {
             return result.rows.isEmpty && result.blocks.isEmpty ? nil : result
         }
     }
-
-    /// The first of `keywords` that `query` matches, or nil.
-    static func matchedKeyword(in keywords: [String], query: String) -> String? {
-        firstKeyword(in: keywords, search: fold(query.trimmingCharacters(in: .whitespaces)))
-    }
-
-    /// True when `query` starts a word in `keyword`, ignoring case and accents:
-    /// "ssh" finds SSH and "crash" finds "errors & crashes", but a fragment inside a word finds nothing.
-    /// Chinese and Japanese (Han, Hiragana, Katakana) have no spaces between words, so a match next to one of those counts too.
-    /// Korean is written with spaces, so Hangul needs a word start like Latin.
-    static func matchesKeyword(_ keyword: String, query: String) -> Bool {
-        startsWord(fold(query.trimmingCharacters(in: .whitespaces)), in: fold(keyword))
-    }
-
-    /// Case, accent and width folding with no locale, so the result does not depend on the user's region:
-    /// under a Turkish locale "QUIC" would fold to "quıc" and "quic" would miss it.
-    /// Width folding lets full-width Latin from a CJK keyboard ("ＳＯＣＫＳ") match "socks".
-    /// `locale` is for tests only; the app always folds with nil.
-    static func fold(_ text: String, locale: Locale? = nil) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: locale)
-    }
 }
 
 private extension SettingsSearch {
-    /// The first of `keywords` that the already folded `search` starts a word in.
+    /// Folds case, accents and width without a locale, so a Turkish locale still matches "quic" to "QUIC".
+    static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    }
+
     static func firstKeyword(in keywords: [String], search: String) -> String? {
         keywords.first { startsWord(search, in: fold($0)) }
     }
 
-    /// True when the already folded `search` starts a word in the already folded `text`.
+    /// Keywords match from a word start; Han and Kana have no spaces, so they also match inside a run.
     static func startsWord(_ search: String, in text: String) -> Bool {
         guard !search.isEmpty else { return false }
         var searchRange = text.startIndex..<text.endIndex
@@ -100,7 +81,6 @@ private extension SettingsSearch {
         character.isLetter || character.isNumber
     }
 
-    /// True when the character is Han, Hiragana or Katakana.
     static func isCJK(_ character: Character) -> Bool {
         String(character).range(of: "^[\\p{Han}\\p{Hiragana}\\p{Katakana}]", options: .regularExpression) != nil
     }

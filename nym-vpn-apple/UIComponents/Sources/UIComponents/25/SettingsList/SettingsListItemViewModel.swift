@@ -166,8 +166,7 @@ public class SettingsListItemViewModel: ObservableObject, Identifiable, Hashable
         self.action = action
     }
 
-    /// A copy of this row showing `subtitle` in place of its own, for example a search hint.
-    /// It passes every stored property on: update it when one is added.
+    /// A copy of this row with another subtitle. Pass every stored property on: update it when one is added.
     public func withSubtitle(_ subtitle: String) -> SettingsListItemViewModel {
         SettingsListItemViewModel(
             id: id,

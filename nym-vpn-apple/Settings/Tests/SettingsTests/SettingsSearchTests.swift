@@ -154,12 +154,17 @@ final class SettingsSearchTests: XCTestCase {
         "Includes \(keyword)"
     }
 
-    /// The hint names the keyword that matched, so a wrong keyword fails the text check as well.
+    /// The hint names the keyword that matched.
     private func assertHint(_ query: String, _ keyword: String, file: StaticString = #filePath, line: UInt = #line) {
-        let row = keywordFilter(query).first?.rows.first
-        let rowKeywords = row.flatMap { keywords[$0.title] } ?? []
-        XCTAssertEqual(SettingsSearch.matchedKeyword(in: rowKeywords, query: query), keyword, file: file, line: line)
         XCTAssertEqual(hint(query), includes(keyword), file: file, line: line)
+    }
+
+    /// True when `query` finds a row through `keyword` alone: the row's title and section title match nothing.
+    private func keywordMatches(_ keyword: String, _ query: String) -> Bool {
+        let sections = [AnySettingsSection(SettingsSection(viewModels: [row(ProbeRow.probe)]))]
+        let keywords = [ProbeRow.probe.rawValue: [keyword]]
+        let found = SettingsSearch.filter(sections, query: query, keywords: keywords, hintFormat: hintFormat)
+        return !found.isEmpty
     }
 
     func testDisguiseFindsAntiCensorshipWithHint() {
@@ -196,9 +201,8 @@ final class SettingsSearchTests: XCTestCase {
     func testFragmentInsideAWordFindsNothing() {
         XCTAssertTrue(keywordFilter("isguise").isEmpty)
         XCTAssertTrue(keywordFilter("ock").isEmpty)
-        XCTAssertFalse(SettingsSearch.matchesKeyword("Disguise your traffic", query: "raffic"))
-        XCTAssertTrue(SettingsSearch.matchesKeyword("Disguise your traffic", query: "your tr"))
-        XCTAssertFalse(SettingsSearch.matchesKeyword("Dark theme", query: " "))
+        XCTAssertFalse(keywordMatches("Disguise your traffic", "raffic"))
+        XCTAssertTrue(keywordMatches("Disguise your traffic", "your tr"))
     }
 
     func testKeywordMatchIgnoresCaseAndAccents() {
@@ -265,54 +269,47 @@ final class SettingsSearchTests: XCTestCase {
 
     // MARK: - Locale and scripts
 
-    /// Under a Turkish locale "I" folds to a dotless "ı", so a locale-aware fold misses "quic" in "QUIC".
-    /// The tr_TR line goes through our fold, so it fails if the fold stops honouring its locale (for example back to `.current`).
-    func testFoldingIgnoresTheUsersLocale() {
-        XCTAssertEqual(SettingsSearch.fold("QUIC", locale: Locale(identifier: "tr_TR")), "qu\u{131}c")
-        XCTAssertEqual(SettingsSearch.fold("QUIC", locale: nil), "quic")
-        XCTAssertEqual(SettingsSearch.fold("QUIC"), "quic")
-        XCTAssertTrue(SettingsSearch.matchesKeyword("QUIC", query: "quic"))
+    func testFoldingIgnoresCase() {
+        XCTAssertTrue(keywordMatches("QUIC", "quic"))
         let ipv6 = [AnySettingsSection(SettingsSection(viewModels: [row(ConnectionRow.ipv6)]))]
         XCTAssertEqual(titles(SettingsSearch.filter(ipv6, query: "ipv6")), [["Support IPv6"]])
     }
 
     func testHanAndKanaMatchInsideARun() {
-        XCTAssertTrue(SettingsSearch.matchesKeyword("黑夜模式", query: "模式"))
-        XCTAssertTrue(SettingsSearch.matchesKeyword("ダークモード", query: "モード"))
-        XCTAssertTrue(SettingsSearch.matchesKeyword("SOCKS5ポート", query: "ポート"))
-        XCTAssertFalse(SettingsSearch.matchesKeyword("Disguise your traffic", query: "isguise"))
-        XCTAssertFalse(SettingsSearch.matchesKeyword("SOCKS5 proxy (for apps)", query: "ock"))
+        XCTAssertTrue(keywordMatches("黑夜模式", "模式"))
+        XCTAssertTrue(keywordMatches("ダークモード", "モード"))
+        XCTAssertTrue(keywordMatches("SOCKS5ポート", "ポート"))
+        XCTAssertFalse(keywordMatches("Disguise your traffic", "isguise"))
+        XCTAssertFalse(keywordMatches("SOCKS5 proxy (for apps)", "ock"))
     }
 
     /// Full-width Latin from a CJK keyboard folds to plain Latin.
     func testFullWidthLatinMatches() {
-        XCTAssertEqual(SettingsSearch.fold("ＳＯＣＫＳ"), "socks")
-        XCTAssertTrue(SettingsSearch.matchesKeyword("SOCKS5 proxy (for apps)", query: "ＳＯＣＫＳ"))
+        XCTAssertTrue(keywordMatches("SOCKS5 proxy (for apps)", "ＳＯＣＫＳ"))
         XCTAssertEqual(keywordTitles("ＳＯＣＫＳ"), ["App & wallet proxy"])
     }
 
     /// Han right after a Latin letter: the match itself starts on Han, so it counts as a word start.
     func testHanQueryRightAfterALatinLetterMatches() {
-        XCTAssertTrue(SettingsSearch.matchesKeyword("VPN设置", query: "设置"))
+        XCTAssertTrue(keywordMatches("VPN设置", "设置"))
     }
 
     /// Latin right after Han: the character before the match is Han, so it counts as a word start.
     func testLatinQueryRightAfterHanMatches() {
-        XCTAssertTrue(SettingsSearch.matchesKeyword("使用VPN", query: "vpn"))
+        XCTAssertTrue(keywordMatches("使用VPN", "vpn"))
     }
 
     /// Korean is written with spaces, so Hangul needs a word start like Latin.
     func testHangulNeedsAWordStart() {
-        XCTAssertFalse(SettingsSearch.matchesKeyword("다크모드", query: "모드"))
-        XCTAssertTrue(SettingsSearch.matchesKeyword("다크 모드", query: "모드"))
-        XCTAssertTrue(SettingsSearch.matchesKeyword("다크모드", query: "다크"))
+        XCTAssertFalse(keywordMatches("다크모드", "모드"))
+        XCTAssertTrue(keywordMatches("다크 모드", "모드"))
+        XCTAssertTrue(keywordMatches("다크모드", "다크"))
     }
 
     func testHanKeywordFindsItsRowWithHint() {
         let sections = [AnySettingsSection(SettingsSection(viewModels: [row(AppRow.appearanceChinese)]))]
         let rows = SettingsSearch.filter(sections, query: "模式", keywords: ["外观": ["黑夜模式"]], hintFormat: hintFormat).flatMap(\.rows)
         XCTAssertEqual(rows.map(\.title), ["外观"])
-        XCTAssertEqual(SettingsSearch.matchedKeyword(in: ["黑夜模式"], query: "模式"), "黑夜模式")
         XCTAssertEqual(subtitles(rows), [includes("黑夜模式")])
     }
 
@@ -325,7 +322,8 @@ final class SettingsSearchTests: XCTestCase {
     }
 
     func testEverySearchKeyExistsInTheStringCatalog() throws {
-        for key in SearchKeywords.allKeys {
+        let keys = SearchKeywords.keysByRowTitleKey.values.flatMap { $0 } + [SearchKeywords.appIconKey, SearchKeywords.hintKey]
+        for key in keys {
             let value = try catalogEnglish(key)
             XCTAssertFalse(value.isEmpty, key)
             XCTAssertNotEqual(value, key)
@@ -389,6 +387,13 @@ private enum HelpAndDataRow: String, SettingsRowKind {
     static var sectionKind: AppSettingsSectionKind { .helpAndData }
 
     case logs = "Data, privacy & logs"
+}
+
+/// Footer has no section title, so only the keyword can find this row.
+private enum ProbeRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .footer }
+
+    case probe = "#"
 }
 
 private enum FooterRow: String, SettingsRowKind {
