@@ -14,6 +14,8 @@ import net.nymtech.nymvpn.util.extensions.toDisplayCountry
 import net.nymtech.vpn.backend.Tunnel
 import net.nymtech.vpn.model.config.CoreVpnConfig
 import net.nymtech.vpn.model.NymGateway
+import nym_vpn_lib_types.BridgeMode
+import nym_vpn_lib_types.BridgeTransport
 import nym_vpn_lib_types.EntryPoint
 import nym_vpn_lib_types.ExitPoint
 import nym_vpn_lib_types.GatewayLightInfo
@@ -33,6 +35,13 @@ data class AppUiState(
 		val entry = vpnConfig.entryPoint
 		val exit = vpnConfig.exitPoint
 		when {
+			entry is EntryPoint.Auto &&
+				exit is ExitPoint.Auto &&
+				!entry.excludeUserCountry &&
+				vpnConfig.mode == Tunnel.Mode.TWO_HOP_MIXNET &&
+				vpnConfig.bridgeMode == BridgeMode.ON &&
+				vpnConfig.stealthMode &&
+				vpnConfig.transportPreference == BridgeTransport.TLS -> Profile.RESTRICTED
 			entry is EntryPoint.Auto &&
 				exit is ExitPoint.Auto &&
 				entry.excludeUserCountry &&
