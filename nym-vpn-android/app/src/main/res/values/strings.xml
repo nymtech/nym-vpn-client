@@ -215,8 +215,22 @@
 	<string name="connection_status_no_internet">No internet connection found</string>
 	<string name="connection_status_fast_mode">dVPN protection</string>
 	<string name="connection_status_anonymous">Mixnet protection</string>
-	<string name="connection_status_bridge">Connected via %1$s bridge</string>
-	<string name="connection_status_direct">Connected directly</string>
+	<string name="exit_ip">Exit IP</string>
+	<string name="home_pill_bridge">Bridge</string>
+	<string name="home_pill_tuning">Tuning</string>
+	<string name="home_pill_split_tunnel">Split tunnel</string>
+	<string name="home_pill_excluded">Excluded</string>
+	<string name="home_pill_dns">DNS</string>
+	<string name="home_pill_custom">Custom</string>
+	<string name="home_pill_click_label">open this setting</string>
+	<plurals name="home_pill_apps">
+		<item quantity="one">%d app</item>
+		<item quantity="other">%d apps</item>
+	</plurals>
+	<plurals name="home_pill_regions">
+		<item quantity="one">%d region</item>
+		<item quantity="other">%d regions</item>
+	</plurals>
 	<!-- Server Screen -->
 	<string name="gateway_safest">Auto</string>
 	<string name="gateway_random">Random server</string>
