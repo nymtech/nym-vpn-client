@@ -14,7 +14,7 @@ use nym_validator_client::{
     nym_nodes::SkimmedNodesWithMetadata,
 };
 use nym_vpn_api_client::{
-    ResolverOverrides, VpnApiClientProvider, api_urls_to_urls, fronted_http_client,
+    ResolverOverrides, VpnApiClientProvider, api_urls_to_urls, fronted_read_only_http_client,
     types::{GatewayMinPerformance, Percent},
     url_to_socket_addr,
 };
@@ -184,7 +184,7 @@ impl GatewayClient {
         user_agent: UserAgent,
     ) -> Result<Self> {
         let nym_urls = api_urls_to_urls(config.nym_api_urls())?;
-        let api_client = fronted_http_client(nym_urls, Some(user_agent), None)
+        let api_client = fronted_read_only_http_client(nym_urls, Some(user_agent), None)
             .map_err(Error::VpnApiClientError)?;
 
         Ok(Self::with_vpn_api_client(

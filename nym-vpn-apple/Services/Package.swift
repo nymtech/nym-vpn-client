@@ -75,6 +75,7 @@ let package = Package(
         .target(
             name: "ConfigurationManager",
             dependencies: [
+                .target(name: "NymVpnApiClientStore", condition: .when(platforms: [.iOS])),
                 "AppSettings",
                 .product(name: "AppVersionProvider", package: "ServicesMutual"),
                 .product(name: "ConnectionTypes", package: "ServicesMutual"),
@@ -114,6 +115,7 @@ let package = Package(
         .target(
             name: "CredentialsManager",
             dependencies: [
+                .target(name: "NymVpnApiClientStore", condition: .when(platforms: [.iOS])),
                 "AccountPrefetchGates",
                 "AppSettings",
                 .product(name: "AppVersionProvider", package: "ServicesMutual"),
@@ -166,8 +168,17 @@ let package = Package(
             swiftSettings: santaSwiftSettings
         ),
         .target(
+            name: "NymVpnApiClientStore",
+            dependencies: [
+                .product(name: "AppVersionProvider", package: "ServicesMutual"),
+                .product(name: "NymVPNLib", package: "NymVPNLib", condition: .when(platforms: [.iOS]))
+            ],
+            path: "Sources/Services/NymVpnApiClientStore"
+        ),
+        .target(
             name: "GatewayManager",
             dependencies: [
+                .target(name: "NymVpnApiClientStore", condition: .when(platforms: [.iOS])),
                 "AppSettings",
                 .product(name: "Constants", package: "ServicesMutual"),
                 "ConfigurationManager",

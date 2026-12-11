@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Home screen: exit IP while connected, and pills for settings that are off their default (https://github.com/nymtech/nym-vpn-client/pull/7475)
+- Settings search also finds settings inside subpages, such as Disguise your traffic, Packet mixing or Dark theme, and says which one matched (https://github.com/nymtech/nym-vpn-client/pull/7432)
+
+### Changed
+- Home screen: new connection marker animation (https://github.com/nymtech/nym-vpn-client/pull/7475)
+- Home screen: the server card no longer shows which bridge is in use; the Bridge pill shows the bridge setting instead (https://github.com/nymtech/nym-vpn-client/pull/7475)
+- Settings: Mixnet tuning moves above Kill switch in Protection (https://github.com/nymtech/nym-vpn-client/pull/7475)
+- Mixnet tuning: the Send continuous traffic slider now runs from 0.7 Mbps (Less data) to 2 Mbps (+ Anonymity), traffic sliders are dimmed and locked while their switch is off, and Restore default settings is always shown (https://github.com/nymtech/nym-vpn-client/pull/7240)
+- Mixnet tuning: Restore default settings only resets the controls, and Save custom settings saves them for the next connection, as on iOS and desktop. Leaving with unsaved changes asks to save or discard them (https://github.com/nymtech/nym-vpn-client/pull/7470)
+- Mixnet tuning: saving custom settings shows a confirmation (https://github.com/nymtech/nym-vpn-client/pull/7470)
+
 ### Fixed
+- The background cover traffic switch in Mixnet tuning is saved on its own instead of following the continuous traffic switch (https://github.com/nymtech/nym-vpn-client/pull/7240)
 - Tapping a VPN alert notification returns to the open app instead of opening a second copy, and dismisses the alert (https://github.com/nymtech/nym-vpn-client/pull/7411)
 - Tapping the VPN notification while the connection is starting now opens the app (https://github.com/nymtech/nym-vpn-client/pull/7411)
 
@@ -26,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings are now grouped into labeled sections. Settings search stays hidden until it also finds settings on subpages (https://github.com/nymtech/nym-vpn-client/pull/7170, https://github.com/nymtech/nym-vpn-client/pull/7305)
 
 ### Fixed
-- Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode
+- Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode (https://github.com/nymtech/nym-vpn-client/pull/7190)
 - Prevent crash on connect when another VPN is set as always-on; show a warning instead (https://github.com/nymtech/nym-vpn-client/pull/7181)                                 
 - Choosing a plan asks to confirm "Get a subscription"; "Renew" is kept only for an expired plan (https://github.com/nymtech/nym-vpn-client/pull/7302)
 - Anti-censorship: Bridge transport sits under "Disguise your traffic", above "Disguise your Nym connection", as on desktop (https://github.com/nymtech/nym-vpn-client/pull/7300)

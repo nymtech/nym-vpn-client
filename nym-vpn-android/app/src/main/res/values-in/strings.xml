@@ -198,8 +198,6 @@
 	<string name="connection_status_no_internet">Koneksi internet tidak ditemukan</string>
 	<string name="connection_status_fast_mode">perlindungan dVPN</string>
 	<string name="connection_status_anonymous">Perlindungan Mixnet</string>
-	<string name="connection_status_bridge">Terhubung melalui bridge %1$s</string>
-	<string name="connection_status_direct">Terhubung langsung</string>
 	<!-- Server Screen -->
 	<string name="gateway_safest">Auto</string>
 	<string name="gateway_random">Server acak</string>
@@ -595,12 +593,11 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ Perlindungan waktu saat ini dinonaktifkan dan dapat memengaruhi privasi Anda.</string>
 	<string name="mixnet_tuning_delays_title">Pencampuran paket</string>
 	<string name="mixnet_tuning_delays_description">Sesuaikan penundaan waktu untuk mengubah seberapa baik paket-paket Anda dicampur.</string>
-	<string name="mixnet_tuning_delays_low">Rendah\n0 ms</string>
-	<string name="mixnet_tuning_delays_high">Tinggi\n200 ms</string>
-	<string name="mixnet_tuning_delays_default">Default\n15 ms</string>
+	<string name="mixnet_tuning_delays_min">Rendah\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_max">Tinggi\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">Default\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Saat ini\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Lebih cepat</string>
-	<string name="mixnet_tuning_slider_slower_label">Lebih lambat</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonimitas</string>
 	<string name="mixnet_tuning_link_text">Pelajari lebih lanjut tentang penyetelan Mixnet</string>
 	<string name="mixnet_tuning_save_button">Simpan pengaturan khusus</string>

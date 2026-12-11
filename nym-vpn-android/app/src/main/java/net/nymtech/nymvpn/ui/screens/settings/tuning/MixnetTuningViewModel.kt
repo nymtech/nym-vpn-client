@@ -3,9 +3,13 @@ package net.nymtech.nymvpn.ui.screens.settings.tuning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.nymtech.nymvpn.data.SettingsRepository
@@ -23,6 +27,10 @@ class MixnetTuningViewModel @Inject constructor(private val settingsRepository: 
 	private val _uiState = MutableStateFlow(MixnetTuningUiState())
 	val uiState: StateFlow<MixnetTuningUiState> = _uiState.asStateFlow()
 	private var savedConfig: MixnetTrafficConfig = Settings.MIXNET_CONFIG_DEFAULT
+
+	// true when the settings were stored, false when the write failed
+	private val _saveResult = Channel<Boolean>(Channel.BUFFERED)
+	val saveResult: Flow<Boolean> = _saveResult.receiveAsFlow()
 
 	init {
 		viewModelScope.launch {
@@ -82,37 +90,41 @@ class MixnetTuningViewModel @Inject constructor(private val settingsRepository: 
 	}
 
 	fun onSaveSettingsClick() = viewModelScope.launch {
-		val currentState = _uiState.value
-		val newConfig = currentState.toConfig(original = savedConfig)
-
+		val newConfig = _uiState.value.toConfig(original = savedConfig)
 		try {
 			newConfig.validate()
-			savedConfig = newConfig
-			_uiState.update {
-				it.checkState(savedConfig).copy(validationError = null)
-			}
-
-			settingsRepository.setMixnetTrafficConfig(newConfig)
+		} catch (e: CancellationException) {
+			throw e
 		} catch (e: Exception) {
 			Timber.e(e, "Invalid mixnet configuration")
-			_uiState.update {
-				it.copy(validationError = e.message ?: "Invalid configuration parameters")
-			}
+			_uiState.update { it.copy(validationError = e.message ?: "Invalid configuration parameters") }
+			return@launch
 		}
+
+		val saved = try {
+			settingsRepository.setMixnetTrafficConfig(newConfig)
+		} catch (e: CancellationException) {
+			throw e
+		} catch (e: Exception) {
+			Timber.e(e, "Failed to store mixnet configuration")
+			false
+		}
+		// the baseline moves only once the write is stored; saves run in tap order
+		if (saved) {
+			savedConfig = newConfig
+			_uiState.update { it.checkState(savedConfig).copy(validationError = null) }
+		}
+		_saveResult.send(saved)
 	}
 
-	fun onRestoreDefaultClick() = viewModelScope.launch {
-		val defaultConfig = Settings.MIXNET_CONFIG_DEFAULT
-		savedConfig = defaultConfig
-
+	// Resets the controls only; Save applies them, as on Apple and desktop
+	fun onRestoreDefaultClick() {
 		_uiState.update {
-			it.fromConfig(defaultConfig)
+			it.fromConfig(Settings.MIXNET_CONFIG_DEFAULT)
 				.recalculateMetrics()
 				.checkState(savedConfig)
 				.copy(validationError = null)
 		}
-
-		settingsRepository.setMixnetTrafficConfig(defaultConfig)
 	}
 
 	fun clearError() {

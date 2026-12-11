@@ -197,8 +197,6 @@
 	<string name="connection_status_no_internet">Aucune connexion Internet détectée</string>
 	<string name="connection_status_fast_mode">Protection dVPN</string>
 	<string name="connection_status_anonymous">Protection du mixnet</string>
-	<string name="connection_status_bridge">Connecté via le pont %1$s</string>
-	<string name="connection_status_direct">Connecté directement</string>
 	<!-- Server Screen -->
 	<string name="gateway_safest">Auto</string>
 	<string name="gateway_random">Serveur aléatoire</string>
@@ -598,12 +596,11 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ La protection temporelle est actuellement désactivée, ce qui pourrait nuire à votre vie privée.</string>
 	<string name="mixnet_tuning_delays_title">Mélange de paquets</string>
 	<string name="mixnet_tuning_delays_description">Ajustez les délais pour modifier la qualité du mixage de vos paquets.</string>
-	<string name="mixnet_tuning_delays_low">Faible\n0 ms</string>
-	<string name="mixnet_tuning_delays_high">Élevé\n200 ms</string>
-	<string name="mixnet_tuning_delays_default">Par défaut\n15 ms</string>
+	<string name="mixnet_tuning_delays_min">Faible\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_max">Élevé\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">Par défaut\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Actuel\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Plus rapide</string>
-	<string name="mixnet_tuning_slider_slower_label">Plus lent</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonymat</string>
 	<string name="mixnet_tuning_link_text">En savoir plus sur le réglage de Mixnet</string>
 	<string name="mixnet_tuning_save_button">Enregistrer les paramètres personnalisés</string>

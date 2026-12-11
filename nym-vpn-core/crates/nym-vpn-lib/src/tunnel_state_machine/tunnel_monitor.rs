@@ -242,6 +242,8 @@ pub enum TunnelMonitorEvent {
         entry_gateway_id: NodeIdentity,
         /// Exit gateway used during the failed attempt.
         exit_gateway_id: NodeIdentity,
+        /// Bridge transport the entry gateway was reached through, if any.
+        bridge_transport: Option<nym_vpn_lib_types::BridgeTransport>,
     },
 }
 
@@ -493,16 +495,18 @@ impl TunnelMonitor {
         );
 
         let custom_topology_provider = self.custom_topology_provider.clone();
-        custom_topology_provider
-            .update_config(
-                mixnet_client_config
-                    .min_mixnode_performance
-                    .unwrap_or(DEFAULT_MIN_MIXNODE_PERFORMANCE),
-                mixnet_client_config
-                    .min_gateway_performance
-                    .unwrap_or(DEFAULT_MIN_GATEWAY_PERFORMANCE),
-            )
-            .await;
+        let thresholds_applied = custom_topology_provider.update_config(
+            mixnet_client_config
+                .min_mixnode_performance
+                .unwrap_or(DEFAULT_MIN_MIXNODE_PERFORMANCE),
+            mixnet_client_config
+                .min_gateway_performance
+                .unwrap_or(DEFAULT_MIN_GATEWAY_PERFORMANCE),
+        );
+        // The Mixnet registration client times its startup, which includes the topology fetch.
+        if self.tunnel_parameters.tunnel_settings.tunnel_type_used() == TunnelType::Mixnet {
+            thresholds_applied.await.ok();
+        }
 
         tracing::debug!(
             "Connecting to entry gateway: {}",
@@ -861,6 +865,13 @@ impl TunnelMonitor {
             tunnel: tunnel_conn_data,
         });
 
+        let bridge_transport = match &connection_data.tunnel {
+            TunnelConnectionData::Wireguard(data) => {
+                data.entry_bridge_addr.as_ref().map(|addr| addr.transport)
+            }
+            TunnelConnectionData::Mixnet(_) => None,
+        };
+
         loop {
             tokio::select! {
                 event = tunnel_connection_monitor_rx.recv() => {
@@ -892,6 +903,7 @@ impl TunnelMonitor {
                                 self.send_event(TunnelMonitorEvent::ConnectionFailed {
                                     entry_gateway_id: selected_gateways.entry_gateway().identity(),
                                     exit_gateway_id: selected_gateways.exit_gateway().identity(),
+                                    bridge_transport,
                                 });
                                 break;
                             }
@@ -910,6 +922,7 @@ impl TunnelMonitor {
                         self.send_event(TunnelMonitorEvent::ConnectionFailed {
                             entry_gateway_id: selected_gateways.entry_gateway().identity(),
                             exit_gateway_id: selected_gateways.exit_gateway().identity(),
+                            bridge_transport: None,
                         });
                         break;
                     } else {

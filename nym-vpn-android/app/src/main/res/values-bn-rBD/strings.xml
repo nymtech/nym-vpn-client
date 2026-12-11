@@ -197,8 +197,6 @@
 	<string name="connection_status_no_internet">কোনো ইন্টারনেট সংযোগ পাওয়া যায়নি</string>
 	<string name="connection_status_fast_mode">dVPN সুরক্ষা</string>
 	<string name="connection_status_anonymous">মিক্সনেট সুরক্ষা</string>
-	<string name="connection_status_bridge">%1$s ব্রিজের মাধ্যমে সংযুক্ত</string>
-	<string name="connection_status_direct">সরাসরি সংযুক্ত</string>
 	<!-- Server Screen -->
 	<string name="gateway_safest">স্বয়ংক্রিয়</string>
 	<string name="gateway_random">এলোমেলো সার্ভার</string>
@@ -598,12 +596,11 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ টাইমিং সুরক্ষা এখন বন্ধ আছে, যা আপনার গোপনীয়তায় প্রভাব ফেলতে পারে।</string>
 	<string name="mixnet_tuning_delays_title">প্যাকেট মিক্সিং</string>
 	<string name="mixnet_tuning_delays_description">আপনার প্যাকেটগুলো কতটা ভালোভাবে মিশ্রিত হবে তা পরিবর্তন করতে টাইমিং ডিলে সমন্বয় করুন।</string>
-	<string name="mixnet_tuning_delays_low">নিম্ন\n0 ms</string>
-	<string name="mixnet_tuning_delays_high">উচ্চ\n২০০ ms</string>
-	<string name="mixnet_tuning_delays_default">ডিফল্ট\n১৫ ms</string>
+	<string name="mixnet_tuning_delays_min">নিম্ন\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_max">উচ্চ\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">ডিফল্ট\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">বর্তমান\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">দ্রুততর</string>
-	<string name="mixnet_tuning_slider_slower_label">ধীর</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ অজ্ঞাতনামা</string>
 	<string name="mixnet_tuning_link_text">মিক্সনেট টিউনিং সম্পর্কে আরও জানুন</string>
 	<string name="mixnet_tuning_save_button">কাস্টম সেটিংস সংরক্ষণ করুন</string>
