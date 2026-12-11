@@ -106,7 +106,7 @@ test.describe('Settings', () => {
     await expect(settingsPage.row('Anti-censorship')).toBeHidden();
   });
 
-  test('a keyword hit at a word start leads to the subpage that shows it', async ({
+  test('a keyword hit at a word start leads to the subpage that shows it (Dark and Light theme: one tap deeper)', async ({
     page,
   }) => {
     await settingsPage.search('acket');
@@ -122,6 +122,35 @@ test.describe('Settings', () => {
       page.getByRole('slider', { name: 'Packet mixing' }),
     ).toBeVisible();
   });
+
+  // every keyword is shown on the subpage its row opens, except Dark and
+  // Light theme, which sit one tap deeper under Display theme
+  const keywordTargets: [keyword: string, row: string, via?: string][] = [
+    ['Background cover traffic rate', 'Mixnet tuning'],
+    ['Packet mixing', 'Mixnet tuning'],
+    ['Dark theme', 'Appearance', 'Display theme'],
+    ['Light theme', 'Appearance', 'Display theme'],
+    ['Language', 'Appearance'],
+    ['Your app errors & crashes', 'Data, privacy'],
+    ['Diagnostic tool', 'Data, privacy'],
+  ];
+  for (const [keyword, row, via] of keywordTargets) {
+    test(`keyword "${keyword}" leads to the page that shows it`, async ({
+      page,
+    }) => {
+      await settingsPage.search(keyword);
+      await expect(settingsPage.row(row)).toContainText(`Includes ${keyword}`);
+      await settingsPage.openRow(row);
+      await expect(settingsPage.searchInput).toBeHidden();
+      if (via) {
+        await expect(settingsPage.row(via)).toBeVisible();
+        await settingsPage.openRow(via);
+      }
+      await expect(
+        page.getByText(keyword, { exact: true }).first(),
+      ).toBeVisible();
+    });
+  }
 
   test('a query found nowhere shows no results', async () => {
     await settingsPage.search('nerd');

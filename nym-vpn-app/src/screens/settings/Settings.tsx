@@ -286,8 +286,9 @@ function Settings() {
   const search = fold(query.trim());
   const matches = (text: string) => matchesText(text, search);
   // a row matches on its title or plain-text description (anywhere), or on a
-  // keyword from its subpage (word start); a keyword-only match says which
-  // keyword in place of the description
+  // keyword from its subpage (word start; Dark and Light theme sit one tap
+  // deeper, under Display theme); a keyword-only match says which keyword in
+  // place of the description
   const filterRows = (settings: Setting[], keepAll: boolean) =>
     settings.flatMap((s) => {
       if (!search) {
