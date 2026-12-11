@@ -15,6 +15,7 @@ public final class SettingsListRow<ID: Hashable>: SettingsListItemViewModel {
         isHoveredHighlightDisabled: Bool = false,
         isHighlighted: Bool = false,
         position: SettingsListItemPosition = SettingsListItemPosition(isFirst: false, isLast: false),
+        searchKeywords: [String] = [],
         action: @escaping (() -> Void)
     ) {
         super.init(
@@ -31,6 +32,7 @@ public final class SettingsListRow<ID: Hashable>: SettingsListItemViewModel {
             isHoveredHighlightDisabled: isHoveredHighlightDisabled,
             isHighlighted: isHighlighted,
             position: position,
+            searchKeywords: searchKeywords,
             action: action
         )
     }

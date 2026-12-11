@@ -36,6 +36,7 @@ extension SettingsViewModel {
                         subtitle: "settings.mixnetTuning.subtitle".localizedString,
                         systemImageName: "eye.slash",
                         isHighlighted: highlight == .mixnetTuning,
+                        searchKeywords: SearchKeywords.mixnetTuning,
                         action: { [weak self] in
                             self?.navigate(to: .mixnetTuning)
                         }

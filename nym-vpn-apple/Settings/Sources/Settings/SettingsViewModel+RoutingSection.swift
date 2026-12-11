@@ -38,6 +38,7 @@ extension SettingsViewModel {
                         subtitle: "settings.proxy.subtitle".localizedString,
                         imageName: "proxy",
                         badge: "general.beta".localizedString,
+                        searchKeywords: SearchKeywords.proxy,
                         action: { [weak self] in
                             Task { @MainActor in
                                 self?.navigate(to: .proxy)

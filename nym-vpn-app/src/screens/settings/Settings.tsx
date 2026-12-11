@@ -17,9 +17,7 @@ import {
 import { AccountSettingRow, LogoutButton } from './account';
 import { InfoData } from './info-data';
 import SettingsGroup, { Setting } from './SettingsGroup';
-
-// Hidden until search also reaches subpage settings (#7186)
-const SEARCH_ENABLED = false;
+import { fold, matchesText, rowMatch } from './search';
 
 function Settings() {
   const {
@@ -126,6 +124,10 @@ function Settings() {
           leadingIcon: 'visibility_off',
           onClick: () => navigate(routes.mixnetTuning),
           trailing: chevron,
+          keywords: [
+            t('mixnet-tuning.background-cover.title'),
+            t('mixnet-tuning.mixing-delay.title'),
+          ],
         },
       ],
     },
@@ -234,6 +236,12 @@ function Settings() {
           leadingIcon: 'view_comfy',
           onClick: () => navigate(routes.appearance),
           trailing: chevron,
+          keywords: [
+            t('display-theme'),
+            t('options.dark', { ns: 'display' }),
+            t('options.light', { ns: 'display' }),
+            t('language', { ns: 'common' }),
+          ],
         },
         {
           title: t('notifications.title'),
@@ -259,6 +267,10 @@ function Settings() {
           onClick: () =>
             navigate(routes.dataPrivacy, { state: { resetScroll: true } }),
           trailing: chevron,
+          keywords: [
+            t('monitoring.label', { ns: 'welcome' }),
+            t('diagnostic.title'),
+          ],
         },
         {
           title: t('legal.title'),
@@ -270,23 +282,27 @@ function Settings() {
     },
   ];
 
-  // ignore case and accents, so "ecran" finds "Écran"
-  const fold = (text: string) =>
-    text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const search = fold(query.trim());
-  const matches = (text: string) => fold(text).includes(search);
-  // a row matches on its title or its plain-text description
-  const rowMatches = (s: Setting) =>
-    matches(s.title) || (typeof s.desc === 'string' && matches(s.desc));
+  const matches = (text: string) => matchesText(text, search);
+  // a keyword-only match shows that keyword in place of the description
+  const filterRows = (settings: Setting[], keepAll: boolean) =>
+    settings.flatMap((s) => {
+      if (!search) {
+        return [s];
+      }
+      const hit = rowMatch(s, search);
+      // a row kept by its section heading keeps its own description
+      if (hit?.keyword && !keepAll) {
+        return [{ ...s, desc: t('search.includes', { keyword: hit.keyword }) }];
+      }
+      return hit || keepAll ? [s] : [];
+    });
   // while searching, keep only matching rows under their section header;
   // a match on the header keeps the whole section
   const visibleSections = sections
     .map((section) => ({
       ...section,
-      settings:
-        !search || matches(section.title)
-          ? section.settings
-          : section.settings.filter(rowMatches),
+      settings: filterRows(section.settings, !search || matches(section.title)),
     }))
     .filter((section) => section.settings.length > 0);
   // the account section matches on its heading and on the titles it shows
@@ -308,16 +324,14 @@ function Settings() {
 
   return (
     <PageAnim className="flex h-full flex-col gap-4">
-      {SEARCH_ENABLED && (
-        <TextInput
-          value={query}
-          onChange={setQuery}
-          placeholder={t('search.placeholder')}
-          leftIcon="search"
-          spellCheck={false}
-          clearable
-        />
-      )}
+      <TextInput
+        value={query}
+        onChange={setQuery}
+        placeholder={t('search.placeholder')}
+        leftIcon="search"
+        spellCheck={false}
+        clearable
+      />
       {showAccount && (
         <SettingsSection title={t('sections.account')}>
           <AccountSettingRow />

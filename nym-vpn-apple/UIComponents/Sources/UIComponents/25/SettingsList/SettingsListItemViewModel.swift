@@ -129,6 +129,8 @@ public class SettingsListItemViewModel: ObservableObject, Identifiable, Hashable
     public let isHighlighted: Bool
     let accessory: Accessory
     let action: (() -> Void)
+    /// Names of settings on the subpage this row opens, so search reaches them.
+    public let searchKeywords: [String]
 
     @Published public var subtitle: AttributedString?
     var position: SettingsListItemPosition
@@ -147,6 +149,7 @@ public class SettingsListItemViewModel: ObservableObject, Identifiable, Hashable
         isHoveredHighlightDisabled: Bool = false,
         isHighlighted: Bool = false,
         position: SettingsListItemPosition = SettingsListItemPosition(isFirst: false, isLast: false),
+        searchKeywords: [String] = [],
         action: @escaping (() -> Void)
     ) {
         self.id = id
@@ -167,6 +170,7 @@ public class SettingsListItemViewModel: ObservableObject, Identifiable, Hashable
         self.isHoveredHighlightDisabled = isHoveredHighlightDisabled
         self.isHighlighted = isHighlighted
         self.position = position
+        self.searchKeywords = searchKeywords
         self.action = action
     }
 

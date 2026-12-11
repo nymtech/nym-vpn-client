@@ -43,6 +43,7 @@ extension SettingsViewModel {
                     title: "settings.censorship.title".localizedString,
                     imageName: "domain",
                     isHighlighted: highlight == .censorship,
+                    searchKeywords: SearchKeywords.antiCensorship,
                     action: { [weak self] in
                         Task { @MainActor in
                             self?.navigate(to: .censorship)
