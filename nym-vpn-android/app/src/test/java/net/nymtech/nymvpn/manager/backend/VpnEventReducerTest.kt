@@ -128,7 +128,7 @@ class VpnEventReducerTest {
 		assertFalse(VpnEventReducer.reduceStateChanged(up, Tunnel.State.Disconnecting).routeLanded)
 		assertFalse(VpnEventReducer.reduceStateChanged(start, Tunnel.State.Up).routeLanded)
 
-		val main = route(start, ConnectingAddressKind.MAIN)
+		val main = route(start, ApiRoute.MAIN)
 		assertFalse(route(main, null).routeLanded)
 		assertFalse(VpnEventReducer.reduceStateChanged(main, Tunnel.State.Up).routeLanded)
 	}
