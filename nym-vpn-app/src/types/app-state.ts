@@ -5,6 +5,7 @@ import {
   AccountLinks,
   BridgeMode,
   BridgeTransport,
+  ConnectingRoute,
   ConnectingState,
   DiagnosticsSuggestedReason,
   FeatureFlags,
@@ -67,7 +68,13 @@ export type AppState = {
   initialized: boolean;
   state: TunnelState;
   tunnel?: Tunnel | null;
-  connectingState?: ConnectingState | null;
+  // `routeLanded`: a failover route (main, front or relay) ended while connecting
+  connectingState?:
+    | (ConnectingState & {
+        route?: ConnectingRoute | null;
+        routeLanded?: boolean;
+      })
+    | null;
   tunnelError?: TunnelError | null;
   accountState?: AccountState | null;
   accountMode?: TAccountMode | null;

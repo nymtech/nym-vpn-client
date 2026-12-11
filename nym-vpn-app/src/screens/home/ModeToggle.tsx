@@ -14,7 +14,7 @@ import {
   useFetchRecents,
 } from '../../store';
 import { useToast } from '../../hooks';
-import { VpnMode } from '../../types';
+import { GatewaysByCountry, SelectedNode, VpnMode } from '../../types';
 
 const MODES = [
   { id: 'fast', Icon: GatewayFastIcon },
@@ -22,6 +22,25 @@ const MODES = [
 ] as const;
 
 type Mode = (typeof MODES)[number]['id'];
+
+// only a pinned gateway can be missing, and an empty list means it never loaded
+const isPinnedMissing = (node: SelectedNode, list: GatewaysByCountry[]) =>
+  typeof node === 'object' &&
+  'gateway' in node &&
+  list.length > 0 &&
+  !list.some((c) => c.gateways.some((g) => g.id === node.gateway.id));
+
+// a fetch already in flight makes fetchGateways return at once, so wait for it to finish
+const whenIdle = (loading: 'mxEntryLoading' | 'mxExitLoading' | 'wgLoading') =>
+  new Promise<void>((resolve) => {
+    if (!useAppStore.getState()[loading]) return resolve();
+    const unsubscribe = useAppStore.subscribe((s) => {
+      if (!s[loading]) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
 
 export const ModeToggle = () => {
   const { t } = useTranslation('home');
@@ -39,10 +58,42 @@ export const ModeToggle = () => {
 
   const applyVpnMode = async (mode: VpnMode): Promise<boolean> => {
     if (mode === vpnMode) return true;
+    const toMixnet = mode === 'mixnet';
+    const loaded = useAppStore.getState();
+    const targets = toMixnet
+      ? ([
+          ['mx-entry', loaded.mxEntry, 'mxEntryLoading'],
+          ['mx-exit', loaded.mxExit, 'mxExitLoading'],
+        ] as const)
+      : ([['wg', loaded.wg, 'wgLoading']] as const);
+    await Promise.all(
+      targets
+        .filter(([, list]) => list.length === 0)
+        .map(async ([kind, , loading]) => {
+          await fetchGateways(kind);
+          await whenIdle(loading);
+        }),
+    );
+    const { entryNode, exitNode, mxEntry, mxExit, wg } = useAppStore.getState();
+    if (
+      isPinnedMissing(entryNode, toMixnet ? mxEntry : wg) ||
+      isPinnedMissing(exitNode, toMixnet ? mxExit : wg)
+    ) {
+      add({
+        id: 'vpn-mode-node-unavailable',
+        title: t(
+          toMixnet
+            ? 'toggle-vpn-mode.node-unavailable-mixnet'
+            : 'toggle-vpn-mode.node-unavailable-wg',
+        ),
+        type: 'warn',
+      });
+      return false;
+    }
     try {
       await invoke('set_vpn_mode', { mode });
       dispatch({ type: 'set-vpn-mode', mode });
-      if (mode === 'mixnet') {
+      if (toMixnet) {
         fetchGateways('mx-entry');
         fetchGateways('mx-exit');
       } else {
