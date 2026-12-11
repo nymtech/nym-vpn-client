@@ -50,13 +50,13 @@ import Logging
             update(isNetworkReachable: true)
 #endif
 
-        case .connected, .connecting, .error:
+        case .connected, .connecting, .disconnecting(.reconnect), .error:
             update(isNetworkReachable: true)
 
         case .offline:
             update(isNetworkReachable: false)
 
-        case .disconnecting, .unknown:
+        case .disconnecting(.nothing), .disconnecting(.offline), .disconnecting(.error), .unknown:
             break
         }
     }
