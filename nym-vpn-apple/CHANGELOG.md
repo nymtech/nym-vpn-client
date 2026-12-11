@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Mixnet tuning: warnings no longer show the ⚠️ icon twice (https://github.com/nymtech/nym-vpn-client/pull/7238)
 - macOS: The data-sharing toggles show the VPN service's own settings, and the choices made during onboarding are sent to it (https://github.com/nymtech/nym-vpn-client/pull/7278)
+- Settings: toggling Block ads and trackers no longer crashes the app (https://github.com/nymtech/nym-vpn-client/pull/7484)
 
 ## [2026.17.0] - 2026-12-03
 

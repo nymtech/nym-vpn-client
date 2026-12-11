@@ -4,17 +4,24 @@ import UIComponents
 @testable import Settings
 
 final class SettingsSearchTests: XCTestCase {
-    private func row(_ title: String, _ subtitle: String? = nil) -> SettingsListItemViewModel {
-        SettingsListItemViewModel(accessory: .arrow, title: title, subtitle: subtitle, action: {})
+    private func row<Row: SettingsRowKind & RawRepresentable<String>>(
+        _ id: Row,
+        _ subtitle: String? = nil
+    ) -> SettingsListRow<Row> {
+        SettingsListRow(id: id, accessory: .arrow, title: id.rawValue, subtitle: subtitle, action: {})
     }
 
-    private var sections: [SettingsSection<AppSettingsSectionKind>] {
+    private var sections: [AnySettingsSection<AppSettingsSectionKind>] {
         [
-            SettingsSection(kind: .account, viewModels: [row("Redeem a code")]),
-            SettingsSection(kind: .protection, viewModels: [row("Block ads", "Blocking ads and trackers"), row("Kill switch")]),
-            SettingsSection(kind: .connection, viewModels: [row("Anti-censorship"), row("Customize DNS")]),
-            SettingsSection(kind: .app, viewModels: [row("Apparence"), row("Écran")]),
-            SettingsSection(kind: .footer, viewModels: [row("Log out")])
+            AnySettingsSection(SettingsSection(viewModels: [row(AccountRow.redeemCode)])),
+            AnySettingsSection(
+                SettingsSection(
+                    viewModels: [row(ProtectionRow.blockAds, "Blocking ads and trackers"), row(ProtectionRow.killSwitch)]
+                )
+            ),
+            AnySettingsSection(SettingsSection(viewModels: [row(ConnectionRow.censorship), row(ConnectionRow.dns)])),
+            AnySettingsSection(SettingsSection(viewModels: [row(AppRow.appearance), row(AppRow.display)])),
+            AnySettingsSection(SettingsSection(viewModels: [row(FooterRow.logout)]))
         ]
     }
 
@@ -72,4 +79,37 @@ final class SettingsSearchTests: XCTestCase {
     func testNoMatchReturnsNothing() {
         XCTAssertTrue(filter("zzz").isEmpty)
     }
+}
+
+private enum AccountRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .account }
+
+    case redeemCode = "Redeem a code"
+}
+
+private enum ProtectionRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .protection }
+
+    case blockAds = "Block ads"
+    case killSwitch = "Kill switch"
+}
+
+private enum ConnectionRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .connection }
+
+    case censorship = "Anti-censorship"
+    case dns = "Customize DNS"
+}
+
+private enum AppRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .app }
+
+    case appearance = "Apparence"
+    case display = "Écran"
+}
+
+private enum FooterRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .footer }
+
+    case logout = "Log out"
 }
