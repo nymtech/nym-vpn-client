@@ -10,10 +10,12 @@ struct SettingsSearchSection: Hashable {
 
 enum SettingsSearch {
     /// Matching rows and blocks per section, in display order; a section title match keeps the whole section as it is.
-    /// A row listed only because of one of its subpage keywords shows the hint ("Includes {keyword}") in place of its subtitle.
+    /// `keywords` maps a row title to the subpage settings it opens. A row listed only through one of them
+    /// shows the hint ("Includes {keyword}") in place of its subtitle.
     static func filter(
         _ sections: [SettingsSection<AppSettingsSectionKind>],
         query: String,
+        keywords: [String: [String]] = SearchKeywords.byRowTitle,
         hintFormat: String = SearchKeywords.hintKey.localizedString,
         blocks: (AppSettingsSectionKind) -> [SettingsBlock] = { _ in [] }
     ) -> [SettingsSearchSection] {
@@ -37,7 +39,10 @@ enum SettingsSearch {
                         if matchesOwnText(row) {
                             return row
                         }
-                        guard let keyword = matchedKeyword(row, query: query) else { return nil }
+                        let rowKeywords = keywords[row.title] ?? []
+                        guard let keyword = rowKeywords.first(where: { startsWord(search, in: fold($0)) }) else {
+                            return nil
+                        }
                         return row.withSubtitle(String(format: hintFormat, keyword))
                     },
                     blocks: sectionBlocks.filter { matches($0.title) }
@@ -47,9 +52,10 @@ enum SettingsSearch {
         }
     }
 
-    /// The first of the row's keywords that `query` matches, or nil.
-    static func matchedKeyword(_ row: SettingsListItemViewModel, query: String) -> String? {
-        row.searchKeywords.first { matchesKeyword($0, query: query) }
+    /// The first of `keywords` that `query` matches, or nil.
+    static func matchedKeyword(in keywords: [String], query: String) -> String? {
+        let search = fold(query.trimmingCharacters(in: .whitespaces))
+        return keywords.first { startsWord(search, in: fold($0)) }
     }
 
     /// True when `query` starts a word in `keyword`, ignoring case and accents:
@@ -57,8 +63,20 @@ enum SettingsSearch {
     /// Chinese and Japanese (Han, Hiragana, Katakana) have no spaces between words, so a match next to one of those counts too.
     /// Korean is written with spaces, so Hangul needs a word start like Latin.
     static func matchesKeyword(_ keyword: String, query: String) -> Bool {
-        let text = fold(keyword)
-        let search = fold(query.trimmingCharacters(in: .whitespaces))
+        startsWord(fold(query.trimmingCharacters(in: .whitespaces)), in: fold(keyword))
+    }
+
+    /// Case and accent folding with no locale, so the result does not depend on the user's region:
+    /// under a Turkish locale "QUIC" would fold to "quıc" and "quic" would miss it.
+    /// `locale` is for tests only; the app always folds with nil.
+    static func fold(_ text: String, locale: Locale? = nil) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: locale)
+    }
+}
+
+private extension SettingsSearch {
+    /// True when the already folded `search` starts a word in the already folded `text`.
+    static func startsWord(_ search: String, in text: String) -> Bool {
         guard !search.isEmpty else { return false }
         var searchRange = text.startIndex..<text.endIndex
         while let found = text.range(of: search, range: searchRange) {
@@ -74,15 +92,6 @@ enum SettingsSearch {
         return false
     }
 
-    /// Case and accent folding with no locale, so the result does not depend on the user's region:
-    /// under a Turkish locale "QUIC" would fold to "quıc" and "quic" would miss it.
-    /// `locale` is for tests only; the app always folds with nil.
-    static func fold(_ text: String, locale: Locale? = nil) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: locale)
-    }
-}
-
-private extension SettingsSearch {
     static func isWordCharacter(_ character: Character) -> Bool {
         character.isLetter || character.isNumber
     }

@@ -3,7 +3,7 @@ import Theme
 /// Hand-picked subpage settings that search reaches, per row that opens them (#7186).
 /// Picked for the words people type when they look for a feature, not every label on the subpage:
 /// a name that repeats the row's own title, or says nothing on its own, stays out.
-/// Only controls the subpage always draws: one that shows only under a condition stays out.
+/// Only controls the subpage always draws are listed; one shown only under a condition stays out.
 enum SearchKeywords {
     /// "Includes %@": the hint a row found through a keyword shows in place of its subtitle.
     static let hintKey = "settings.search.includes"
@@ -30,27 +30,29 @@ enum SearchKeywords {
         antiCensorshipKeys + mixnetTuningKeys + proxyKeys + privacyAndDataKeys + appearanceKeys + [appIconKey, hintKey]
     }
 
-    static var antiCensorship: [String] {
-        antiCensorshipKeys.map(\.localizedString)
-    }
-
-    static var mixnetTuning: [String] {
-        mixnetTuningKeys.map(\.localizedString)
-    }
-
-    static var proxy: [String] {
-        proxyKeys.map(\.localizedString)
-    }
-
-    static var privacyAndData: [String] {
-        privacyAndDataKeys.map(\.localizedString)
-    }
-
-    static var appearance: [String] {
-        var keys = appearanceKeys
+    /// Title key of each row that opens a subpage, with the keyword keys of that subpage.
+    static var keysByRowTitleKey: [String: [String]] {
+        var appearance = appearanceKeys
 #if os(iOS)
-        keys.append(appIconKey)
+        appearance.append(appIconKey)
 #endif
-        return keys.map(\.localizedString)
+        return [
+            "settings.censorship.title": antiCensorshipKeys,
+            "settings.mixnetTuning.title": mixnetTuningKeys,
+            "settings.proxy.title": proxyKeys,
+            "settings.privacyAndData": privacyAndDataKeys,
+            "settings.appearance": appearance
+        ]
+    }
+
+    /// Localized keywords by localized row title, read in the current language on every call.
+    /// Two titles that translate alike share their keywords instead of trapping.
+    static var byRowTitle: [String: [String]] {
+        Dictionary(
+            keysByRowTitleKey.map { titleKey, keys in
+                (titleKey.localizedString, keys.map(\.localizedString))
+            },
+            uniquingKeysWith: +
+        )
     }
 }

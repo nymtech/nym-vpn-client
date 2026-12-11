@@ -28472,6 +28472,7 @@
       }
     },
     "settings.search.includes" : {
+      "comment" : "Shown under a settings row found through a setting on the page it opens. %@ is that setting's name, for example Dark theme.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

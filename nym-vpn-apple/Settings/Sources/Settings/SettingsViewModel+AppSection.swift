@@ -11,7 +11,6 @@ extension SettingsViewModel {
                     accessory: .arrow,
                     title: "settings.appearance".localizedString,
                     imageName: "appearance",
-                    searchKeywords: SearchKeywords.appearance,
                     action: { [weak self] in
                         Task { @MainActor in
                             self?.navigate(to: .appearance)
