@@ -7,6 +7,7 @@ mod backend;
 mod connection;
 
 use super::util::ConnectionGuard;
+use crate::mixnet::VpnTopologyServiceHandle;
 use nym_bandwidth_controller::requests::BandwidthControllerRequestSender;
 use nym_gateway_directory::GatewayCacheHandle;
 use nym_network_defaults::v2::NymNetworkDetails;
@@ -54,6 +55,8 @@ pub struct LazySocks5Config {
     pub gateway_cache_handle: Option<GatewayCacheHandle>,
     /// Network details for the mixnet client (mainnet/testnet/sandbox)
     pub network_details: Option<NymNetworkDetails>,
+    /// Topology and nym-api client shared with the rest of the daemon.
+    pub topology_service: Option<VpnTopologyServiceHandle>,
     /// VPN exit gateway identity to exclude during random Network Requester selection (for privacy)
     pub vpn_exit_gateway_identity: Option<String>,
     /// Bandwidth controller handle, used as the mixnet client's ticket provider.
@@ -415,6 +418,7 @@ mod tests {
             network_requester_rotation_interval: None,
             gateway_cache_handle: None,
             network_details: None,
+            topology_service: None,
             vpn_exit_gateway_identity: None,
             bandwidth_command_tx: BandwidthControllerRequestSender::new(
                 tokio::sync::mpsc::unbounded_channel().0,
