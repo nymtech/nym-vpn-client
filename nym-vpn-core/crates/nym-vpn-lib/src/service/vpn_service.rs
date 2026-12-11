@@ -2910,6 +2910,15 @@ impl NymVpnService {
     }
 
     async fn handle_set_profile(&mut self, profile: Profile) {
+        let fallback_enabled = self
+            .network_tx
+            .borrow()
+            .bridge_transports_enabled()
+            .unwrap_or(false);
+        if matches!(profile, Profile::Restricted) && !fallback_enabled {
+            tracing::warn!("The Restricted profile needs the TLS transport, which is disabled");
+            return;
+        }
         self.config_manager.set_profile(profile).await;
         self.update_tunnel_settings_with_throttle();
     }
