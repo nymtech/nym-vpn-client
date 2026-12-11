@@ -177,7 +177,7 @@ private extension ConnectionStatusViewModel {
 
     func apply(status newStatus: TunnelStatus) {
         let wasConnecting = status.isConnectingLike
-        let statusChanged = status.primitive != newStatus.primitive
+        let statusChanged = accessibilityAnnouncementKey(for: status) != accessibilityAnnouncementKey(for: newStatus)
 
         status = newStatus
 

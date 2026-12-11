@@ -62,35 +62,6 @@ public enum TunnelStatus: Equatable, Codable {
     public var isError: Bool {
         if case .error = self { true } else { false }
     }
-
-    public var primitive: PrimitiveTunnelStatus {
-        switch self {
-        case .connecting:
-                .connecting
-        case .connected:
-                .connected
-        case .disconnected:
-                .disconnected
-        case .disconnecting:
-                .disconnecting
-        case .error:
-                .error
-        case .offline:
-                .offline
-        case .unknown:
-                .unknown
-        }
-    }
-}
-
-public enum PrimitiveTunnelStatus: Equatable {
-    case connecting
-    case connected
-    case disconnected
-    case disconnecting
-    case error
-    case offline
-    case unknown
 }
 
 extension ConnectionData: @retroactive Codable {
