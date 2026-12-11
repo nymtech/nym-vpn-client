@@ -120,6 +120,12 @@ extension ConnectionData: @retroactive Codable {
     }
 }
 
+extension ConnectionData {
+    public var connectedAtDate: Date {
+        Date(timeIntervalSince1970: TimeInterval(connectedAt))
+    }
+}
+
 extension ActionAfterDisconnect: @retroactive Codable {
     private enum Value: Int, Codable {
         case nothing
