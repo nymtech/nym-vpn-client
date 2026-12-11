@@ -35,8 +35,7 @@ public struct AnySettingsSection<Kind: SettingsSectionKind>: Identifiable {
         self.viewModels = viewModels
     }
 
-    /// The rows `transform` keeps, in order; it can swap a row for a copy with the same id.
-    public func compactMap(_ transform: (SettingsListItemViewModel) -> SettingsListItemViewModel?) -> AnySettingsSection {
-        AnySettingsSection(kind: kind, viewModels: viewModels.compactMap(transform))
+    public func filter(_ isIncluded: (SettingsListItemViewModel) -> Bool) -> AnySettingsSection {
+        AnySettingsSection(kind: kind, viewModels: viewModels.filter(isIncluded))
     }
 }

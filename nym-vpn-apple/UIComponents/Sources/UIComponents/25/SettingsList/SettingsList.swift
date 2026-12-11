@@ -13,7 +13,8 @@ public struct SettingsList<Kind: SettingsSectionKind>: View {
             VStack(spacing: 0) {
                 ForEach(Array(section.viewModels.enumerated()), id: \.element.id) { index, viewModel in
                     SettingsListItem(
-                        viewModel: updatePosition(for: viewModel, with: index, section: section)
+                        viewModel: updatePosition(for: viewModel, with: index, section: section),
+                        subtitleOverride: self.viewModel.subtitleOverrides[viewModel.id]
                     )
                 }
             }

@@ -21,27 +21,19 @@ enum SearchKeywords {
     /// iOS only: the macOS Appearance subpage has no app icon.
     static let appIconKey = "settings.appIcon"
 
-    static var keysByRowTitleKey: [String: [String]] {
-        var appearance = appearanceKeys
+    static var antiCensorship: [String] { localized(antiCensorshipKeys) }
+    static var mixnetTuning: [String] { localized(mixnetTuningKeys) }
+    static var proxy: [String] { localized(proxyKeys) }
+    static var privacyAndData: [String] { localized(privacyAndDataKeys) }
+    static var appearance: [String] {
 #if os(iOS)
-        appearance.append(appIconKey)
+        localized(appearanceKeys + [appIconKey])
+#else
+        localized(appearanceKeys)
 #endif
-        return [
-            "settings.censorship.title": antiCensorshipKeys,
-            "settings.mixnetTuning.title": mixnetTuningKeys,
-            "settings.proxy.title": proxyKeys,
-            "settings.privacyAndData": privacyAndDataKeys,
-            "settings.appearance": appearance
-        ]
     }
 
-    /// Localized keywords by localized row title; titles that translate alike share keywords.
-    static var byRowTitle: [String: [String]] {
-        Dictionary(
-            keysByRowTitleKey.map { titleKey, keys in
-                (titleKey.localizedString, keys.map(\.localizedString))
-            },
-            uniquingKeysWith: +
-        )
+    private static func localized(_ keys: [String]) -> [String] {
+        keys.map(\.localizedString)
     }
 }

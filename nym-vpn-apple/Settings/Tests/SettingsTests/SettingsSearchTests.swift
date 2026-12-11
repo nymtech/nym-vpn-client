@@ -6,9 +6,10 @@ import UIComponents
 final class SettingsSearchTests: XCTestCase {
     private func row<Row: SettingsRowKind & RawRepresentable<String>>(
         _ id: Row,
-        _ subtitle: String? = nil
+        _ subtitle: String? = nil,
+        keywords: [String] = []
     ) -> SettingsListRow<Row> {
-        SettingsListRow(id: id, accessory: .arrow, title: id.rawValue, subtitle: subtitle, action: {})
+        SettingsListRow(id: id, accessory: .arrow, title: id.rawValue, subtitle: subtitle, searchKeywords: keywords, action: {})
     }
 
     private var sections: [AnySettingsSection<AppSettingsSectionKind>] {
@@ -99,47 +100,43 @@ final class SettingsSearchTests: XCTestCase {
         }
     }
 
-    /// The app's keyword lists under the English titles of the rows that carry them; Geo-exclusion carries none.
-    private var keywords: [String: [String]] {
-        [
-            "Mixnet tuning": english(SearchKeywords.mixnetTuningKeys),
-            "Anti-censorship": english(SearchKeywords.antiCensorshipKeys),
-            "App & wallet proxy": english(SearchKeywords.proxyKeys),
-            "Appearance": english(SearchKeywords.appearanceKeys),
-            "Data, privacy & logs": english(SearchKeywords.privacyAndDataKeys)
-        ]
-    }
-
     private var keywordSections: [AnySettingsSection<AppSettingsSectionKind>] {
         [
             AnySettingsSection(
                 SettingsSection(
                     viewModels: [
                         row(ProtectionRow.killSwitch),
-                        row(ProtectionRow.mixnetTuning, "Customize traffic patterns of Mixnet mode")
+                        row(
+                            ProtectionRow.mixnetTuning,
+                            "Customize traffic patterns of Mixnet mode",
+                            keywords: english(SearchKeywords.mixnetTuningKeys)
+                        )
                     ]
                 )
             ),
-            AnySettingsSection(SettingsSection(viewModels: [row(ConnectionRow.censorship)])),
+            AnySettingsSection(SettingsSection(viewModels: [row(ConnectionRow.censorship, keywords: english(SearchKeywords.antiCensorshipKeys))])),
             AnySettingsSection(
                 SettingsSection(
                     viewModels: [
                         row(RoutingRow.geoExclusion, "Specific IP ranges connect directly"),
-                        row(RoutingRow.proxy, "Route app traffic through mixnet")
+                        row(RoutingRow.proxy, "Route app traffic through mixnet", keywords: english(SearchKeywords.proxyKeys))
                     ]
                 )
             ),
-            AnySettingsSection(SettingsSection(viewModels: [row(AppRow.appearanceEnglish)])),
-            AnySettingsSection(SettingsSection(viewModels: [row(HelpAndDataRow.logs)]))
+            AnySettingsSection(SettingsSection(viewModels: [row(AppRow.appearanceEnglish, keywords: english(SearchKeywords.appearanceKeys))])),
+            AnySettingsSection(SettingsSection(viewModels: [row(HelpAndDataRow.logs, keywords: english(SearchKeywords.privacyAndDataKeys))]))
         ]
     }
 
     private func keywordFilter(_ query: String) -> [SettingsSearchSection] {
-        SettingsSearch.filter(keywordSections, query: query, keywords: keywords, hintFormat: hintFormat)
+        SettingsSearch.filter(keywordSections, query: query, hintFormat: hintFormat)
     }
 
-    private func subtitles(_ rows: [SettingsListItemViewModel]) -> [String?] {
-        rows.map { $0.subtitle.map { String($0.characters) } }
+    /// Each row's subtitle as the list shows it: the search hint if there is one, else its own.
+    private func subtitles(_ result: [SettingsSearchSection]) -> [String?] {
+        result.flatMap { section in
+            section.rows.map { section.hints[$0.id] ?? $0.subtitle.map { String($0.characters) } }
+        }
     }
 
     private func keywordTitles(_ query: String) -> [String] {
@@ -147,7 +144,7 @@ final class SettingsSearchTests: XCTestCase {
     }
 
     private func hint(_ query: String) -> String? {
-        keywordFilter(query).first?.rows.first?.subtitle.map { String($0.characters) }
+        subtitles(keywordFilter(query)).first.flatMap { $0 }
     }
 
     private func includes(_ keyword: String) -> String {
@@ -161,9 +158,8 @@ final class SettingsSearchTests: XCTestCase {
 
     /// True when `query` finds a row through `keyword` alone: the row's title and section title match nothing.
     private func keywordMatches(_ keyword: String, _ query: String) -> Bool {
-        let sections = [AnySettingsSection(SettingsSection(viewModels: [row(ProbeRow.probe)]))]
-        let keywords = [ProbeRow.probe.rawValue: [keyword]]
-        let found = SettingsSearch.filter(sections, query: query, keywords: keywords, hintFormat: hintFormat)
+        let sections = [AnySettingsSection(SettingsSection(viewModels: [row(ProbeRow.probe, keywords: [keyword])]))]
+        let found = SettingsSearch.filter(sections, query: query, hintFormat: hintFormat)
         return !found.isEmpty
     }
 
@@ -207,16 +203,10 @@ final class SettingsSearchTests: XCTestCase {
 
     func testKeywordMatchIgnoresCaseAndAccents() {
         XCTAssertEqual(keywordTitles("DÀRK"), ["Appearance"])
-        let sections = [AnySettingsSection(SettingsSection(viewModels: [row(AppRow.appearance)]))]
-        let result = SettingsSearch.filter(
-            sections,
-            query: "THEME SOMBRE",
-            keywords: ["Apparence": ["Thème sombre"]],
-            hintFormat: hintFormat
-        )
-        let rows = result.flatMap(\.rows)
-        XCTAssertEqual(rows.map(\.title), ["Apparence"])
-        XCTAssertEqual(subtitles(rows), [includes("Thème sombre")])
+        let sections = [AnySettingsSection(SettingsSection(viewModels: [row(AppRow.appearance, keywords: ["Thème sombre"])]))]
+        let result = SettingsSearch.filter(sections, query: "THEME SOMBRE", hintFormat: hintFormat)
+        XCTAssertEqual(result.flatMap(\.rows).map(\.title), ["Apparence"])
+        XCTAssertEqual(subtitles(result), [includes("Thème sombre")])
     }
 
     func testNoHintWhenTheRowsOwnTextMatches() {
@@ -224,7 +214,7 @@ final class SettingsSearchTests: XCTestCase {
         XCTAssertNil(hint("censorship"))
         XCTAssertEqual(keywordTitles("traffic"), ["Mixnet tuning", "Anti-censorship", "App & wallet proxy"])
         XCTAssertEqual(
-            subtitles(keywordFilter("traffic").flatMap(\.rows)),
+            subtitles(keywordFilter("traffic")),
             ["Customize traffic patterns of Mixnet mode", includes("Disguise your traffic"), "Route app traffic through mixnet"]
         )
     }
@@ -234,13 +224,13 @@ final class SettingsSearchTests: XCTestCase {
     }
 
     func testBlankQueryShowsEveryRowWithoutHints() {
-        let rows = keywordFilter("").flatMap(\.rows)
+        let result = keywordFilter("")
         XCTAssertEqual(
-            rows.map(\.title),
+            result.flatMap(\.rows).map(\.title),
             ["Kill switch", "Mixnet tuning", "Anti-censorship", "Geo-exclusion", "App & wallet proxy", "Appearance", "Data, privacy & logs"]
         )
         XCTAssertEqual(
-            subtitles(rows),
+            subtitles(result),
             [
                 nil,
                 "Customize traffic patterns of Mixnet mode",
@@ -255,16 +245,10 @@ final class SettingsSearchTests: XCTestCase {
 
     func testSectionTitleMatchKeepsRowsAsTheyAre() {
         let sectionTitle = "settings.section.protection".localizedString
-        let sections = [AnySettingsSection(SettingsSection(viewModels: [row(ProtectionRow.killSwitch, "Always on")]))]
-        let result = SettingsSearch.filter(
-            sections,
-            query: sectionTitle,
-            keywords: ["Kill switch": ["\(sectionTitle) extras"]],
-            hintFormat: hintFormat
-        )
-        let rows = result.flatMap(\.rows)
-        XCTAssertEqual(rows.map(\.title), ["Kill switch"])
-        XCTAssertEqual(subtitles(rows), ["Always on"])
+        let killSwitch = row(ProtectionRow.killSwitch, "Always on", keywords: ["\(sectionTitle) extras"])
+        let result = SettingsSearch.filter([AnySettingsSection(SettingsSection(viewModels: [killSwitch]))], query: sectionTitle, hintFormat: hintFormat)
+        XCTAssertEqual(result.flatMap(\.rows).map(\.title), ["Kill switch"])
+        XCTAssertEqual(subtitles(result), ["Always on"])
     }
 
     // MARK: - Locale and scripts
@@ -307,22 +291,17 @@ final class SettingsSearchTests: XCTestCase {
     }
 
     func testHanKeywordFindsItsRowWithHint() {
-        let sections = [AnySettingsSection(SettingsSection(viewModels: [row(AppRow.appearanceChinese)]))]
-        let rows = SettingsSearch.filter(sections, query: "模式", keywords: ["外观": ["黑夜模式"]], hintFormat: hintFormat).flatMap(\.rows)
-        XCTAssertEqual(rows.map(\.title), ["外观"])
-        XCTAssertEqual(subtitles(rows), [includes("黑夜模式")])
+        let sections = [AnySettingsSection(SettingsSection(viewModels: [row(AppRow.appearanceChinese, keywords: ["黑夜模式"])]))]
+        let result = SettingsSearch.filter(sections, query: "模式", hintFormat: hintFormat)
+        XCTAssertEqual(result.flatMap(\.rows).map(\.title), ["外观"])
+        XCTAssertEqual(subtitles(result), [includes("黑夜模式")])
     }
 
     // MARK: - Catalog
 
-    func testEveryRowTitleKeyExistsInTheStringCatalog() throws {
-        for key in SearchKeywords.keysByRowTitleKey.keys {
-            XCTAssertNotEqual(try catalogEnglish(key), key)
-        }
-    }
-
     func testEverySearchKeyExistsInTheStringCatalog() throws {
-        let keys = SearchKeywords.keysByRowTitleKey.values.flatMap { $0 } + [SearchKeywords.appIconKey, SearchKeywords.hintKey]
+        let keys = SearchKeywords.antiCensorshipKeys + SearchKeywords.mixnetTuningKeys + SearchKeywords.proxyKeys
+            + SearchKeywords.privacyAndDataKeys + SearchKeywords.appearanceKeys + [SearchKeywords.appIconKey, SearchKeywords.hintKey]
         for key in keys {
             let value = try catalogEnglish(key)
             XCTAssertFalse(value.isEmpty, key)

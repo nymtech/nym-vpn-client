@@ -123,7 +123,7 @@ private extension SettingsView {
                 ForEach(section.blocks.filter(\.isAboveRows), id: \.self) { block($0) }
                 if !section.rows.isEmpty {
                     SettingsList(
-                        viewModel: SettingsListViewModel(sections: [section.section])
+                        viewModel: SettingsListViewModel(sections: [section.section], subtitleOverrides: section.hints)
                     )
                 }
                 ForEach(section.blocks.filter { !$0.isAboveRows }, id: \.self) { block($0) }

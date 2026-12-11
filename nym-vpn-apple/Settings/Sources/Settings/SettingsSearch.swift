@@ -5,6 +5,8 @@ import UIComponents
 struct SettingsSearchSection: Identifiable {
     let section: AnySettingsSection<AppSettingsSectionKind>
     let blocks: [SettingsBlock]
+    /// "Includes {keyword}" by row id, for rows found only through a subpage keyword.
+    var hints: [AnyHashable: String] = [:]
 
     var kind: AppSettingsSectionKind { section.kind }
     var rows: [SettingsListItemViewModel] { section.viewModels }
@@ -12,12 +14,11 @@ struct SettingsSearchSection: Identifiable {
 }
 
 enum SettingsSearch {
-    /// Matching rows and blocks per section; a row found only through a subpage keyword shows "Includes {keyword}".
-    /// `keywords` and `hintFormat` default to the string catalog.
+    /// Matching rows and blocks per section; a section title match keeps the whole section.
+    /// `hintFormat` defaults to the string catalog.
     static func filter(
         _ sections: [AnySettingsSection<AppSettingsSectionKind>],
         query: String,
-        keywords: [String: [String]]? = nil,
         hintFormat: String? = nil,
         blocks: (AppSettingsSectionKind) -> [SettingsBlock] = { _ in [] }
     ) -> [SettingsSearchSection] {
@@ -26,7 +27,6 @@ enum SettingsSearch {
             guard let text else { return false }
             return fold(text).contains(search)
         }
-        lazy var keywordsByTitle = keywords ?? SearchKeywords.byRowTitle
         lazy var hint = hintFormat ?? SearchKeywords.hintKey.localizedString
         return sections.compactMap { section in
             let sectionBlocks = blocks(section.kind)
@@ -34,16 +34,18 @@ enum SettingsSearch {
             if search.isEmpty || matches(section.kind.title) {
                 result = SettingsSearchSection(section: section, blocks: sectionBlocks)
             } else {
-                result = SettingsSearchSection(
-                    section: section.compactMap { row in
-                        if matches(row.title) || matches(row.subtitle.map { String($0.characters) }) {
-                            return row
-                        }
-                        return firstKeyword(in: keywordsByTitle[row.title] ?? [], search: search)
-                            .map { row.withSubtitle(String(format: hint, $0)) }
-                    },
-                    blocks: sectionBlocks.filter { matches($0.title) }
-                )
+                var hints: [AnyHashable: String] = [:]
+                let rows = section.filter { row in
+                    if matches(row.title) || matches(row.subtitle.map { String($0.characters) }) {
+                        return true
+                    }
+                    guard let keyword = firstKeyword(in: row.searchKeywords, search: search) else {
+                        return false
+                    }
+                    hints[row.id] = String(format: hint, keyword)
+                    return true
+                }
+                result = SettingsSearchSection(section: rows, blocks: sectionBlocks.filter { matches($0.title) }, hints: hints)
             }
             return result.rows.isEmpty && result.blocks.isEmpty ? nil : result
         }
