@@ -1,6 +1,11 @@
 import * as H from 'history';
 import { useEffect, useRef } from 'react';
-import { Outlet, useLocation } from 'react-router';
+import {
+  NavigationType,
+  Outlet,
+  useLocation,
+  useNavigationType,
+} from 'react-router';
 import clsx from 'clsx';
 import { EventNotification } from '../layers';
 import { CardAnimationProvider } from '../contexts/CardAnimationContext';
@@ -27,10 +32,15 @@ function MainLayout({
 }: MainLayoutProps) {
   const daemonStatus = useAppStore((s) => s.daemonStatus);
   const location = useLocation() as H.Location<RouteState | undefined>;
+  const navigationType = useNavigationType();
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!location.state?.resetScroll || !rootRef) {
+    // a search result scrolls its page: Back would leave Settings at that offset
+    const backToSettings =
+      navigationType === NavigationType.Pop &&
+      location.pathname === routes.settings;
+    if ((!location.state?.resetScroll && !backToSettings) || !rootRef) {
       return;
     }
     rootRef.current?.scrollIntoView({
@@ -38,7 +48,7 @@ function MainLayout({
       block: 'start',
       inline: 'start',
     });
-  }, [location]);
+  }, [location, navigationType]);
 
   return (
     <div

@@ -305,6 +305,20 @@
 /* custom breakpoint for height */
 @custom-variant hsm (@media (height >= 30rem));
 
+/* Settings search: a ring on the control a result opened, which fades out */
+[data-search-target] {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  animation: search-target 2s ease-out;
+}
+
+@keyframes search-target {
+  0%,
+  30% {
+    outline-color: var(--nv-brand-primary);
+  }
+}
+
 .accordion-panel {
   overflow: hidden;
   height: var(--accordion-panel-height);
