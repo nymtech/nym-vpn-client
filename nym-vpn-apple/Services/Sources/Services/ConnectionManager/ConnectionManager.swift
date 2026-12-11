@@ -226,47 +226,28 @@ public extension ConnectionManager {
 
 extension ConnectionManager {
     func applyTunnelStatus(_ status: TunnelStatus) {
-        if case let .error(reason) = status, !currentTunnelStatus.isError {
-            lastError = ErrorReason(with: reason)
-        }
-
-        let displayStatus: TunnelStatus = switch status {
-        case .disconnecting(.reconnect): .connecting(nil)
-        case .disconnecting(.offline): .offline(reconnect: false)
-        default: status
-        }
-        if currentTunnelStatus != displayStatus {
-            currentTunnelStatus = displayStatus
-        }
-
-        let connectingState: EstablishConnectionState? = if case let .connecting(details?) = status {
-            details.state
-        } else {
-            nil
-        }
-        if tunnelConnectingState != connectingState {
-            tunnelConnectingState = connectingState
-        }
-
-        let connectionData: ConnectionData? = if case let .connected(data) = status { data } else { nil }
-
-        let infoData = connectionData.map { data in
-            let tunnelType: ConnectionTunnelType = switch data.tunnel {
-            case .mixnet: .mixnet
-            case .wireguard: .wireguard
+        if case let .error(reason) = status {
+            let errorReason = ErrorReason(with: reason)
+            if (lastError as? ErrorReason) != errorReason {
+                lastError = errorReason
             }
-            return ConnectionInfoData(
-                entryGatewayId: data.entryGateway.id,
-                exitGatewayId: data.exitGateway.id,
-                tunnelType: tunnelType,
-                bridgeTransport: data.tunnel.bridgeTransportName
-            )
-        }
-        if connectionInfoData != infoData {
-            connectionInfoData = infoData
         }
 
-        let connectedAt = connectionData.map { Date(timeIntervalSince1970: TimeInterval($0.connectedAt)) }
+        if currentTunnelStatus != status {
+            currentTunnelStatus = status
+        }
+
+        let connectionData = status.connectionData
+        if connectionInfoData != connectionData {
+            connectionInfoData = connectionData
+        }
+
+        let establishConnectionState = status.establishConnectionState
+        if tunnelConnectingState != establishConnectionState {
+            tunnelConnectingState = establishConnectionState
+        }
+
+        let connectedAt = status.connectedAt
         if connectedDate != connectedAt {
             connectedDate = connectedAt
         }
@@ -340,5 +321,52 @@ private extension ConnectionManager {
     func updateConnectionHops() {
         entryGateway = connectionStorage.entryGateway
         exitRouter = connectionStorage.exitRouter
+    }
+}
+
+private extension TunnelStatus {
+    var connectionData: ConnectionInfoData? {
+        switch self {
+        case let .connecting(connState):
+            return connState?.connectionData.map { data in
+                ConnectionInfoData(
+                    entryGatewayId: data.entryGateway.id,
+                    exitGatewayId: data.exitGateway.id,
+                    tunnelType: data.tunnel?.tunnelType,
+                    bridgeTransport: data.tunnel?.bridgeTransportName
+                )
+            }
+
+        case let .connected(connectionData):
+            return connectionData.map { data in
+                ConnectionInfoData(
+                    entryGatewayId: data.entryGateway.id,
+                    exitGatewayId: data.exitGateway.id,
+                    tunnelType: data.tunnel.tunnelType,
+                    bridgeTransport: data.tunnel.bridgeTransportName
+                )
+            }
+
+        default:
+            return nil
+        }
+    }
+
+    var establishConnectionState: EstablishConnectionState? {
+        switch self {
+        case let .connecting(connState):
+            return connState?.state
+        default:
+            return nil
+        }
+    }
+
+    var connectedAt: Date? {
+        switch self {
+        case let .connected(connectionData):
+            return connectionData?.connectedAtDate
+        default:
+            return nil
+        }
     }
 }
