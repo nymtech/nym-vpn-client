@@ -170,7 +170,6 @@ function Settings() {
           leadingIcon: 'campaign',
           onClick: () => navigate(routes.antiCensorship),
           trailing: chevron,
-          keywords: [t('anti-censorship.bridge-mode.label')],
         },
         {
           title: t('profiles.title', { ns: 'common' }),

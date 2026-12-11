@@ -6,9 +6,10 @@ export const fold = (text: string) =>
 
 const endsInWordChar = /[\p{L}\p{N}]$/u;
 
-// scripts written without spaces between words, so any character can start one
-const cjk =
-  '\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}';
+// scripts written without spaces between words, so any character can start
+// one. Korean (Hangul) is left out: it puts spaces between words, so it needs
+// a word start like Latin
+const cjk = '\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}';
 const startsInCjk = new RegExp(`^[${cjk}]`, 'u');
 const endsInCjk = new RegExp(`[${cjk}]$`, 'u');
 

@@ -95,32 +95,31 @@ test.describe('Settings', () => {
     );
   });
 
-  test('search matches a keyword only where a word starts', async () => {
-    await settingsPage.search('pack');
-    await expect(settingsPage.row('Mixnet tuning')).toContainText(
-      'Includes Packet mixing',
-    );
-    await settingsPage.search('acket');
-    await expect(settingsPage.row('Mixnet tuning')).toBeHidden();
-  });
-
   test('search skips settings a subpage shows only under a condition', async () => {
     await settingsPage.search('tls');
     await expect(settingsPage.row('Anti-censorship')).toBeHidden();
 
     await settingsPage.search('socks');
     await expect(settingsPage.row('Geo-exclusion')).toBeHidden();
+
+    await settingsPage.search('disguise');
+    await expect(settingsPage.row('Anti-censorship')).toBeHidden();
   });
 
-  test('a keyword hit leads to the subpage that shows it', async ({ page }) => {
-    await settingsPage.search('disguise');
-    await expect(settingsPage.row('Anti-censorship')).toContainText(
-      'Includes Disguise your traffic',
+  test('a keyword hit at a word start leads to the subpage that shows it', async ({
+    page,
+  }) => {
+    await settingsPage.search('acket');
+    await expect(settingsPage.row('Mixnet tuning')).toBeHidden();
+
+    await settingsPage.search('pack');
+    await expect(settingsPage.row('Mixnet tuning')).toContainText(
+      'Includes Packet mixing',
     );
-    await settingsPage.openRow('Anti-censorship');
-    await expect(page).toHaveURL(/\/settings\/anti-censorship/);
+    await settingsPage.openRow('Mixnet tuning');
+    await expect(page).toHaveURL(/\/settings\/mixnet-tuning/);
     await expect(
-      page.getByText('Disguise your traffic', { exact: true }),
+      page.getByRole('slider', { name: 'Packet mixing' }),
     ).toBeVisible();
   });
 
