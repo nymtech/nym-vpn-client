@@ -5,6 +5,7 @@ import Device
 #if os(iOS)
 import AppVersionProvider
 import NymVPNLib
+import NymVpnApiClientStore
 #elseif os(macOS)
 import GRPCManager
 #endif
@@ -282,11 +283,13 @@ private extension ConfigurationManager {
 
     func performConfigure() async throws {
 #if os(iOS)
-        self.networkEnv = try await NymEnvironment.newWithCacheDir(
+        let networkEnv = try await NymEnvironment.newWithCacheDir(
             cacheDir: PathManager.configFolderURL().path(),
             networkName: currentEnvString,
             userAgent: .appUserAgent
         )
+        await NymVpnApiClient.configureShared(environment: networkEnv, userAgent: .appUserAgent)
+        self.networkEnv = networkEnv
         logger.info("Configured environment: \(currentEnvString)")
         lastConfiguredEnvString = currentEnvString
 #endif

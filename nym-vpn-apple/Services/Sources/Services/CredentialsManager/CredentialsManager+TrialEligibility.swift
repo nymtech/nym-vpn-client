@@ -1,5 +1,6 @@
 #if os(iOS)
 import NymVPNLib
+import NymVpnApiClientStore
 import PathManager
 import PurchasesManager
 
