@@ -15,6 +15,7 @@ import AppKit
     @ObservationIgnored private let appSettings: AppSettings
     @ObservationIgnored private let connectionManager: ConnectionManager
     @ObservationIgnored private var cancellables = Set<AnyCancellable>()
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
     init(appSettings: AppSettings, connectionManager: ConnectionManager) {
         self.appSettings = appSettings
@@ -50,25 +51,30 @@ private extension HomePillsViewModel {
 
     func refresh() {
         let config = connectionManager.connectionConfig
-        let pills = HomePill.pills(
-            for: HomePill.Inputs(
-                isTwoHop: connectionManager.connectionType == .wireguard,
-                bridgeMode: appSettings.bridgeMode,
-                transport: appSettings.transportPreference,
-                mixnetTuning: config.mixnetTuningConfig,
-                bypassedApps: Self.bypassedApps(config.splitTunnelConfig),
-                geoExclusion: config.geoExclusionConfig,
-                // an empty list falls back to the default DNS
-                isCustomDnsEnabled: appSettings.isCustomDnsEnabled && !appSettings.customDns.isEmpty
-            )
+        let inputs = HomePill.Inputs(
+            isTwoHop: connectionManager.connectionType == .wireguard,
+            bridgeMode: appSettings.bridgeMode,
+            transport: appSettings.transportPreference,
+            mixnetTuning: config.mixnetTuningConfig,
+            geoExclusion: config.geoExclusionConfig,
+            // an empty list falls back to the default DNS
+            isCustomDnsEnabled: appSettings.isCustomDnsEnabled && !appSettings.customDns.isEmpty
         )
-        if pills != self.pills {
-            self.pills = pills
+        refreshTask?.cancel()
+        refreshTask = Task { [weak self] in
+            // off the main actor: an app on a sleeping disk or a share can be slow to check
+            var withApps = inputs
+            withApps.bypassedApps = await Self.bypassedApps(config.splitTunnelConfig)
+            guard !Task.isCancelled, let self else { return }
+            let pills = HomePill.pills(for: withApps)
+            if pills != self.pills {
+                self.pills = pills
+            }
         }
     }
 
     /// Excluded apps that are still installed.
-    static func bypassedApps(_ config: SplitTunnelConfig) -> Int {
+    nonisolated static func bypassedApps(_ config: SplitTunnelConfig) async -> Int {
         guard config.isEnabled else {
             return 0
         }

@@ -64,7 +64,9 @@ public struct SettingsListItem: View {
             .fill(viewModel.type.backgroundColor.opacity(isHovered ? 0.7 : 1))
             .overlay {
                 if viewModel.isHighlighted {
+                    // the scroll target lives only on the highlighted row, so other rows keep their identity
                     Color.Nym.primary.opacity(0.1)
+                        .id(Self.highlightID)
                 }
             }
         }
@@ -105,7 +107,6 @@ public struct SettingsListItem: View {
         .accessibilityValue(viewModel.accessory.accessibilityValue)
         .accessibilityHint(viewModel.accessory.accessibilityHint)
         .accessibilityAddTraits([.isButton])
-        .id(viewModel.isHighlighted ? AnyHashable(Self.highlightID) : AnyHashable(ObjectIdentifier(viewModel)))
     }
 }
 

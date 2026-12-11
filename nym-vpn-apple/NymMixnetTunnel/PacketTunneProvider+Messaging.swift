@@ -146,8 +146,7 @@ private extension TunnelStateResponse {
                 connectionInfo: ConnectionInfoData(
                     entryGatewayId: connectionData?.entryGateway.id,
                     exitGatewayId: connectionData?.exitGateway.id,
-                    tunnelType: ConnectionTunnelType(tunnelType),
-                    bridgeTransport: connectionData?.tunnel?.bridgeTransportName
+                    tunnelType: ConnectionTunnelType(tunnelType)
                 )
             )
         case let .connected(connectionData: connectionData):
@@ -156,7 +155,6 @@ private extension TunnelStateResponse {
                     entryGatewayId: connectionData.entryGateway.id,
                     exitGatewayId: connectionData.exitGateway.id,
                     tunnelType: ConnectionTunnelType(connectionData.tunnel),
-                    bridgeTransport: connectionData.tunnel.bridgeTransportName,
                     exitIp: connectionData.tunnel.exitIp
                 ),
                 connectedAt: Date(timeIntervalSince1970: TimeInterval(connectionData.connectedAt))

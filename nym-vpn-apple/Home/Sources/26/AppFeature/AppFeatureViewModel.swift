@@ -25,6 +25,7 @@ import GRPCManager
     public let connectionStatus: ConnectionStatusViewModel
     public let oneClick: OneClickViewModel
     let homePills: HomePillsViewModel
+    @ObservationIgnored private let impactGenerator: ImpactGenerator
 
     public var path = NavigationPath() {
         didSet {
@@ -94,6 +95,7 @@ import GRPCManager
         self.appSettings = appSettings
         self.credentialsManager = credentialsManager
         self.snackbarManager = snackbarManager
+        self.impactGenerator = impactGenerator
         self.connectionStatus = ConnectionStatusViewModel(connectionManager: connectionManager, networkMonitor: networkMonitor)
         self.homePills = HomePillsViewModel(appSettings: appSettings, connectionManager: connectionManager)
         self.oneClick = OneClickViewModel(
@@ -122,6 +124,7 @@ import GRPCManager
         self.appSettings = appSettings
         self.credentialsManager = credentialsManager
         self.snackbarManager = snackbarManager
+        self.impactGenerator = impactGenerator
         self.connectionStatus = ConnectionStatusViewModel(connectionManager: connectionManager, networkMonitor: networkMonitor)
         self.homePills = HomePillsViewModel(appSettings: appSettings, connectionManager: connectionManager)
         self.oneClick = OneClickViewModel(
@@ -377,6 +380,7 @@ import GRPCManager
     func openPill(_ pill: HomePill) {
         // from home only, so a double tap can't open it twice
         guard path.isEmpty else { return }
+        impactGenerator.softImpact()
         let destination = pill.destination
         settingsHighlight = destination.highlight
         path.append(HomeLink.settings)

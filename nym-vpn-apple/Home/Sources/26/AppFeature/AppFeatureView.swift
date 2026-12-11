@@ -120,9 +120,13 @@ private struct ConnectionStatusBackdropLayer: View {
             // the pills keep their room under the timer; the rings scale down to make it
             let pillsHeight = pills.isEmpty ? 0 : Self.pillsTopSpacing + HomePillRow.maxHeight
             let arcHeight = max(0, availableHeight - pillsHeight)
-            let pillsTop = arcHeight / 2
-                + ArcProgressView.timerBottomFromCenter * ArcProgressView.contentScale(availableHeight: arcHeight)
-                + Self.pillsTopSpacing
+            // under the timer, but never past the bottom when the rings stop shrinking
+            let pillsTop = min(
+                arcHeight / 2
+                    + ArcProgressView.timerBottomFromCenter * ArcProgressView.contentScale(availableHeight: arcHeight)
+                    + Self.pillsTopSpacing,
+                availableHeight - HomePillRow.maxHeight
+            )
             ZStack(alignment: .topLeading) {
                 ConnectionStatusBackdrop(
                     viewModel: connectionStatus,

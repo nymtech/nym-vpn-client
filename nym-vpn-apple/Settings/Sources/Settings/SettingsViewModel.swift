@@ -26,7 +26,7 @@ import Theme
     private let featureFlagsManager: FeatureFlagsManager
     let impactGenerator: ImpactGenerator
     /// The row a home pill came through.
-    let highlight: SettingsHighlight?
+    private(set) var highlight: SettingsHighlight?
 #if os(iOS)
     let purchasesManager: PurchasesManager
 #endif
@@ -136,6 +136,13 @@ import Theme
     func getStarted() {
         impactGenerator.softImpact()
         navigateToRoot()
+    }
+
+    /// The highlight is for the first return from the pill's page only.
+    func clearHighlight() {
+        guard highlight != nil else { return }
+        highlight = nil
+        reloadSections()
     }
 
     /// Use to reload sections and acc renewal info

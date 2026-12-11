@@ -1,6 +1,7 @@
 import Testing
 import ConnectionTypes
 import Settings
+import Theme
 @testable import Home
 
 struct HomePillTests {
@@ -49,5 +50,22 @@ struct HomePillTests {
         #expect(HomePill.bridge(mode: .on, transport: .quic).destination.highlight == .censorship)
         #expect(HomePill.tuning.destination.link == .mixnetTuning)
         #expect(HomePill.dns.destination.highlight == .dns)
+    }
+
+    @Test func bridgeValueShowsModeOrPinnedTransport() {
+        #expect(HomePill.bridge(mode: .auto, transport: .auto).value == "censorship.bridge.auto.label".localizedString)
+        #expect(HomePill.bridge(mode: .auto, transport: .quic).value == "censorship.bridge.auto.label".localizedString)
+        #expect(HomePill.bridge(mode: .on, transport: .auto).value == "general.on".localizedString)
+        #expect(HomePill.bridge(mode: .on, transport: .quic).value == "censorship.transport.quic".localizedString)
+        #expect(HomePill.bridge(mode: .on, transport: .tls).value == "censorship.transport.tls".localizedString)
+        #expect(HomePill.bridge(mode: .on, transport: .ssh).value == "censorship.transport.ssh".localizedString)
+    }
+
+    @Test func labelsAndCustomValues() {
+        #expect(HomePill.bridge(mode: .on, transport: .auto).label == "homePill.bridge".localizedString)
+        #expect(HomePill.tuning.label == "homePill.tuning".localizedString)
+        #expect(HomePill.tuning.value == "homePill.custom".localizedString)
+        #expect(HomePill.dns.label == "homePill.dns".localizedString)
+        #expect(HomePill.dns.value == "homePill.custom".localizedString)
     }
 }

@@ -16,6 +16,8 @@ import Theme
 
     @Published var isEnabled = false
     @Published var isLoading = false
+    /// A toggle change is going through the daemon.
+    @Published var isApplying = false
     @Published var failedToStart = false
     @Published var portText = "\(GeoExclusionConfig.defaultPort)"
     @Published var portError: String?
@@ -60,7 +62,10 @@ import Theme
     func loadState() async {
         isLoading = true
         let config = await grpcManager.config()?.geoExclusionConfig ?? GeoExclusionConfig()
-        isEnabled = config.isEnabled
+        // a change still going through sets it when it settles
+        if !isApplying {
+            isEnabled = config.isEnabled
+        }
         listenPort = config.listenPort
         portText = "\(listenPort)"
         isLoading = false
@@ -68,11 +73,11 @@ import Theme
 
     func setEnabled(_ enabled: Bool) {
         // one change at a time, so an older one can't finish last
-        guard !isLoading else { return }
+        guard !isApplying else { return }
         isEnabled = enabled
-        isLoading = true
+        isApplying = true
         Task {
-            defer { isLoading = false }
+            defer { isApplying = false }
             do {
                 try await grpcManager.setGeoExclusionEnabled(enabled)
                 if enabled {

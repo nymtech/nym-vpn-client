@@ -57,10 +57,15 @@ private extension SettingsView {
                 .scrollIndicators(.never)
                 .frame(maxWidth: MagicNumbers.maxWidth)
                 .onAppear {
-                    // once, when back from the page a home pill opened
-                    guard viewModel.highlight != nil, !didScrollToHighlight else { return }
+                    // once, when back from the page a home pill opened; not while that page is still on top
+                    guard viewModel.highlight != nil, !didScrollToHighlight, viewModel.path.count == 1 else { return }
                     didScrollToHighlight = true
                     proxy.scrollTo(SettingsListItem.highlightID, anchor: .center)
+                }
+                .onDisappear {
+                    if didScrollToHighlight {
+                        viewModel.clearHighlight()
+                    }
                 }
             }
         }
