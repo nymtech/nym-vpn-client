@@ -9,9 +9,9 @@ public struct SettingsList<Kind: SettingsSectionKind>: View {
     }
 
     public var body: some View {
-        ForEach(viewModel.sections, id: \.self) { section in
+        ForEach(viewModel.sections) { section in
             VStack(spacing: 0) {
-                ForEach(Array(section.viewModels.enumerated()), id: \.element) { index, viewModel in
+                ForEach(Array(section.viewModels.enumerated()), id: \.element.id) { index, viewModel in
                     SettingsListItem(
                         viewModel: updatePosition(for: viewModel, with: index, section: section)
                     )

@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import Theme
 
-public final class SettingsListItemViewModel: ObservableObject, Hashable {
+public final class SettingsListItemViewModel: ObservableObject, Identifiable, Hashable {
     public enum Accessory: Hashable {
         case arrow
         case toggle(isOn: Binding<Bool>, isDisabled: Bool = false)
@@ -179,18 +179,14 @@ public final class SettingsListItemViewModel: ObservableObject, Hashable {
         }
     }
 
-    /// Identity for SwiftUI lists, so it uses only what never changes after init.
-    /// `subtitle` is published and can change in place (the ad blocking row does); hashing it would change
-    /// a row's id while a list holds it and crash with duplicate keys. The row redraws through `@ObservedObject`.
+    public var id: String { title }
+
     public func hash(into hasher: inout Hasher) {
-        hasher.combine(title)
-        hasher.combine(imageName)
-        hasher.combine(badge)
-        hasher.combine(accessory)
+        hasher.combine(id)
     }
 
     public static func == (lhs: SettingsListItemViewModel, rhs: SettingsListItemViewModel) -> Bool {
-        lhs.hashValue == rhs.hashValue
+        lhs.id == rhs.id
     }
 }
 

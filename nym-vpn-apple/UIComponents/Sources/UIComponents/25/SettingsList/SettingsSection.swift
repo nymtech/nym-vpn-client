@@ -11,3 +11,7 @@ public struct SettingsSection<Kind: SettingsSectionKind>: Hashable {
         self.viewModels = viewModels
     }
 }
+
+extension SettingsSection: Identifiable {
+    public var id: Kind { kind }
+}

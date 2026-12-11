@@ -1,10 +1,12 @@
 import Foundation
 import UIComponents
 
-struct SettingsSearchSection: Hashable {
+struct SettingsSearchSection: Hashable, Identifiable {
     let kind: AppSettingsSectionKind
     let rows: [SettingsListItemViewModel]
     let blocks: [SettingsBlock]
+
+    var id: AppSettingsSectionKind { kind }
 }
 
 enum SettingsSearch {

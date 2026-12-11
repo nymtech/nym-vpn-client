@@ -45,7 +45,7 @@ private extension LegalView {
     @ViewBuilder
     func section() -> some View {
         VStack(spacing: 0) {
-            ForEach(viewModel.viewModels, id: \.self) { viewModel in
+            ForEach(viewModel.viewModels) { viewModel in
                 SettingsListItem(viewModel: viewModel)
             }
         }

@@ -118,7 +118,7 @@ private extension SettingsView {
         if sections.isEmpty && !viewModel.sections.isEmpty {
             sectionHeader("search.noResults".localizedString)
         } else {
-            ForEach(sections, id: \.self) { section in
+            ForEach(sections) { section in
                 if let title = section.kind.title {
                     sectionHeader(title)
                         .accessibilityAddTraits(.isHeader)
