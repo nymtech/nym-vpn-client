@@ -22,7 +22,6 @@ use crate::tunnel_state_machine::{
     ErrorStateReason, NextTunnelState, PrivateActionAfterDisconnect, PrivateTunnelState, Result,
     SharedState, TunnelCommand, TunnelInterface, TunnelStateHandler,
     states::{ConnectedState, DisconnectingState, ErrorState, OfflineState},
-    transport_preference,
     tunnel::{
         SelectedGateways, Tombstone,
         gateway_provider::{GatewayProviderEvent, GatewayProviderEventReceiver},
@@ -336,11 +335,7 @@ impl ConnectingState {
                 {
                     // Stay on a bridge while a transport is left to try after one carried no traffic.
                     BridgeMode::Auto => {
-                        !self.use_bridges
-                            || transport_preference::next_after_failures(
-                                &shared_state.failed_bridge_transports,
-                            )
-                            .is_some()
+                        !self.use_bridges || shared_state.bridge_failover.next_transport().is_some()
                     }
                     BridgeMode::On => true,
                     BridgeMode::Off => false,

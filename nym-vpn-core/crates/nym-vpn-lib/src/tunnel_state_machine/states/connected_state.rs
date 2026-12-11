@@ -470,7 +470,7 @@ impl TunnelStateHandler for ConnectedState {
                         _ = reply_tx.send(());
                         self.handle_tunnel_down(error_state_reason, shared_state).await
                     }
-                    TunnelMonitorEvent::ConnectionFailed { bridge_transport: Some(transport), .. } => {
+                    TunnelMonitorEvent::ConnectionFailed { bridge_transport: Some(transport), .. } if shared_state.bridge_fallback_enabled() => {
                         self.bridge_failed |= shared_state.bridge_failover.record_failure(
                             shared_state.tunnel_settings.wireguard_tunnel_options.transport_preference,
                             transport,

@@ -1003,6 +1003,14 @@ impl SharedState {
             .map_err(|err| nym_split_tunnel::SplitTunnelErrorCause::from(&err))
     }
 
+    fn bridge_fallback_enabled(&self) -> bool {
+        self.nym_config
+            .network_rx
+            .borrow()
+            .bridge_transports_enabled()
+            .unwrap_or(false)
+    }
+
     /// The tunnel settings with the transport that Auto moved on to after a bridge failure.
     fn effective_tunnel_settings(&self) -> TunnelSettings {
         let mut tunnel_settings = self.tunnel_settings.clone();
