@@ -25,6 +25,8 @@ pub enum Profile {
     Fastest,
     // 2 hop configuration with random servers.
     Random,
+    // 2 hop configuration for networks that block the usual addresses, with the bridge on, TLS and the API always fronted.
+    Restricted,
 }
 
 #[derive(Debug)]

@@ -1979,3 +1979,26 @@ async fn test_service_config_migrate_from_v14() {
 
     run_migrate_json_test(&json_v14_content, &json_latest_content).await;
 }
+
+#[tokio::test]
+async fn set_profile_restricted_turns_on_the_bridge_with_tls_and_the_others_turn_it_off() {
+    use nym_vpn_lib_types::{BridgeMode, BridgeTransport, FrontingMode, Profile};
+
+    let mut manager = VpnServiceConfigManager::new_ephermeral(Box::default(), None);
+
+    manager.set_profile(Profile::Fastest).await;
+    assert_eq!(manager.config().bridge_mode, BridgeMode::Off);
+    assert_eq!(manager.config().transport_preference, None);
+
+    manager.set_profile(Profile::Restricted).await;
+    assert_eq!(manager.config().bridge_mode, BridgeMode::On);
+    assert_eq!(
+        manager.config().transport_preference,
+        Some(BridgeTransport::Tls)
+    );
+    assert_eq!(manager.config().fronting_mode, FrontingMode::Always);
+
+    manager.set_profile(Profile::Fastest).await;
+    assert_eq!(manager.config().bridge_mode, BridgeMode::Off);
+    assert_eq!(manager.config().transport_preference, None);
+}
