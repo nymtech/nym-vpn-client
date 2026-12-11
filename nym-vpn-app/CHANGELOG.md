@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- _pending changelog_
+- Settings search now reaches settings inside subpages, matching on keywords and showing a hint for which subpage contains a match. Search ignores accents and case, matches at word starts, and shows a clear no-results state when nothing matches ([#7478](https://github.com/nymtech/nym-vpn-client/pull/7478))
 
 ### Changed
 
