@@ -52,6 +52,16 @@ private extension FreepassOrPairingEntryView {
                     isTypedEntryPresented = true
                 },
                 isPaused: isTypedEntryPresented,
+                bottomContent: { isEnabled in
+                    AnyView(
+                        NymCheckbox(
+                            "qrScanner.connectWhenDone".localizedString,
+                            isOn: $redeemViewModel.connectAfter,
+                            isEnabled: isEnabled,
+                            labelColor: .white
+                        )
+                    )
+                },
                 onResult: { result in
                     guard let code = ScannedQRCode.parse(result.contents) else { return }
                     onAccepted(code)
@@ -78,7 +88,7 @@ private extension FreepassOrPairingEntryView {
         case .pairing:
             PairingSignInView(
                 pairingManager: pairingManager,
-                onSignedIn: { onFinish(.pairingSignedIn) },
+                onSignedIn: { onFinish(.pairingSignedIn(connectAfter: redeemViewModel.connectAfter)) },
                 onBack: {
                     Task { await pairingManager.cancel() }
                     onFinish(.cancelled)
@@ -90,7 +100,7 @@ private extension FreepassOrPairingEntryView {
     func onAccepted(_ code: ScannedQRCode) {
         switch code {
         case .freepass:
-            onFinish(.freepassRedeemed)
+            onFinish(.freepassRedeemed(connectAfter: redeemViewModel.connectAfter))
         case .pairing:
             isTypedEntryPresented = false
             step = .pairing

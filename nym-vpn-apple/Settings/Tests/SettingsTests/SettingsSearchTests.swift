@@ -4,17 +4,24 @@ import UIComponents
 @testable import Settings
 
 final class SettingsSearchTests: XCTestCase {
-    private func row(_ title: String, _ subtitle: String? = nil) -> SettingsListItemViewModel {
-        SettingsListItemViewModel(accessory: .arrow, title: title, subtitle: subtitle, action: {})
+    private func row<Row: SettingsRowKind & RawRepresentable<String>>(
+        _ id: Row,
+        _ subtitle: String? = nil
+    ) -> SettingsListRow<Row> {
+        SettingsListRow(id: id, accessory: .arrow, title: id.rawValue, subtitle: subtitle, action: {})
     }
 
-    private var sections: [SettingsSection<AppSettingsSectionKind>] {
+    private var sections: [AnySettingsSection<AppSettingsSectionKind>] {
         [
-            SettingsSection(kind: .account, viewModels: [row("Redeem a code")]),
-            SettingsSection(kind: .protection, viewModels: [row("Block ads", "Blocking ads and trackers"), row("Kill switch")]),
-            SettingsSection(kind: .connection, viewModels: [row("Anti-censorship"), row("Customize DNS")]),
-            SettingsSection(kind: .app, viewModels: [row("Apparence"), row("Écran")]),
-            SettingsSection(kind: .footer, viewModels: [row("Log out")])
+            AnySettingsSection(SettingsSection(viewModels: [row(AccountRow.redeemCode)])),
+            AnySettingsSection(
+                SettingsSection(
+                    viewModels: [row(ProtectionRow.blockAds, "Blocking ads and trackers"), row(ProtectionRow.killSwitch)]
+                )
+            ),
+            AnySettingsSection(SettingsSection(viewModels: [row(ConnectionRow.censorship), row(ConnectionRow.dns)])),
+            AnySettingsSection(SettingsSection(viewModels: [row(AppRow.appearance), row(AppRow.display)])),
+            AnySettingsSection(SettingsSection(viewModels: [row(FooterRow.logout)]))
         ]
     }
 
@@ -103,22 +110,27 @@ final class SettingsSearchTests: XCTestCase {
         ]
     }
 
-    private var keywordSections: [SettingsSection<AppSettingsSectionKind>] {
+    private var keywordSections: [AnySettingsSection<AppSettingsSectionKind>] {
         [
-            SettingsSection(
-                kind: .protection,
-                viewModels: [row("Kill switch"), row("Mixnet tuning", "Customize traffic patterns of Mixnet mode")]
+            AnySettingsSection(
+                SettingsSection(
+                    viewModels: [
+                        row(ProtectionRow.killSwitch),
+                        row(ProtectionRow.mixnetTuning, "Customize traffic patterns of Mixnet mode")
+                    ]
+                )
             ),
-            SettingsSection(kind: .connection, viewModels: [row("Anti-censorship")]),
-            SettingsSection(
-                kind: .routing,
-                viewModels: [
-                    row("Geo-exclusion", "Specific IP ranges connect directly"),
-                    row("App & wallet proxy", "Route app traffic through mixnet")
-                ]
+            AnySettingsSection(SettingsSection(viewModels: [row(ConnectionRow.censorship)])),
+            AnySettingsSection(
+                SettingsSection(
+                    viewModels: [
+                        row(RoutingRow.geoExclusion, "Specific IP ranges connect directly"),
+                        row(RoutingRow.proxy, "Route app traffic through mixnet")
+                    ]
+                )
             ),
-            SettingsSection(kind: .app, viewModels: [row("Appearance")]),
-            SettingsSection(kind: .helpAndData, viewModels: [row("Data, privacy & logs")])
+            AnySettingsSection(SettingsSection(viewModels: [row(AppRow.appearanceEnglish)])),
+            AnySettingsSection(SettingsSection(viewModels: [row(HelpAndDataRow.logs)]))
         ]
     }
 
@@ -191,7 +203,7 @@ final class SettingsSearchTests: XCTestCase {
 
     func testKeywordMatchIgnoresCaseAndAccents() {
         XCTAssertEqual(keywordTitles("DÀRK"), ["Appearance"])
-        let sections = [SettingsSection<AppSettingsSectionKind>(kind: .app, viewModels: [row("Apparence")])]
+        let sections = [AnySettingsSection(SettingsSection(viewModels: [row(AppRow.appearance)]))]
         let result = SettingsSearch.filter(
             sections,
             query: "THEME SOMBRE",
@@ -239,12 +251,7 @@ final class SettingsSearchTests: XCTestCase {
 
     func testSectionTitleMatchKeepsRowsAsTheyAre() {
         let sectionTitle = "settings.section.protection".localizedString
-        let sections = [
-            SettingsSection<AppSettingsSectionKind>(
-                kind: .protection,
-                viewModels: [row("Kill switch", "Always on")]
-            )
-        ]
+        let sections = [AnySettingsSection(SettingsSection(viewModels: [row(ProtectionRow.killSwitch, "Always on")]))]
         let result = SettingsSearch.filter(
             sections,
             query: sectionTitle,
@@ -265,7 +272,7 @@ final class SettingsSearchTests: XCTestCase {
         XCTAssertEqual(SettingsSearch.fold("QUIC", locale: nil), "quic")
         XCTAssertEqual(SettingsSearch.fold("QUIC"), "quic")
         XCTAssertTrue(SettingsSearch.matchesKeyword("QUIC", query: "quic"))
-        let ipv6 = [SettingsSection<AppSettingsSectionKind>(kind: .connection, viewModels: [row("Support IPv6")])]
+        let ipv6 = [AnySettingsSection(SettingsSection(viewModels: [row(ConnectionRow.ipv6)]))]
         XCTAssertEqual(titles(SettingsSearch.filter(ipv6, query: "ipv6")), [["Support IPv6"]])
     }
 
@@ -302,7 +309,7 @@ final class SettingsSearchTests: XCTestCase {
     }
 
     func testHanKeywordFindsItsRowWithHint() {
-        let sections = [SettingsSection<AppSettingsSectionKind>(kind: .app, viewModels: [row("外观")])]
+        let sections = [AnySettingsSection(SettingsSection(viewModels: [row(AppRow.appearanceChinese)]))]
         let rows = SettingsSearch.filter(sections, query: "模式", keywords: ["外观": ["黑夜模式"]], hintFormat: hintFormat).flatMap(\.rows)
         XCTAssertEqual(rows.map(\.title), ["外观"])
         XCTAssertEqual(SettingsSearch.matchedKeyword(in: ["黑夜模式"], query: "模式"), "黑夜模式")
@@ -338,4 +345,54 @@ final class SettingsSearchTests: XCTestCase {
         let unit = english?["stringUnit"] as? [String: Any]
         return try XCTUnwrap(unit?["value"] as? String, "Missing English entry for \(key)")
     }
+}
+
+private enum AccountRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .account }
+
+    case redeemCode = "Redeem a code"
+}
+
+private enum ProtectionRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .protection }
+
+    case blockAds = "Block ads"
+    case killSwitch = "Kill switch"
+    case mixnetTuning = "Mixnet tuning"
+}
+
+private enum ConnectionRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .connection }
+
+    case censorship = "Anti-censorship"
+    case dns = "Customize DNS"
+    case ipv6 = "Support IPv6"
+}
+
+private enum RoutingRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .routing }
+
+    case geoExclusion = "Geo-exclusion"
+    case proxy = "App & wallet proxy"
+}
+
+private enum AppRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .app }
+
+    case appearance = "Apparence"
+    case display = "Écran"
+    case appearanceEnglish = "Appearance"
+    case appearanceChinese = "外观"
+}
+
+private enum HelpAndDataRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .helpAndData }
+
+    case logs = "Data, privacy & logs"
+}
+
+private enum FooterRow: String, SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .footer }
+
+    case logout = "Log out"
 }

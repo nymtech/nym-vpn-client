@@ -2,10 +2,13 @@ import Foundation
 import Theme
 import UIComponents
 
-struct SettingsSearchSection: Hashable {
-    let kind: AppSettingsSectionKind
-    let rows: [SettingsListItemViewModel]
+struct SettingsSearchSection: Identifiable {
+    let section: AnySettingsSection<AppSettingsSectionKind>
     let blocks: [SettingsBlock]
+
+    var kind: AppSettingsSectionKind { section.kind }
+    var rows: [SettingsListItemViewModel] { section.viewModels }
+    var id: AppSettingsSectionKind { kind }
 }
 
 enum SettingsSearch {
@@ -14,7 +17,7 @@ enum SettingsSearch {
     /// shows the hint ("Includes {keyword}") in place of its subtitle.
     /// `keywords` and `hintFormat` are for tests; nil reads the catalog, only once a row needs them.
     static func filter(
-        _ sections: [SettingsSection<AppSettingsSectionKind>],
+        _ sections: [AnySettingsSection<AppSettingsSectionKind>],
         query: String,
         keywords: [String: [String]]? = nil,
         hintFormat: String? = nil,
@@ -27,26 +30,19 @@ enum SettingsSearch {
         }
         lazy var keywordsByTitle = keywords ?? SearchKeywords.byRowTitle
         lazy var hint = hintFormat ?? SearchKeywords.hintKey.localizedString
-        func matchesOwnText(_ row: SettingsListItemViewModel) -> Bool {
-            matches(row.title) || matches(row.subtitle.map { String($0.characters) })
-        }
         return sections.compactMap { section in
             let sectionBlocks = blocks(section.kind)
             let result: SettingsSearchSection
             if search.isEmpty || matches(section.kind.title) {
-                result = SettingsSearchSection(kind: section.kind, rows: section.viewModels, blocks: sectionBlocks)
+                result = SettingsSearchSection(section: section, blocks: sectionBlocks)
             } else {
                 result = SettingsSearchSection(
-                    kind: section.kind,
-                    rows: section.viewModels.compactMap { row in
-                        if matchesOwnText(row) {
+                    section: section.compactMap { row in
+                        if matches(row.title) || matches(row.subtitle.map { String($0.characters) }) {
                             return row
                         }
-                        let rowKeywords = keywordsByTitle[row.title] ?? []
-                        guard let keyword = rowKeywords.first(where: { startsWord(search, in: fold($0)) }) else {
-                            return nil
-                        }
-                        return row.withSubtitle(String(format: hint, keyword))
+                        return firstKeyword(in: keywordsByTitle[row.title] ?? [], search: search)
+                            .map { row.withSubtitle(String(format: hint, $0)) }
                     },
                     blocks: sectionBlocks.filter { matches($0.title) }
                 )
@@ -57,8 +53,7 @@ enum SettingsSearch {
 
     /// The first of `keywords` that `query` matches, or nil.
     static func matchedKeyword(in keywords: [String], query: String) -> String? {
-        let search = fold(query.trimmingCharacters(in: .whitespaces))
-        return keywords.first { startsWord(search, in: fold($0)) }
+        firstKeyword(in: keywords, search: fold(query.trimmingCharacters(in: .whitespaces)))
     }
 
     /// True when `query` starts a word in `keyword`, ignoring case and accents:
@@ -79,6 +74,11 @@ enum SettingsSearch {
 }
 
 private extension SettingsSearch {
+    /// The first of `keywords` that the already folded `search` starts a word in.
+    static func firstKeyword(in keywords: [String], search: String) -> String? {
+        keywords.first { startsWord(search, in: fold($0)) }
+    }
+
     /// True when the already folded `search` starts a word in the already folded `text`.
     static func startsWord(_ search: String, in text: String) -> Bool {
         guard !search.isEmpty else { return false }
