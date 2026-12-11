@@ -495,7 +495,7 @@ impl TunnelMonitor {
         );
 
         let custom_topology_provider = self.custom_topology_provider.clone();
-        custom_topology_provider.update_config(
+        let thresholds_applied = custom_topology_provider.update_config(
             mixnet_client_config
                 .min_mixnode_performance
                 .unwrap_or(DEFAULT_MIN_MIXNODE_PERFORMANCE),
@@ -503,6 +503,10 @@ impl TunnelMonitor {
                 .min_gateway_performance
                 .unwrap_or(DEFAULT_MIN_GATEWAY_PERFORMANCE),
         );
+        // The Mixnet registration client times its startup, which includes the topology fetch.
+        if self.tunnel_parameters.tunnel_settings.tunnel_type_used() == TunnelType::Mixnet {
+            thresholds_applied.await.ok();
+        }
 
         tracing::debug!(
             "Connecting to entry gateway: {}",

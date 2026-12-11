@@ -46,12 +46,20 @@ impl VpnTopologyServiceHandle {
         }
     }
 
-    /// Does not wait for an in-flight fetch. The queue is ordered, so every later fetch sees the new config.
-    pub fn update_config(&self, min_mixnode_performance: u8, min_gateway_performance: u8) {
+    /// Does not wait for an in-flight fetch. The queue is ordered, so every later fetch sees the new
+    /// config, and the returned receiver resolves once the earlier commands are done.
+    pub fn update_config(
+        &self,
+        min_mixnode_performance: u8,
+        min_gateway_performance: u8,
+    ) -> oneshot::Receiver<()> {
+        let (completion_tx, completion_rx) = oneshot::channel();
         let _ = self.tx.send(Command::UpdateConfig {
             min_mixnode_performance,
             min_gateway_performance,
+            completion_tx,
         });
+        completion_rx
     }
 
     pub fn make_topology_provider(&self) -> VpnTopologyProvider {
@@ -117,6 +125,7 @@ impl VpnTopologyService {
                     Command::UpdateConfig {
                         min_mixnode_performance,
                         min_gateway_performance,
+                        completion_tx,
                     } => {
                         if self.config.min_mixnode_performance != min_mixnode_performance
                             || self.config.min_gateway_performance != min_gateway_performance
@@ -128,6 +137,7 @@ impl VpnTopologyService {
                             self.config.min_gateway_performance = min_gateway_performance;
                             self.latest_topology = None;
                         }
+                        completion_tx.send(()).ok();
                     }
                     Command::ClearCache { completion_tx } => {
                         tracing::info!("Clearing topology cache");
@@ -221,6 +231,7 @@ enum Command {
     UpdateConfig {
         min_mixnode_performance: u8,
         min_gateway_performance: u8,
+        completion_tx: Sender<()>,
     },
     ClearCache {
         completion_tx: Sender<()>,
