@@ -87,11 +87,15 @@ import Theme
                 failedToStart = false
             } catch {
                 if enabled {
-                    // a later step failed; turn it back off so the daemon matches the screen and home
+                    // a later step may have failed after it was turned on; turn it back off
                     try? await grpcManager.setGeoExclusionEnabled(false)
                 }
+                // show what the daemon has now, on the screen and on home
+                let config = await grpcManager.config()?.geoExclusionConfig
+                    ?? connectionManager.connectionConfig.geoExclusionConfig
+                connectionManager.connectionConfig.geoExclusionConfig = config
                 failedToStart = true
-                isEnabled = false
+                isEnabled = config.isEnabled
             }
         }
     }

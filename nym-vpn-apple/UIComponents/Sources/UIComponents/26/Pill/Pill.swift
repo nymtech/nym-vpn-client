@@ -3,25 +3,28 @@ import Theme
 
 /// Label and value on one line. Tappable when `action` is set.
 public struct Pill: View {
-    /// Added above and below a tappable pill's hit area, without changing its layout.
-#if os(iOS)
-    public static let hitSlop: CGFloat = (44 - height) / 2
-#else
-    public static let hitSlop: CGFloat = 0
-#endif
-    private static let height: CGFloat = 24
+    public static let height: CGFloat = 24
 
     private let label: String
     private let value: String
     private let accessibilityHint: String?
+    private let hitSlop: CGFloat
     private let action: (() -> Void)?
 
     @State private var isHovered = false
 
-    public init(label: String, value: String, accessibilityHint: String? = nil, action: (() -> Void)? = nil) {
+    /// `hitSlop` grows a tappable pill's hit area above and below, without changing its layout.
+    public init(
+        label: String,
+        value: String,
+        accessibilityHint: String? = nil,
+        hitSlop: CGFloat = 0,
+        action: (() -> Void)? = nil
+    ) {
         self.label = label
         self.value = value
         self.accessibilityHint = accessibilityHint
+        self.hitSlop = hitSlop
         self.action = action
     }
 
@@ -29,11 +32,11 @@ public struct Pill: View {
         if let action {
             Button(action: action) {
                 content
-                    .padding(.vertical, Self.hitSlop)
+                    .padding(.vertical, hitSlop)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.vertical, -Self.hitSlop)
+            .padding(.vertical, -hitSlop)
             .accessibilityHint(accessibilityHint ?? "")
 #if os(macOS)
             .onHover { isHovered = $0 }

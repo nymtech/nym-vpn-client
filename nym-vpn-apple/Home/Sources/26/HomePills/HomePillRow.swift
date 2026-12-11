@@ -14,6 +14,15 @@ struct HomePillRow: View {
     @State private var contentHeight: CGFloat = 0
     @State private var scrollOffset: CGFloat = 0
 
+    /// Toward a 44pt hit area on iOS. Wrapped rows grow only across the gap, so a pill never takes taps on the one below.
+    private var hitSlop: CGFloat {
+#if os(iOS)
+        contentHeight > Pill.height ? Self.gap : (44 - Pill.height) / 2
+#else
+        0
+#endif
+    }
+
     private var canScrollForward: Bool {
         contentHeight - scrollOffset > Self.maxHeight + 0.5
     }
@@ -25,23 +34,24 @@ struct HomePillRow: View {
                     Pill(
                         label: pill.label,
                         value: pill.value,
-                        accessibilityHint: "homePill.hint".localizedString
+                        accessibilityHint: "homePill.hint".localizedString,
+                        hitSlop: hitSlop
                     ) { onTap(pill) }
                 }
             }
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { frame in
                 contentHeight = frame.height
-                scrollOffset = Pill.hitSlop - frame.minY
+                scrollOffset = hitSlop - frame.minY
             }
             // room for the pills' hit area, so the scroll view doesn't cut it off
-            .padding(.vertical, Pill.hitSlop)
+            .padding(.vertical, hitSlop)
         }
         .coordinateSpace(name: Self.space)
         .scrollIndicators(.never)
         .scrollDisabled(contentHeight <= Self.maxHeight)
-        .frame(height: min(contentHeight, Self.maxHeight) + 2 * Pill.hitSlop)
-        .padding(.vertical, -Pill.hitSlop)
+        .frame(height: min(contentHeight, Self.maxHeight) + 2 * hitSlop)
+        .padding(.vertical, -hitSlop)
         .mask {
             LinearGradient(
                 stops: [
