@@ -30,12 +30,12 @@ tags:
 
 - scrollUntilVisible:
     element:
-      text: "Kill switch"
+      text: "Mixnet tuning"
     direction: DOWN
 
 - scrollUntilVisible:
     element:
-      text: "Mixnet tuning"
+      text: "Kill switch"
     direction: DOWN
 
 - scrollUntilVisible:

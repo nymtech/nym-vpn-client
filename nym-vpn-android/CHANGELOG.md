@@ -8,10 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Home screen: exit IP while connected, and pills for settings that are off their default (https://github.com/nymtech/nym-vpn-client/pull/7475)
 - Settings search also finds settings inside subpages, such as Disguise your traffic, Packet mixing or Dark theme, and says which one matched (https://github.com/nymtech/nym-vpn-client/pull/7432)
 
 ### Changed
+- Home screen: new connection marker animation (https://github.com/nymtech/nym-vpn-client/pull/7475)
+- Home screen: the server card no longer shows which bridge is in use; the Bridge pill shows the bridge setting instead (https://github.com/nymtech/nym-vpn-client/pull/7475)
+- Settings: Mixnet tuning moves above Kill switch in Protection (https://github.com/nymtech/nym-vpn-client/pull/7475)
 - Mixnet tuning: the Send continuous traffic slider now runs from 0.7 Mbps (Less data) to 2 Mbps (+ Anonymity), traffic sliders are dimmed and locked while their switch is off, and Restore default settings is always shown (https://github.com/nymtech/nym-vpn-client/pull/7240)
+- Mixnet tuning: Restore default settings only resets the controls, and Save custom settings saves them for the next connection, as on iOS and desktop. Leaving with unsaved changes asks to save or discard them
+- Mixnet tuning: saving custom settings shows a confirmation
 
 ### Fixed
 - The background cover traffic switch in Mixnet tuning is saved on its own instead of following the continuous traffic switch (https://github.com/nymtech/nym-vpn-client/pull/7240)

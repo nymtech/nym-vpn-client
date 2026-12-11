@@ -76,7 +76,13 @@ import net.nymtech.qrscanner.isQrCameraAvailable
 import kotlin.Boolean
 
 @Composable
-fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSettings: Boolean = false, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+	appUiState: AppUiState,
+	appViewModel: AppViewModel,
+	showVpnSettings: Boolean = false,
+	highlight: SettingsHighlight = SettingsHighlight.NONE,
+	viewModel: SettingsViewModel = hiltViewModel(),
+) {
 	val context = LocalContext.current
 	val navController = LocalNavController.current
 
@@ -164,6 +170,7 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 			appDeviceStartupEnabled = false,
 			appVersion = BuildConfig.VERSION_NAME,
 			subscription = appUiState.subscription,
+			highlight = highlight,
 		),
 		SettingsActions(
 			onGetStartedClick = {
@@ -272,7 +279,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 				onAccountClick = actions.onAccountClick,
 				onPassphraseClick = actions.onPassphraseClick,
 				onRedeemCodeClick = actions.onRedeemCodeClick,
-			) + protectionEntries(values, actions) + connectionEntries(values, actions) + routingEntries(actions) + appEntries(values, actions) +
+			) + protectionEntries(values, actions) + connectionEntries(values, actions) + routingEntries(values, actions) + appEntries(values, actions) +
 				helpDataEntries(onSupportClick = actions.onSupportClick, onPrivacyClick = actions.onPrivacyClick, onLegalClick = actions.onLegalClick) +
 				footerEntries(
 					isMnemonicStored = values.isMnemonicStored,

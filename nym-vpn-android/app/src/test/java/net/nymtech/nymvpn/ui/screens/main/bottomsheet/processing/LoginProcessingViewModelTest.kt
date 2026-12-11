@@ -223,7 +223,7 @@ private class FakeSettingsRepository(private val technicalOptCompleted: Boolean 
 	override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
 	override val settingsFlow: Flow<Settings> = MutableStateFlow(Settings())
 	override suspend fun getMixnetTrafficConfig(): MixnetTrafficConfig = unsupported()
-	override suspend fun setMixnetTrafficConfig(config: MixnetTrafficConfig) = Unit
+	override suspend fun setMixnetTrafficConfig(config: MixnetTrafficConfig) = true
 	override suspend fun getPanelCollapsed(): Boolean = false
 	override suspend fun setPanelCollapsed(collapsed: Boolean) = Unit
 	override suspend fun getDismissedUpdateFloor(): String? = null

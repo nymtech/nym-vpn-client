@@ -65,6 +65,7 @@ import net.nymtech.nymvpn.ui.screens.server.GatewayLocation
 import net.nymtech.nymvpn.ui.screens.server.ServerScreen
 import net.nymtech.nymvpn.ui.screens.main.MainScreen
 import net.nymtech.nymvpn.ui.screens.permission.PermissionScreen
+import net.nymtech.nymvpn.ui.screens.settings.SettingsHighlight
 import net.nymtech.nymvpn.ui.screens.settings.SettingsScreen
 import net.nymtech.nymvpn.ui.screens.settings.appearance.AppearanceScreen
 import net.nymtech.nymvpn.ui.screens.settings.appearance.appicon.AppIconScreen
@@ -97,6 +98,8 @@ import net.nymtech.nymvpn.util.extensions.resetTile
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
+
+private const val HIGHLIGHT_SHOWN = "settings_highlight_shown"
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -254,9 +257,19 @@ class MainActivity : AppCompatActivity() {
 									}
 								}
 
-								composable<Route.Settings> {
-									val args = it.toRoute<Route.Settings>()
-									SettingsScreen(appState, appViewModel, args.showVpnSettings)
+								composable<Route.Settings> { entry ->
+									val args = entry.toRoute<Route.Settings>()
+									// the highlight is for the first return from the pill's page only
+									val highlight = remember {
+										val shown = entry.savedStateHandle.get<Boolean>(HIGHLIGHT_SHOWN) == true
+										if (shown || args.highlight == SettingsHighlight.NONE) {
+											SettingsHighlight.NONE
+										} else {
+											entry.savedStateHandle[HIGHLIGHT_SHOWN] = true
+											args.highlight
+										}
+									}
+									SettingsScreen(appState, appViewModel, args.showVpnSettings, highlight)
 								}
 
 								composable<Route.EntryServer> {
@@ -366,7 +379,13 @@ class MainActivity : AppCompatActivity() {
 									)
 								}
 
-								composable<Route.MixnetTuning> { MixnetTuningScreen(appState) }
+								composable<Route.MixnetTuning> {
+									MixnetTuningScreen(
+										appState,
+										onBackEventConsume = { onBackClickEventFromRoute = null },
+										onBackClickEventTriggered = onBackClickEventFromRoute == Route.MixnetTuning,
+									)
+								}
 
 								composable<Route.Diagnostic> { DiagnosticScreen() }
 								composable<Route.Notifications> { NotificationsScreen(appState) }
