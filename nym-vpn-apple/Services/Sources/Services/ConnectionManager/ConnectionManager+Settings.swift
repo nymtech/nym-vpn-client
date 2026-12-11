@@ -75,6 +75,10 @@ extension ConnectionManager {
             try? await grpcManager.setBridgeMode(mode)
 #endif
         }
+        // Auto hides the transport picker, so it must not keep a pin the user can no longer see
+        if mode == .auto, appSettings.transportPreference != .auto {
+            setTransportPreference(.auto)
+        }
     }
 
     public func setEntryGateway(_ entry: EntryGateway) {

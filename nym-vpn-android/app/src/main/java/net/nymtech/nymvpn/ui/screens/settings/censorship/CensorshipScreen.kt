@@ -76,10 +76,9 @@ fun CensorshipScreen(
 				.fillMaxWidth()
 				.padding(top = 24.dp),
 		)
-		// the transport pin belongs to Disguise your traffic, so it sits right under it
-		if (bridgeMode != BridgeMode.OFF) {
+		// the transport pin belongs to Disguise your traffic, so it sits right under it; Auto picks its own transport
+		if (bridgeMode == BridgeMode.ON) {
 			TransportPreferenceSection(
-				bridgeMode = bridgeMode,
 				transportPreference = transportPreference,
 				onTransportPreferenceSelected = onTransportPreferenceSelected,
 				modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
