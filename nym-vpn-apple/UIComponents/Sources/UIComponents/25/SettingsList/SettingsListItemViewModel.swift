@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import Theme
 
-public final class SettingsListItemViewModel: ObservableObject, Identifiable, Hashable {
+public class SettingsListItemViewModel: ObservableObject, Identifiable, Hashable {
     public enum Accessory: Hashable {
         case arrow
         case toggle(isOn: Binding<Bool>, isDisabled: Bool = false)
@@ -117,6 +117,7 @@ public final class SettingsListItemViewModel: ObservableObject, Identifiable, Ha
         }
     }
 
+    public let id: AnyHashable
     public let title: String
     let multilineText: AttributedString?
     let imageName: String?
@@ -131,6 +132,7 @@ public final class SettingsListItemViewModel: ObservableObject, Identifiable, Ha
     var position: SettingsListItemPosition
 
     public init(
+        id: AnyHashable = AnyHashable(UUID()),
         accessory: Accessory,
         title: String,
         subtitle: String? = nil,
@@ -144,6 +146,7 @@ public final class SettingsListItemViewModel: ObservableObject, Identifiable, Ha
         position: SettingsListItemPosition = SettingsListItemPosition(isFirst: false, isLast: false),
         action: @escaping (() -> Void)
     ) {
+        self.id = id
         self.title = title
         if let subtitle {
             self.subtitle = AttributedString(subtitle)
@@ -178,8 +181,6 @@ public final class SettingsListItemViewModel: ObservableObject, Identifiable, Ha
             return CGFloat(0)
         }
     }
-
-    public var id: String { title }
 
     public func hash(into hasher: inout Hasher) {
         hasher.combine(id)

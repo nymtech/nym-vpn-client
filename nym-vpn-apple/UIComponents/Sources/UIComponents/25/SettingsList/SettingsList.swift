@@ -26,7 +26,7 @@ private extension SettingsList {
     func updatePosition(
         for viewModel: SettingsListItemViewModel,
         with index: Int,
-        section: SettingsSection<Kind>
+        section: AnySettingsSection<Kind>
     ) -> SettingsListItemViewModel {
         viewModel.position = SettingsListItemPosition(
             isFirst: isFirst(index: index, section: section),
@@ -35,11 +35,11 @@ private extension SettingsList {
         return viewModel
     }
 
-    func isFirst(index: Int, section: SettingsSection<Kind>) -> Bool {
+    func isFirst(index: Int, section: AnySettingsSection<Kind>) -> Bool {
         index == 0
     }
 
-    func isLast(index: Int, section: SettingsSection<Kind>) -> Bool {
+    func isLast(index: Int, section: AnySettingsSection<Kind>) -> Bool {
         index == section.viewModels.count - 1
     }
 }
