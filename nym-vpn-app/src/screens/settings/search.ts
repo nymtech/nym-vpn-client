@@ -4,7 +4,24 @@
 export const fold = (text: string) =>
   text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-const isWordChar = (char: string) => /[\p{L}\p{N}]/u.test(char);
+const endsInWordChar = /[\p{L}\p{N}]$/u;
+
+// scripts written without spaces between words, so any character can start one
+const cjk =
+  '\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}';
+const startsInCjk = new RegExp(`^[${cjk}]`, 'u');
+const endsInCjk = new RegExp(`[${cjk}]$`, 'u');
+
+// true when a match at `at` starts a word: at the start, after a non
+// letter/digit, or next to a CJK character (so "主题" finds "深色主题")
+function startsWord(text: string, at: number) {
+  const before = text.slice(0, at);
+  return (
+    !endsInWordChar.test(before) ||
+    endsInCjk.test(before) ||
+    startsInCjk.test(text.slice(at))
+  );
+}
 
 // `search` must already be folded: true when it appears anywhere in `text`
 export const matchesText = (text: string, search: string) =>
@@ -19,7 +36,7 @@ export function matchesKeyword(keyword: string, search: string) {
   const text = fold(keyword);
   let at = text.indexOf(search);
   while (at >= 0) {
-    if (at === 0 || !isWordChar(text[at - 1])) {
+    if (startsWord(text, at)) {
       return true;
     }
     at = text.indexOf(search, at + 1);

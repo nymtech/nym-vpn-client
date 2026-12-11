@@ -19,6 +19,7 @@ class SettingsPage {
   readonly getStartedButton: Locator;
   readonly bridgeModeGroup: Locator;
   readonly stealthApiToggle: Locator;
+  readonly geoExclusionToggle: Locator;
   readonly viewDefaultDnsButton: Locator;
   readonly customDnsToggle: Locator;
   readonly dnsAddressInput: Locator;
@@ -65,6 +66,10 @@ class SettingsPage {
     this.bridgeModeGroup = page.getByTestId('bridge-mode-radio-group');
     this.stealthApiToggle = page.getByRole('button', {
       name: /Disguise your Nym connection/,
+    });
+
+    this.geoExclusionToggle = page.getByRole('button', {
+      name: /Enable geo-exclusion/,
     });
 
     this.viewDefaultDnsButton = page.getByRole('button', {
@@ -127,6 +132,12 @@ class SettingsPage {
   bridgeModeOption(mode: 'off' | 'auto' | 'on'): Locator {
     return this.bridgeModeGroup.getByTestId(
       `bridge-mode-radio-group-option-${mode}`,
+    );
+  }
+
+  transportOption(choice: 'auto' | 'quic' | 'tls' | 'ssh'): Locator {
+    return this.page.getByTestId(
+      `transport-preference-radio-group-option-${choice}`,
     );
   }
 }
