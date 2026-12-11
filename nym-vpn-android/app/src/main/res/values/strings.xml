@@ -636,7 +636,7 @@
 	<string name="mixnet_tuning_link" translatable="false">https://nym.com/features/mixnet-tuning</string>
 	<string name="mixnet_tuning_save_button">Save custom settings</string>
 	<string name="mixnet_tuning_restore_button">Restore default settings</string>
-	<string name="mixnet_tuning_saved">Mixnet tuning custom settings saved.</string>
+	<string name="mixnet_tuning_saved">Mixnet tuning custom settings saved. They apply on your next connection.</string>
 	<string name="mixnet_tuning_save_failed">Couldn\'t save mixnet tuning settings. Try again.</string>
 	<!-- Diagnostic screen -->
 	<string name="diagnostic_run_button">Run diagnostics</string>

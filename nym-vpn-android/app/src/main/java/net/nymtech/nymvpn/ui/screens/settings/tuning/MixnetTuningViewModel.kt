@@ -3,6 +3,7 @@ package net.nymtech.nymvpn.ui.screens.settings.tuning
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,30 +91,30 @@ class MixnetTuningViewModel @Inject constructor(private val settingsRepository: 
 
 	fun onSaveSettingsClick() = viewModelScope.launch {
 		val newConfig = _uiState.value.toConfig(original = savedConfig)
-
 		try {
 			newConfig.validate()
-			val previousConfig = savedConfig
-			savedConfig = newConfig
-			_uiState.update {
-				it.checkState(savedConfig).copy(validationError = null)
-			}
-
-			if (settingsRepository.setMixnetTrafficConfig(newConfig)) {
-				_saveResult.send(true)
-			} else {
-				// Write failed: restore the old baseline so Save stays available, unless a newer save replaced it
-				Timber.e("Failed to store mixnet configuration")
-				if (savedConfig == newConfig) savedConfig = previousConfig
-				_uiState.update { it.checkState(savedConfig) }
-				_saveResult.send(false)
-			}
+		} catch (e: CancellationException) {
+			throw e
 		} catch (e: Exception) {
 			Timber.e(e, "Invalid mixnet configuration")
-			_uiState.update {
-				it.copy(validationError = e.message ?: "Invalid configuration parameters")
-			}
+			_uiState.update { it.copy(validationError = e.message ?: "Invalid configuration parameters") }
+			return@launch
 		}
+
+		val saved = try {
+			settingsRepository.setMixnetTrafficConfig(newConfig)
+		} catch (e: CancellationException) {
+			throw e
+		} catch (e: Exception) {
+			Timber.e(e, "Failed to store mixnet configuration")
+			false
+		}
+		// the baseline moves only once the write is stored; saves run in tap order
+		if (saved) {
+			savedConfig = newConfig
+			_uiState.update { it.checkState(savedConfig).copy(validationError = null) }
+		}
+		_saveResult.send(saved)
 	}
 
 	// Resets the controls only; Save applies them, as on Apple and desktop
