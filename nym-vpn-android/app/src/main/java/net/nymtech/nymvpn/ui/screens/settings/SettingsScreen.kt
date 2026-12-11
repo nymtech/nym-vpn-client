@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -73,9 +74,6 @@ import net.nymtech.nymvpn.util.extensions.launchVpnSettings
 import net.nymtech.nymvpn.util.extensions.scaledWidth
 import net.nymtech.qrscanner.isQrCameraAvailable
 import kotlin.Boolean
-
-// Hidden until search also reaches subpage settings (#7186)
-private const val SETTINGS_SEARCH_ENABLED = false
 
 @Composable
 fun SettingsScreen(
@@ -270,7 +268,8 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 				.fillMaxSize()
 				.padding(top = 24.dp)
 				.padding(horizontal = 16.dp.scaledWidth())
-				.navigationBarsPadding(),
+				.navigationBarsPadding()
+				.imePadding(),
 		) {
 			var query by rememberSaveable { mutableStateOf("") }
 			val entries = accountEntries(
@@ -290,35 +289,33 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 					onAppVersionClick = actions.onAppVersionClick,
 				)
 			val sectionTitles = SettingsSection.entries.associateWith { section -> section.title?.let { stringResource(it) } }
-			if (SETTINGS_SEARCH_ENABLED) {
-				CustomTextField(
-					value = query,
-					onValueChange = { query = it },
-					modifier = Modifier.fillMaxWidth(),
-					placeholder = {
-						Text(
-							stringResource(R.string.settings_search_placeholder),
-							color = MaterialTheme.colorScheme.onBackground,
-						)
-					},
-					singleLine = true,
-					leading = {
-						Icon(
-							Icons.Rounded.Search,
-							contentDescription = stringResource(R.string.search),
-							modifier = Modifier.size(iconSize),
-						)
-					},
-					label = {},
-					showClearIcon = true,
-					textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),
-					containerColor = MaterialTheme.colorScheme.background,
-				)
-			}
+			CustomTextField(
+				value = query,
+				onValueChange = { query = it },
+				modifier = Modifier.fillMaxWidth(),
+				placeholder = {
+					Text(
+						stringResource(R.string.settings_search_placeholder),
+						color = MaterialTheme.colorScheme.onBackground,
+					)
+				},
+				singleLine = true,
+				leading = {
+					Icon(
+						Icons.Rounded.Search,
+						contentDescription = stringResource(R.string.search),
+						modifier = Modifier.size(iconSize),
+					)
+				},
+				label = {},
+				showClearIcon = true,
+				textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),
+				containerColor = MaterialTheme.colorScheme.background,
+			)
 			val visibleSections = filterSettingsEntries(entries, query) { sectionTitles.getValue(it) }
 			visibleSections.forEach { (section, sectionEntries) ->
 				sectionTitles.getValue(section)?.let { GroupLabel(it) }
-				SettingsEntryList(entries = sectionEntries)
+				SettingsEntryList(entries = sectionEntries, query = query)
 			}
 			if (visibleSections.isEmpty()) {
 				Text(
