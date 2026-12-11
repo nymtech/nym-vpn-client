@@ -179,9 +179,11 @@ public final class SettingsListItemViewModel: ObservableObject, Hashable {
         }
     }
 
+    /// Identity for SwiftUI lists, so it uses only what never changes after init.
+    /// `subtitle` is published and can change in place (the ad blocking row does); hashing it would change
+    /// a row's id while a list holds it and crash with duplicate keys. The row redraws through `@ObservedObject`.
     public func hash(into hasher: inout Hasher) {
         hasher.combine(title)
-        hasher.combine(subtitle)
         hasher.combine(imageName)
         hasher.combine(badge)
         hasher.combine(accessory)
