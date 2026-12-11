@@ -205,9 +205,9 @@ private extension ArcProgressView {
     /// has disconnected. The face and label hold that mode until the new connection starts.
     var holdsFaceMode: Bool {
         switch state {
-        case .connected, .canceling:
+        case .connected, .canceling, .reconnecting:
             return true
-        case .disconnected, .offline, .blocked, .step, .reconnecting, .awaitingGatewayConsent, .failed:
+        case .disconnected, .offline, .blocked, .step, .awaitingGatewayConsent, .failed:
             return false
         }
     }
