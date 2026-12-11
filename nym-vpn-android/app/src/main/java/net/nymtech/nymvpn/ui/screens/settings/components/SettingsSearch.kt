@@ -13,10 +13,9 @@ private val unspacedScripts = setOf(
 	Character.UnicodeScript.HAN,
 	Character.UnicodeScript.HIRAGANA,
 	Character.UnicodeScript.KATAKANA,
-	Character.UnicodeScript.HANGUL,
 )
 
-/** True for scripts written without spaces between words, where any character may start a word. */
+/** True for scripts written without spaces between words (Chinese and Japanese), where any character may start a word. */
 private fun isUnspaced(codePoint: Int) = Character.UnicodeScript.of(codePoint) in unspacedScripts
 
 /** True when a word may start at [at] in [text]: at the start, after a non-letter, or inside unspaced script. */
@@ -29,7 +28,8 @@ private fun startsWordAt(text: String, at: Int): Boolean {
 /**
  * True when [query] starts a word in [keyword], ignoring case and accents: "disguise" finds "Disguise your traffic" and "crash" finds
  * "errors & crashes", but a fragment inside a word does not, so keywords stay precise.
- * Chinese, Japanese and Korean put no spaces between words, so there a match may start at any character ("主题" finds "深色主题").
+ * Chinese and Japanese put no spaces between words, so there a match may start at any character ("主题" finds "深色主题").
+ * Korean is written with spaces, so like Latin a Korean match must start a word ("모드" finds "다크 모드", not "다크모드").
  */
 fun matchesKeyword(keyword: String, query: String): Boolean {
 	val text = foldForSearch(keyword)

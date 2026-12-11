@@ -208,11 +208,27 @@ class SettingsSearchTest {
 	}
 
 	@Test
-	fun `in Chinese, Japanese and Korean a keyword matches from any character`() {
+	fun `in Chinese and Japanese a keyword matches from any character`() {
 		assertTrue(matchesKeyword("深色主题", "主题"))
 		assertTrue(matchesKeyword("ダークテーマ", "テーマ"))
-		assertTrue(matchesKeyword("다크테마", "테마"))
 		assertFalse(matchesKeyword("深色主题", "外观"))
+	}
+
+	@Test
+	fun `a Han query matches right after a Latin letter`() {
+		assertTrue(matchesKeyword("Wi中", "中"))
+	}
+
+	@Test
+	fun `a Latin query matches right after a Han character`() {
+		assertTrue(matchesKeyword("中abc", "abc"))
+	}
+
+	@Test
+	fun `in Korean, written with spaces, a keyword matches from the start of a word only`() {
+		assertFalse(matchesKeyword("다크모드", "모드"))
+		assertTrue(matchesKeyword("다크 모드", "모드"))
+		assertTrue(matchesKeyword("다크테마", "다크"))
 	}
 
 	@Test
