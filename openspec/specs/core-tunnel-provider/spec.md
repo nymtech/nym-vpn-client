@@ -165,7 +165,7 @@ The system SHALL export `Ipv4Route` and `Ipv6Route` as UniFFI enums with a `Defa
 - **THEN** the field defaults to `false`
 
 ### Requirement: NYM-VPN-REQ-00331 — Android computes tunnel networks for VpnService routes
-The system SHALL, on Android only, export `TunnelNetworkSettings.compute_tunnel_networks(allow_lan: bool) -> Vec<String>` which for each IP family builds an `IpRange` from the included routes, subtracts the range built from the excluded routes (skipping any route that cannot form a valid `Ipv4Net`/`Ipv6Net`, logging an error), and when `allow_lan` is true additionally subtracts `nym_firewall_config::ALLOWED_LAN_NETS` and `ALLOWED_LAN_MULTICAST_NETS` and then re-adds every network from `nym_firewall_config::keep_on_tunnel_after_lan_bypass()`. The result MUST be the IPv4 CIDR strings followed by the IPv6 CIDR strings; a family with no settings contributes nothing.
+The system SHALL, on Android only, export `TunnelNetworkSettings.compute_tunnel_networks(allow_lan: bool) -> Vec<String>` which for each IP family builds an `IpRange` from the included routes, subtracts the range built from the excluded routes (skipping any route that cannot form a valid `Ipv4Net`/`Ipv6Net`, logging an error), and when `allow_lan` is true additionally subtracts `nym_firewall_config::ALLOWED_LAN_NETS` and `ALLOWED_LAN_MULTICAST_NETS` and then re-adds the single-host networks built from `nym_network_defaults::WG_TUN_DEVICE_IP_ADDRESS_V4` and `nym_network_defaults::WG_TUN_DEVICE_IP_ADDRESS_V6` (the exit metadata addresses). The result MUST be the IPv4 CIDR strings followed by the IPv6 CIDR strings; a family with no settings contributes nothing.
 - **Implementation**: `TunnelNetworkSettings.compute_tunnel_networks::nym-vpn-core/crates/nym-vpn-lib-uniffi/src/tunnel_provider/tunnel_settings.rs`
 - **Implementation**: `Ipv4Settings.tunnel_networks::nym-vpn-core/crates/nym-vpn-lib-uniffi/src/tunnel_provider/tunnel_settings.rs`
 - **Implementation**: `Ipv6Settings.tunnel_networks::nym-vpn-core/crates/nym-vpn-lib-uniffi/src/tunnel_provider/tunnel_settings.rs`
@@ -176,7 +176,7 @@ The system SHALL, on Android only, export `TunnelNetworkSettings.compute_tunnel_
 
 #### Scenario: NYM-VPN-SCE-01127 — LAN bypass enabled keeps exit metadata on tunnel
 - **WHEN** `compute_tunnel_networks(true)` is called
-- **THEN** the LAN and LAN-multicast networks are removed from the result and the networks from `keep_on_tunnel_after_lan_bypass()` (for example `10.1.0.1`, `fc01::1`) are re-added so exit metadata still routes through the tunnel
+- **THEN** the LAN and LAN-multicast networks are removed from the result and the host networks for `WG_TUN_DEVICE_IP_ADDRESS_V4` and `WG_TUN_DEVICE_IP_ADDRESS_V6` (for example `10.1.0.1`, `fc01::1`) are re-added so exit metadata still routes through the tunnel
 
 #### Scenario: NYM-VPN-SCE-01128 — Missing family
 - **WHEN** `ipv6_settings` is `None`

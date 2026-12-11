@@ -166,7 +166,7 @@ The system SHALL handle the quit menu item by spawning a task on the Tauri async
 - **THEN** the error is ignored and the application still exits
 
 ### Requirement: NYM-VPN-REQ-00319 — The frontend TrayProvider publishes localised labels from the app store
-The system SHALL provide a React `TrayProvider` that reads `vpnMode`, `state`, `entryNode`, `exitNode`, `tunnel`, `connectingState`, and `daemonStatus` from the application store and, using the `tray` translation namespace, invokes the `update_tray_*` commands whenever the relevant inputs or the active language change. On mount it SHALL invoke `update_tray_entry_visible` with `true` and SHALL set the show/hide and quit labels from the `show-hide` and `quit` translation keys. The provider SHALL render its children inside a `TrayContext.Provider` whose value is `null`.
+The system SHALL provide a React `TrayProvider` that reads `vpnMode`, `state`, `entryNode`, `exitNode`, `tunnel`, `connectingState`, and `daemonStatus` from the application store and, using the `tray` translation namespace, invokes the `update_tray_*` commands whenever the relevant inputs or the active language change. On mount it SHALL invoke `update_tray_entry_visible` with `true` and SHALL set the show/hide and quit labels from the `show-hide` and `quit` translation keys. The provider SHALL render its children directly inside the `TrayContext` context element whose value is `null`.
 - **Implementation**: `TrayProvider::nym-vpn-app/src/contexts/tray/provider.tsx`
 - **Implementation**: `TrayProviderProps::nym-vpn-app/src/contexts/tray/provider.tsx`
 - **Implementation**: `TrayContext::nym-vpn-app/src/contexts/tray/context.ts`

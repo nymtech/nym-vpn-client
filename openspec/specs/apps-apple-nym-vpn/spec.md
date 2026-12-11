@@ -6,24 +6,34 @@ The `nym-vpn-apple` domain is the native Apple client for Nym VPN. It comprises 
 
 ## Requirements
 
-### Requirement: NYM-VPN-REQ-00177 — The tunnel extension bootstraps file logging before any tunnel work
-The `NymMixnetTunnel` extension SHALL, in `PacketTunnelProvider.init`, create a `TunnelActor`, call `initLogger` from `NymVPNLib` with the shared logs directory and Sentry monitoring enabled, and bootstrap `swift-log` with a `FileLogHandler` targeting the `.tunnel` log file. The log level SHALL be `.debug` when the app is running from a TestFlight sandbox receipt or the app-group `UserDefaults` key `isDebugLogsOn` is true, and `.info` otherwise. In `DEBUG` builds the handler SHALL additionally multiplex to `OSLogHandler`.
+### Requirement: NYM-VPN-REQ-00177 — The tunnel extension bootstraps file logging in init and configures the core logger at tunnel start
+The `NymMixnetTunnel` extension SHALL, in `PacketTunnelProvider.init`, create a `TunnelActor` and bootstrap `swift-log` with a `FileLogHandler` targeting the `.tunnel` log file. In `DEBUG` builds the handler SHALL additionally multiplex to `OSLogHandler`.
+In `startTunnel`, after the mixnet tunnel configuration has been obtained and before the VPN service is set up, the extension SHALL call `initLogger` from `NymVPNLib` with the path of the `.library` log file and with `sentryMonitoring` set to the configuration's `isErrorReportingEnabled`. If the tunnel configuration cannot be obtained, the extension SHALL NOT call `initLogger`.
+The log level passed to `initLogger` SHALL be `.debug` when the app is running from a TestFlight sandbox receipt or the app-group `UserDefaults` key `isDebugLogsOn` is true, and `.info` otherwise.
 - **Implementation**: `PacketTunnelProvider::nym-vpn-apple/NymMixnetTunnel/PacketTunnelProvider.swift`
 - **Implementation**: `PacketTunnelProvider.configureLogger::nym-vpn-apple/NymMixnetTunnel/PacketTunnelProvider.swift`
+- **Implementation**: `PacketTunnelProvider.startTunnel::nym-vpn-apple/NymMixnetTunnel/PacketTunnelProvider.swift`
 
 #### Scenario: NYM-VPN-SCE-00607 — Debug logging is requested through the app group
-- **WHEN** the extension starts and `UserDefaults(suiteName: Constants.groupID)` has `isDebugLogsOn == true`
+- **WHEN** the extension starts a tunnel whose configuration has `isErrorReportingEnabled == true` and `UserDefaults(suiteName: Constants.groupID)` has `isDebugLogsOn == true`
 - **THEN** `initLogger` is called with `logLevel: .debug` and `sentryMonitoring: true`
 
 #### Scenario: NYM-VPN-SCE-00608 — Release build without TestFlight receipt
-- **WHEN** the extension starts in a non-DEBUG build with no `sandboxReceipt` and `isDebugLogsOn` unset
+- **WHEN** the extension starts a tunnel in a non-DEBUG build with no `sandboxReceipt` and `isDebugLogsOn` unset
 - **THEN** `initLogger` is called with `logLevel: .info` and the only log handler is the `.tunnel` `FileLogHandler`
 
+#### Scenario: NYM-VPN-SCE-01637 — Error reporting disabled by the user
+- **WHEN** the extension starts a tunnel whose configuration has `isErrorReportingEnabled == false`
+- **THEN** `initLogger` is called with `sentryMonitoring: false` and the `.library` log file path
+
 ### Requirement: NYM-VPN-REQ-00178 — Starting the tunnel requires a saved mixnet configuration and a running service
-`PacketTunnelProvider.startTunnel` SHALL attach itself to the `TunnelActor`, read `protocolConfiguration` as an `NETunnelProviderProtocol` and convert it with `asMixnetConfig()`, and SHALL throw `PacketTunnelProviderError.invalidSavedConfiguration` when either step fails. On success it SHALL derive a `VpnConfig` via `mixnetConfig.asVpnConfig(tunProvider: self)` (any error propagating unchanged), call `ConfigurationManager.shared.setup()`, create a `NymVpnService` with that `VpnConfig`, the manager's `networkEnv` (falling back to `.newWithMainnetFallback()`), and the provider as event listener, then run the gateway-independence pre-flight, send `connectTunnel` through the service's command sender, and wait via `TunnelActor.waitUntilStarted()`.
+`PacketTunnelProvider.startTunnel` SHALL attach itself to the `TunnelActor`, read `protocolConfiguration` as an `NETunnelProviderProtocol` and convert it with `asMixnetConfig()`, and SHALL throw `PacketTunnelProviderError.invalidSavedConfiguration` when either step fails. On success it SHALL configure the logger with `configureLogger(isErrorReportingEnabled: mixnetConfig.isErrorReportingEnabled)`, derive a `VpnConfig` via `mixnetConfig.asVpnConfig(tunProvider: self)` (any error propagating unchanged), call `ConfigurationManager.shared.setup()`, create a `NymVpnService` with that `VpnConfig`, the manager's `networkEnv` (falling back to `.newWithMainnetFallback()`), and the provider as event listener, and store it in the `TunnelActor` via `setVpnService`. It SHALL then run the gateway-independence pre-flight, send `connectTunnel` through the actor's command sender (`tunnelActor.withCommandSender`), and wait via `TunnelActor.waitUntilStarted()`.
 - **Implementation**: `PacketTunnelProvider.startTunnel::nym-vpn-apple/NymMixnetTunnel/PacketTunnelProvider.swift`
 - **Implementation**: `PacketTunnelProvider.setup::nym-vpn-apple/NymMixnetTunnel/PacketTunnelProvider.swift`
+- **Implementation**: `PacketTunnelProvider.configureLogger::nym-vpn-apple/NymMixnetTunnel/PacketTunnelProvider.swift`
 - **Implementation**: `TunnelActor.waitUntilStarted::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
+- **Implementation**: `TunnelActor.setVpnService::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
+- **Implementation**: `TunnelActor.withCommandSender::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
 
 #### Scenario: NYM-VPN-SCE-00609 — Protocol configuration cannot be decoded
 - **WHEN** `protocolConfiguration` is not an `NETunnelProviderProtocol` or `asMixnetConfig()` returns nil
@@ -35,19 +45,21 @@ The `NymMixnetTunnel` extension SHALL, in `PacketTunnelProvider.init`, create a 
 
 #### Scenario: NYM-VPN-SCE-00611 — Library reports offline without reconnect
 - **WHEN** the tunnel state becomes `.offline(reconnect: false)` while `waitUntilStarted()` is pending
-- **THEN** `waitUntilStarted()` throws `ErrorReason.offline.nsError` and `startTunnel` fails
+- **THEN** `waitUntilStarted()` throws `ErrorReason(.offline).nsError` and `startTunnel` fails
 
 #### Scenario: NYM-VPN-SCE-00612 — Error state during start
 - **WHEN** the tunnel state becomes `.error(reason)` while `waitUntilStarted()` is pending
-- **THEN** the actor records `lastError = ErrorReason(with: reason)` and keeps waiting for a terminal `.connected` or `.disconnected` state
+- **THEN** `waitUntilStarted()` ignores the state and keeps waiting for a terminal `.connected` or `.disconnected` state
 
 ### Requirement: NYM-VPN-REQ-00179 — The gateway-independence pre-flight can suspend connection until the user consents
-Before connecting, `PacketTunnelProvider.ensureGatewayIndependenceAllowsConnect` SHALL enable gateway independence on the command sender and query `getTentativeGateways()`. If the result is not `.needsRelaxedIndependenceCriteria` it SHALL return immediately. If it is and server-family reminders are disabled, it SHALL disable gateway independence and return. If reminders are enabled, it SHALL publish an `.error(.needsRelaxedIndependenceCriteria)` state through the actor and suspend on `TunnelActor.awaitRelaxConsent()` until the app resumes or cancels it, then clear the error.
+Before connecting, `PacketTunnelProvider.ensureGatewayIndependenceAllowsConnect` SHALL, through `TunnelActor.withCommandSender`, enable gateway independence on the command sender and query `getTentativeGateways()`. If the result is not `.needsRelaxedIndependenceCriteria` it SHALL return immediately. If it is and server-family reminders are disabled, it SHALL disable gateway independence and return. If reminders are enabled, it SHALL publish an `.error(.needsRelaxedIndependenceCriteria)` state through the actor and suspend on `TunnelActor.awaitRelaxConsent()` until the app resumes or cancels it. It SHALL then clear the error with `TunnelActor.clearError()`, which sets an error `tunnelState` back to nil.
 - **Implementation**: `PacketTunnelProvider.ensureGatewayIndependenceAllowsConnect::nym-vpn-apple/NymMixnetTunnel/PacketTunnelProvider.swift`
 - **Implementation**: `TunnelActor.reportNeedsRelaxedIndependence::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
 - **Implementation**: `TunnelActor.awaitRelaxConsent::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
 - **Implementation**: `TunnelActor.resumeRelaxConsent::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
 - **Implementation**: `TunnelActor.cancelRelaxConsent::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
+- **Implementation**: `TunnelActor.withCommandSender::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
+- **Implementation**: `TunnelActor.clearError::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
 
 #### Scenario: NYM-VPN-SCE-00613 — Strict criteria are satisfiable
 - **WHEN** `getTentativeGateways()` returns anything other than `.needsRelaxedIndependenceCriteria`
@@ -59,30 +71,32 @@ Before connecting, `PacketTunnelProvider.ensureGatewayIndependenceAllowsConnect`
 
 #### Scenario: NYM-VPN-SCE-00615 — Relaxed criteria needed and reminders enabled
 - **WHEN** `getTentativeGateways()` returns `.needsRelaxedIndependenceCriteria` and reminders are enabled
-- **THEN** the actor sets `lastError` to `.needsRelaxedIndependenceCriteria` and `tunnelState` to `.error(.needsRelaxedIndependenceCriteria)`, and `startTunnel` stays suspended until `resumeRelaxConsent()` releases it
+- **THEN** the actor sets `tunnelState` to `.error(.needsRelaxedIndependenceCriteria)`, `startTunnel` stays suspended until `resumeRelaxConsent()` releases it, and afterwards `clearError()` sets `tunnelState` back to nil
 
 #### Scenario: NYM-VPN-SCE-00616 — Tunnel is stopped while waiting for consent
 - **WHEN** `stopTunnel` runs while `awaitRelaxConsent()` is pending
 - **THEN** `cancelRelaxConsent()` resumes the continuation with `CancellationError`, so `startTunnel` unwinds instead of calling `connectTunnel`
 
 ### Requirement: NYM-VPN-REQ-00180 — Stopping the tunnel shuts the service down and detaches the provider
-`PacketTunnelProvider.stopTunnel` SHALL cancel any pending relax-consent wait, clear the actor's `lastError` only when the stop reason is `.userInitiated`, call `shutdownAndWait()` on the `NymVpnService`, detach the provider from the actor, and release both the service and its command sender.
+`PacketTunnelProvider.stopTunnel` SHALL cancel any pending relax-consent wait, and clear the actor's error state only when the stop reason is `.userInitiated`. Clearing the error state resets `tunnelState` to nil if it is `.error`. It SHALL then call `TunnelActor.shutdownVpnService()` and detach the provider from the actor. `shutdownVpnService()` calls `shutdownAndWait()` on the `NymVpnService` and releases both the service and its command sender held by the actor.
 - **Implementation**: `PacketTunnelProvider.stopTunnel::nym-vpn-apple/NymMixnetTunnel/PacketTunnelProvider.swift`
 - **Implementation**: `TunnelActor.clearError::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
 - **Implementation**: `TunnelActor.setTunnelProvider::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
+- **Implementation**: `TunnelActor.shutdownVpnService::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
 
 #### Scenario: NYM-VPN-SCE-00617 — User disconnects
 - **WHEN** `stopTunnel(with: .userInitiated)` is called
-- **THEN** `lastError` is cleared, the service is shut down, and `vpnService` and `commandSender` become nil
+- **THEN** an `.error` `tunnelState` is reset to nil, the service is shut down, and the actor's `vpnService` and `commandSender` become nil
 
 #### Scenario: NYM-VPN-SCE-00618 — System stops the tunnel after an error
 - **WHEN** `stopTunnel` is called with a reason other than `.userInitiated`
-- **THEN** the service is shut down and detached but `lastError` is preserved for the app to read
+- **THEN** the service is shut down and the provider is detached, but the `.error` `tunnelState` is kept for the app to read
 
 ### Requirement: NYM-VPN-REQ-00181 — App messages are JSON-encoded commands answered only for status
-`PacketTunnelProvider.handleAppMessage` SHALL decode the payload as a `TunnelProviderMessage` and return nil for undecodable data. For `.status` it SHALL return a JSON-encoded `TunnelStatusResponse`. For every setter message it SHALL forward the value to the `NymVpnServiceCommandSender`, log and swallow any thrown error, and return nil. `.setFrontingModeEnabled(true)` SHALL map to fronting mode `.always` and `false` to `.onRetry`. `.setGatewayIndependence(false)` SHALL additionally wait 1.2 seconds, then resume a pending pre-flight if one exists, otherwise clear the error and send `connectTunnel`.
+`PacketTunnelProvider.handleAppMessage` SHALL decode the payload as a `TunnelProviderMessage` and return nil for undecodable data. For `.status` it SHALL return a `TunnelStateResponse` built from the current tunnel state and JSON-encoded with ISO-8601 dates, and it SHALL return nil when there is no tunnel state. For every setter message it SHALL forward the value to the `NymVpnServiceCommandSender` through `tunnelActor.withCommandSender`, log and swallow any thrown error, and return nil. `.setFrontingModeEnabled(true)` SHALL map to fronting mode `.always` and `false` to `.onRetry`. `.setGatewayIndependence(false)` SHALL additionally wait 1.2 seconds, then resume a pending pre-flight if one exists, otherwise clear the error and send `connectTunnel`.
 - **Implementation**: `PacketTunnelProvider.handleAppMessage::nym-vpn-apple/NymMixnetTunnel/PacketTunneProvider+Messaging.swift`
 - **Implementation**: `PacketTunnelProvider.runCommand::nym-vpn-apple/NymMixnetTunnel/PacketTunneProvider+Messaging.swift`
+- **Implementation**: `PacketTunnelProvider.handleStatusMessage::nym-vpn-apple/NymMixnetTunnel/PacketTunneProvider+Messaging.swift`
 
 #### Scenario: NYM-VPN-SCE-00619 — Undecodable message
 - **WHEN** `handleAppMessage` receives bytes that do not decode as `TunnelProviderMessage`
@@ -90,7 +104,7 @@ Before connecting, `PacketTunnelProvider.ensureGatewayIndependenceAllowsConnect`
 
 #### Scenario: NYM-VPN-SCE-00620 — Custom DNS is set
 - **WHEN** the message is `.setCustomDns(["1.1.1.1"])`
-- **THEN** `commandSender.setCustomDns(addrs: ["1.1.1.1"])` is invoked and the reply is nil
+- **THEN** `commandSender.setCustomDns(dnsServers: [DnsServer](plainDnsAddresses: ["1.1.1.1"]))` is invoked and the reply is nil
 
 #### Scenario: NYM-VPN-SCE-00621 — Command fails
 - **WHEN** a forwarded command throws
@@ -102,7 +116,11 @@ Before connecting, `PacketTunnelProvider.ensureGatewayIndependenceAllowsConnect`
 
 #### Scenario: NYM-VPN-SCE-00623 — User accepts relaxed gateway independence after the library errored
 - **WHEN** `.setGatewayIndependence(false)` arrives and no pre-flight wait is pending
-- **THEN** `resumeRelaxConsent()` returns false, `lastError` is cleared, and `connectTunnel` is sent explicitly
+- **THEN** `resumeRelaxConsent()` returns false, `TunnelActor.clearError()` resets an `.error` `tunnelState` to `nil`, and `connectTunnel` is sent explicitly
+
+#### Scenario: NYM-VPN-SCE-01638 — Status is requested
+- **WHEN** the message is `.status` and the tunnel actor has a tunnel state
+- **THEN** the reply is the `TunnelStateResponse` for that state, JSON-encoded with ISO-8601 dates
 
 ### Requirement: NYM-VPN-REQ-00182 — Status responses project library tunnel state onto the shared TunnelStatus model
 The status reply SHALL be nil when the actor has no `tunnelState`. Otherwise `TunnelStatus(from:)` SHALL map `.disconnected` and `.error` to `.disconnected`, `.connecting` to `.connecting`, `.connected` to `.connected`, `.disconnecting` to `.disconnecting`, and `.offline(reconnect:)` to `.offlineReconnect` or `.offline`. The response SHALL carry `retryAttempt`, `tunnelConnectingState`, and `connectionInfoData` while connecting; `connectionInfoData` (entry and exit gateway ids plus tunnel type) while connected; `afterDisconnectAction` while disconnecting (`.reconnect` and `.offline` mapped, `.nothing` and `.error` dropped); and the actor's `lastError` in every case.
@@ -128,7 +146,7 @@ The status reply SHALL be nil when the actor has no `tunnelState`. Otherwise `Tu
 - **THEN** `handleAppMessage(.status)` returns nil
 
 ### Requirement: NYM-VPN-REQ-00183 — The tunnel actor serialises library events and drives NEPacketTunnelProvider reassertion
-`TunnelActor` SHALL consume `TunnelEvent.newState` values from an `AsyncStream` fed by `onEvent`. It SHALL set `tunnelProvider.reasserting = true` on `.connecting` and `false` on `.connected` only after the first `.connected` state (`canReassert`). On `.error(reason)` it SHALL record `lastError`, publish `.error(reason)`, and, when `canReassert` is set and the reason is not `.needsRelaxedIndependenceCriteria`, call `cancelTunnelWithError(PacketTunnelProviderError.errorState)`. On `.disconnecting(.error)` it SHALL schedule the disconnect notification via `NotificationMessages`.
+`TunnelActor` SHALL consume `TunnelEvent.newState` values from an `AsyncStream` fed by `onEvent`. It SHALL set `tunnelProvider.reasserting = true` on `.connecting` and `false` on `.connected` only after the first `.connected` state (`canReassert`). On `.error(reason)` it SHALL, when `canReassert` is set and the reason is not `.needsRelaxedIndependenceCriteria`, call `cancelTunnelWithError(PacketTunnelProviderError.errorState)`, and SHALL publish the error by setting `tunnelState` to `.error(reason)`. On `.disconnecting(.error)` it SHALL schedule the disconnect notification via `NotificationMessages`.
 - **Implementation**: `TunnelActor::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
 - **Implementation**: `TunnelActor.setCurrentState::nym-vpn-apple/NymMixnetTunnel/TunnelActor.swift`
 - **Implementation**: `PacketTunnelProvider.onEvent::nym-vpn-apple/NymMixnetTunnel/PacketTunnelProvider+TunnelStatusListener.swift`
@@ -143,7 +161,7 @@ The status reply SHALL be nil when the actor has no `tunnelState`. Otherwise `Tu
 
 #### Scenario: NYM-VPN-SCE-00630 — Library error after connection
 - **WHEN** `.error(reason)` arrives with `canReassert == true` and `reason != .needsRelaxedIndependenceCriteria`
-- **THEN** `cancelTunnelWithError(PacketTunnelProviderError.errorState)` is called and `lastError` reflects the reason
+- **THEN** `cancelTunnelWithError(PacketTunnelProviderError.errorState)` is called and `tunnelState` is `.error(reason)`
 
 #### Scenario: NYM-VPN-SCE-00631 — Disconnecting because of an error
 - **WHEN** `.disconnecting(afterDisconnect: .error)` arrives
@@ -170,7 +188,7 @@ The status reply SHALL be nil when the actor has no `tunnelState`. Otherwise `Tu
 - **THEN** the error is logged and rethrown as `VpnErrorUniFFIBoundary.vpnError(from: error)` across the UniFFI boundary
 
 ### Requirement: NYM-VPN-REQ-00185 — The iOS app initialises shared managers and protects the screen when inactive
-`NymVPNApp` SHALL call `initLogger` from `NymVPNLib` with the shared logs directory, `logLevel: .debug` and `sentryMonitoring: false`, bootstrap `swift-log` to an `.app` `FileLogHandler` (multiplexed with `StreamLogHandler.standardOutput` in `DEBUG` builds), call `ThemeConfiguration.setup()`, and then asynchronously run `ConfigurationManager.shared.setup()` followed by the `CredentialsManager`, `FeatureFlagsManager`, `GatewayManager`, `NotificationsManager`, `SentryManager`, and `Migrations` singletons, scheduling `BackgroundRefreshScheduler.scheduleAppRefresh()` on iOS. On iOS it SHALL register a `.backgroundTask(.appRefresh(BackgroundRefreshScheduler.appRefreshIdentifier))` handler that awaits `BackgroundRefreshScheduler.runRefresh()`. It SHALL overlay a `LogoView` whenever the scene phase is `.background` or `.inactive` and remove it on `.active`, SHALL mark `AppSettings.isSmallScreen` when the screen is at most 375x667 points, and on entering the background SHALL shut down credential controllers and schedule a background refresh.
+`NymVPNApp` SHALL call `initLogger` from `NymVPNLib` with `logFilePath` set to the shared logs directory with `Constants.appLibraryLogFileName` appended, `logLevel` set from `ConfigurationManager.shared.debugLevel` (`.debug` maps to `.debug`, `.info` maps to `.info`) and `sentryMonitoring: false`. It SHALL bootstrap `swift-log` to an `.app` `FileLogHandler` (multiplexed with `StreamLogHandler.standardOutput` in `DEBUG` builds), call `ThemeConfiguration.setup()`, and then asynchronously run `ConfigurationManager.shared.setup()` followed by the `CredentialsManager`, `FeatureFlagsManager`, `GatewayManager`, `NotificationsManager`, `SentryManager`, and `Migrations` singletons, scheduling `BackgroundRefreshScheduler.scheduleAppRefresh()` on iOS. On iOS it SHALL register a `.backgroundTask(.appRefresh(BackgroundRefreshScheduler.appRefreshIdentifier))` handler that awaits `BackgroundRefreshScheduler.runRefresh()`. It SHALL overlay a `LogoView` whenever the scene phase is `.background` or `.inactive` and remove it on `.active`, SHALL mark `AppSettings.isSmallScreen` when the screen is at most 375x667 points, and on entering the background SHALL shut down credential controllers and schedule a background refresh.
 - **Implementation**: `NymVPNApp::nym-vpn-apple/NymVPN/NymVPNApp.swift`
 - **Implementation**: `NymVPNApp.setup::nym-vpn-apple/NymVPN/NymVPNApp.swift`
 - **Implementation**: `NymVPNApp.configureSecureScreen::nym-vpn-apple/NymVPN/NymVPNApp.swift`

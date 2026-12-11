@@ -145,10 +145,13 @@ The system SHALL implement `AsyncWrite` for `XpcConnection` by invoking the remo
 - **WHEN** `poll_shutdown` has completed successfully and `poll_write` is called again on a non-invalidated connection
 - **THEN** `Ready(Ok(0))` is returned and no XPC message is sent
 
-### Requirement: NYM-VPN-REQ-00369 — XPC connections are served to tonic as pre-authenticated transports
-The system SHALL expose the daemon side as a `Stream` of `std::io::Result<authentication::Transport>` where `Transport` is `XpcConnection`, SHALL hold a `DropGuard` on the `AuthenticationMaterial` shutdown token so that dropping the service stops the listener, SHALL wrap the stream in the crate's `AuthenticationLayer` with no authentication material because XPC code-signing already authenticates peers, and SHALL implement tonic `Connected` for `XpcConnection` with unit `ConnectInfo`.
+### Requirement: NYM-VPN-REQ-00369 — XPC connections are served to tonic as pre-authenticated transports carrying peer credentials
+The system SHALL expose the daemon side as a `Stream` of `std::io::Result<authentication::Transport>` where `Transport` is `XpcConnection`, SHALL hold a `DropGuard` on the `AuthenticationMaterial` shutdown token so that dropping the service stops the listener, SHALL wrap the stream in the crate's `AuthenticationLayer` with no authentication material because XPC code-signing already authenticates peers, and SHALL implement tonic `Connected` for `XpcConnection` with `ConnectInfo` of type `Option<PeerCredentials>`.
+The daemon listener SHALL attach `PeerCredentials` to each accepted `XpcConnection`, taking `user_id` from the NSXPCConnection's `effectiveUserIdentifier` and setting `audit_session_id` to `Some` of its `auditSessionIdentifier`, and `connect_info()` SHALL return the stored peer credentials, or `None` when no credentials were attached.
 - **Implementation**: `XpcService::nym-vpn-core/crates/nym-ipc/src/xpc/daemon.rs`
 - **Implementation**: `XpcConnection::nym-vpn-core/crates/nym-ipc/src/xpc/common.rs`
+- **Implementation**: `PeerCredentials::nym-vpn-core/crates/nym-ipc/src/lib.rs`
+- **Implementation**: `ListenerDelegate::nym-vpn-core/crates/nym-ipc/src/xpc/daemon.rs`
 
 #### Scenario: NYM-VPN-SCE-01262 — Daemon requests incoming connections
 - **WHEN** `crate::server::create_incoming(_, auth_material)` runs on a macOS XPC build
@@ -160,4 +163,8 @@ The system SHALL expose the daemon side as a `Stream` of `std::io::Result<authen
 
 #### Scenario: NYM-VPN-SCE-01264 — tonic requests connection info
 - **WHEN** tonic calls `connect_info()` on an `XpcConnection`
-- **THEN** the unit value `()` is returned
+- **THEN** the connection's stored `Option<PeerCredentials>` is returned, which is `None` if no credentials were attached
+
+#### Scenario: NYM-VPN-SCE-01639 — Daemon attaches peer credentials to an accepted connection
+- **WHEN** the XPC listener delegate accepts a new connection
+- **THEN** the forwarded `XpcConnection` carries `PeerCredentials` whose `user_id` is the connection's `effectiveUserIdentifier` and whose `audit_session_id` is `Some(auditSessionIdentifier)`

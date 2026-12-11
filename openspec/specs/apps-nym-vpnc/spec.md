@@ -6,27 +6,29 @@ The `nym-vpnc` crate is the command-line client for the Nym VPN daemon (`nym-vpn
 
 ## Requirements
 
-### Requirement: NYM-VPN-REQ-00230 — Program arguments are parsed into a global table style and one subcommand
-The system SHALL parse the process arguments into a `ProgramArgs` value consisting of a global `--table-style` option (a `TableStyle` value enum defaulting to `Psql`) and exactly one `Command` subcommand, and SHALL expose `clap`'s `version` and `about` output derived from the crate metadata.
+### Requirement: NYM-VPN-REQ-00230 — Program arguments are parsed into one subcommand, with the table style taken from the environment
+The system SHALL parse the process arguments into a `ProgramArgs` value consisting of exactly one `Command` subcommand, and SHALL expose `clap`'s `version` and `about` output derived from the crate metadata.
+The system SHALL NOT accept a global `--table-style` option; instead it SHALL select the `TableStyle` from the `TABLE_STYLE` environment variable (matched case-insensitively against the `TableStyle` value names), falling back to `Psql` when the variable is unset or invalid.
+The system SHALL append a description of the `TABLE_STYLE` environment variable, including its default and possible values, to the long help output.
 - **Implementation**: `ProgramArgs::nym-vpn-core/crates/nym-vpnc/src/main.rs`
 - **Implementation**: `Command::nym-vpn-core/crates/nym-vpnc/src/main.rs`
 - **Implementation**: `TableStyle::nym-vpn-core/crates/nym-vpnc/src/table_style.rs`
 
 #### Scenario: NYM-VPN-SCE-00797 — No table style is given
-- **WHEN** the CLI is invoked without `--table-style`
-- **THEN** `ProgramArgs.table_style` is `TableStyle::Psql`
+- **WHEN** the CLI is invoked with the `TABLE_STYLE` environment variable unset or set to an invalid value
+- **THEN** `TableStyle::from_env()` returns `TableStyle::Psql`
 
 #### Scenario: NYM-VPN-SCE-00798 — A subcommand alias is used
 - **WHEN** the CLI is invoked with `connect-v2`, `exit`, or `adblock`
 - **THEN** the argument tree resolves to `Command::Connect`, `Command::ExitSession`, or `Command::AdBlock` respectively
 
-#### Scenario: NYM-VPN-SCE-00799 — The hidden config command is requested
-- **WHEN** the CLI is invoked with `get-config`
-- **THEN** `Command::GetConfig` is selected even though it is omitted from generated help output
-
 #### Scenario: NYM-VPN-SCE-00800 — Split tunnel is requested on an unsupported platform
 - **WHEN** the binary is built for a target other than Linux, macOS, or Windows
 - **THEN** the `split-tunnel` subcommand is not part of the argument tree
+
+#### Scenario: NYM-VPN-SCE-01641 — Long help describes the table style environment variable
+- **WHEN** the CLI is invoked with `--help`
+- **THEN** the output ends with a section describing `TABLE_STYLE`, its default `psql`, and its possible values
 
 ### Requirement: NYM-VPN-REQ-00231 — Commands are dispatched with or without a daemon RPC client
 The system SHALL create an `RpcClient` before executing any command other than `favorites`, SHALL fail with the context message `Failed to create RPC client` when that connection cannot be established, and SHALL execute the `favorites` subcommand without contacting the daemon.
@@ -55,7 +57,10 @@ The system SHALL create an `RpcClient` before executing any command other than `
 - **THEN** an `RpcClient` is created for both; `start-session` delegates to `commands::session::execute`, and `exit-session` performs no RPC call and returns success immediately
 
 ### Requirement: NYM-VPN-REQ-00232 — Connect and reconnect drive the tunnel through the daemon
-The system SHALL issue `connect_tunnel` to the daemon for `connect`, SHALL issue `reconnect_tunnel` for `reconnect` and discard the accepted flag, and when `connect --wait` is given SHALL print `Waiting until connected or failed`, subscribe to tunnel events, print each new `TunnelState`, and stop when the tunnel is connected or enters a terminal failure.
+The system SHALL issue `connect_tunnel` to the daemon for `connect`, and SHALL issue `reconnect_tunnel` for `reconnect`, failing with `Reconnect was rejected because the tunnel is not set to connect` when the daemon does not accept the reconnect request.
+When `--wait` is given to `connect` or `reconnect`, the system SHALL subscribe to tunnel events before sending the request.
+For `connect --wait`, when the connect request is not accepted the system SHALL fetch and print the current tunnel state and SHALL return success immediately if that state is connected; otherwise it SHALL print `Waiting for the tunnel to connect...` and wait. For `reconnect --wait`, the system SHALL print the current tunnel state, print `Waiting for the tunnel to reconnect...`, and wait.
+While waiting, the system SHALL print each new `TunnelState`, stop when the tunnel is connected, fail when the tunnel enters a terminal failure, and fail with `Event stream ended before the tunnel connected` if the event stream ends first.
 - **Implementation**: `Command.execute::nym-vpn-core/crates/nym-vpnc/src/main.rs`
 - **Implementation**: `Command.connect::nym-vpn-core/crates/nym-vpnc/src/main.rs`
 - **Implementation**: `Command.reconnect::nym-vpn-core/crates/nym-vpnc/src/main.rs`
@@ -66,16 +71,32 @@ The system SHALL issue `connect_tunnel` to the daemon for `connect`, SHALL issue
 - **THEN** `connect_tunnel` is called once and the command returns success immediately
 
 #### Scenario: NYM-VPN-SCE-00807 — Connect with wait reaches connected
-- **WHEN** `connect --wait` is run and the event stream yields `TunnelState::Connected`
-- **THEN** each intermediate state is printed and the command returns success on the connected state
+- **WHEN** `connect --wait` is run, the connect request is accepted, and the event stream yields `TunnelState::Connected`
+- **THEN** `Waiting for the tunnel to connect...` is printed, each intermediate state is printed, and the command returns success on the connected state
 
 #### Scenario: NYM-VPN-SCE-00808 — Connect with wait sees an offline device
 - **WHEN** the event stream yields `TunnelState::Offline { reconnect }`
-- **THEN** with `reconnect == true` the message `Device is offline. Waiting for network connectivity.` is printed and waiting continues, and with `reconnect == false` the command fails with `Device is offline`
+- **THEN** with `reconnect == true` the message `Offline, waiting for network connectivity...` is printed and waiting continues, and with `reconnect == false` the command fails with `Device is offline`
 
 #### Scenario: NYM-VPN-SCE-00809 — Connect with wait sees an error state
 - **WHEN** the event stream yields `TunnelState::Error(reason)`
 - **THEN** the command fails with an error containing `Tunnel entered error state` and the reason
+
+#### Scenario: NYM-VPN-SCE-01642 — Connect with wait when the tunnel is already connected
+- **WHEN** `connect --wait` is run, the connect request is not accepted, and the current tunnel state is connected
+- **THEN** the current state is printed and the command returns success without waiting for events
+
+#### Scenario: NYM-VPN-SCE-01643 — Reconnect rejected by the daemon
+- **WHEN** `reconnect` is run and `reconnect_tunnel` returns false
+- **THEN** the command fails with `Reconnect was rejected because the tunnel is not set to connect`
+
+#### Scenario: NYM-VPN-SCE-01644 — Reconnect with wait
+- **WHEN** `reconnect --wait` is run and the reconnect request is accepted
+- **THEN** the current state is printed, `Waiting for the tunnel to reconnect...` is printed, and the command waits until the tunnel is connected or fails
+
+#### Scenario: NYM-VPN-SCE-01645 — Event stream ends before connecting
+- **WHEN** the command is waiting and the event stream ends before a connected state is seen
+- **THEN** the command fails with `Event stream ended before the tunnel connected`
 
 ### Requirement: NYM-VPN-REQ-00233 — Disconnect optionally waits for the tunnel to settle
 The system SHALL issue `disconnect_tunnel` to the daemon, and when `--wait` is given SHALL subscribe to tunnel events before disconnecting, print `Waiting until disconnected` and the current state, return immediately if the tunnel is already `Disconnected` or `Offline`, and otherwise print each new state until a `Disconnected` or `Offline` state arrives.

@@ -107,10 +107,11 @@ The entry point SHALL seed `useAppStore.uiTheme` from `window.matchMedia('(prefe
 - **THEN** `LicenseList` renders with `language="rust"` or `language="js"` respectively
 
 ### Requirement: NYM-VPN-REQ-00171 — Shared constants pin the cross-layer contracts with the Tauri host and stylesheet
-`nym-vpn-app/src/constants.ts` SHALL export the Tauri event names the frontend subscribes to, which MUST match the names declared in `src-tauri/src/events.rs`: `TunnelStateEvent = 'tunnel-state'`, `AccountStateEvent = 'account-state'`, `DaemonEvent = 'vpnd-status'`, `MixnetEvent = 'mixnet-event'`, `VpnConfigEvent = 'vpn-config'`, `UpdatePendingEvent = 'update-pending'`, `DiagnosticsSuggestedEvent = 'diagnostics-suggested'`. It SHALL export `AppName = 'NymVPN'`, `DefaultRootFontSize = 14` (which MUST match the `text-[14px]` class on `<html>` in `index.html`), `GatewaysCacheDuration = 120` seconds, the ordered `PROFILES` list `['safest', 'random', 'mostPrivate', 'fastest']`, `countriesWithRegions = ['US', 'CA', 'AU', 'MX', 'BR', 'IN', 'CN']`, and the external support/legal URLs (`DownloadAppUrl`, `ContactSupportUrl`, `ToSUrl`, `PrivacyPolicyUrl`, `TranslationHelpUrl`, and others) used by the settings, node and dialog screens.
+`nym-vpn-app/src/constants.ts` SHALL export the Tauri event names the frontend subscribes to, which MUST match the names declared in `src-tauri/src/events.rs`: `TunnelStateEvent = 'tunnel-state'`, `AccountStateEvent = 'account-state'`, `DaemonEvent = 'vpnd-status'`, `MixnetEvent = 'mixnet-event'`, `VpnConfigEvent = 'vpn-config'`, `UpdatePendingEvent = 'update-pending'`, `DiagnosticsSuggestedEvent = 'diagnostics-suggested'`, `ConflictDetectedEvent = 'conflict-detected'`. It SHALL export `AppName = 'NymVPN'`, `DefaultRootFontSize = 14` (which MUST match the `text-[14px]` class on `<html>` in `index.html`), `GatewaysCacheDuration = 120` seconds, the ordered `PROFILES` list `['safest', 'mostPrivate', 'fastest', 'random']`, `countriesWithRegions = ['US', 'CA', 'AU', 'MX', 'BR', 'IN', 'CN']`, and the external support/legal URLs (`DownloadAppUrl`, `ContactSupportUrl`, `ToSUrl`, `PrivacyPolicyUrl`, `TranslationHelpUrl`, and others) used by the settings, node and dialog screens.
 - **Implementation**: `TunnelStateEvent::nym-vpn-app/src/constants.ts`
 - **Implementation**: `AccountStateEvent::nym-vpn-app/src/constants.ts`
 - **Implementation**: `DaemonEvent::nym-vpn-app/src/constants.ts`
+- **Implementation**: `ConflictDetectedEvent::nym-vpn-app/src/constants.ts`
 - **Implementation**: `DefaultRootFontSize::nym-vpn-app/src/constants.ts`
 - **Implementation**: `DownloadAppUrl::nym-vpn-app/src/constants.ts`
 - **Implementation**: `ContactSupportUrl::nym-vpn-app/src/constants.ts`
@@ -125,7 +126,7 @@ The entry point SHALL seed `useAppStore.uiTheme` from `window.matchMedia('(prefe
 
 #### Scenario: NYM-VPN-SCE-00588 — Profiles menu renders the profile list
 - **WHEN** `ProfilesMenu` or the `Profiles` settings screen iterates `PROFILES`
-- **THEN** the profiles appear in the order safest, random, mostPrivate, fastest
+- **THEN** the profiles appear in the order safest, mostPrivate, fastest, random
 
 ### Requirement: NYM-VPN-REQ-00172 — Small formatting helpers behave deterministically
 `nym-vpn-app/src/util.ts` SHALL provide `sleep(ms)` returning a promise resolved after `ms` milliseconds; `capFirst(s)` upper-casing only the first character; `formatGb(gb)` returning `Number(gb).toLocaleString()` followed by ` GB` for a `number` or `bigint`; and `setToString(obj)` returning the object's values joined by single spaces with a leading space.

@@ -187,26 +187,31 @@ The system SHALL route a connection via the default interface when the target ho
 - **THEN** the proxy replies `NetworkUnreachable` and logs "no active VPN tunnel to carry it"
 
 ### Requirement: NYM-VPN-REQ-00114 — Outbound connections are established per route with per-platform interface binding
-The system SHALL attempt each resolved address in order, creating an IPv4 or IPv6 `TcpSocket` to match. For the default-interface route it SHALL set `SO_MARK` to `nym_firewall_config::TUNNEL_FWMARK` on Linux, set `IP_UNICAST_IF`/`IPV6_UNICAST_IF` to the default interface's index (derived from its LUID for the target's address family) on Windows, invoke the socket protector on Android, and bind to the default interface's IPv4 or IPv6 address when known; for the VPN-tunnel route it SHALL bind to the unspecified address of the matching family so the host routing table directs traffic into the tunnel. A per-address failure SHALL be logged and the next address tried; when all addresses fail the system SHALL reply `HostUnreachable` and return the last error. On success the system SHALL reply to the client with the outbound socket's local address and relay bytes bidirectionally until either side closes.
+The system SHALL attempt in order each resolved address whose routing decision is not `Reject`, creating an IPv4 or IPv6 `TcpSocket` to match, and SHALL choose the binding for each address from that address's own routing decision. For an address routed via the default interface it SHALL set `SO_MARK` to `nym_firewall_config::TUNNEL_FWMARK` on Linux, set `IP_UNICAST_IF`/`IPV6_UNICAST_IF` to the default interface's index (derived from its LUID for the target's address family) on Windows, invoke the socket protector on Android, and bind to the default interface's IPv4 or IPv6 address when known; for an address routed via the VPN tunnel it SHALL bind to the unspecified address of the matching family so the host routing table directs traffic into the tunnel. A per-address failure SHALL be logged and the next address tried; when all attempted addresses fail the system SHALL reply `HostUnreachable` and return the last error. On success the system SHALL reply to the client with the outbound socket's local address and relay bytes bidirectionally until either side closes.
 - **Implementation**: `connect_to_target::nym-vpn-core/crates/nym-socks5-proxy/src/proxy.rs`
+- **Implementation**: `serve_socks5::nym-vpn-core/crates/nym-socks5-proxy/src/proxy.rs`
 - **Implementation**: `set_socket_tunnel_fwmark::nym-vpn-core/crates/nym-socks5-proxy/src/default_interface/linux.rs`
 - **Implementation**: `set_socket_interface_index::nym-vpn-core/crates/nym-socks5-proxy/src/default_interface/windows.rs`
 
 #### Scenario: NYM-VPN-SCE-00387 — First address fails, second succeeds
-- **WHEN** the target resolves to two addresses and connecting to the first times out
+- **WHEN** the target resolves to two non-rejected addresses and connecting to the first times out
 - **THEN** the failure is logged at warn level, the second address is connected, and the client receives a success reply
 
 #### Scenario: NYM-VPN-SCE-00388 — All addresses fail
-- **WHEN** every resolved address fails to bind or connect
+- **WHEN** every non-rejected resolved address fails to bind or connect
 - **THEN** the proxy replies `HostUnreachable` and the session error includes "Connect to <target> failed"
 
 #### Scenario: NYM-VPN-SCE-00389 — Default-interface route on macOS
-- **WHEN** the route is the default interface and the monitor reports `v4_addr = Some(192.168.1.10)` for an IPv4 target
+- **WHEN** the address's route is the default interface and the monitor reports `v4_addr = Some(192.168.1.10)` for an IPv4 target
 - **THEN** the outbound socket is bound to `192.168.1.10:0` before connecting
 
 #### Scenario: NYM-VPN-SCE-00390 — VPN-tunnel route
-- **WHEN** the route is the VPN tunnel for an IPv6 target
+- **WHEN** the address's route is the VPN tunnel for an IPv6 target
 - **THEN** the outbound socket is bound to `[::]:0` and no interface-specific mark or index is applied
+
+#### Scenario: NYM-VPN-SCE-01640 — Rejected addresses are skipped
+- **WHEN** a domain resolves to two addresses, the first decided `Reject` and the second decided `VpnTunnelInterface`
+- **THEN** only the second address is attempted, and it is bound to the unspecified address of its family
 
 ### Requirement: NYM-VPN-REQ-00115 — Routing database is loaded from disk with embedded fallback
 The system SHALL build a `RoutingDatabase` for the excluded-countries list by loading, per country code (uppercased), `<CC>-ip.json.gz` into a `GeoIpDatabase` and `<CC>-domain.txt.gz` into a `DomainSet`, reading each file from `data_dir` first and falling back to the embedded built-in copy when the file is absent or unreadable. A country whose IP data cannot be loaded or parsed SHALL be logged at warn and omitted from IP exclusion without failing the load; a country with no domain list on disk or embedded SHALL cause the load to fail. The `GeoIpDatabase` SHALL report an address as excluded when it lies in any loaded country's IPv4 or IPv6 CIDR set, and the `DomainSet` SHALL report a host as excluded when the host (trailing dot stripped) or any of its parent domains exactly matches a list entry.

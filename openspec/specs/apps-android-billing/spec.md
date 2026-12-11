@@ -26,24 +26,28 @@ The system SHALL expose a single `initBilling(context, applicationScope, ioDispa
 - **THEN** a `MockBilling` is returned and the Play Billing client library is not linked into the build
 
 ### Requirement: NYM-VPN-REQ-00023 — Non-store flavours are inert and report billing unavailable
-The `FdroidBilling` and `MockBilling` implementations SHALL report `isAvailable()` and `isReady()` as `false`, SHALL expose a `uiState` whose `billingInfo` is `null` and whose `billingPurchase` list is empty, SHALL expose a `products` flow that emits a single empty list, SHALL treat `initialize`, `fetchSubscriptions`, `launchPurchaseFlow`, and `endConnection` as no-ops, and SHALL return `false` from `hasActiveSubscription()`.
+The `FdroidBilling` and `MockBilling` implementations SHALL report `isAvailable()` and `isReady()` as `false`, SHALL expose a `uiState` whose `billingInfo` is `null` and whose `billingPurchase` list is empty, SHALL expose a `products` flow that emits a single empty list, SHALL treat `initialize`, `fetchSubscriptions`, and `endConnection` as no-ops, SHALL return `PurchaseFlowResult.Failed("Billing unavailable")` from `launchPurchaseFlow` without launching any UI, and SHALL return `false` from `hasActiveSubscription()` and `hasRenewingSubscription()`.
 - **Implementation**: `FdroidBilling::nym-vpn-android/billing/src/fdroid/java/net/nymtech/billing/FdroidBilling.kt`
 - **Implementation**: `MockBilling::nym-vpn-android/billing/src/mock/java/net/nymtech/billing/MockBilling.kt`
 
 #### Scenario: NYM-VPN-SCE-00074 — Purchase flow is requested on an inert implementation
-- **WHEN** `launchPurchaseFlow(activity, "nym.monthly", userId)` is called on `FdroidBilling` or `MockBilling`
-- **THEN** no UI is launched, `uiState` is unchanged, and the call returns without error
+- **WHEN** `launchPurchaseFlow(activity, "nym.monthly", userId, trialEligible)` is called on `FdroidBilling` or `MockBilling`
+- **THEN** no UI is launched, `uiState` is unchanged, and the call returns `PurchaseFlowResult.Failed("Billing unavailable")`
 
 #### Scenario: NYM-VPN-SCE-00075 — Subscription status is queried on an inert implementation
 - **WHEN** `hasActiveSubscription()` is called on `FdroidBilling` or `MockBilling`
+- **THEN** the result is `false`
+
+#### Scenario: NYM-VPN-SCE-01623 — Renewing subscription status is queried on an inert implementation
+- **WHEN** `hasRenewingSubscription()` is called on `FdroidBilling` or `MockBilling`
 - **THEN** the result is `false`
 
 #### Scenario: NYM-VPN-SCE-00076 — Products are collected on an inert implementation
 - **WHEN** the `products` flow is collected on `FdroidBilling` or `MockBilling`
 - **THEN** exactly one empty list is emitted
 
-### Requirement: NYM-VPN-REQ-00024 — Play Billing connection is established once and refreshes purchases on success
-`NymBilling` SHALL build a `BillingClient` from the application context with pending purchases enabled for prepaid plans and one-time products. `initialize()` SHALL skip with a debug log when the client is already ready, and otherwise SHALL start the connection; on setup completion it SHALL publish the result to `uiState` and, when the response code is `OK`, SHALL launch a purchase refresh on the application scope using the I/O dispatcher. `isReady()` SHALL mirror `BillingClient.isReady`, and `endConnection()` SHALL close the client connection.
+### Requirement: NYM-VPN-REQ-00024 — Play Billing connection is established once, reconnects automatically, and refreshes purchases on success
+`NymBilling` SHALL build a `BillingClient` from the application context with automatic service reconnection enabled and with pending purchases enabled for prepaid plans and one-time products. `initialize()` SHALL skip with a debug log when the client is already ready, and otherwise SHALL start the connection; on setup completion it SHALL publish the result to `uiState` and, when the response code is `OK`, SHALL launch a purchase refresh on the application scope using the I/O dispatcher. `isReady()` SHALL mirror `BillingClient.isReady`, and `endConnection()` SHALL close the client connection.
 - **Implementation**: `NymBilling::nym-vpn-android/billing/src/general/java/net/nymtech/billing/NymBilling.kt`
 - **Implementation**: `NymBilling.initialize::nym-vpn-android/billing/src/general/java/net/nymtech/billing/NymBilling.kt`
 - **Implementation**: `NymBilling.isReady::nym-vpn-android/billing/src/general/java/net/nymtech/billing/NymBilling.kt`
@@ -63,10 +67,10 @@ The `FdroidBilling` and `MockBilling` implementations SHALL report `isAvailable(
 
 #### Scenario: NYM-VPN-SCE-00080 — Service disconnects
 - **WHEN** the Play Billing service disconnects
-- **THEN** a `BillingServiceDisconnected` warning is logged and `NymBilling` attempts no automatic reconnection; a later `initialize()` call starts a fresh connection because `BillingClient.isReady` is then `false`
+- **THEN** a `BillingServiceDisconnected` warning is logged; `NymBilling` does not call `startConnection` itself from the disconnect callback, and relies on the `BillingClient`'s automatic service reconnection
 
-### Requirement: NYM-VPN-REQ-00025 — Subscription catalogue is fetched for the two Nym products
-`fetchSubscriptions()` SHALL return immediately with a debug log when the client is not ready; otherwise it SHALL query product details for the `SUBS` products `nym.monthly` (`ProductId.Monthly`) and `nym.yearly` (`ProductId.Yearly`) on the I/O dispatcher, SHALL publish the query's billing result to `uiState`, SHALL map each returned `ProductDetails` to a `NymProductData` and emit the list on the replayed `products` flow (emitting an empty list when no details are returned), and SHALL log and swallow any exception.
+### Requirement: NYM-VPN-REQ-00025 — Subscription catalogue is fetched for the three Nym products
+`fetchSubscriptions()` SHALL return immediately with a debug log when the client is not ready; otherwise it SHALL query product details for the `SUBS` products `nym.monthly` (`ProductId.Monthly`), `ProductId.SixMonths` and `nym.yearly` (`ProductId.Yearly`) on the I/O dispatcher, SHALL publish the query's billing result to `uiState`, SHALL map each returned `ProductDetails` to a `NymProductData` and emit the list on the replayed `products` flow (emitting an empty list when no details are returned), and SHALL log and swallow any exception.
 - **Implementation**: `NymBilling.fetchSubscriptions::nym-vpn-android/billing/src/general/java/net/nymtech/billing/NymBilling.kt`
 
 #### Scenario: NYM-VPN-SCE-00081 — Fetch is requested before the client is ready
@@ -74,36 +78,39 @@ The `FdroidBilling` and `MockBilling` implementations SHALL report `isAvailable(
 - **THEN** no query is issued, nothing is emitted on `products`, and a `FetchSubscriptionsSkipped reason=not_ready` debug log is recorded
 
 #### Scenario: NYM-VPN-SCE-00082 — Product details are returned
-- **WHEN** the product-details query returns details for `nym.monthly` and `nym.yearly`
-- **THEN** `products` emits a two-element list of `NymProductData` whose `id` values are the Play product ids, and a late collector receives that same list via replay
+- **WHEN** the product-details query returns details for `nym.monthly`, `ProductId.SixMonths` and `nym.yearly`
+- **THEN** `products` emits a three-element list of `NymProductData` whose `id` values are the Play product ids, and a late collector receives that same list via replay
 
 #### Scenario: NYM-VPN-SCE-00083 — Product query throws
 - **WHEN** the product-details query throws an exception
 - **THEN** a `FetchSubscriptionsFailed` error is logged, nothing is emitted on `products`, and the exception does not propagate
 
-### Requirement: NYM-VPN-REQ-00026 — Purchase flow is launched with the first priced offer and the user's account id
-`launchPurchaseFlow(activity, productId, userId)` SHALL reject with a warning when the client is not ready. Otherwise it SHALL query the `SUBS` product details for `productId` on the I/O dispatcher, publish the result to `uiState`, and abort with a warning if the response code is not `OK`, if no product details are returned, or if no subscription offer has a non-empty pricing-phase list. It SHALL launch the Play billing flow using the first such offer's token and `userId` as the obfuscated account id, and SHALL publish the launch result to `uiState`.
+### Requirement: NYM-VPN-REQ-00026 — Purchase flow is launched with the selected subscription offer and the user's account id
+`launchPurchaseFlow(activity, productId, userId, trialEligible)` SHALL reject with a warning and return `PurchaseFlowResult.Failed` when the client is not ready. Otherwise it SHALL query the `SUBS` product details for `productId` on the I/O dispatcher and publish the result to `uiState`. If the response code is not `OK` it SHALL abort with a warning and return `PurchaseFlowResult.Started`. If no product details are returned it SHALL abort with a warning and return `PurchaseFlowResult.Failed`.
+It SHALL map every subscription offer that has a non-empty pricing-phase list to a `SubscriptionOffer` (offer token, offer id, and whether any pricing phase is free). It SHALL then pass these offers and `trialEligible` to `SubscriptionOfferSelector.select`. If no offer is selected it SHALL log a `PurchaseFlowNoBasePlan` warning and return `PurchaseFlowResult.Failed`.
+Otherwise it SHALL log the selected offer and launch the Play billing flow using the selected offer's token and `userId` as the obfuscated account id. It SHALL publish the launch result to `uiState` and return `PurchaseFlowResult.Started`.
 - **Implementation**: `NymBilling.launchPurchaseFlow::nym-vpn-android/billing/src/general/java/net/nymtech/billing/NymBilling.kt`
 
 #### Scenario: NYM-VPN-SCE-00084 — Purchase requested while not ready
 - **WHEN** `launchPurchaseFlow` is called and `BillingClient.isReady` is `false`
-- **THEN** a `PurchaseFlowRejected reason=not_ready` warning is logged and no billing UI is shown
+- **THEN** a `PurchaseFlowRejected reason=not_ready` warning is logged, no billing UI is shown, and `PurchaseFlowResult.Failed` is returned
 
-#### Scenario: NYM-VPN-SCE-00085 — Product has a priced offer
-- **WHEN** the product query returns `OK` with details containing at least one offer with a non-empty pricing-phase list
-- **THEN** the Play billing flow is launched for that offer token with the obfuscated account id set to `userId`, and `uiState` reflects the launch response code
+#### Scenario: NYM-VPN-SCE-00085 — Product has a selectable offer
+- **WHEN** the product query returns `OK` with details containing priced offers, and `SubscriptionOfferSelector.select` returns an offer for the given `trialEligible`
+- **THEN** the Play billing flow is launched for the selected offer token with the obfuscated account id set to `userId`, `uiState` reflects the launch response code, and `PurchaseFlowResult.Started` is returned
 
-#### Scenario: NYM-VPN-SCE-00086 — Product has no usable offer
-- **WHEN** the product query returns `OK` but every subscription offer has an empty pricing-phase list
-- **THEN** a `PurchaseFlowNoOffer` warning is logged and the billing flow is not launched
+#### Scenario: NYM-VPN-SCE-00086 — Product has no selectable offer
+- **WHEN** the product query returns `OK` but `SubscriptionOfferSelector.select` returns no offer from the priced offers
+- **THEN** a `PurchaseFlowNoBasePlan` warning is logged, the billing flow is not launched, and `PurchaseFlowResult.Failed` is returned
 
 #### Scenario: NYM-VPN-SCE-00087 — Product query is not OK
 - **WHEN** the product query returns a non-`OK` response code
-- **THEN** `uiState.billingInfo.responseCode` reflects the mapped code, a `PurchaseFlowProductQueryNonOk` warning is logged, and the billing flow is not launched
+- **THEN** `uiState.billingInfo.responseCode` reflects the mapped code, a `PurchaseFlowProductQueryNonOk` warning is logged, the billing flow is not launched, and `PurchaseFlowResult.Started` is returned
 
 ### Requirement: NYM-VPN-REQ-00027 — Active subscription is determined from owned Nym products
-`hasActiveSubscription()` SHALL return `false` without querying when the client is not ready. Otherwise it SHALL query owned `SUBS` purchases, publish the result and purchases to `uiState`, and resolve `true` only when the response code is `OK` and at least one purchase is in the `PURCHASED` state and contains a product id that `ProductId.fromId` recognises (`nym.monthly` or `nym.yearly`).
+`hasActiveSubscription()` SHALL resolve `null` without querying when the client is not ready. Otherwise it SHALL query owned `SUBS` purchases and publish the result and purchases to `uiState`. When the response code is `OK`, it SHALL resolve `true` only when at least one purchase is in the `PURCHASED` state and contains a product id that `ProductId.fromId` recognises (`nym.monthly`, `nym.six_months` or `nym.yearly`), and `false` otherwise. When the response code is not `OK`, it SHALL log a `HasActiveSubscriptionNonOk` warning and resolve `null`.
 - **Implementation**: `NymBilling.hasActiveSubscription::nym-vpn-android/billing/src/general/java/net/nymtech/billing/NymBilling.kt`
+- **Implementation**: `NymBilling.queryActiveSubscriptions::nym-vpn-android/billing/src/general/java/net/nymtech/billing/NymBilling.kt`
 
 #### Scenario: NYM-VPN-SCE-00088 — A purchased Nym subscription exists
 - **WHEN** the purchases query returns `OK` and includes a `PURCHASED` purchase whose products contain `nym.yearly`
@@ -115,7 +122,11 @@ The `FdroidBilling` and `MockBilling` implementations SHALL report `isAvailable(
 
 #### Scenario: NYM-VPN-SCE-00090 — Purchases query is not OK
 - **WHEN** the purchases query returns a non-`OK` response code
-- **THEN** a `HasActiveSubscriptionNonOk` warning is logged and the call resolves `false`
+- **THEN** a `HasActiveSubscriptionNonOk` warning is logged and the call resolves `null`
+
+#### Scenario: NYM-VPN-SCE-01624 — Billing client is not ready
+- **WHEN** `hasActiveSubscription()` is called while the billing client is not ready
+- **THEN** no purchases query is made and the call resolves `null`
 
 ### Requirement: NYM-VPN-REQ-00028 — Purchases are refreshed and unacknowledged purchases are acknowledged after connection
 After a successful connection, `NymBilling` SHALL query owned `SUBS` purchases, publish the result and purchases to `uiState`, and then, on the I/O dispatcher, SHALL acknowledge every purchase that is in the `PURCHASED` state and not yet acknowledged, publishing each acknowledgement result to `uiState` and logging (without propagating) any failure.
@@ -153,12 +164,13 @@ The system SHALL translate every Play `BillingResult` into a `NymPurchaseInfo` w
 - **THEN** `uiState.billingPurchase` contains one `BillingPurchase` with `state` `PURCHASED` and the purchase's token
 
 ### Requirement: NYM-VPN-REQ-00030 — Play product details are reduced to display-ready product data
-The system SHALL map a Play `ProductDetails` to a `NymProductData` whose `price` is the one-time-purchase formatted price if present, else the formatted price of the paid recurring phase, else an empty string; whose `priceAmountMicros` and `priceCurrencyCode` come from the first pricing phase with a positive price and `INFINITE_RECURRING` recurrence (falling back to the last positively priced phase); and whose `freeTrialDays` is derived from the first zero-priced phase's ISO-8601 billing period (years x 365, months x 30, weeks x 7, plus days), or `null` when no trial phase exists or the total is zero.
+The system SHALL map a Play `ProductDetails` to a `NymProductData` whose `price` is the one-time-purchase formatted price if present, else the formatted price of the paid recurring phase, else an empty string; whose `priceAmountMicros` and `priceCurrencyCode` come from the first pricing phase with a positive price and `INFINITE_RECURRING` recurrence (falling back to the last positively priced phase); and whose `freeTrialDays` is derived from the ISO-8601 billing period (years x 365, months x 30, weeks x 7, plus days) of the first zero-priced phase among offers with a non-null `offerId`, or `null` when no such trial phase exists or the total is zero.
+Zero-priced phases of offers without an `offerId` (base plans) SHALL NOT be treated as a free trial.
 - **Implementation**: `NymProductData::nym-vpn-android/billing/src/general/java/net/nymtech/billing/model/NymProductData.kt`
 - **Implementation**: `NymProductData.from::nym-vpn-android/billing/src/general/java/net/nymtech/billing/model/NymProductData.kt`
 
 #### Scenario: NYM-VPN-SCE-00097 — Subscription with a one-week free trial
-- **WHEN** a product's offers include a phase with `priceAmountMicros == 0` and billing period `P1W` followed by a positively priced infinite-recurring phase
+- **WHEN** a product's offer with a non-null `offerId` includes a phase with `priceAmountMicros == 0` and billing period `P1W` followed by a positively priced infinite-recurring phase
 - **THEN** the mapped `freeTrialDays` is `7` and `price` is the recurring phase's formatted price
 
 #### Scenario: NYM-VPN-SCE-00098 — Subscription without a trial
@@ -169,13 +181,20 @@ The system SHALL map a Play `ProductDetails` to a `NymProductData` whose `price`
 - **WHEN** `subscriptionOfferDetails` is `null` and there is no one-time purchase offer
 - **THEN** `price` is an empty string and `priceAmountMicros` and `priceCurrencyCode` are `null`
 
+#### Scenario: NYM-VPN-SCE-01625 — Zero-priced phase in a base plan without offerId
+- **WHEN** the only zero-priced pricing phase belongs to an offer whose `offerId` is `null`
+- **THEN** the mapped `freeTrialDays` is `null`
+
 ### Requirement: NYM-VPN-REQ-00031 — App-layer billing manager isolates callers from store exceptions
-The app SHALL expose a `BillingManager` interface mirroring `Billing`, implemented by the Hilt-injected `NymBillingManager`, which SHALL construct the library `Billing` once via `initBilling` using the application context, application scope, and I/O dispatcher qualifiers, SHALL forward `uiState`, `products`, `isAvailable()`, and `isReady()` directly, SHALL wrap `initialize`, `fetchSubscriptions`, `launchPurchaseFlow`, and `endConnection` in `runCatching` so that any thrown exception is logged under the `app-billing` tag and not rethrown, and SHALL return `false` from `hasActiveSubscription()` when the underlying call throws.
+The app SHALL expose a `BillingManager` interface mirroring `Billing`, implemented by the Hilt-injected `NymBillingManager`, which SHALL construct the library `Billing` once via `initBilling` using the application context, application scope, and I/O dispatcher qualifiers, SHALL forward `uiState`, `products`, `isAvailable()`, and `isReady()` directly, SHALL wrap `initialize`, `fetchSubscriptions`, `launchPurchaseFlow`, `endConnection`, `hasActiveSubscription`, and `hasRenewingSubscription` in `runCatching` so that any thrown exception is logged under the `app-billing` tag and not rethrown.
+`launchPurchaseFlow(activity, productId, userId, trialEligible)` SHALL return the library's `PurchaseFlowResult`, and SHALL return `PurchaseFlowResult.Failed` carrying the exception message (or "Purchase flow failed" when the message is absent) when the underlying call throws.
+`hasActiveSubscription()` and `hasRenewingSubscription()` SHALL return `Boolean?` and SHALL return `null` when the underlying call throws.
 - **Implementation**: `BillingManager::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/billing/BillingManager.kt`
 - **Implementation**: `NymBillingManager::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/billing/NymBillingManager.kt`
 - **Implementation**: `NymBillingManager.initialize::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/billing/NymBillingManager.kt`
 - **Implementation**: `NymBillingManager.launchPurchaseFlow::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/billing/NymBillingManager.kt`
 - **Implementation**: `NymBillingManager.hasActiveSubscription::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/billing/NymBillingManager.kt`
+- **Implementation**: `NymBillingManager.hasRenewingSubscription::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/billing/NymBillingManager.kt`
 
 #### Scenario: NYM-VPN-SCE-00100 — Underlying initialize throws
 - **WHEN** `NymBillingManager.initialize()` is called and the library `Billing.initialize()` throws
@@ -183,18 +202,26 @@ The app SHALL expose a `BillingManager` interface mirroring `Billing`, implement
 
 #### Scenario: NYM-VPN-SCE-00101 — Underlying subscription check throws
 - **WHEN** `NymBillingManager.hasActiveSubscription()` is called and the library call throws
-- **THEN** a `BillingHasActiveSubscriptionFailed` error is logged and the manager returns `false`
+- **THEN** a `BillingHasActiveSubscriptionFailed` error is logged and the manager returns `null`
 
 #### Scenario: NYM-VPN-SCE-00102 — Purchase flow is delegated
-- **WHEN** `NymBillingManager.launchPurchaseFlow(activity, "nym.yearly", userId)` is called on the `general` flavour
-- **THEN** a `BillingPurchaseFlowRequested productId=nym.yearly` info log is emitted and the call is forwarded unchanged to `NymBilling.launchPurchaseFlow`
+- **WHEN** `NymBillingManager.launchPurchaseFlow(activity, "nym.yearly", userId, trialEligible)` is called on the `general` flavour
+- **THEN** a `BillingPurchaseFlowRequested productId=nym.yearly trialEligible=<value>` info log is emitted, the call is forwarded unchanged to `NymBilling.launchPurchaseFlow`, and its `PurchaseFlowResult` is returned
 
 #### Scenario: NYM-VPN-SCE-00103 — State flows are shared with view models
 - **WHEN** a view model such as `PaymentViewModel` or `SelectPlanViewModel` collects `BillingManager.uiState` or `BillingManager.products`
 - **THEN** it observes the very same flow instances exposed by the library `Billing`, with no additional buffering or transformation
 
+#### Scenario: NYM-VPN-SCE-01626 — Underlying purchase flow throws
+- **WHEN** `NymBillingManager.launchPurchaseFlow(...)` is called and the library call throws
+- **THEN** a `BillingPurchaseFlowFailed productId=<id>` error is logged and the manager returns `PurchaseFlowResult.Failed` with the exception message, or "Purchase flow failed" if the exception has no message
+
+#### Scenario: NYM-VPN-SCE-01627 — Underlying renewing subscription check throws
+- **WHEN** `NymBillingManager.hasRenewingSubscription()` is called and the library call throws
+- **THEN** a `BillingHasRenewingSubscriptionFailed` error is logged and the manager returns `null`
+
 ### Requirement: NYM-VPN-REQ-00032 — Billing contract and models are flavour-neutral
-The `Billing` interface SHALL be declared in the flavour-independent `main` source set and SHALL expose `isAvailable()`, `isReady()`, `uiState: StateFlow<PurchaseInfo>`, `products: Flow<List<ProductData>>`, `initialize()`, `fetchSubscriptions()`, `suspend launchPurchaseFlow(activity, productId, userId)`, `endConnection()`, and `suspend hasActiveSubscription(): Boolean`, referencing only `main`-set model types: `PurchaseInfo` (a nullable `billingInfo` and a `billingPurchase` list), `BillingInfo` (a `BillingCode` `responseCode` and a `debugMessage` that defaults to the empty string), `BillingPurchase` (`state: PurchaseState` and `token`), `ProductData` (`id`, `name`, `price`, and nullable `freeTrialDays`, `priceAmountMicros`, `priceCurrencyCode`), and the `ProductId` enum whose `fromId` SHALL resolve `nym.monthly` to `Monthly`, `nym.yearly` to `Yearly`, and any other string to `null`.
+The `Billing` interface SHALL be declared in the flavour-independent `main` source set and SHALL expose `isAvailable()`, `isReady()`, `uiState: StateFlow<PurchaseInfo>`, `products: Flow<List<ProductData>>`, `initialize()`, `fetchSubscriptions()`, `suspend launchPurchaseFlow(activity, productId, userId, trialEligible): PurchaseFlowResult`, `endConnection()`, `suspend hasActiveSubscription(): Boolean?`, and `suspend hasRenewingSubscription(): Boolean?`, referencing only `main`-set model types: `PurchaseInfo` (a nullable `billingInfo` and a `billingPurchase` list), `BillingInfo` (a `BillingCode` `responseCode` and a `debugMessage` that defaults to the empty string), `BillingPurchase` (`state: PurchaseState` and `token`), `ProductData` (`id`, `name`, `price`, and nullable `freeTrialDays`, `priceAmountMicros`, `priceCurrencyCode`), `PurchaseFlowResult`, and the `ProductId` enum whose `fromId` SHALL resolve `nym.monthly` to `Monthly`, `nym.six_months` to `SixMonths`, `nym.yearly` to `Yearly`, and any other string to `null`.
 - **Implementation**: `Billing::nym-vpn-android/billing/src/main/java/net/nymtech/billing/Billing.kt`
 - **Implementation**: `PurchaseInfo::nym-vpn-android/billing/src/main/java/net/nymtech/billing/model/PurchaseInfo.kt`
 - **Implementation**: `BillingInfo::nym-vpn-android/billing/src/main/java/net/nymtech/billing/model/BillingInfo.kt`
@@ -216,3 +243,7 @@ The `Billing` interface SHALL be declared in the flavour-independent `main` sour
 #### Scenario: NYM-VPN-SCE-00106 — Billing info omits a debug message
 - **WHEN** a `BillingInfo` implementation overrides only `responseCode`
 - **THEN** its `debugMessage` is the empty string
+
+#### Scenario: NYM-VPN-SCE-01628 — Six-month product id is resolved
+- **WHEN** `ProductId.fromId("nym.six_months")` is called
+- **THEN** the result is `ProductId.SixMonths`

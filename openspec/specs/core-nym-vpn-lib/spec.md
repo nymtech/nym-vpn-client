@@ -84,8 +84,8 @@ The system SHALL provide a `LogFileRemover` worker that, on each command receive
 - **WHEN** the cancellation token passed at spawn time is cancelled
 - **THEN** the worker loop logs that it is exiting and its join handle completes
 
-### Requirement: NYM-VPN-REQ-00194 — Sentry is initialised only when a DSN is configured and filters noisy connectivity errors
-The system SHALL read the DSN from `SENTRY_DSN` on desktop platforms and `VPNLIB_SENTRY_DSN` on Android and iOS, checking the process environment first and a compile-time value second, SHALL return `None` and print a diagnostic when no DSN is present, and otherwise SHALL initialise Sentry with PII sending disabled, an anonymised user id derived from system metadata, OS version tags, and a `before_send` hook that downgrades warning and error events whose message contains a known transient connectivity phrase to `Debug`.
+### Requirement: NYM-VPN-REQ-00194 — Sentry is initialised only when a DSN is configured
+The system SHALL read the DSN from `SENTRY_DSN` on desktop platforms and `VPNLIB_SENTRY_DSN` on Android and iOS, checking the process environment first and a compile-time value second, SHALL return `None` and print a diagnostic when no DSN is present, and otherwise SHALL initialise Sentry with PII sending disabled, an anonymised user id derived from system metadata, and OS version tags.
 - **Implementation**: `init_sentry::nym-vpn-core/crates/nym-vpn-lib/src/sentry.rs`
 - **Implementation**: `sentry_dsn::nym-vpn-core/crates/nym-vpn-lib/src/sentry.rs`
 
@@ -96,10 +96,6 @@ The system SHALL read the DSN from `SENTRY_DSN` on desktop platforms and `VPNLIB
 #### Scenario: NYM-VPN-SCE-00669 — DSN available
 - **WHEN** a DSN is resolved
 - **THEN** `init_sentry` returns `Some(ClientInitGuard)`, sets `send_default_pii` to false, sets the `os_version` tag, and sets the Sentry user id to the anonymised system hash with no IP address
-
-#### Scenario: NYM-VPN-SCE-00670 — Transient connectivity error is reported
-- **WHEN** an `Error` or `Warning` event's message contains `offline`, `client is not authenticated`, `connection reset`, `connection refused`, `connection closed`, or `connection timed out` (case-insensitive)
-- **THEN** the event is still sent but with its level changed to `Debug`
 
 #### Scenario: NYM-VPN-SCE-00671 — Mobile DSN variable
 - **WHEN** the library is built for Android or iOS
@@ -117,17 +113,18 @@ The system SHALL construct `VpnClientOnDiskStorage` from a base data directory, 
 - **WHEN** `load_keys`, `store_account`, or `remove_summary` is called
 - **THEN** the call is forwarded unchanged to the underlying on-disk store and its error type (`OnDiskKeysError`, `OnDiskMnemonicStorageError`, or `OnDiskAccountSummaryStorageError`) is returned as-is
 
-### Requirement: NYM-VPN-REQ-00196 — Gateway and topology caches are refreshed when the network environment changes
-The system SHALL, on a network environment change, clear the gateway cache and the topology cache, build a new `GatewayClient` from the network's nyxd, Nym API, and VPN API URLs, and replace the gateway client held by the cache, and SHALL abort the refresh without replacing the client when no VPN API URLs are available or when config or client construction fails.
+### Requirement: NYM-VPN-REQ-00196 — Gateway client is repointed when the network environment changes
+The system SHALL, on a network environment change, build a new `GatewayClient` from the network's nyxd, Nym API, and VPN API URLs and the supplied minimum gateway performance thresholds, and replace the gateway client held by the gateway cache, and SHALL abort the refresh without replacing the client when no VPN API URLs are available or when config or client construction fails.
+The refresh SHALL NOT clear the gateway cache or the topology cache itself. When the new minimum gateway performance thresholds differ from the old ones, `replace_gateway_client` SHALL clear the cached gateways and nym-nodes.
 - **Implementation**: `update_caches_for_network::nym-vpn-core/crates/nym-vpn-lib/src/cache_refresh.rs`
 
 #### Scenario: NYM-VPN-SCE-00674 — New environment has VPN API URLs
 - **WHEN** `update_caches_for_network` is called with a network exposing at least one VPN API URL
-- **THEN** the gateway cache is cleared, the topology cache is cleared, and the cache's gateway client is replaced with one built for the new network
+- **THEN** the cache's gateway client is replaced with one built for the new network using the supplied `min_gateway_performance`, and the cached gateways are cleared only when those thresholds differ from the old ones
 
 #### Scenario: NYM-VPN-SCE-00675 — New environment has no VPN API URLs
 - **WHEN** the network's `nym_vpn_api_urls()` is empty
-- **THEN** both caches are still cleared, an error is logged, and the gateway client is not replaced
+- **THEN** an error is logged and the function returns without clearing any cache or replacing the gateway client
 
 #### Scenario: NYM-VPN-SCE-00676 — Nym API URLs are missing but VPN API URLs are present
 - **WHEN** `nym_api_urls()` is empty and `nym_vpn_api_urls()` is not
@@ -138,8 +135,8 @@ The system SHALL, on a network environment change, clear the gateway cache and t
 - **THEN** the error is logged with the network name and the function returns leaving the existing gateway client in place
 
 #### Scenario: NYM-VPN-SCE-00678 — Cache handle operation fails
-- **WHEN** `clear_cache` or `replace_gateway_client` on the `GatewayCacheHandle` returns an error
-- **THEN** a warning is logged with the network name and the function continues (or returns normally) without propagating the error
+- **WHEN** `replace_gateway_client` on the `GatewayCacheHandle` returns an error
+- **THEN** a warning is logged with the network name and the function returns normally without propagating the error
 
 ### Requirement: NYM-VPN-REQ-00197 — Metadata-path health records dual-leg bandwidth success and gates probe teardown
 The system SHALL keep a shared timestamp of the last successful bandwidth check on both WireGuard legs, SHALL record success only when the entry and exit queries both succeed and clear it when either fails, SHALL report the tunnel as recently healthy when that timestamp is within the supplied grace window (45 seconds by default), and SHALL allow a connectivity probe failure to be deferred only while the path is recently healthy, the tunnel uses the metadata endpoint, and fewer than 3 consecutive deferrals have occurred.
@@ -238,15 +235,15 @@ The system SHALL tolerate a single failed bandwidth query per gateway leg, SHALL
 
 #### Scenario: NYM-VPN-SCE-00694 — Top-up fails or credential is unavailable
 - **WHEN** `top_up_bandwidth` returns `RequestCredential`, `NoCredentialAvailable`, or `TopUpWireguard`
-- **THEN** the error chain is logged and the shutdown token is cancelled; `is_no_retry` is `true` for `TopUpWireguard` and `DeprecatedTopUpWireguard`
+- **THEN** the error chain is logged and the shutdown token is cancelled; `is_no_retry` is `true` only for `TopUpWireguard`
 
 ### Requirement: NYM-VPN-REQ-00201 — Upgrade mode status from the gateway controls whether a zk-nym top-up is attempted
-The system SHALL, after a successful bandwidth query that does not adjust the interval, consult the gateway's reported upgrade-mode flag and the presence of an upgrade-mode attestation from the bandwidth controller, SHALL skip top-up while the gateway reports upgrade mode enabled, SHALL request an upgrade-mode recheck from the gateway when an attestation is held but the gateway has not entered upgrade mode, SHALL clear emergency credentials when the gateway reports upgrade mode has finished, and SHALL otherwise spend an ecash ticket of type `V1WireguardEntry` or `V1WireguardExit` to top up.
+The system SHALL, after a successful bandwidth query, update the queried leg's bandwidth approximation in the system bandwidth monitor and determine from it whether the leg needs a top-up. It SHALL then consult the gateway's reported upgrade-mode flag and whether the bandwidth controller holds an upgrade-mode attestation. It SHALL skip top-up while the gateway reports upgrade mode enabled. It SHALL request an upgrade-mode recheck from the gateway when an attestation is held but the gateway has not entered upgrade mode. It SHALL clear emergency credentials when the gateway reports upgrade mode has finished. Otherwise, when the leg needs a top-up, it SHALL spend an ecash ticket of type `V1WireguardEntry` or `V1WireguardExit` to top up.
 - **Implementation**: `UpgradeModeRecheckError::nym-vpn-core/crates/nym-vpn-lib/src/bandwidth_monitor.rs`
 - **Implementation**: `BandwidthMonitor.handle_bandwidth_query::nym-vpn-core/crates/nym-vpn-lib/src/bandwidth_monitor.rs`
 - **Implementation**: `BandwidthMonitor.top_up_bandwidth::nym-vpn-core/crates/nym-vpn-lib/src/bandwidth_monitor.rs`
 - **Implementation**: `BandwidthMonitor.request_upgrade_mode_recheck::nym-vpn-core/crates/nym-vpn-lib/src/bandwidth_monitor.rs`
-- **Implementation**: `TemporaryBandwidthClient.request_upgrade_mode_recheck::nym-vpn-core/crates/nym-vpn-lib/src/bandwidth_monitor.rs`
+- **Implementation**: `SystemBandwidthMonitor::nym-vpn-core/crates/nym-vpn-lib/src/bandwidth_monitor.rs`
 
 #### Scenario: NYM-VPN-SCE-00695 — Gateway reports upgrade mode enabled
 - **WHEN** the query returns `upgrade_mode: Some(true)`
@@ -254,19 +251,19 @@ The system SHALL, after a successful bandwidth query that does not adjust the in
 
 #### Scenario: NYM-VPN-SCE-00696 — Attestation held but gateway unaware
 - **WHEN** the query returns `upgrade_mode: Some(false)`, an attestation token is available, and the previous check did not report upgrade mode
-- **THEN** a recheck is requested from the gateway, a recheck failure is logged but not fatal, and a normal top-up follows
+- **THEN** a recheck is requested from the gateway, a recheck failure is logged but not fatal, and a normal top-up follows when the leg needs one
 
 #### Scenario: NYM-VPN-SCE-00697 — Upgrade mode has ended
 - **WHEN** the query returns `upgrade_mode: Some(false)`, an attestation is available, and the previous check reported upgrade mode
-- **THEN** `clear_emergency_credentials` is sent to the bandwidth controller and a normal top-up follows
+- **THEN** `clear_emergency_credentials` is sent to the bandwidth controller and a normal top-up follows when the leg needs one
 
 #### Scenario: NYM-VPN-SCE-00698 — Gateway predates upgrade mode
 - **WHEN** the query returns `upgrade_mode: None`
-- **THEN** a warning marks the gateway as outdated and a normal top-up is attempted
+- **THEN** a warning marks the gateway as outdated and a normal top-up is attempted when the leg needs one
 
 #### Scenario: NYM-VPN-SCE-00699 — Upgrade-mode flag is sticky and shared across legs
 - **WHEN** either leg has ever returned `upgrade_mode: Some(true)` during this monitor's lifetime
-- **THEN** `upgrade_mode_enabled_on_last_check` remains `true` for both legs on all subsequent checks, so each later `Some(false)` result with an attestation held sends `clear_emergency_credentials` again before topping up
+- **THEN** `upgrade_mode_enabled_on_last_check` remains `true` for both legs on all subsequent checks, so each later `Some(false)` result with an attestation held sends `clear_emergency_credentials` again before any top-up
 
 ### Requirement: NYM-VPN-REQ-00202 — Crate-level defaults and helpers are fixed constants
 The system SHALL define a crate-private default DNS server list consisting of the IPv4 Quad9 and Cloudflare TLS and HTTPS resolvers only, SHALL provide a `NullDnsFilter` whose `should_block` always returns `DnsFilterDecision::Pass`, SHALL derive the Privy signing message as the hex encoding of `DeriveAccount:NymVPN`, and SHALL log the binary name, build version, commit SHA, and OS information at startup.
@@ -295,7 +292,7 @@ The system SHALL define a crate-private default DNS server list consisting of th
 - **THEN** one info line contains `<binary_name> <build_version> (<commit_sha>)` and a second contains `OS information: ` followed by the system description
 
 ### Requirement: NYM-VPN-REQ-00476 — The bandwidth monitor wires one independent metadata client per gateway leg, bound to that gateway's own tunnel-private address
-The system SHALL, when constructing a `BandwidthMonitor`, build a separate `MetadataClient` for the entry gateway and for the exit gateway, binding each to the private IPv4 address assigned to that specific gateway's `WireguardConfiguration` and gating each client's lazy initialisation on that same gateway's own `TunUp` signal receiver, so the two legs never share a bind address or readiness signal, and SHALL evaluate the configured metadata-update version independently against each gateway's own reported version and probe data when selecting that leg's client kind.
+The system SHALL, when constructing a `BandwidthMonitor`, build a separate `MetadataClient` for the entry gateway and for the exit gateway, binding each to the private IPv4 address assigned to that specific gateway's `WireguardConfiguration` and gating each client's lazy initialisation on that same gateway's own `TunUp` signal receiver, so the two legs never share a bind address or readiness signal.
 - **Implementation**: `BandwidthMonitor.create::nym-vpn-core/crates/nym-vpn-lib/src/bandwidth_monitor.rs`
 - **Implementation**: `BandwidthMonitor.construct_bandwidth_client::nym-vpn-core/crates/nym-vpn-lib/src/bandwidth_monitor.rs`
 - **Implementation**: `BandwidthMonitor.new::nym-vpn-core/crates/nym-vpn-lib/src/bandwidth_monitor.rs`
@@ -303,10 +300,6 @@ The system SHALL, when constructing a `BandwidthMonitor`, build a separate `Meta
 #### Scenario: NYM-VPN-SCE-01565 — Entry and exit clients bind to distinct tunnel addresses
 - **WHEN** `BandwidthMonitor::create` is called with `entry_wireguard_config` and `exit_wireguard_config` carrying different `private_ipv4` addresses
 - **THEN** the entry leg's `MetadataClient` binds to the entry gateway's private IPv4 and reads the entry `TunUp` signal channel, and the exit leg's `MetadataClient` binds to the exit gateway's private IPv4 and reads the exit `TunUp` signal channel, independently of each other
-
-#### Scenario: NYM-VPN-SCE-01566 — Client-kind selection can diverge between legs
-- **WHEN** the same `gateway_metadata_update_version` is supplied to `create`, but only one of the two gateways reports a semver version and `can_query_metadata_v4` probe result meeting it
-- **THEN** that gateway's leg is constructed with the `Latest` metadata client while the other leg falls back to the `Deprecated` authenticator client, because each `construct_bandwidth_client` call checks only its own gateway's version and probe data
 
 ### Requirement: NYM-VPN-REQ-00477 — A bandwidth top-up spends exactly one ecash ticket at the skew-corrected time
 The system SHALL, when topping up a gateway leg's bandwidth, request exactly `DEFAULT_TICKETS_TO_SPEND` (one) ecash ticket of that leg's ticket type from the bandwidth controller, keyed by that leg's own gateway id, and SHALL pass the skew-corrected time from the tunnel's `SkewManager` as the ticket's `spend_time` rather than the raw local clock.
