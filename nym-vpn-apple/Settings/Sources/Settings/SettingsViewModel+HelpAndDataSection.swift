@@ -21,7 +21,7 @@ extension SettingsViewModel {
                     accessory: .arrow,
                     title: "settings.privacyAndData".localizedString,
                     systemImageName: "lock.doc",
-                    searchKeywords: SearchKeywords.privacyAndData,
+                    searchKeywords: { SearchKeywords.privacyAndData },
                     action: { [weak self] in
                         Task { @MainActor in
                             self?.navigate(to: .privacyAndData)

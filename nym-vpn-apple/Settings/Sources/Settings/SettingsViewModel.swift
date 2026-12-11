@@ -42,6 +42,8 @@ import Theme
     @Published var isLogoutConfirmationDisplayed = false
 #if os(macOS)
     var autologinState: AutologinState?
+    /// The daemon's geo-exclusion setting, read on appear: search reaches the Geo-exclusion controls only while it is on.
+    @Published var isGeoExclusionEnabled = false
 #endif
 
     var versionTitle: String {

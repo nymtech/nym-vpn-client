@@ -126,8 +126,9 @@ public final class SettingsListItemViewModel: ObservableObject, Hashable {
     let isHoveredHighlightDisabled: Bool
     let accessory: Accessory
     let action: (() -> Void)
-    /// Names of settings on the subpage this row opens, so search can reach them.
-    public let searchKeywords: [String]
+    /// Names of settings drawn on the subpage this row opens, so search can reach them.
+    /// Read when search runs, so a keyword follows the setting that shows or hides its control.
+    public let searchKeywords: @MainActor () -> [String]
 
     @Published public var subtitle: AttributedString?
     var position: SettingsListItemPosition
@@ -144,7 +145,7 @@ public final class SettingsListItemViewModel: ObservableObject, Hashable {
         type: ItemType = .regular,
         isHoveredHighlightDisabled: Bool = false,
         position: SettingsListItemPosition = SettingsListItemPosition(isFirst: false, isLast: false),
-        searchKeywords: [String] = [],
+        searchKeywords: @escaping @MainActor () -> [String] = { [] },
         action: @escaping (() -> Void)
     ) {
         self.title = title

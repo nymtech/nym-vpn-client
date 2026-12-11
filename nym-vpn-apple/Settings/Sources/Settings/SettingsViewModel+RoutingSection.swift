@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import GRPCManager
+#endif
 import UIComponents
 import Theme
 
@@ -23,7 +26,7 @@ extension SettingsViewModel {
                     subtitle: "settings.geoExclusion.subtitle".localizedString,
                     imageName: "pin",
                     badge: "general.beta".localizedString,
-                    searchKeywords: SearchKeywords.geoExclusion,
+                    searchKeywords: { [weak self] in SearchKeywords.geoExclusion(isEnabled: self?.isGeoExclusionEnabled ?? false) },
                     action: { [weak self] in
                         self?.navigate(to: .geoExclusion)
                     }
@@ -34,7 +37,7 @@ extension SettingsViewModel {
                     subtitle: "settings.proxy.subtitle".localizedString,
                     imageName: "proxy",
                     badge: "general.beta".localizedString,
-                    searchKeywords: SearchKeywords.proxy,
+                    searchKeywords: { SearchKeywords.proxy },
                     action: { [weak self] in
                         Task { @MainActor in
                             self?.navigate(to: .proxy)
@@ -48,3 +51,12 @@ extension SettingsViewModel {
 #endif
     }
 }
+
+#if os(macOS)
+extension SettingsViewModel {
+    /// Same source the Geo-exclusion subpage loads from; off when the daemon cannot be reached.
+    func refreshGeoExclusionState() async {
+        isGeoExclusionEnabled = await GRPCManager.shared.config()?.geoExclusionConfig.isEnabled ?? false
+    }
+}
+#endif

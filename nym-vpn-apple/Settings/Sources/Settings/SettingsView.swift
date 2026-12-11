@@ -93,6 +93,9 @@ private extension SettingsView {
         .onAppear {
 #if os(macOS)
             viewModel.autologinState = autologinState
+            Task {
+                await viewModel.refreshGeoExclusionState()
+            }
 #endif
             Task {
                 await credentialsManager.updateAccountSummary()

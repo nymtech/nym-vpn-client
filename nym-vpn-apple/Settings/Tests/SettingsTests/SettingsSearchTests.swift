@@ -3,6 +3,7 @@ import Theme
 import UIComponents
 @testable import Settings
 
+@MainActor
 final class SettingsSearchTests: XCTestCase {
     private func row(_ title: String, _ subtitle: String? = nil) -> SettingsListItemViewModel {
         SettingsListItemViewModel(accessory: .arrow, title: title, subtitle: subtitle, action: {})
@@ -76,8 +77,11 @@ final class SettingsSearchTests: XCTestCase {
     // MARK: - Subpage keywords (#7186)
 
     private func keywordRow(_ title: String, _ subtitle: String? = nil, keywords: [String]) -> SettingsListItemViewModel {
-        SettingsListItemViewModel(accessory: .arrow, title: title, subtitle: subtitle, searchKeywords: keywords, action: {})
+        SettingsListItemViewModel(accessory: .arrow, title: title, subtitle: subtitle, searchKeywords: { keywords }, action: {})
     }
+
+    /// The English hint from the app's string catalog: the test bundle has none, so the code's default would be the bare key.
+    private let hintFormat = "Includes %@"
 
     private var keywordSections: [SettingsSection<AppSettingsSectionKind>] {
         [
@@ -123,7 +127,7 @@ final class SettingsSearchTests: XCTestCase {
     }
 
     private func keywordFilter(_ query: String) -> [SettingsSearchSection] {
-        SettingsSearch.filter(keywordSections, query: query)
+        SettingsSearch.filter(keywordSections, query: query, hintFormat: hintFormat)
     }
 
     private func keywordTitles(_ query: String) -> [String] {
@@ -135,10 +139,10 @@ final class SettingsSearchTests: XCTestCase {
     }
 
     private func includes(_ keyword: String) -> String {
-        String(format: "settings.search.includes".localizedString, keyword)
+        "Includes \(keyword)"
     }
 
-    /// The test bundle has no string catalog, so the hint text alone cannot tell keywords apart: check the keyword too.
+    /// The hint names the keyword that matched, so a wrong keyword fails the text check as well.
     private func assertHint(_ query: String, _ keyword: String, file: StaticString = #filePath, line: UInt = #line) {
         let row = keywordFilter(query).first?.rows.first
         XCTAssertEqual(row.flatMap { SettingsSearch.matchedKeyword($0, query: query) }, keyword, file: file, line: line)
@@ -204,5 +208,129 @@ final class SettingsSearchTests: XCTestCase {
         let rows = keywordFilter("").flatMap(\.rows)
         XCTAssertEqual(rows.map(\.title), ["Kill switch", "Mixnet tuning", "Anti-censorship", "Geo-exclusion", "Appearance", "Data, privacy & logs"])
         XCTAssertEqual(rows.map { $0.subtitle.map { String($0.characters) } }, [nil, "Customize traffic patterns of Mixnet mode", nil, "Specific IP ranges connect directly", nil, nil])
+    }
+
+    func testHintIsBuiltFromTheCatalogFormat() throws {
+        XCTAssertEqual(try catalogEnglish(SearchKeywords.hintKey), hintFormat)
+    }
+
+    func testSectionTitleMatchKeepsRowsAsTheyAre() {
+        let sectionTitle = "settings.section.protection".localizedString
+        let sections = [
+            SettingsSection<AppSettingsSectionKind>(
+                kind: .protection,
+                viewModels: [keywordRow("Kill switch", "Always on", keywords: ["\(sectionTitle) extras"])]
+            )
+        ]
+        let rows = SettingsSearch.filter(sections, query: sectionTitle, hintFormat: hintFormat).flatMap(\.rows)
+        XCTAssertEqual(rows.map(\.title), ["Kill switch"])
+        XCTAssertEqual(rows.map { $0.subtitle.map { String($0.characters) } }, ["Always on"])
+    }
+
+    // MARK: - Locale and scripts
+
+    /// Under a Turkish locale "I" folds to a dotless "ı", so a locale-aware fold misses "quic" in "QUIC".
+    func testFoldingIgnoresTheUsersLocale() {
+        let turkish = "QUIC".folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "tr_TR"))
+        XCTAssertNotEqual(turkish, "quic")
+        XCTAssertEqual(SettingsSearch.fold("QUIC"), "quic")
+        XCTAssertTrue(SettingsSearch.matchesKeyword("QUIC", query: "quic"))
+        XCTAssertEqual(keywordTitles("quic"), ["Anti-censorship"])
+        let ipv6 = [SettingsSection<AppSettingsSectionKind>(kind: .connection, viewModels: [row("Support IPv6")])]
+        XCTAssertEqual(titles(SettingsSearch.filter(ipv6, query: "ipv6")), [["Support IPv6"]])
+    }
+
+    func testHanKanaAndHangulMatchInsideARun() {
+        XCTAssertTrue(SettingsSearch.matchesKeyword("黑夜模式", query: "模式"))
+        XCTAssertTrue(SettingsSearch.matchesKeyword("ダークモード", query: "モード"))
+        XCTAssertTrue(SettingsSearch.matchesKeyword("다크모드", query: "모드"))
+        XCTAssertTrue(SettingsSearch.matchesKeyword("SOCKS5ポート", query: "ポート"))
+        XCTAssertFalse(SettingsSearch.matchesKeyword("Bridge transport", query: "ransport"))
+        XCTAssertFalse(SettingsSearch.matchesKeyword("SOCKS5 port", query: "ock"))
+    }
+
+    func testHanKeywordFindsItsRowWithHint() {
+        let sections = [SettingsSection<AppSettingsSectionKind>(kind: .app, viewModels: [keywordRow("外观", keywords: ["黑夜模式"])])]
+        let rows = SettingsSearch.filter(sections, query: "模式", hintFormat: hintFormat).flatMap(\.rows)
+        XCTAssertEqual(rows.map(\.title), ["外观"])
+        XCTAssertEqual(rows.first.flatMap { SettingsSearch.matchedKeyword($0, query: "模式") }, "黑夜模式")
+        XCTAssertEqual(rows.first?.subtitle.map { String($0.characters) }, includes("黑夜模式"))
+    }
+
+    // MARK: - Keywords follow what the subpage draws
+
+    func testBridgeTransportsOnlyWhileBridgeModeIsOn() {
+        XCTAssertEqual(SearchKeywords.antiCensorship(isBridgeModeOn: false), ["censorship.quic.title".localizedString])
+        XCTAssertEqual(
+            SearchKeywords.antiCensorship(isBridgeModeOn: true),
+            (SearchKeywords.bridgeTransportKeys + ["censorship.quic.title"]).map(\.localizedString)
+        )
+
+        var isBridgeModeOn = false
+        let sections = [
+            SettingsSection<AppSettingsSectionKind>(
+                kind: .connection,
+                viewModels: [
+                    SettingsListItemViewModel(
+                        accessory: .arrow,
+                        title: "Anti-censorship",
+                        searchKeywords: { SearchKeywords.antiCensorship(isBridgeModeOn: isBridgeModeOn) },
+                        action: {}
+                    )
+                ]
+            )
+        ]
+        let hidden = SettingsSearch.filter(sections, query: "ssh")
+        XCTAssertTrue(hidden.isEmpty)
+        isBridgeModeOn = true
+        XCTAssertEqual(SettingsSearch.filter(sections, query: "ssh").flatMap(\.rows).map(\.title), ["Anti-censorship"])
+    }
+
+    func testGeoExclusionControlsOnlyWhileEnabled() {
+        XCTAssertEqual(SearchKeywords.geoExclusion(isEnabled: false), [])
+        XCTAssertEqual(SearchKeywords.geoExclusion(isEnabled: true), SearchKeywords.geoExclusionEnabledKeys.map(\.localizedString))
+
+        var isEnabled = false
+        let sections = [
+            SettingsSection<AppSettingsSectionKind>(
+                kind: .routing,
+                viewModels: [
+                    SettingsListItemViewModel(
+                        accessory: .arrow,
+                        title: "Geo-exclusion",
+                        searchKeywords: { SearchKeywords.geoExclusion(isEnabled: isEnabled) },
+                        action: {}
+                    )
+                ]
+            )
+        ]
+        let hidden = SettingsSearch.filter(sections, query: "socks5")
+        XCTAssertTrue(hidden.isEmpty)
+        isEnabled = true
+        XCTAssertEqual(SettingsSearch.filter(sections, query: "socks5").flatMap(\.rows).map(\.title), ["Geo-exclusion"])
+    }
+
+    // MARK: - Catalog
+
+    func testEverySearchKeyExistsInTheStringCatalog() throws {
+        for key in SearchKeywords.allKeys {
+            let value = try catalogEnglish(key)
+            XCTAssertFalse(value.isEmpty, key)
+            XCTAssertNotEqual(value, key)
+        }
+    }
+
+    /// English value of `key` in NymVPN/Resources/Localizable.xcstrings, read from disk.
+    private func catalogEnglish(_ key: String, file: StaticString = #filePath) throws -> String {
+        var url = URL(fileURLWithPath: "\(file)")
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        url = url.appendingPathComponent("NymVPN/Resources/Localizable.xcstrings")
+        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        let strings = json?["strings"] as? [String: Any]
+        let entry = strings?[key] as? [String: Any]
+        let localizations = entry?["localizations"] as? [String: Any]
+        let english = localizations?["en"] as? [String: Any]
+        let unit = english?["stringUnit"] as? [String: Any]
+        return try XCTUnwrap(unit?["value"] as? String, "Missing English entry for \(key)")
     }
 }

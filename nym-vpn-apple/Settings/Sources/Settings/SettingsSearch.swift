@@ -8,37 +8,39 @@ struct SettingsSearchSection: Hashable {
     let blocks: [SettingsBlock]
 }
 
+@MainActor
 enum SettingsSearch {
-    /// Matching rows and blocks per section, in display order; a section title match keeps the whole section.
-    /// A row found only through one of its subpage keywords shows "Includes {keyword}" in place of its subtitle.
+    /// Matching rows and blocks per section, in display order; a section title match keeps the whole section as it is.
+    /// A row listed only because of one of its subpage keywords shows the hint ("Includes {keyword}") in place of its subtitle.
     static func filter(
         _ sections: [SettingsSection<AppSettingsSectionKind>],
         query: String,
+        hintFormat: String = SearchKeywords.hintKey.localizedString,
         blocks: (AppSettingsSectionKind) -> [SettingsBlock] = { _ in [] }
     ) -> [SettingsSearchSection] {
-        let query = query.trimmingCharacters(in: .whitespaces)
+        let search = fold(query.trimmingCharacters(in: .whitespaces))
         func matches(_ text: String?) -> Bool {
             guard let text else { return false }
-            return text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive], locale: .current) != nil
+            return fold(text).contains(search)
         }
         func matchesOwnText(_ row: SettingsListItemViewModel) -> Bool {
             matches(row.title) || matches(row.subtitle.map { String($0.characters) })
         }
-        func shown(_ row: SettingsListItemViewModel) -> SettingsListItemViewModel {
-            guard !query.isEmpty, !matchesOwnText(row), let keyword = matchedKeyword(row, query: query) else { return row }
-            return row.withSubtitle(String(format: "settings.search.includes".localizedString, keyword))
-        }
         return sections.compactMap { section in
             let sectionBlocks = blocks(section.kind)
             let result: SettingsSearchSection
-            if query.isEmpty || matches(section.kind.title) {
-                result = SettingsSearchSection(kind: section.kind, rows: section.viewModels.map(shown), blocks: sectionBlocks)
+            if search.isEmpty || matches(section.kind.title) {
+                result = SettingsSearchSection(kind: section.kind, rows: section.viewModels, blocks: sectionBlocks)
             } else {
                 result = SettingsSearchSection(
                     kind: section.kind,
-                    rows: section.viewModels
-                        .filter { matchesOwnText($0) || matchedKeyword($0, query: query) != nil }
-                        .map(shown),
+                    rows: section.viewModels.compactMap { row in
+                        if matchesOwnText(row) {
+                            return row
+                        }
+                        guard let keyword = matchedKeyword(row, query: query) else { return nil }
+                        return row.withSubtitle(String(format: hintFormat, keyword))
+                    },
                     blocks: sectionBlocks.filter { matches($0.title) }
                 )
             }
@@ -46,34 +48,45 @@ enum SettingsSearch {
         }
     }
 
-    /// The first of the row's keywords that `query` matches, or nil.
+    /// The first of the row's keywords, as they stand now, that `query` matches, or nil.
     static func matchedKeyword(_ row: SettingsListItemViewModel, query: String) -> String? {
-        row.searchKeywords.first { matchesKeyword($0, query: query) }
+        row.searchKeywords().first { matchesKeyword($0, query: query) }
     }
 
     /// True when `query` starts a word in `keyword`, ignoring case and accents:
     /// "ssh" finds SSH and "crash" finds "errors & crashes", but a fragment inside a word finds nothing.
-    static func matchesKeyword(_ keyword: String, query: String) -> Bool {
+    /// Han, kana and Hangul text has no spaces between words, so a match next to one of those counts too.
+    nonisolated static func matchesKeyword(_ keyword: String, query: String) -> Bool {
         let text = fold(keyword)
         let search = fold(query.trimmingCharacters(in: .whitespaces))
         guard !search.isEmpty else { return false }
         var searchRange = text.startIndex..<text.endIndex
         while let found = text.range(of: search, range: searchRange) {
-            if found.lowerBound == text.startIndex || !isWordCharacter(text[text.index(before: found.lowerBound)]) {
+            if found.lowerBound == text.startIndex || isCJK(text[found.lowerBound]) {
+                return true
+            }
+            let previous = text[text.index(before: found.lowerBound)]
+            if !isWordCharacter(previous) || isCJK(previous) {
                 return true
             }
             searchRange = text.index(after: found.lowerBound)..<text.endIndex
         }
         return false
     }
+
+    /// Case and accent folding with no locale, so the result does not depend on the user's region:
+    /// under a Turkish locale "QUIC" would fold to "quıc" and "quic" would miss it.
+    nonisolated static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
 }
 
 private extension SettingsSearch {
-    static func fold(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+    nonisolated static func isWordCharacter(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber
     }
 
-    static func isWordCharacter(_ character: Character) -> Bool {
-        character.isLetter || character.isNumber
+    nonisolated static func isCJK(_ character: Character) -> Bool {
+        String(character).range(of: "^[\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Hangul}]", options: .regularExpression) != nil
     }
 }
