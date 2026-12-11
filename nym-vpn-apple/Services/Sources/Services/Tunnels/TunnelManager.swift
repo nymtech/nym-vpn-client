@@ -225,7 +225,12 @@ extension TunnelManagerState: CustomDebugStringConvertible {
 
         if activeTunnel.onDemandEnabled {
             activeTunnel.setAlwaysOn(false)
-            try await activeTunnel.saveToPreferences()
+            do {
+                try await activeTunnel.saveToPreferences()
+            } catch {
+                activeTunnel.setAlwaysOn(true)
+                throw error
+            }
         }
     }
 
