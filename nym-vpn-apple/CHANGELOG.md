@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - [iOS, macOS] Connect automatically after redeeming a free pass, and on iOS after signing in with a QR code. A checkbox, on by default, turns it off (https://github.com/nymtech/nym-vpn-client/pull/7480)
+- [iOS, macOS] Search in Settings. It also finds settings inside subpages, for example "dark" finds Appearance (https://github.com/nymtech/nym-vpn-client/pull/7477)
 
 ### Changed
 

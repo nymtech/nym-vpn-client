@@ -9,9 +9,6 @@ import UIComponents
 import Theme
 
 public struct SettingsView: View {
-    // Hidden until search also reaches subpage settings (#7186)
-    private static let isSearchEnabled = false
-
     @EnvironmentObject private var credentialsManager: CredentialsManager
     @EnvironmentObject private var connectionManager: ConnectionManager
     @StateObject private var viewModel: SettingsViewModel
@@ -39,15 +36,15 @@ private extension SettingsView {
                 VStack(spacing: 0) {
                     Spacer()
                         .frame(height: NymSpacing.section)
-                    if Self.isSearchEnabled {
-                        SearchView(
-                            searchText: $searchText,
-                            isSearchFocused: $isSearchFocused,
-                            placeholder: "settings.search.placeholder".localizedString
-                        )
-                        Spacer()
-                            .frame(height: NymSpacing.section)
-                    }
+                    SearchView(
+                        searchText: $searchText,
+                        isSearchFocused: $isSearchFocused,
+                        placeholder: "settings.search.placeholder".localizedString
+                    )
+                    // setting names are not prose: autocorrect would rewrite typed terms
+                    .autocorrectionDisabled()
+                    Spacer()
+                        .frame(height: NymSpacing.section)
                     settingsList()
                 }
                 .padding(.horizontal, NymSpacing.large)
@@ -126,7 +123,7 @@ private extension SettingsView {
                 ForEach(section.blocks.filter(\.isAboveRows), id: \.self) { block($0) }
                 if !section.rows.isEmpty {
                     SettingsList(
-                        viewModel: SettingsListViewModel(sections: [section.section])
+                        viewModel: SettingsListViewModel(sections: [section.section], subtitleOverrides: section.hints)
                     )
                 }
                 ForEach(section.blocks.filter { !$0.isAboveRows }, id: \.self) { block($0) }
