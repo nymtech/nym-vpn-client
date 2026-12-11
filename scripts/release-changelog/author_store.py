@@ -209,7 +209,11 @@ def shorten_android(lines, budget):
     # a string or dict would iterate into chars/keys and could pass translate.py's line-count check
     if not isinstance(out, list) or not all(isinstance(l, str) for l in out):
         raise ValueError(f'model reply "android" is not a list of lines: {out!r:.200}')
-    return [l.strip() for l in out if l.strip()]
+    items = [l.strip() for l in out if l.strip()]
+    # a line break inside an item splits it in two in android.en.txt and the store note
+    if any("\n" in l or "\r" in l for l in items):
+        raise ValueError(f'model reply "android" has a line break inside a line: {items!r:.200}')
+    return items
 
 
 def main():
