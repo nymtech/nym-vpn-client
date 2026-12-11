@@ -6,6 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 class SettingsSearchTest {
 
@@ -112,6 +114,39 @@ class SettingsSearchTest {
 		R.string.language to "Language",
 		R.string.app_icon_title to "App icon",
 	)
+
+	private val stringsXml: Map<String, String> by lazy {
+		// Gradle runs unit tests from the module dir; the other roots cover a run from the project or repo root
+		val file = listOf("", "app/", "nym-vpn-android/app/").map { File("${it}src/main/res/values/strings.xml") }.first { it.isFile }
+		val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("string")
+		(0 until nodes.length).map(nodes::item).associate { node ->
+			node.attributes.getNamedItem("name").nodeValue to node.textContent.replace(Regex("""\\(.)""")) {
+				when (val c = it.groupValues[1]) {
+					"n" -> "\n"
+					"t" -> "\t"
+					else -> c
+				}
+			}
+		}
+	}
+
+	private fun resourceName(id: Int) = R.string::class.java.fields.first { it.getInt(null) == id }.name
+
+	@Test
+	fun `englishLabels match strings xml for every keyword id`() {
+		val keywordIds = SearchKeywords::class.java.declaredFields
+			.filter { List::class.java.isAssignableFrom(it.type) }
+			.flatMap { field -> field.apply { isAccessible = true }.get(SearchKeywords) as List<*> }
+			.map { it as Int }
+		assertTrue(keywordIds.isNotEmpty())
+		keywordIds.forEach { id ->
+			val name = resourceName(id)
+			assertEquals("englishLabels for $name", stringsXml[name], englishLabels[id])
+		}
+		englishLabels.keys.forEach { id ->
+			assertTrue("${resourceName(id)} is missing from strings.xml", resourceName(id) in stringsXml)
+		}
+	}
 
 	private fun keywordRow(section: SettingsSection, title: String, keywords: List<Int>, description: String? = null) = SettingsRow(
 		section = section,
