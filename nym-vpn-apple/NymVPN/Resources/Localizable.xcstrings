@@ -29974,17 +29974,6 @@
         }
       }
     },
-    "tunnelConnectingState.unrecognized" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connecting"
-          }
-        }
-      }
-    },
     "version" : {
       "extractionState" : "manual",
       "localizations" : {

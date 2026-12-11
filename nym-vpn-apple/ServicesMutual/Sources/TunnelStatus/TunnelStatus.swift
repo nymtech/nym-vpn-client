@@ -1,8 +1,16 @@
 import NetworkExtension
 import NymVPNLib
 
+public struct ConnectingState: Equatable, Codable {
+    public let retryAttempt: UInt32
+    public let state: EstablishConnectionState
+    public let selectorFallbackState: SelectorFallbackState
+    public let tunnelType: TunnelType
+    public let connectionData: EstablishConnectionData?
+}
+
 public enum TunnelStatus: Equatable, Codable {
-    case connecting(EstablishConnectionState?)
+    case connecting(ConnectingState?)
     case connected(ConnectionData?)
     case disconnected
     case disconnecting(ActionAfterDisconnect)
@@ -14,8 +22,16 @@ public enum TunnelStatus: Equatable, Codable {
         switch tunnelState {
         case .disconnected:
             self = .disconnected
-        case let .connecting(_, state, _, _, _):
-            self = .connecting(state)
+        case let .connecting(retryAttempt, state, selectorFallbackState, tunnelType, connectionData):
+            self = .connecting(
+                ConnectingState(
+                    retryAttempt: retryAttempt,
+                    state: state,
+                    selectorFallbackState: selectorFallbackState,
+                    tunnelType: tunnelType,
+                    connectionData: connectionData
+                )
+            )
         case let .connected(connectionData):
             self = .connected(connectionData)
         case let .disconnecting(afterDisconnect):
@@ -39,19 +55,30 @@ public enum TunnelStatus: Equatable, Codable {
         if case .disconnecting = self { true } else { false }
     }
 
+    public var isReconnecting: Bool {
+        self == .disconnecting(.reconnect)
+    }
+
     public var isError: Bool {
         if case .error = self { true } else { false }
     }
 
     public var primitive: PrimitiveTunnelStatus {
         switch self {
-        case .connecting: .connecting
-        case .connected: .connected
-        case .disconnected: .disconnected
-        case .disconnecting: .disconnecting
-        case .error: .error
-        case .offline: .offline
-        case .unknown: .unknown
+        case .connecting:
+                .connecting
+        case .connected:
+                .connected
+        case .disconnected:
+                .disconnected
+        case .disconnecting:
+                .disconnecting
+        case .error:
+                .error
+        case .offline:
+                .offline
+        case .unknown:
+                .unknown
         }
     }
 }

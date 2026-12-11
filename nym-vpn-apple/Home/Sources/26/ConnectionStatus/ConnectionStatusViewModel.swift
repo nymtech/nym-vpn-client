@@ -4,6 +4,7 @@ import ConnectionManager
 import ConnectionTypes
 import ErrorReason
 import NetworkMonitor
+import NymVPNLib
 import Theme
 import TunnelStatus
 import UIComponents
@@ -19,7 +20,7 @@ import UIKit
 
     var hasFailure = false
     var isOnline = true
-    var lastConnectingStep: TunnelConnectingState?
+    var lastConnectingStep: EstablishConnectionState?
     var lastDisplayedStep: ArcProgressState.Step?
     var lastErrorMessage: String?
     var mode: ArcProgressMode = .fast
@@ -234,7 +235,7 @@ private extension ConnectionStatusViewModel {
         }
     }
 
-    func apply(connectingStep step: TunnelConnectingState?) {
+    func apply(connectingStep step: EstablishConnectionState?) {
         lastConnectingStep = step
         scheduleQueueIfNeeded()
     }
@@ -452,10 +453,10 @@ private func resolvedArcMode(
     }
 }
 
-/// Maps daemon-reported `TunnelConnectingState` to the visual step shown by
+/// Maps daemon-reported `EstablishConnectionState` to the visual step shown by
 /// `ArcProgressView`. Falls back to `.initializingNym` when the daemon hasn't
-/// reported a step yet (cold connect) or reports `.unrecognized`.
-private func arcStep(from step: TunnelConnectingState?) -> ArcProgressState.Step {
+/// reported a step yet (cold connect).
+private func arcStep(from step: EstablishConnectionState?) -> ArcProgressState.Step {
     switch step {
     case .resolvingApiAddresses:
         return .initializingNym
@@ -471,7 +472,7 @@ private func arcStep(from step: TunnelConnectingState?) -> ArcProgressState.Step
         return .registeringWithServers
     case .connectingTunnel:
         return .establishingConnection
-    case .unrecognized, .none:
+    case .none:
         return .initializingNym
     }
 }

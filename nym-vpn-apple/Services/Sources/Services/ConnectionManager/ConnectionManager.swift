@@ -53,7 +53,7 @@ import GRPCManager
     @Published public var connectionConfig: ConnectionConfig
     @Published public var connectedDate: Date?
     @Published public var lastError: Error?
-    @Published public var tunnelConnectingState: TunnelConnectingState?
+    @Published public var tunnelConnectingState: EstablishConnectionState?
     @Published public var connectionInfoData: ConnectionInfoData?
 
     @Published public var connectionType: ConnectionType
@@ -239,8 +239,8 @@ extension ConnectionManager {
             currentTunnelStatus = displayStatus
         }
 
-        let connectingState: TunnelConnectingState? = if case let .connecting(state?) = status {
-            TunnelConnectingState(state)
+        let connectingState: EstablishConnectionState? = if case let .connecting(details?) = status {
+            details.state
         } else {
             nil
         }
