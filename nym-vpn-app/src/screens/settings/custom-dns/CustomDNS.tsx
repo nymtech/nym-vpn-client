@@ -6,6 +6,7 @@ import { CustomDnsHelpUrl } from '../../../constants';
 import useCustomDns from '../../../hooks/useCustomDns';
 import { BackNavigationConfirmationDialog } from '../../../components';
 import { useToast } from '../../../hooks';
+import SettingAnchor from '../SettingAnchor';
 import { CustomDnsServers } from './CustomDnsServers';
 import { DefaultDnsServers } from './DefaultDnsServers';
 import { DnsItem } from './DnsItemContent';
@@ -66,29 +67,31 @@ function CustomDNS() {
       </p>
       <DefaultDnsServers />
 
-      <SettingsMenuCardBig
-        header={
-          <CardSwitch
-            header={t('dns.details.title')}
-            checked={customDnsEnabled}
-            onClick={handleDnsSwitchChange}
-            disabled={customDns.length === 0}
-          />
-        }
-      >
-        <div className="flex flex-col gap-6">
-          <p className="text-text-secondary text-sm whitespace-pre-line">
-            {t('dns.details.description')}
-          </p>
+      <SettingAnchor id="dns.custom" className="rounded-lg">
+        <SettingsMenuCardBig
+          header={
+            <CardSwitch
+              header={t('dns.details.title')}
+              checked={customDnsEnabled}
+              onClick={handleDnsSwitchChange}
+              disabled={customDns.length === 0}
+            />
+          }
+        >
+          <div className="flex flex-col gap-6">
+            <p className="text-text-secondary text-sm whitespace-pre-line">
+              {t('dns.details.description')}
+            </p>
 
-          <CustomDnsServers
-            hasUnsavedChanges={hasUnsavedChanges}
-            onApplyDns={applyChanges}
-            customDnsList={customDnsList}
-            onListChange={handleListChange}
-          />
-        </div>
-      </SettingsMenuCardBig>
+            <CustomDnsServers
+              hasUnsavedChanges={hasUnsavedChanges}
+              onApplyDns={applyChanges}
+              customDnsList={customDnsList}
+              onListChange={handleListChange}
+            />
+          </div>
+        </SettingsMenuCardBig>
+      </SettingAnchor>
       <Link
         className="w-fit text-sm"
         text={t('dns.details.link')}

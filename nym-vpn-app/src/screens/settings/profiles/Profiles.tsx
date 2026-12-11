@@ -39,6 +39,7 @@ function Profiles() {
               isSelectingRef.current = false;
             }
           },
+          'data-setting': `profiles.${id}` as const,
         }))}
       />
       <Link

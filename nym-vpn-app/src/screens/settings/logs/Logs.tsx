@@ -61,6 +61,7 @@ function Logs() {
                 data-testid="debug-logging-switch"
               />
             ),
+            'data-setting': 'logs.debug-logging',
           },
         ]}
       />
@@ -71,12 +72,14 @@ function Logs() {
             leadingIcon: 'sort',
             onClick: handleAppLogs,
             trailingIcon: 'open_in_new',
+            'data-setting': 'logs.app',
           },
           {
             title: t('logs.daemon'),
             leadingIcon: 'sort',
             onClick: handleDaemonLogs,
             trailingIcon: 'open_in_new',
+            'data-setting': 'logs.daemon',
           },
         ]}
       />

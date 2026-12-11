@@ -9,13 +9,15 @@ import {
   PageAnim,
   SettingsMenuCardBig,
 } from '../../../ui';
-import { dispatch, useMainState } from '../../../store';
+import { dispatch, useAppStore, useMainState } from '../../../store';
 import {
   AntiCensorshipBridgesUrl,
   DomainFrontingUrl,
 } from '../../../constants';
 import { useToast } from '../../../hooks';
 import { BridgeMode, BridgeTransport } from '../../../types';
+import SettingAnchor, { anchor, useSearchTarget } from '../SettingAnchor';
+import { hasAntiCensorship } from '../settingsIndex';
 
 const bridgeModes: BridgeMode[] = ['off', 'auto', 'on'];
 
@@ -94,6 +96,7 @@ function TransportPreferenceSelector({
   onChange: (choice: TransportChoice) => void;
 }) {
   const { t } = useTranslation('settings');
+  const target = useSearchTarget();
   const index = Math.max(0, transportChoices.indexOf(value));
 
   return (
@@ -125,6 +128,9 @@ function TransportPreferenceSelector({
             )
           }
           data-testid={`transport-preference-radio-group-option-${choice}`}
+          {...(choice !== 'auto'
+            ? anchor(`anti-censorship.transport.${choice}`, target)
+            : undefined)}
         >
           {t(`anti-censorship.transport-preference.options.${choice}.label`)}
         </Radio>
@@ -134,8 +140,9 @@ function TransportPreferenceSelector({
 }
 
 function AntiCensorship() {
-  const { bridgeMode, backendFlags, state, frontingMode, transportPreference } =
+  const { bridgeMode, state, frontingMode, transportPreference } =
     useMainState();
+  const available = useAppStore(hasAntiCensorship);
   const { add } = useToast();
 
   const { t } = useTranslation('settings');
@@ -204,7 +211,7 @@ function AntiCensorship() {
     }
   };
 
-  if (!backendFlags.quic && !backendFlags.domainFronting) {
+  if (!available) {
     return (
       <PageAnim className="mt-2 flex h-full flex-col gap-6 select-none">
         This feature is not available
@@ -215,7 +222,7 @@ function AntiCensorship() {
   return (
     <PageAnim className="mt-2 flex h-full flex-col gap-6 select-none">
       <div className="text-text-secondary">{t('anti-censorship.intro')}</div>
-      {backendFlags.quic && (
+      <SettingAnchor id="anti-censorship.bridge-mode" className="rounded-lg">
         <SettingsMenuCardBig
           header={
             <div className="flex w-full min-w-0 items-center justify-between gap-2 px-5 pt-4">
@@ -256,8 +263,8 @@ function AntiCensorship() {
             />
           </div>
         </SettingsMenuCardBig>
-      )}
-      {backendFlags.bridgeTransports && bridgeMode !== 'off' && (
+      </SettingAnchor>
+      <SettingAnchor id="anti-censorship.transport" className="rounded-lg">
         <SettingsMenuCardBig
           header={
             <p className="text-text-primary truncate px-5 pt-4 text-base select-none">
@@ -280,28 +287,30 @@ function AntiCensorship() {
             )}
           </div>
         </SettingsMenuCardBig>
-      )}
-      <SettingsMenuCardBig
-        header={
-          <CardSwitch
-            header={t('anti-censorship.stealth-api.label')}
-            checked={frontingMode === 'always'}
-            onClick={handleFrontingModeChange}
-          />
-        }
-      >
-        <div className="flex flex-col gap-2">
-          <p className="text-text-secondary text-sm whitespace-pre-line">
-            {t('anti-censorship.stealth-api.content')}
-          </p>
-          <Link
-            className="mt-2 w-fit text-sm"
-            text={t('anti-censorship.stealth-api.link')}
-            url={DomainFrontingUrl}
-            color="primary"
-          />
-        </div>
-      </SettingsMenuCardBig>
+      </SettingAnchor>
+      <SettingAnchor id="anti-censorship.stealth-api" className="rounded-lg">
+        <SettingsMenuCardBig
+          header={
+            <CardSwitch
+              header={t('anti-censorship.stealth-api.label')}
+              checked={frontingMode === 'always'}
+              onClick={handleFrontingModeChange}
+            />
+          }
+        >
+          <div className="flex flex-col gap-2">
+            <p className="text-text-secondary text-sm whitespace-pre-line">
+              {t('anti-censorship.stealth-api.content')}
+            </p>
+            <Link
+              className="mt-2 w-fit text-sm"
+              text={t('anti-censorship.stealth-api.link')}
+              url={DomainFrontingUrl}
+              color="primary"
+            />
+          </div>
+        </SettingsMenuCardBig>
+      </SettingAnchor>
     </PageAnim>
   );
 }

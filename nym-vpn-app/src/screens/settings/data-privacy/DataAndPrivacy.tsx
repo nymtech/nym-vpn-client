@@ -53,6 +53,7 @@ function DataAndPrivacy() {
               <MsIcon icon="chevron_right" className="text-text-primary" />
             ),
             onClick: () => navigate(routes.logs),
+            'data-setting': 'privacy.logs',
           },
         ]}
       />
@@ -65,6 +66,7 @@ function DataAndPrivacy() {
               <MsIcon icon="chevron_right" className="text-text-primary" />
             ),
             onClick: () => navigate(routes.diagnostic),
+            'data-setting': 'privacy.diagnostic',
           },
         ]}
       />
@@ -92,6 +94,7 @@ function DataAndPrivacy() {
               />
             ),
             'data-testid': 'data-privacy-netstats-option',
+            'data-setting': 'privacy.connection-quality',
           },
           {
             title: t('monitoring.label', { ns: 'welcome' }),
@@ -120,6 +123,7 @@ function DataAndPrivacy() {
               />
             ),
             'data-testid': 'data-privacy-monitoring-option',
+            'data-setting': 'privacy.errors',
           },
         ]}
       />
