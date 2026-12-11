@@ -32,7 +32,8 @@ private extension HomePillsViewModel {
             connectionManager.$connectionConfig.map { _ in () }.eraseToAnyPublisher(),
             appSettings.$bridgeModePublisher.map { _ in () }.eraseToAnyPublisher(),
             appSettings.$transportPreferencePublisher.map { _ in () }.eraseToAnyPublisher(),
-            appSettings.$isCustomDnsEnabledPublisher.map { _ in () }.eraseToAnyPublisher()
+            appSettings.$isCustomDnsEnabledPublisher.map { _ in () }.eraseToAnyPublisher(),
+            appSettings.$customDnsPublisher.map { _ in () }.eraseToAnyPublisher()
         ]
         Publishers.MergeMany(changes)
             .receive(on: DispatchQueue.main)
@@ -57,7 +58,8 @@ private extension HomePillsViewModel {
                 mixnetTuning: config.mixnetTuningConfig,
                 bypassedApps: Self.bypassedApps(config.splitTunnelConfig),
                 geoExclusion: config.geoExclusionConfig,
-                isCustomDnsEnabled: appSettings.isCustomDnsEnabled
+                // an empty list falls back to the default DNS
+                isCustomDnsEnabled: appSettings.isCustomDnsEnabled && !appSettings.customDns.isEmpty
             )
         )
         if pills != self.pills {

@@ -69,14 +69,16 @@ final class MarkerVisualTests: XCTestCase {
         XCTAssertEqual(MarkerFaceModel.mixFrame(elapsed: 3.45 * 5 + 0.01).route, 0)
     }
 
-    func testMixnetPacketsLeaveOppositeEndsAndSwapAtHalfCycle() {
+    func testMixnetPacketsLeaveOppositeEndsAndSwapAtHalfCycle() throws {
         let start = MarkerFaceModel.mixPackets(elapsed: 0)
         XCTAssertEqual(start.map(\.center), [MarkerFaceModel.mixEntry, MarkerFaceModel.mixExit])
+        let packets = MarkerFaceModel.mixPackets(elapsed: 1.5)
+        XCTAssertEqual(packets.count, 8)
+        try XCTSkipUnless(packets.count >= 2, "no packets to compare")
         // newest positions are last: at half a cycle each packet is at the far end
-        let half = MarkerFaceModel.mixPackets(elapsed: 1.5).suffix(2).map(\.center)
+        let half = packets.suffix(2).map(\.center)
         XCTAssertEqual(half[0].x, MarkerFaceModel.mixExit.x, accuracy: 0.0001)
         XCTAssertEqual(half[1].x, MarkerFaceModel.mixEntry.x, accuracy: 0.0001)
-        XCTAssertEqual(MarkerFaceModel.mixPackets(elapsed: 1.5).count, 8)
     }
 
     func testMixnetHasNoPacketsDuringTheCrossfade() {
@@ -88,7 +90,7 @@ final class MarkerVisualTests: XCTestCase {
             XCTAssertEqual(route.points.count, 5)
             XCTAssertEqual(route.points.first, MarkerFaceModel.mixEntry)
             XCTAssertEqual(route.points.last, MarkerFaceModel.mixExit)
-            XCTAssertEqual(route.points[1...3].map(\.x), MarkerFaceModel.layerX)
+            XCTAssertEqual(route.points.dropFirst().dropLast().map(\.x), MarkerFaceModel.layerX)
         }
     }
 }

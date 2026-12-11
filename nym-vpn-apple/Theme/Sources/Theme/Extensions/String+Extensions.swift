@@ -11,6 +11,6 @@ public extension String {
 
     /// A key with plural variations in the catalog, e.g. "%lld apps", formatted for `count`.
     func localizedPlural(_ count: Int) -> String {
-        String.localizedStringWithFormat(NSLocalizedString(self, bundle: .main, comment: ""), count)
+        String.localizedStringWithFormat(Bundle.main.localizedStringFallback(forKey: self), count)
     }
 }

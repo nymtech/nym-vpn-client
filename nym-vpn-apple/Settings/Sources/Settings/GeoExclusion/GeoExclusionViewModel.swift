@@ -67,8 +67,12 @@ import Theme
     }
 
     func setEnabled(_ enabled: Bool) {
+        // one change at a time, so an older one can't finish last
+        guard !isLoading else { return }
         isEnabled = enabled
+        isLoading = true
         Task {
+            defer { isLoading = false }
             do {
                 try await grpcManager.setGeoExclusionEnabled(enabled)
                 if enabled {
