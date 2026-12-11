@@ -199,8 +199,6 @@
 	<string name="connection_status_no_internet">Keine Internetverbindung gefunden</string>
 	<string name="connection_status_fast_mode">dVPN-Schutz</string>
 	<string name="connection_status_anonymous">Schutzmodus Mixnet</string>
-	<string name="connection_status_bridge">Verbunden über %1$s-Bridge</string>
-	<string name="connection_status_direct">Direkt verbunden</string>
 	<!-- Server Screen -->
 	<string name="gateway_safest">Auto</string>
 	<string name="gateway_random">Zufälliger Server</string>
@@ -600,9 +598,9 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ Der Timing-Schutz ist derzeit deaktiviert und könnte deine Privatsphäre beeinträchtigen.</string>
 	<string name="mixnet_tuning_delays_title">Paketmischung</string>
 	<string name="mixnet_tuning_delays_description">Passe die Zeitverzögerung an, um zu bestimmen, wie gut deine Pakete gemixed werden.</string>
-	<string name="mixnet_tuning_delays_low">Niedrig\n0 ms</string>
-	<string name="mixnet_tuning_delays_high">Hoch\n200 ms</string>
-	<string name="mixnet_tuning_delays_default">Standard\n15 ms</string>
+	<string name="mixnet_tuning_delays_min">Niedrig\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_max">Hoch\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">Standard\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Aktuell\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Schneller</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonymität</string>

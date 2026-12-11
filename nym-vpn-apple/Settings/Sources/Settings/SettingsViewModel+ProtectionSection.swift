@@ -4,7 +4,8 @@ import Theme
 
 extension SettingsViewModel {
     func protectionSection() -> AppSettingsSection {
-        let adBlockViewModel = SettingsListItemViewModel(
+        let adBlockViewModel = SettingsListRow(
+            id: ProtectionRow.adBlock,
             accessory: .toggle(
                 isOn: Binding(
                     get: { [appSettings] in appSettings.isAdBlockerEnabled },
@@ -25,27 +26,30 @@ extension SettingsViewModel {
             .store(in: &cancellables)
 
         return AppSettingsSection(
-            kind: .protection,
-            viewModels: [
-                adBlockViewModel,
-                SettingsListItemViewModel(
-                    accessory: .empty,
-                    title: "settings.killswitch.title".localizedString,
-                    subtitle: "settings.killswitch.subtitle".localizedString,
-                    systemImageName: "power",
-                    isHoveredHighlightDisabled: true,
-                    action: {}
-                ),
-                SettingsListItemViewModel(
-                    accessory: .arrow,
-                    title: "settings.mixnetTuning.title".localizedString,
-                    subtitle: "settings.mixnetTuning.subtitle".localizedString,
-                    systemImageName: "eye.slash",
-                    action: { [weak self] in
-                        self?.navigate(to: .mixnetTuning)
-                    }
-                )
-            ]
+            SettingsSection(
+                viewModels: [
+                    adBlockViewModel,
+                    SettingsListRow(
+                        id: ProtectionRow.killSwitch,
+                        accessory: .empty,
+                        title: "settings.killswitch.title".localizedString,
+                        subtitle: "settings.killswitch.subtitle".localizedString,
+                        systemImageName: "power",
+                        isHoveredHighlightDisabled: true,
+                        action: {}
+                    ),
+                    SettingsListRow(
+                        id: ProtectionRow.mixnetTuning,
+                        accessory: .arrow,
+                        title: "settings.mixnetTuning.title".localizedString,
+                        subtitle: "settings.mixnetTuning.subtitle".localizedString,
+                        systemImageName: "eye.slash",
+                        action: { [weak self] in
+                            self?.navigate(to: .mixnetTuning)
+                        }
+                    )
+                ]
+            )
         )
     }
 }
@@ -54,4 +58,12 @@ private extension SettingsViewModel {
     nonisolated static func adBlockSubtitle(isOn: Bool) -> String {
         isOn ? "settings.adblock.subtitle.on".localizedString : "settings.adblock.subtitle.off".localizedString
     }
+}
+
+private enum ProtectionRow: SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .protection }
+
+    case adBlock
+    case killSwitch
+    case mixnetTuning
 }

@@ -2,6 +2,7 @@ package net.nymtech.nymvpn.ui
 
 import kotlinx.serialization.Serializable
 import net.nymtech.nymvpn.ui.screens.account.generating.GeneratingMode
+import net.nymtech.nymvpn.ui.screens.settings.SettingsHighlight
 
 sealed class Route {
 	@Serializable
@@ -17,7 +18,7 @@ sealed class Route {
 	data class Permission(val permission: net.nymtech.nymvpn.ui.screens.permission.Permission) : Route()
 
 	@Serializable
-	data class Settings(val showVpnSettings: Boolean) : Route()
+	data class Settings(val showVpnSettings: Boolean, val highlight: SettingsHighlight = SettingsHighlight.NONE) : Route()
 
 	@Serializable
 	data object Censorship : Route()

@@ -1,19 +1,33 @@
 use std::time::Duration;
 
 use crate::error::VpnApiClientError;
-use nym_http_api_client::{Client, ClientBuilder, FrontPolicy, Url, UserAgent};
+use nym_http_api_client::{
+    Client, ClientBuilder, FrontPolicy, RetryStrategy, Url, UserAgent, registry,
+};
 use nym_network_defaults::ApiUrl;
+
+// Covers the connection and the handshake of one address. Pinned names resolve without a lookup.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+// A pooled connection skips the connect timeout, so this bounds each wait for the server's next bytes.
+const READ_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub fn fronted_http_client(
     urls: Vec<Url>,
     user_agent: Option<UserAgent>,
     timeout: Option<Duration>,
 ) -> Result<Client, VpnApiClientError> {
-    let builder = fronted_http_client_builder(urls, user_agent, timeout)?;
+    Ok(fronted_http_client_builder(urls, user_agent, timeout)?.build()?)
+}
 
-    let client = builder.build()?;
-
-    Ok(client)
+/// For a client that only reads: the address list is the only way through a blocked network, so
+/// every request may use all of it. A client that writes picks the strategy per request instead.
+pub fn fronted_read_only_http_client(
+    urls: Vec<Url>,
+    user_agent: Option<UserAgent>,
+    timeout: Option<Duration>,
+) -> Result<Client, VpnApiClientError> {
+    Ok(fronted_http_client(urls, user_agent, timeout)?
+        .with_retry_strategy(RetryStrategy::AllEndpoints))
 }
 
 pub fn fronted_http_client_builder(
@@ -41,6 +55,12 @@ pub fn fronted_http_client_builder(
     if let Some(timeout) = timeout {
         builder = builder.with_timeout(timeout);
     }
+
+    builder = builder.with_reqwest_builder(
+        registry::default_builder()
+            .connect_timeout(CONNECT_TIMEOUT)
+            .read_timeout(READ_TIMEOUT),
+    );
 
     if has_front {
         builder = builder.with_fronting(Some(FrontPolicy::OnRetry));

@@ -1,16 +1,19 @@
 import Foundation
 import UIComponents
 
-struct SettingsSearchSection: Hashable {
-    let kind: AppSettingsSectionKind
-    let rows: [SettingsListItemViewModel]
+struct SettingsSearchSection: Identifiable {
+    let section: AnySettingsSection<AppSettingsSectionKind>
     let blocks: [SettingsBlock]
+
+    var kind: AppSettingsSectionKind { section.kind }
+    var rows: [SettingsListItemViewModel] { section.viewModels }
+    var id: AppSettingsSectionKind { kind }
 }
 
 enum SettingsSearch {
     /// Matching rows and blocks per section, in display order; a section title match keeps the whole section.
     static func filter(
-        _ sections: [SettingsSection<AppSettingsSectionKind>],
+        _ sections: [AnySettingsSection<AppSettingsSectionKind>],
         query: String,
         blocks: (AppSettingsSectionKind) -> [SettingsBlock] = { _ in [] }
     ) -> [SettingsSearchSection] {
@@ -23,11 +26,10 @@ enum SettingsSearch {
             let sectionBlocks = blocks(section.kind)
             let result: SettingsSearchSection
             if query.isEmpty || matches(section.kind.title) {
-                result = SettingsSearchSection(kind: section.kind, rows: section.viewModels, blocks: sectionBlocks)
+                result = SettingsSearchSection(section: section, blocks: sectionBlocks)
             } else {
                 result = SettingsSearchSection(
-                    kind: section.kind,
-                    rows: section.viewModels.filter { row in
+                    section: section.filter { row in
                         matches(row.title) || matches(row.subtitle.map { String($0.characters) })
                     },
                     blocks: sectionBlocks.filter { matches($0.title) }

@@ -770,6 +770,41 @@ fn closest_pick_still_prefers_the_better_score_tier_over_distance() {
 }
 
 #[test]
+fn tls_and_ssh_enabled_filters_match_gateways_with_that_bridge() {
+    let pin = String::from("7CWjY3QFoA9dgE535u9bQiXCfzgMZvSpJu842GA1Wn42");
+    let tls = BridgeParameters::TlsPlain(nym_vpn_api_client::response::TlsClientOptions {
+        addresses: vec!["1.2.3.4:443".parse().unwrap()],
+        host: None,
+        id_pubkey: pin.clone(),
+    });
+    let gateway = |transports_v2| {
+        Gateway::builder()
+            .identity(NodeIdentity::from_base58_string(&pin).unwrap())
+            .bridge_params(Some(BridgeInformation {
+                version: String::from("1"),
+                transports: vec![],
+                transports_v2,
+            }))
+            .build()
+    };
+
+    let ssh = BridgeParameters::SshPlain(nym_vpn_api_client::response::SshClientOptions {
+        addresses: vec!["1.2.3.4:2222".parse().unwrap()],
+        id_pubkey: pin.clone(),
+        username: None,
+        client_banner: None,
+        client_auth_key: pin.clone(),
+    });
+
+    let with_tls = gateway(vec![tls]);
+    assert!(with_tls.matches_filter(None, &GatewayFilter::TlsEnabled));
+    assert!(!with_tls.matches_filter(None, &GatewayFilter::QuicEnabled));
+    assert!(!with_tls.matches_filter(None, &GatewayFilter::SshEnabled));
+    assert!(gateway(vec![ssh]).matches_filter(None, &GatewayFilter::SshEnabled));
+    assert!(!gateway(vec![]).matches_filter(None, &GatewayFilter::TlsEnabled));
+}
+
+#[test]
 fn bridge_candidates_fall_back_to_tls_only_when_allowed() {
     let pin = String::from("7CWjY3QFoA9dgE535u9bQiXCfzgMZvSpJu842GA1Wn42");
     let quic = BridgeParameters::QuicPlain(nym_vpn_api_client::response::QuicClientOptions {
