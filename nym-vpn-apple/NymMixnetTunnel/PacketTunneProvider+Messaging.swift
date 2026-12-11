@@ -120,7 +120,7 @@ private extension PacketTunnelProvider {
         do {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
-            return try encoder.encode(TunnelStateResponse(snapshot.state, connectingAddress: snapshot.connectingAddress))
+            return try encoder.encode(TunnelStateResponse(snapshot.state, apiRoute: snapshot.apiRoute))
         } catch {
             logger.error("AppMessage: \(error.localizedDescription)")
             return nil
@@ -129,7 +129,7 @@ private extension PacketTunnelProvider {
 }
 
 private extension TunnelStateResponse {
-    init(_ tunnelState: TunnelState, connectingAddress: ConnectingAddress?) {
+    init(_ tunnelState: TunnelState, apiRoute: ApiRoute?) {
         switch tunnelState {
         case .disconnected:
             self = .disconnected
@@ -148,7 +148,7 @@ private extension TunnelStateResponse {
                     exitGatewayId: connectionData?.exitGateway.id,
                     tunnelType: ConnectionTunnelType(tunnelType),
                     bridgeTransport: connectionData?.tunnel?.bridgeTransportName,
-                    connectingRoute: connectingAddress.map { ConnectingRoute($0.kind) }
+                    connectingRoute: apiRoute.map { ConnectingRoute($0) }
                 )
             )
         case let .connected(connectionData: connectionData):
@@ -192,7 +192,7 @@ private extension ConnectionTunnelType {
 }
 
 private extension ConnectingRoute {
-    init(_ kind: ConnectingAddressKind) {
+    init(_ kind: ApiRoute) {
         switch kind {
         case .main:
             self = .main

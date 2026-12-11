@@ -6,20 +6,20 @@ import ErrorReason
 import TunnelStatus
 
 extension GRPCManager {
-    func updateConnectingAddress(_ address: ConnectingAddress?) {
-        connectingAddress = address
+    func updateApiRoute(_ route: ApiRoute) {
+        apiRoute = route == .main ? nil : route
         guard tunnelStatus == .connecting, let info = connectionInfoData else { return }
         connectionInfoData = ConnectionInfoData(
             entryGatewayId: info.entryGatewayId,
             exitGatewayId: info.exitGatewayId,
             tunnelType: info.tunnelType,
             bridgeTransport: info.bridgeTransport,
-            connectingRoute: address.map { ConnectingRoute($0.kind) }
+            connectingRoute: apiRoute.map { ConnectingRoute($0) }
         )
     }
 
     func updateTunnelStatus(with state: TunnelState) {
-        if case .connecting = state {} else { connectingAddress = nil }
+        if case .connecting = state {} else { apiRoute = nil }
 
         switch state {
         case let .connected(details):
@@ -46,7 +46,7 @@ extension GRPCManager {
                 exitGatewayId: connectionData?.exitGateway.id,
                 tunnelType: ConnectionTunnelType(tunnelType),
                 bridgeTransport: connectionData?.tunnel?.bridgeTransportName,
-                connectingRoute: connectingAddress.map { ConnectingRoute($0.kind) }
+                connectingRoute: apiRoute.map { ConnectingRoute($0) }
             )
         case .disconnected:
             tunnelStatus = .disconnected
@@ -95,7 +95,7 @@ private extension ConnectionTunnelType {
 }
 
 private extension ConnectingRoute {
-    init(_ kind: ConnectingAddressKind) {
+    init(_ kind: ApiRoute) {
         switch kind {
         case .main:
             self = .main

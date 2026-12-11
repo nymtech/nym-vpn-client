@@ -22,10 +22,10 @@ actor TunnelActor {
 
     @Published private(set) var tunnelState: TunnelState?
 
-    private(set) var connectingAddress: ConnectingAddress?
+    private(set) var apiRoute: ApiRoute?
 
-    var statusSnapshot: (state: TunnelState, connectingAddress: ConnectingAddress?)? {
-        tunnelState.map { ($0, connectingAddress) }
+    var statusSnapshot: (state: TunnelState, apiRoute: ApiRoute?)? {
+        tunnelState.map { ($0, apiRoute) }
     }
 
     /// Suspends `startTunnel` while the gateway-independence pre-flight waits
@@ -42,8 +42,8 @@ actor TunnelActor {
                 switch event {
                 case let .newState(tunnelState):
                     await self?.setCurrentState(tunnelState)
-                case let .connectingAddress(address):
-                    await self?.setConnectingAddress(address)
+                case let .apiRouteChanged(route):
+                    await self?.setApiRoute(route)
                 default:
                     break
                 }
@@ -85,12 +85,12 @@ actor TunnelActor {
         commandSender = nil
     }
 
-    private func setConnectingAddress(_ address: ConnectingAddress?) {
-        connectingAddress = address
+    private func setApiRoute(_ route: ApiRoute) {
+        apiRoute = route == .main ? nil : route
     }
 
     private func setCurrentState(_ state: TunnelState) async {
-        if case .connecting = state {} else { connectingAddress = nil }
+        if case .connecting = state {} else { apiRoute = nil }
 
         switch state {
         case .connecting:

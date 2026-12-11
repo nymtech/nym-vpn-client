@@ -28,7 +28,7 @@ public enum GRPCManagerError: Error {
     var authorizationTask: Task<Void, Error>?
     /// Incremented each time the daemon accepts an authorization.
     var authorizationGeneration = 0
-    var connectingAddress: ConnectingAddress?
+    var apiRoute: ApiRoute?
 
     @Published public var isServing = false
     @Published public var tunnelStatus: TunnelStatus = .unknown
@@ -105,8 +105,8 @@ private extension GRPCManager {
         switch event {
         case let .newState(tunnelState):
             updateTunnelStatus(with: tunnelState)
-        case let .connectingAddress(address):
-            updateConnectingAddress(address)
+        case let .apiRouteChanged(route):
+            updateApiRoute(route)
         case .mixnetState:
             break
         case .configChanged:
@@ -142,7 +142,7 @@ private extension GRPCManager {
 
         isServing = false
         tunnelStatus = .unknown
-        connectingAddress = nil
+        apiRoute = nil
         eventObserver = nil
         rpcClient = nil
     }
