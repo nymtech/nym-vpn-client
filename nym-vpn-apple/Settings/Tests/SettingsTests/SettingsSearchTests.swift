@@ -251,22 +251,39 @@ final class SettingsSearchTests: XCTestCase {
     // MARK: - Locale and scripts
 
     /// Under a Turkish locale "I" folds to a dotless "ı", so a locale-aware fold misses "quic" in "QUIC".
+    /// The tr_TR line goes through our fold, so it fails if the fold stops honouring its locale (for example back to `.current`).
     func testFoldingIgnoresTheUsersLocale() {
-        let turkish = "QUIC".folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "tr_TR"))
-        XCTAssertNotEqual(turkish, "quic")
+        XCTAssertEqual(SettingsSearch.fold("QUIC", locale: Locale(identifier: "tr_TR")), "qu\u{131}c")
+        XCTAssertEqual(SettingsSearch.fold("QUIC", locale: nil), "quic")
         XCTAssertEqual(SettingsSearch.fold("QUIC"), "quic")
         XCTAssertTrue(SettingsSearch.matchesKeyword("QUIC", query: "quic"))
         let ipv6 = [SettingsSection<AppSettingsSectionKind>(kind: .connection, viewModels: [row("Support IPv6")])]
         XCTAssertEqual(titles(SettingsSearch.filter(ipv6, query: "ipv6")), [["Support IPv6"]])
     }
 
-    func testHanKanaAndHangulMatchInsideARun() {
+    func testHanAndKanaMatchInsideARun() {
         XCTAssertTrue(SettingsSearch.matchesKeyword("黑夜模式", query: "模式"))
         XCTAssertTrue(SettingsSearch.matchesKeyword("ダークモード", query: "モード"))
-        XCTAssertTrue(SettingsSearch.matchesKeyword("다크모드", query: "모드"))
         XCTAssertTrue(SettingsSearch.matchesKeyword("SOCKS5ポート", query: "ポート"))
         XCTAssertFalse(SettingsSearch.matchesKeyword("Disguise your traffic", query: "isguise"))
         XCTAssertFalse(SettingsSearch.matchesKeyword("SOCKS5 proxy (for apps)", query: "ock"))
+    }
+
+    /// Han right after a Latin letter: the match itself starts on Han, so it counts as a word start.
+    func testHanQueryRightAfterALatinLetterMatches() {
+        XCTAssertTrue(SettingsSearch.matchesKeyword("VPN设置", query: "设置"))
+    }
+
+    /// Latin right after Han: the character before the match is Han, so it counts as a word start.
+    func testLatinQueryRightAfterHanMatches() {
+        XCTAssertTrue(SettingsSearch.matchesKeyword("使用VPN", query: "vpn"))
+    }
+
+    /// Korean is written with spaces, so Hangul needs a word start like Latin.
+    func testHangulNeedsAWordStart() {
+        XCTAssertFalse(SettingsSearch.matchesKeyword("다크모드", query: "모드"))
+        XCTAssertTrue(SettingsSearch.matchesKeyword("다크 모드", query: "모드"))
+        XCTAssertTrue(SettingsSearch.matchesKeyword("다크모드", query: "다크"))
     }
 
     func testHanKeywordFindsItsRowWithHint() {

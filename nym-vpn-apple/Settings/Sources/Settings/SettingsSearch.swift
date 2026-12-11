@@ -54,7 +54,8 @@ enum SettingsSearch {
 
     /// True when `query` starts a word in `keyword`, ignoring case and accents:
     /// "ssh" finds SSH and "crash" finds "errors & crashes", but a fragment inside a word finds nothing.
-    /// Han, kana and Hangul text has no spaces between words, so a match next to one of those counts too.
+    /// Chinese and Japanese (Han, Hiragana, Katakana) have no spaces between words, so a match next to one of those counts too.
+    /// Korean is written with spaces, so Hangul needs a word start like Latin.
     static func matchesKeyword(_ keyword: String, query: String) -> Bool {
         let text = fold(keyword)
         let search = fold(query.trimmingCharacters(in: .whitespaces))
@@ -75,8 +76,9 @@ enum SettingsSearch {
 
     /// Case and accent folding with no locale, so the result does not depend on the user's region:
     /// under a Turkish locale "QUIC" would fold to "quıc" and "quic" would miss it.
-    static func fold(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    /// `locale` is for tests only; the app always folds with nil.
+    static func fold(_ text: String, locale: Locale? = nil) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: locale)
     }
 }
 
@@ -85,7 +87,8 @@ private extension SettingsSearch {
         character.isLetter || character.isNumber
     }
 
+    /// True when the character is Han, Hiragana or Katakana.
     static func isCJK(_ character: Character) -> Bool {
-        String(character).range(of: "^[\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Hangul}]", options: .regularExpression) != nil
+        String(character).range(of: "^[\\p{Han}\\p{Hiragana}\\p{Katakana}]", options: .regularExpression) != nil
     }
 }
