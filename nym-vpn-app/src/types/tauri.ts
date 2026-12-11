@@ -72,7 +72,7 @@ export type ConnectingProgress =
   | 'registering-with-gateways'
   | 'connecting-tunnel';
 
-export type ConnectingRoute = 'main' | 'front' | 'relay';
+export type ConnectingRoute = 'front' | 'relay';
 
 export type ConnectingState = {
   tunnelType: TunnelType;

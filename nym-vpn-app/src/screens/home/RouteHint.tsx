@@ -62,7 +62,7 @@ type Props = { route?: ConnectingRoute | null; landed?: boolean };
 export function RouteHint({ route, landed }: Props) {
   const { t } = useTranslation('home');
   const key = landed ? 'landed' : route;
-  const shown = key && key !== 'main' ? key : null;
+  const shown = key || null;
 
   return (
     <div className="pointer-events-none absolute top-full left-0 flex w-full flex-col items-center pt-2">

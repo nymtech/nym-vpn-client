@@ -117,7 +117,6 @@ pub enum ConnectingProgress {
 #[ts(export, export_to = "tauri.ts")]
 #[serde(rename_all = "kebab-case")]
 pub enum ConnectingRoute {
-    Main,
     Front,
     Relay,
 }
