@@ -81,6 +81,10 @@ extension TunnelManagerState: CustomDebugStringConvertible {
     /// It's reset on successful start.
     @Published public var startError: Error?
 
+    /// Contains error received when stopping the VPN tunnel from within the app.
+    /// It's reset on successful start or stop.
+    @Published public var stopError: Error?
+
     /// RPC to the network extension, always routed through the current `activeTunnel`.
     public var rpc: TunnelProviderRpc {
         TunnelProviderRpc(sender: self)
@@ -171,6 +175,9 @@ extension TunnelManagerState: CustomDebugStringConvertible {
             }
 
         case .disconnected:
+            // Reset stop error on connect
+            stopError = nil
+
             do {
                 let tunnel = try await setupTunnel(options: options)
                 try await tunnel.connect()
@@ -186,7 +193,14 @@ extension TunnelManagerState: CustomDebugStringConvertible {
 
     private func handleDisconnect() async {
         // On-demand rules would restart the tunnel, so turn them off before stopping it.
-        await disableAlwaysOn()
+        do {
+            try await disableAlwaysOn()
+            stopError = nil
+        } catch {
+            logger.error("Failed to disable always on: \(error)")
+            stopError = error
+            return
+        }
 
         switch state {
         case .connecting, .connected:
@@ -206,16 +220,12 @@ extension TunnelManagerState: CustomDebugStringConvertible {
         }
     }
 
-    private func disableAlwaysOn() async {
+    private func disableAlwaysOn() async throws {
         guard let activeTunnel else { return }
 
         if activeTunnel.onDemandEnabled {
             activeTunnel.setAlwaysOn(false)
-            do {
-                try await activeTunnel.saveToPreferences()
-            } catch {
-                logger.error("Failed to disable always on: \(error)")
-            }
+            try await activeTunnel.saveToPreferences()
         }
     }
 
