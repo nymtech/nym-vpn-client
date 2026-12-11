@@ -780,7 +780,7 @@ message GetLogPathResponse {
   optional LogPath log_path = 1;
 }
 
-message AccountCommandError {
+message AccountControllerError {
   oneof error_detail {
     string internal = 1;
     string storage_error = 2;
@@ -809,6 +809,7 @@ message AccountCommandError {
     bool freepass_invalid = 25;
     bool freepass_already_redeemed = 26;
     bool recurring_subscription_active = 27;
+    AccountControllerState.Error error_state = 29;
   }
 }
 
@@ -919,7 +920,7 @@ message RefreshAccountStateRequest {
 }
 
 message AccountCommandResponse {
-  optional AccountCommandError error = 1;
+  optional AccountControllerError error = 1;
 }
 
 message CreateAccountRequest {
@@ -933,7 +934,7 @@ message BalanceList {
 
 message AccountBalanceResponse {
   oneof account_balance {
-    AccountCommandError error = 1;
+    AccountControllerError error = 1;
     BalanceList balance = 2;
   }
 }

@@ -17,8 +17,9 @@ use tonic::{Request, Response, Status, transport::Server};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::SplitApp;
 use nym_vpn_lib_types::{
-    AccountCommandError, DnsServer, EnableSocks5Request, EntryPoint, ExitPoint, GetDeeplinkParams,
-    ListGatewaysOptions, LookupGatewayFilters, ProfileOptions, TargetState, TunnelEvent,
+    AccountControllerError, DnsServer, EnableSocks5Request, EntryPoint, ExitPoint,
+    GetDeeplinkParams, ListGatewaysOptions, LookupGatewayFilters, ProfileOptions, TargetState,
+    TunnelEvent,
 };
 
 use nym_vpn_proto::proto::{
@@ -1665,23 +1666,23 @@ fn unknown_client() -> Status {
 /// Missing user presence is reported as an `Unauthenticated` status, so clients can prompt the
 /// user and retry regardless of the response type.
 fn user_presence_required() -> Status {
-    Status::unauthenticated(AccountCommandError::UserPresenceRequired.to_string())
+    Status::unauthenticated(AccountControllerError::UserPresenceRequired.to_string())
 }
 
 fn account_command_response(
-    result: std::result::Result<(), AccountCommandError>,
+    result: std::result::Result<(), AccountControllerError>,
 ) -> Result<Response<proto::AccountCommandResponse>> {
     match result {
-        Err(AccountCommandError::UserPresenceRequired) => Err(user_presence_required()),
+        Err(AccountControllerError::UserPresenceRequired) => Err(user_presence_required()),
         result => Ok(Response::new(proto::AccountCommandResponse {
-            error: result.err().map(proto::AccountCommandError::from),
+            error: result.err().map(proto::AccountControllerError::from),
         })),
     }
 }
 
-fn account_command_status(context: &str, err: AccountCommandError) -> Status {
+fn account_command_status(context: &str, err: AccountControllerError) -> Status {
     match err {
-        AccountCommandError::UserPresenceRequired => user_presence_required(),
+        AccountControllerError::UserPresenceRequired => user_presence_required(),
         err => Status::internal(format!("{context}: {err}")),
     }
 }
