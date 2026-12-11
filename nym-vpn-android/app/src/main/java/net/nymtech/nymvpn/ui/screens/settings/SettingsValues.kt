@@ -12,4 +12,5 @@ data class SettingsValues(
 	val appDeviceStartupEnabled: Boolean = false,
 	val appVersion: String = "",
 	val subscription: SubscriptionUiState? = null,
+	val highlight: SettingsHighlight = SettingsHighlight.NONE,
 )

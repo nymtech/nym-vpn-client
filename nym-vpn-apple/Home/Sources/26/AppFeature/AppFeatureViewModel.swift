@@ -79,6 +79,8 @@ import GRPCManager
     @ObservationIgnored private var lastForegroundRefreshAt: Date?
     @ObservationIgnored private var pendingPostDisconnectAccountRefresh: Task<Void, Never>?
     @ObservationIgnored private var credentialImportCompletionTask: Task<Void, Never>?
+    /// Connects once OneClick shows; dropped if the flow ends elsewhere.
+    @ObservationIgnored private(set) var isConnectPending = false
     private static let foregroundRefreshMinInterval: TimeInterval = 300
     private static let postDisconnectAccountRefreshDelay: TimeInterval = 10
 
@@ -167,7 +169,10 @@ import GRPCManager
 
     func handleSessionEvent(_ event: SessionEvent) {
         switch event {
-        case .checkoutCompleted, .checkoutDismissed:
+        case .checkoutCompleted:
+            cancelPendingPlanPurchaseNavigation()
+        case .checkoutDismissed:
+            isConnectPending = false
             cancelPendingPlanPurchaseNavigation()
         case .processingFinished:
             processingDidFinish()
@@ -175,6 +180,11 @@ import GRPCManager
         case .processingFailed(let failure):
             processingDidFail(failure)
             return
+        case .connectWhenReady:
+            requestConnectWhenReady()
+            return
+        case .credentialRemoved, .authHandoffCancelled:
+            isConnectPending = false
         default:
             break
         }
@@ -240,6 +250,7 @@ import GRPCManager
         if drawerContent?.isProcessing == false {
             processingViewModel = nil
         }
+        connectIfPending()
     }
 
     /// Moves the drawer to a pre-auth state (`.welcome` / `.technicalOptIns`).
@@ -618,6 +629,8 @@ private extension AppFeatureViewModel {
 
     func processingDidFail(_ failure: ProcessingFailure) {
         guard drawerContent?.isProcessing == true else { return }
+        // Only a login that succeeds connects.
+        isConnectPending = false
         presentProcessingFailure(failure)
         let processingKind = processingViewModel.map { viewModelProcessingKind($0.flow) }
         let result = AppSessionReducer.reduce(
@@ -769,6 +782,8 @@ private extension AppFeatureViewModel {
 
         switch result.navigationIntent {
         case .pushPlanPurchase:
+            // The account needs a plan, so there's nothing to connect with.
+            isConnectPending = false
             navigationIntent = .pushPlanPurchase
             if result.drawerCommand != .stageOneClickForCheckout {
                 planPurchaseNavigationToken &+= 1
@@ -776,6 +791,40 @@ private extension AppFeatureViewModel {
         default:
             break
         }
+
+        connectIfPending()
+    }
+
+    func requestConnectWhenReady() {
+        let routedToPurchase = sessionContext.isPurchaseFlowActive && !credentialsManager.isAccountActive()
+        guard !routedToPurchase, !isDrawerOnWelcome else {
+            isConnectPending = false
+            return
+        }
+        isConnectPending = true
+        connectIfPending()
+    }
+
+    /// Not `drawerTag`, which also reads a drawer hidden for checkout as welcome.
+    var isDrawerOnWelcome: Bool {
+        (pendingDrawerContent ?? drawerContent)?.isWelcome == true
+    }
+
+    /// Connects through the connect button's path, so its pre-flight checks still run.
+    func connectIfPending() {
+        guard isConnectPending else { return }
+        if isDrawerOnWelcome {
+            isConnectPending = false
+            return
+        }
+        // Processing, opt-ins or checkout are still on the way to OneClick.
+        guard drawerContent == .oneClick,
+              !sessionContext.isPurchaseFlowActive,
+              planPurchaseTransitionTask == nil
+        else { return }
+        isConnectPending = false
+        guard connectionStatus.connectionManager.currentTunnelStatus == .disconnected else { return }
+        oneClick.connectButtonTapped()
     }
 
     func beginCheckoutDrawerTransition(deferNavigationUntilDrawerHidden: Bool) {

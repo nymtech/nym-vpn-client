@@ -23575,6 +23575,17 @@
         }
       }
     },
+    "qrScanner.connectWhenDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect when done"
+          }
+        }
+      }
+    },
     "qrScanner.hint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24197,6 +24208,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checking code…"
+          }
+        }
+      }
+    },
+    "redeemCode.connectAfter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect after redeeming"
           }
         }
       }

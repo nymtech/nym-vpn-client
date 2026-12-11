@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - iOS, macOS: Home screen: exit IP while connected, and pills for settings that are off their default (https://github.com/nymtech/nym-vpn-client/pull/7476)
+- [iOS, macOS] Connect automatically after redeeming a free pass, and on iOS after signing in with a QR code. A checkbox, on by default, turns it off (https://github.com/nymtech/nym-vpn-client/pull/7480)
 
 ### Changed
 
@@ -22,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Mixnet tuning: warnings no longer show the ⚠️ icon twice (https://github.com/nymtech/nym-vpn-client/pull/7238)
+- macOS: The data-sharing toggles show the VPN service's own settings, and the choices made during onboarding are sent to it (https://github.com/nymtech/nym-vpn-client/pull/7278)
+- Settings: toggling Block ads and trackers no longer crashes the app (https://github.com/nymtech/nym-vpn-client/pull/7484)
 
 ## [2026.17.0] - 2026-12-03
 
@@ -44,9 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode
+- Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode (https://github.com/nymtech/nym-vpn-client/pull/7191)
 - iOS: The VPN connection's error reporting follows the "Your app errors & crashes" setting (https://github.com/nymtech/nym-vpn-client/pull/7138)
-- macOS: The data-sharing toggles show the VPN service's own settings, and the choices made during onboarding are sent to it (https://github.com/nymtech/nym-vpn-client/pull/7278)
 
 ## [2026.16.0] - 2026-11-18
 

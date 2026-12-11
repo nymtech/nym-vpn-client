@@ -2,6 +2,7 @@ package net.nymtech.nymvpn.ui.screens.settings.tuning
 
 import android.content.res.Configuration
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,10 +40,13 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import kotlinx.coroutines.launch
 import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.ui.AppUiState
 import net.nymtech.nymvpn.ui.common.buttons.MainStyledButton
 import net.nymtech.nymvpn.ui.common.buttons.OutlineStyledButton
+import net.nymtech.nymvpn.ui.common.navigation.LocalNavController
+import net.nymtech.nymvpn.ui.screens.settings.dns.modal.SaveChangesModal
 import net.nymtech.nymvpn.ui.screens.settings.tuning.components.BackgroundCoverTrafficSection
 import net.nymtech.nymvpn.ui.screens.settings.tuning.components.MixingDelaysSection
 import net.nymtech.nymvpn.ui.screens.settings.tuning.components.PerformanceSection
@@ -47,6 +54,7 @@ import net.nymtech.nymvpn.ui.screens.settings.tuning.components.SendTrafficSecti
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
 import net.nymtech.nymvpn.util.extensions.openWebUrl
+import net.nymtech.nymvpn.util.extensions.safePopBackStack
 import net.nymtech.nymvpn.util.extensions.scaledHeight
 import net.nymtech.nymvpn.util.extensions.scaledWidth
 import nym_vpn_lib_types.BackgroundCoverTrafficRate
@@ -54,9 +62,47 @@ import nym_vpn_lib_types.ContinuousTrafficSendingRate
 import java.util.Locale
 
 @Composable
-fun MixnetTuningScreen(appUiState: AppUiState, viewModel: MixnetTuningViewModel = hiltViewModel()) {
+fun MixnetTuningScreen(appUiState: AppUiState, onBackEventConsume: () -> Unit, onBackClickEventTriggered: Boolean = false, viewModel: MixnetTuningViewModel = hiltViewModel()) {
 	val uiState by viewModel.uiState.collectAsState()
 	val context = LocalContext.current
+	val navController = LocalNavController.current
+	val scope = rememberCoroutineScope()
+	var showSaveChangesDialog by remember { mutableStateOf(false) }
+
+	// unsaved changes are never stored, so ask before leaving with them
+	fun requestBack() {
+		onBackEventConsume()
+		if (uiState.hasUnsavedChanges) showSaveChangesDialog = true else navController.safePopBackStack()
+	}
+	BackHandler { requestBack() }
+	LaunchedEffect(onBackClickEventTriggered) {
+		if (onBackClickEventTriggered) requestBack()
+	}
+	SaveChangesModal(
+		showSaveChangesDialog = showSaveChangesDialog,
+		confirmTextResId = R.string.dns_custom_button_save,
+		onClickSave = {
+			showSaveChangesDialog = false
+			scope.launch {
+				viewModel.onSaveSettingsClick().join()
+				// stay when the save failed, so the changes aren't lost
+				if (!viewModel.uiState.value.hasUnsavedChanges) navController.safePopBackStack()
+			}
+		},
+		onDiscard = {
+			showSaveChangesDialog = false
+			navController.safePopBackStack()
+		},
+		onDismiss = { showSaveChangesDialog = false },
+	)
+
+	val savedText = stringResource(R.string.mixnet_tuning_saved)
+	val saveFailedText = stringResource(R.string.mixnet_tuning_save_failed)
+	LaunchedEffect(Unit) {
+		viewModel.saveResult.collect { saved ->
+			Toast.makeText(context, if (saved) savedText else saveFailedText, Toast.LENGTH_SHORT).show()
+		}
+	}
 
 	LaunchedEffect(uiState.validationError) {
 		uiState.validationError?.let { error ->

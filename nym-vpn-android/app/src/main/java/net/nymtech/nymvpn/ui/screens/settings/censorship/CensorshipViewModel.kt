@@ -31,8 +31,10 @@ class CensorshipViewModel @Inject constructor(private val vpnConfigRepository: V
 
 	fun onBridgeModeSelected(mode: BridgeMode) = viewModelScope.launch {
 		runCatching {
-			settingsRepository.setBridgeMode(mode)
-			vpnConfigRepository.apply(CoreVpnConfigUpdate.SetBridgeMode(mode))
+			// the core first, so a failed write doesn't leave the setting (and the home pill) ahead of it
+			if (vpnConfigRepository.apply(CoreVpnConfigUpdate.SetBridgeMode(mode)) is ConfigResult.Ok) {
+				settingsRepository.setBridgeMode(mode)
+			}
 		}.onFailure {
 			Timber.e(it, "Failed to update bridge mode setting")
 		}

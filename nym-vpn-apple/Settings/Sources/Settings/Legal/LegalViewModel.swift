@@ -15,7 +15,7 @@ import AcknowList
     let title = "legal".localizedString
 
     @Binding var path: NavigationPath
-    var viewModels: [SettingsListItemViewModel] {
+    var viewModels: [SettingsListRow<LegalRow>] {
         [
             termsOfUseViewModel(),
             privacyPolicyViewModel(),
@@ -48,8 +48,9 @@ extension LegalViewModel {
 }
 
 private extension LegalViewModel {
-    func termsOfUseViewModel() -> SettingsListItemViewModel {
-        SettingsListItemViewModel(
+    func termsOfUseViewModel() -> SettingsListRow<LegalRow> {
+        SettingsListRow(
+            id: LegalRow.termsOfUse,
             accessory: .externalLink,
             title: "legal.termsOfUse".localizedString,
             position: SettingsListItemPosition(isFirst: true, isLast: false),
@@ -59,8 +60,9 @@ private extension LegalViewModel {
         )
     }
 
-    func privacyPolicyViewModel() -> SettingsListItemViewModel {
-        SettingsListItemViewModel(
+    func privacyPolicyViewModel() -> SettingsListRow<LegalRow> {
+        SettingsListRow(
+            id: LegalRow.privacyPolicy,
             accessory: .externalLink,
             title: "legal.privacyPolicy".localizedString,
             position: SettingsListItemPosition(isFirst: false, isLast: false),
@@ -70,8 +72,9 @@ private extension LegalViewModel {
         )
     }
 
-    func licencesViewModel() -> SettingsListItemViewModel {
-        SettingsListItemViewModel(
+    func licencesViewModel() -> SettingsListRow<LegalRow> {
+        SettingsListRow(
+            id: LegalRow.licences,
             accessory: .externalLink,
             title: "legal.licences".localizedString,
             position: SettingsListItemPosition(isFirst: false, isLast: true),
@@ -80,4 +83,10 @@ private extension LegalViewModel {
             }
         )
     }
+}
+
+enum LegalRow: Hashable {
+    case termsOfUse
+    case privacyPolicy
+    case licences
 }
