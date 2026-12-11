@@ -116,11 +116,11 @@ private extension PacketTunnelProvider {
     }
 
     func handleStatusMessage() async -> Data? {
-        guard let tunnelState = await tunnelActor.tunnelState else { return nil }
+        guard let snapshot = await tunnelActor.statusSnapshot else { return nil }
         do {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
-            return try encoder.encode(TunnelStateResponse(tunnelState))
+            return try encoder.encode(TunnelStateResponse(snapshot.state, apiRoute: snapshot.apiRoute))
         } catch {
             logger.error("AppMessage: \(error.localizedDescription)")
             return nil
@@ -129,7 +129,7 @@ private extension PacketTunnelProvider {
 }
 
 private extension TunnelStateResponse {
-    init(_ tunnelState: TunnelState) {
+    init(_ tunnelState: TunnelState, apiRoute: ApiRoute?) {
         switch tunnelState {
         case .disconnected:
             self = .disconnected
@@ -147,7 +147,8 @@ private extension TunnelStateResponse {
                     entryGatewayId: connectionData?.entryGateway.id,
                     exitGatewayId: connectionData?.exitGateway.id,
                     tunnelType: ConnectionTunnelType(tunnelType),
-                    bridgeTransport: connectionData?.tunnel?.bridgeTransportName
+                    bridgeTransport: connectionData?.tunnel?.bridgeTransportName,
+                    connectingRoute: apiRoute.map { ConnectingRoute($0) }
                 )
             )
         case let .connected(connectionData: connectionData):
@@ -186,6 +187,19 @@ private extension ConnectionTunnelType {
             self = .mixnet
         case .wireguard:
             self = .wireguard
+        }
+    }
+}
+
+private extension ConnectingRoute {
+    init(_ kind: ApiRoute) {
+        switch kind {
+        case .main:
+            self = .main
+        case .front:
+            self = .front
+        case .relay:
+            self = .relay
         }
     }
 }
