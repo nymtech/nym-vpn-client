@@ -119,8 +119,7 @@ pub use tunnel_event::{
     TunnelEvent,
 };
 pub use tunnel_state::{
-    ActionAfterDisconnect, ConnectingAddress, ConnectingAddressKind, ErrorStateReason, TunnelState,
-    TunnelType,
+    ActionAfterDisconnect, ApiRoute, ErrorStateReason, TunnelState, TunnelType,
 };
 pub use user_agent::UserAgent;
 

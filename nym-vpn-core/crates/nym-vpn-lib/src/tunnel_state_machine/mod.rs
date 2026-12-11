@@ -90,11 +90,12 @@ use nym_gateway_directory::{
     Config as GatewayDirectoryConfig, Gateway, GatewayCacheHandle, Location, NodeIdentity,
 };
 use nym_vpn_lib_types::{
-    AccountControllerErrorStateReason, ActionAfterDisconnect, BridgeMode, BridgeTransport,
-    ConflictDetected, ConnectionData, DefaultDnsSettings, DiagnosticsSuggestionReason, DnsServer,
-    EntryPoint, ErrorStateReason, EstablishConnectionData, EstablishConnectionState, ExitPoint,
-    GatewayIndependence, GatewaySelectionAlgorithmConfig, GeoExclusionSettings,
-    SelectorFallbackState, SplitTunnelSettings, TunnelEvent, TunnelState, TunnelType,
+    AccountControllerErrorStateReason, ActionAfterDisconnect, ApiRoute, BridgeMode,
+    BridgeTransport, ConflictDetected, ConnectionData, DefaultDnsSettings,
+    DiagnosticsSuggestionReason, DnsServer, EntryPoint, ErrorStateReason, EstablishConnectionData,
+    EstablishConnectionState, ExitPoint, GatewayIndependence, GatewaySelectionAlgorithmConfig,
+    GeoExclusionSettings, SelectorFallbackState, SplitTunnelSettings, TunnelEvent, TunnelState,
+    TunnelType,
 };
 
 use tunnel::SelectedGateways;
@@ -109,7 +110,7 @@ use nym_socks5_proxy_ipc::ProxyConfig;
 pub use route_handler::RouteHandler;
 #[cfg(target_os = "linux")]
 pub use route_handler::RoutingParameters;
-use states::{DisconnectedState, OfflineState, spawn_address_publisher};
+use states::{DisconnectedState, OfflineState, spawn_api_route_publisher};
 
 #[async_trait::async_trait]
 trait TunnelStateHandler: Send {
@@ -1312,7 +1313,7 @@ pub struct TunnelStateMachine {
     event_sender: mpsc::UnboundedSender<TunnelEvent>,
     diagnostics_suggestion_tracker: DiagnosticsSuggestionTracker,
     conflict_tracker: ConflictTracker,
-    address_task: Option<JoinHandle<()>>,
+    api_route_task: Option<JoinHandle<()>>,
     own_interfaces: nym_conflict::OwnInterfaces,
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     dns_handler_task: JoinHandle<()>,
@@ -1456,7 +1457,7 @@ impl TunnelStateMachine {
             event_sender: args.event_sender,
             diagnostics_suggestion_tracker: DiagnosticsSuggestionTracker::default(),
             conflict_tracker: ConflictTracker::default(),
-            address_task: None,
+            api_route_task: None,
             own_interfaces,
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             dns_handler_task,
@@ -1496,14 +1497,16 @@ impl TunnelStateMachine {
                         self.current_state = state.clone();
                         let connecting = matches!(state, TunnelState::Connecting { .. });
                         let _ = self.event_sender.send(TunnelEvent::NewState(state));
-                        if !connecting && let Some(task) = self.address_task.take() {
+                        if !connecting && let Some(task) = self.api_route_task.take() {
                             task.abort();
                             let _ = task.await;
-                            let _ = self.event_sender.send(TunnelEvent::ConnectingAddress(None));
+                            let _ = self
+                                .event_sender
+                                .send(TunnelEvent::ApiRouteChanged(ApiRoute::Main));
                         }
-                        if connecting && self.address_task.is_none() {
-                            self.address_task = Some(
-                                spawn_address_publisher(
+                        if connecting && self.api_route_task.is_none() {
+                            self.api_route_task = Some(
+                                spawn_api_route_publisher(
                                     &self.shared_state,
                                     self.event_sender.clone(),
                                 )

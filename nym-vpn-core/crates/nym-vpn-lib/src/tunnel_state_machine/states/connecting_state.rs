@@ -46,11 +46,11 @@ use nym_gateway_directory::Gateway;
 use nym_gateway_directory::{BlacklistReason, ResolvedConfig};
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use nym_vpn_lib_types::TunnelConnectionData;
+use nym_vpn_lib_types::{ApiRoute, TunnelEvent};
 use nym_vpn_lib_types::{
     BridgeMode, EntryPoint, EstablishConnectionData, EstablishConnectionState, ExitPoint,
     GatewayLightInfo, SelectorFallbackState, TunnelType,
 };
-use nym_vpn_lib_types::{ConnectingAddress, ConnectingAddressKind, TunnelEvent};
 
 /// Initial delay between retry attempts.
 const INITIAL_WAIT_DELAY: Duration = Duration::from_secs(2);
@@ -1065,22 +1065,19 @@ impl TunnelStateHandler for ConnectingState {
 }
 
 /// The shared client that failed over most decides; fronted is Front, host 0 is Main, else Relay.
-fn connecting_address(vpn_api: AddressState, nym_api: AddressState) -> Option<ConnectingAddress> {
+/// A failover that is back at the main host keeps the route shown, so it publishes nothing.
+fn api_route(vpn_api: AddressState, nym_api: AddressState) -> Option<ApiRoute> {
     let s = std::cmp::max_by_key(nym_api, vpn_api, |s| s.attempt);
-    let kind = match (s.fronted, s.host) {
-        (true, _) => ConnectingAddressKind::Front,
-        (false, 0) => ConnectingAddressKind::Main,
-        (false, _) => ConnectingAddressKind::Relay,
-    };
-    (s.attempt > 0).then_some(ConnectingAddress {
-        kind,
-        attempt: s.attempt as u32,
-        total: s.total as u32,
-    })
+    match (s.attempt, s.fronted, s.host) {
+        (0, _, _) => Some(ApiRoute::Main),
+        (_, true, _) => Some(ApiRoute::Front),
+        (_, false, 0) => None,
+        (_, false, _) => Some(ApiRoute::Relay),
+    }
 }
 
-/// Publishes the connecting address on every change until aborted or both clients are gone.
-pub async fn spawn_address_publisher(
+/// Publishes the API route on every change until aborted or both clients are gone.
+pub async fn spawn_api_route_publisher(
     shared_state: &SharedState,
     event_sender: mpsc::UnboundedSender<TunnelEvent>,
 ) -> JoinHandle<()> {
@@ -1090,9 +1087,11 @@ pub async fn spawn_address_publisher(
     let mut nym_api = topology.nym_api_client().address_state();
     tokio::spawn(async move {
         loop {
-            let address =
-                connecting_address(*vpn_api.borrow_and_update(), *nym_api.borrow_and_update());
-            let _ = event_sender.send(TunnelEvent::ConnectingAddress(address));
+            if let Some(route) =
+                api_route(*vpn_api.borrow_and_update(), *nym_api.borrow_and_update())
+            {
+                let _ = event_sender.send(TunnelEvent::ApiRouteChanged(route));
+            }
             tokio::select! {
                 Ok(()) = vpn_api.changed() => {}
                 Ok(()) = nym_api.changed() => {}
@@ -1318,7 +1317,7 @@ mod test {
     use super::*;
 
     #[test]
-    fn connecting_address_picks_higher_attempt_and_maps_kind() {
+    fn api_route_picks_higher_attempt_and_maps_kind() {
         let state = |fronted, host, attempt| AddressState {
             fronted,
             host,
@@ -1326,21 +1325,20 @@ mod test {
             total: 6,
             ..Default::default()
         };
-        let kind = |a, b| connecting_address(a, b).map(|c| (c.kind, c.attempt));
 
-        assert_eq!(kind(state(false, 0, 0), state(false, 0, 0)), None);
         assert_eq!(
-            kind(state(false, 1, 1), state(true, 0, 2)),
-            Some((ConnectingAddressKind::Front, 2))
+            api_route(state(false, 0, 0), state(false, 0, 0)),
+            Some(ApiRoute::Main)
         );
         assert_eq!(
-            kind(state(false, 1, 3), state(true, 0, 2)),
-            Some((ConnectingAddressKind::Relay, 3))
+            api_route(state(false, 1, 1), state(true, 0, 2)),
+            Some(ApiRoute::Front)
         );
         assert_eq!(
-            kind(state(false, 0, 1), state(false, 0, 0)),
-            Some((ConnectingAddressKind::Main, 1))
+            api_route(state(false, 1, 3), state(true, 0, 2)),
+            Some(ApiRoute::Relay)
         );
+        assert_eq!(api_route(state(false, 0, 1), state(false, 0, 0)), None);
     }
 
     #[test]
