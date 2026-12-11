@@ -13,7 +13,9 @@ use crate::{
     GatewayProviderError,
     tunnel_state_machine::tunnel::gateway_provider::{
         GatewayProviderEventSender, GatewayProviderSettings, SelectionResult,
-        gateway_cache::GatewayCache, geo_ip::GeoIpProvider, selector::select_gateways,
+        gateway_cache::GatewayCache,
+        geo_ip::{GeoIpProvider, TIMEOUT_INITIAL_LOCATION},
+        selector::select_gateways,
     },
 };
 
@@ -280,7 +282,6 @@ impl<C: GatewayCache> SelectionCache<C> {
 pub struct SelectionAlgorithmConfig {
     pub blacklisted_gateways: BlacklistedGateways,
     pub wg_keys_db: WireguardKeysDb,
-    pub latest_location: Option<Location>,
     pub settings: GatewayProviderSettings,
 }
 
@@ -313,7 +314,7 @@ impl<C: GatewayCache> SelectionAlgorithm<C> {
             gateway_provider_event_sender: None,
             selection_cache,
             geo_ip_provider,
-            latest_location: config.latest_location,
+            latest_location: None,
             settings: config.settings,
             use_bridges: false,
             shutdown_token,
@@ -352,7 +353,39 @@ impl<C: GatewayCache> SelectionAlgorithm<C> {
         }
     }
 
+    fn geo_location_enabled(&self) -> bool {
+        self.settings
+            .gateway_selection_algorithm_config
+            .enable_geo_location
+    }
+
+    /// Hold selection back until the first geo lookup answers, so the first selections can use
+    /// the location. Requests are served meanwhile, and a settings update that disables
+    /// geo-location ends the wait.
+    async fn wait_for_initial_location(&mut self) {
+        let deadline = tokio::time::sleep(TIMEOUT_INITIAL_LOCATION);
+        tokio::pin!(deadline);
+        while self.geo_location_enabled() {
+            tokio::select! {
+                _ = self.shutdown_token.cancelled() => return,
+                _ = &mut deadline => {
+                    tracing::warn!(
+                        "No location for {} seconds, considering random location",
+                        TIMEOUT_INITIAL_LOCATION.as_secs()
+                    );
+                    return;
+                }
+                location = self.geo_ip_provider.initial_location() => {
+                    self.latest_location = location;
+                    return;
+                }
+                Some(req) = self.req_rx.recv() => self.handle(req),
+            }
+        }
+    }
+
     pub async fn run(mut self) {
+        self.wait_for_initial_location().await;
         loop {
             tokio::select! {
                 _ = self.shutdown_token.cancelled() => {
@@ -435,13 +468,14 @@ mod tests {
         fn spawn_with_lookup_delay(gateways: Option<Vec<Gateway>>, lookup_delay: Duration) -> Self {
             let (req_tx, req_rx) = mpsc::unbounded_channel();
             let (location_tx, location_rx) = watch::channel(None);
+            // Answer the initial lookup (as failed), so selection starts right away.
+            location_tx.send_replace(None);
             let shutdown_token = CancellationToken::new();
             let gateways = Arc::new(RwLock::new(gateways));
 
             let config = SelectionAlgorithmConfig {
                 blacklisted_gateways: BlacklistedGateways::new(),
                 wg_keys_db: WireguardKeysDb::Ephemeral(Default::default()),
-                latest_location: None,
                 settings: default_tunnel_settings(),
             };
             let algo = SelectionAlgorithm::new(

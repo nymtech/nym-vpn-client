@@ -18,8 +18,10 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
 use crate::tunnel_state_machine::tunnel::gateway_provider::{
-    error::GatewayProviderError, gateway_cache::tests::MockGatewayCache,
-    geo_ip::tests::MockGeoIpClient, selector::select_gateways,
+    error::GatewayProviderError,
+    gateway_cache::tests::MockGatewayCache,
+    geo_ip::tests::{MockGeoIpClient, PendingGeoIpClient},
+    selector::select_gateways,
 };
 
 use super::*;
@@ -296,6 +298,50 @@ async fn set_settings_and_select() {
     for _ in 0..100 {
         gw_provider.next_selection().await.unwrap().unwrap();
     }
+
+    shutdown_token.cancel();
+    handle.await.unwrap();
+}
+
+/// Settings updates must not wait for the initial geo lookup, and disabling geo-location must
+/// start selection without waiting for the lookup timeout.
+#[tokio::test]
+async fn settings_served_while_initial_location_pending() {
+    let shutdown_token = CancellationToken::new();
+    let gateways = Arc::new(RwLock::new(Some(
+        [
+            "2zHiExNRKiCXVKS35SNKtK4apGfZELMpA1jJ2gVevJoz",
+            "38zcSsvjXsAX7C28ko2H3Lt55X4TYxfZYkPADxKXZHUj",
+        ]
+        .map(gateway_id_to_gateway)
+        .to_vec(),
+    )));
+    // geo-location is enabled by default, and this lookup never answers
+    let (gw_provider, handle) = GatewayProvider::new(
+        MockGatewayCache::new(gateways),
+        PendingGeoIpClient::default(),
+        default_tunnel_settings(),
+        WireguardKeysDb::Ephemeral(Default::default()),
+        shutdown_token.child_token(),
+    );
+    let mut geo_disabled = default_tunnel_settings();
+    geo_disabled
+        .gateway_selection_algorithm_config
+        .enable_geo_location = false;
+
+    tokio::time::timeout(Duration::from_secs(1), async {
+        gw_provider
+            .set_tunnel_settings(default_tunnel_settings(), false)
+            .await
+            .unwrap();
+        gw_provider
+            .set_tunnel_settings(geo_disabled, false)
+            .await
+            .unwrap();
+        gw_provider.next_selection().await.unwrap().unwrap();
+    })
+    .await
+    .expect("blocked on the initial geo lookup");
 
     shutdown_token.cancel();
     handle.await.unwrap();

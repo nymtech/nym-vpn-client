@@ -99,7 +99,7 @@ impl<C: GatewayCache> GatewayProvider<C> {
         let (query_control_tx, query_control_rx) = mpsc::unbounded_channel();
         let (location_tx, location_rx) = watch::channel(None);
 
-        let mut geo_ip_provider = GeoIpProvider::new(location_rx.clone());
+        let geo_ip_provider = GeoIpProvider::new(location_rx.clone());
         let geo_ip_fetcher = GeoIpFetcher::new(
             settings
                 .gateway_selection_algorithm_config
@@ -112,37 +112,22 @@ impl<C: GatewayCache> GatewayProvider<C> {
         let query_control = geo_ip_fetcher.query_control();
         let geo_ip_fetcher_handle = tokio::spawn(geo_ip_fetcher.run());
 
-        let gateway_cache_clone = gateway_cache.clone();
-        let blacklisted_gateways_clone = blacklisted_gateways.clone();
         let (algo_req_tx, algo_req_rx) = mpsc::unbounded_channel();
-        let selection_algorithm_handle = tokio::spawn(async move {
-            let latest_location = if settings
-                .gateway_selection_algorithm_config
-                .enable_geo_location
-            {
-                shutdown_token
-                    .run_until_cancelled(geo_ip_provider.initial_location())
-                    .await
-                    .flatten()
-            } else {
-                None
-            };
-            let config = SelectionAlgorithmConfig {
-                blacklisted_gateways: blacklisted_gateways_clone,
-                wg_keys_db,
-                latest_location,
-                settings,
-            };
+        let config = SelectionAlgorithmConfig {
+            blacklisted_gateways: blacklisted_gateways.clone(),
+            wg_keys_db,
+            settings,
+        };
+        let selection_algorithm_handle = tokio::spawn(
             SelectionAlgorithm::new(
                 config,
                 algo_req_rx,
-                gateway_cache_clone,
+                gateway_cache.clone(),
                 geo_ip_provider,
                 shutdown_token,
             )
-            .run()
-            .await
-        });
+            .run(),
+        );
 
         // unify the two local handles into one
         let gateway_provider_handle = tokio::spawn(async {

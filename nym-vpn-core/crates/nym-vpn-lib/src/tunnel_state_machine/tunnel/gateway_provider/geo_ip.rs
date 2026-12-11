@@ -13,7 +13,7 @@ use tokio::sync::{RwLock, mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
 const GEO_IP_UPDATE_INTERVAL: Duration = Duration::from_hours(1);
-const TIMEOUT_INITIAL_LOCATION: Duration = Duration::from_secs(5);
+pub(crate) const TIMEOUT_INITIAL_LOCATION: Duration = Duration::from_secs(5);
 
 #[async_trait::async_trait]
 pub trait GeoIpClient: Send + Sync + 'static {
@@ -233,20 +233,11 @@ impl GeoIpProvider {
         }
     }
 
-    /// Get the initial location, or timeout early to not disrupt too much the connecting phase.
+    /// Wait for the first lookup to answer; `None` when it failed. Cancel safe, the caller bounds
+    /// the wait with [`TIMEOUT_INITIAL_LOCATION`].
     pub(crate) async fn initial_location(&mut self) -> Option<Location> {
-        self.latest_known_location =
-            tokio::time::timeout(TIMEOUT_INITIAL_LOCATION, self.location_rx.changed())
-                .await
-                .inspect_err(|_| {
-                    tracing::warn!(
-                        "No location for {} seconds, considering random location",
-                        TIMEOUT_INITIAL_LOCATION.as_secs()
-                    )
-                })
-                .ok()?
-                .ok()
-                .and_then(|_| self.location_rx.borrow_and_update().clone());
+        self.location_rx.changed().await.ok()?;
+        self.latest_known_location = self.location_rx.borrow_and_update().clone();
         self.latest_known_location.clone()
     }
 
@@ -357,7 +348,7 @@ pub mod tests {
 
     /// Counts started queries and never answers, so a restarted query shows up as a second call.
     #[derive(Clone, Default)]
-    struct PendingGeoIpClient {
+    pub struct PendingGeoIpClient {
         calls: Arc<std::sync::atomic::AtomicUsize>,
     }
 
