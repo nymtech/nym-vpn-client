@@ -3,14 +3,12 @@ import clsx from 'clsx';
 type PillProps = {
   label: string;
   value: string;
-  // value not known yet: shown in the label's quieter color
-  dim?: boolean;
   onClick?: () => void;
   testId?: string;
 };
 
 // Home pill: a small label and its value; a button when it leads somewhere.
-function Pill({ label, value, dim, onClick, testId }: PillProps) {
+function Pill({ label, value, onClick, testId }: PillProps) {
   const className = clsx(
     'group bg-surface-elev flex h-6 max-w-full min-w-0 items-center rounded-full px-2.5 text-xs',
     onClick
@@ -30,7 +28,7 @@ function Pill({ label, value, dim, onClick, testId }: PillProps) {
       <span
         className={clsx(
           'min-w-0 truncate font-mono tabular-nums',
-          dim ? 'text-text-tertiary' : 'text-text-secondary',
+          'text-text-secondary',
           onClick && 'group-hover:text-text-primary',
         )}
       >

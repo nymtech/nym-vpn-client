@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store';
-import { TunnelData, TunnelState, isWireguardData } from '../../types';
+import { type TunnelData, isWireguardData } from '../../types';
 import Pill from './Pill';
 
 // The exit gateway's public address: what websites see. Shared by everyone
@@ -19,14 +19,8 @@ export function exitAddressOf(data: TunnelData): string | null {
   return ip.trim() ? ip : null;
 }
 
-// on the way to or from a tunnel the pill stays, with a dash for the address
-const transitional: TunnelState[] = [
-  'connecting',
-  'disconnecting',
-  'offline-auto-reconnect',
-];
-
-// Fixed pill at the top of home; its row is always reserved so the marker never moves.
+// Fixed pill at the top of home, shown only while connected; its row is always
+// reserved so the marker never moves.
 function ExitAddress() {
   const state = useAppStore((s) => s.state);
   const tunnel = useAppStore((s) => s.tunnel);
@@ -34,18 +28,10 @@ function ExitAddress() {
 
   const ip =
     state === 'connected' && tunnel ? exitAddressOf(tunnel.data) : null;
-  const shown = ip !== null || transitional.includes(state);
 
   return (
     <div className="mt-3 flex h-6 shrink-0 justify-center px-4">
-      {shown && (
-        <Pill
-          label={t('exit-ip')}
-          value={ip ?? '–'}
-          dim={!ip}
-          testId="exit-address"
-        />
-      )}
+      {ip && <Pill label={t('exit-ip')} value={ip} testId="exit-address" />}
     </div>
   );
 }
