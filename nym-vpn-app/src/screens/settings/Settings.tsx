@@ -19,8 +19,6 @@ import { InfoData } from './info-data';
 import SettingsGroup, { Setting } from './SettingsGroup';
 import { fold, matchesText, rowMatch } from './search';
 
-const SEARCH_ENABLED = true;
-
 function Settings() {
   const {
     ipv6Support,
@@ -239,6 +237,7 @@ function Settings() {
           onClick: () => navigate(routes.appearance),
           trailing: chevron,
           keywords: [
+            t('display-theme'),
             t('options.dark', { ns: 'display' }),
             t('options.light', { ns: 'display' }),
             t('language', { ns: 'common' }),
@@ -285,10 +284,7 @@ function Settings() {
 
   const search = fold(query.trim());
   const matches = (text: string) => matchesText(text, search);
-  // a row matches on its title or plain-text description (anywhere), or on a
-  // keyword from its subpage (word start; Dark and Light theme sit one tap
-  // deeper, under Display theme); a keyword-only match says which keyword in
-  // place of the description
+  // a keyword-only match shows that keyword in place of the description
   const filterRows = (settings: Setting[], keepAll: boolean) =>
     settings.flatMap((s) => {
       if (!search) {
@@ -328,16 +324,14 @@ function Settings() {
 
   return (
     <PageAnim className="flex h-full flex-col gap-4">
-      {SEARCH_ENABLED && (
-        <TextInput
-          value={query}
-          onChange={setQuery}
-          placeholder={t('search.placeholder')}
-          leftIcon="search"
-          spellCheck={false}
-          clearable
-        />
-      )}
+      <TextInput
+        value={query}
+        onChange={setQuery}
+        placeholder={t('search.placeholder')}
+        leftIcon="search"
+        spellCheck={false}
+        clearable
+      />
       {showAccount && (
         <SettingsSection title={t('sections.account')}>
           <AccountSettingRow />

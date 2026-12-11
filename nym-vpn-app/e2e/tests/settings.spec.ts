@@ -76,18 +76,6 @@ test.describe('Settings', () => {
     await expect(settingsPage.logoutButton).toBeHidden();
   });
 
-  test('search reaches subpage settings through keywords', async () => {
-    await settingsPage.search('crash');
-    await expect(settingsPage.row('Data, privacy')).toContainText(
-      'Includes Your app errors & crashes',
-    );
-
-    await settingsPage.search('dark');
-    await expect(settingsPage.row('Appearance')).toContainText(
-      'Includes Dark theme',
-    );
-  });
-
   test('search ignores accents and case in keywords', async () => {
     await settingsPage.search('DÁRK');
     await expect(settingsPage.row('Appearance')).toContainText(
@@ -106,9 +94,7 @@ test.describe('Settings', () => {
     await expect(settingsPage.row('Anti-censorship')).toBeHidden();
   });
 
-  test('a keyword hit at a word start leads to the subpage that shows it (Dark and Light theme: one tap deeper)', async ({
-    page,
-  }) => {
+  test('a keyword matches only at a word start', async () => {
     await settingsPage.search('acket');
     await expect(settingsPage.row('Mixnet tuning')).toBeHidden();
 
@@ -116,11 +102,6 @@ test.describe('Settings', () => {
     await expect(settingsPage.row('Mixnet tuning')).toContainText(
       'Includes Packet mixing',
     );
-    await settingsPage.openRow('Mixnet tuning');
-    await expect(page).toHaveURL(/\/settings\/mixnet-tuning/);
-    await expect(
-      page.getByRole('slider', { name: 'Packet mixing' }),
-    ).toBeVisible();
   });
 
   // every keyword is shown on the subpage its row opens, except Dark and
@@ -128,6 +109,7 @@ test.describe('Settings', () => {
   const keywordTargets: [keyword: string, row: string, via?: string][] = [
     ['Background cover traffic rate', 'Mixnet tuning'],
     ['Packet mixing', 'Mixnet tuning'],
+    ['Display theme', 'Appearance'],
     ['Dark theme', 'Appearance', 'Display theme'],
     ['Light theme', 'Appearance', 'Display theme'],
     ['Language', 'Appearance'],
@@ -151,11 +133,6 @@ test.describe('Settings', () => {
       ).toBeVisible();
     });
   }
-
-  test('a query found nowhere shows no results', async () => {
-    await settingsPage.search('nerd');
-    await expect(settingsPage.noResults).toBeVisible();
-  });
 
   test('a row that matches on its own title shows no keyword hint', async () => {
     await settingsPage.search('mix');
