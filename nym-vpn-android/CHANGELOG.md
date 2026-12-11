@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Mixnet tuning: the Send continuous traffic slider now runs from 0.7 Mbps (Less data) to 2 Mbps (+ Anonymity), traffic sliders are dimmed and locked while their switch is off, and Restore default settings is always shown (https://github.com/nymtech/nym-vpn-client/pull/7240)
+
 ### Fixed
+- The background cover traffic switch in Mixnet tuning is saved on its own instead of following the continuous traffic switch (https://github.com/nymtech/nym-vpn-client/pull/7240)
 - Tapping a VPN alert notification returns to the open app instead of opening a second copy, and dismisses the alert (https://github.com/nymtech/nym-vpn-client/pull/7411)
 - Tapping the VPN notification while the connection is starting now opens the app (https://github.com/nymtech/nym-vpn-client/pull/7411)
 

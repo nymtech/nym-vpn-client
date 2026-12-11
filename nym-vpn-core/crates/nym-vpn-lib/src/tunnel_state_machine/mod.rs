@@ -392,7 +392,6 @@ impl TunnelSettingsDiffFields {
             Self::EnableIpv6
             | Self::TunnelType
             | Self::ResidentialExit
-            | Self::QUIC
             | Self::EntryPoint
             | Self::ExitPoint
             | Self::GatewayPerformanceOptions
@@ -416,7 +415,8 @@ impl TunnelSettingsDiffFields {
                 tunnel_type == TunnelType::Mixnet
             }
             // As LP is only Wg mode, only reconnect if two-hop mode. This will change in the future
-            Self::WireguardTunnelOptions => tunnel_type == TunnelType::Wireguard,
+            // Bridges are Wg only too, so the bridge mode does not matter in Mixnet.
+            Self::WireguardTunnelOptions | Self::QUIC => tunnel_type == TunnelType::Wireguard,
         }
     }
 }
@@ -1914,5 +1914,18 @@ impl From<tunnel::transports::TransportError> for Error {
 impl From<nym_registration_client::RegistrationClientError> for Error {
     fn from(value: nym_registration_client::RegistrationClientError) -> Self {
         Self::Tunnel(Box::new(tunnel::Error::RegistrationClient(Box::new(value))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tunnel_settings_diff_bridge_mode_reconnects_only_for_wireguard() {
+        let diff = TunnelSettingsDiff(HashSet::from([TunnelSettingsDiffFields::QUIC]));
+
+        assert!(diff.should_reconnect(TunnelType::Wireguard));
+        assert!(!diff.should_reconnect(TunnelType::Mixnet));
     }
 }
