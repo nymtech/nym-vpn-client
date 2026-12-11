@@ -233,8 +233,7 @@ impl GeoIpProvider {
         }
     }
 
-    /// Wait for the first lookup to answer; `None` when it failed. Cancel safe, the caller bounds
-    /// the wait with [`TIMEOUT_INITIAL_LOCATION`].
+    /// Wait for the first lookup to answer; `None` when it failed.
     pub(crate) async fn initial_location(&mut self) -> Option<Location> {
         self.location_rx.changed().await.ok()?;
         self.latest_known_location = self.location_rx.borrow_and_update().clone();
@@ -243,10 +242,10 @@ impl GeoIpProvider {
 
     /// Return whenever there is a new location available, different to what we've already returned
     /// previously.
+    /// The outter Option shows if there is actually a location change or just the end of all changes
     pub(crate) async fn new_location(&mut self) -> Option<Option<Location>> {
         loop {
             // if changed() fails, there will never be a new location because the fetcher is gone
-            // So we should never return, as there will never be a new location (this is on shutdown anyway, but we avoid unnecessary spinning on consumer)
             self.location_rx.changed().await.ok()?;
             let Some(latest_location) = self.location_rx.borrow_and_update().clone() else {
                 tracing::debug!(

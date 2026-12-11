@@ -79,12 +79,9 @@ impl AlgorithmHandler {
                 use_bridges,
                 response,
             })
-            .map_err(|err| {
-                GatewayProviderError::Internal(format!("selection algorithm shut down: {err:?}"))
-            })?;
-        rx.await.map_err(|err| {
-            GatewayProviderError::Internal(format!("selection algorithm doesn't respond: {err:?}"))
-        })
+            .map_err(|_| GatewayProviderError::AlgorithmShutDown)?;
+        rx.await
+            .map_err(|_| GatewayProviderError::AlgorithmInternal)
     }
 
     pub async fn set_new_event_sender(
@@ -97,24 +94,18 @@ impl AlgorithmHandler {
                 event_sender,
                 response,
             })
-            .map_err(|err| {
-                GatewayProviderError::Internal(format!("selection algorithm shut down: {err:?}"))
-            })?;
-        rx.await.map_err(|err| {
-            GatewayProviderError::Internal(format!("selection algorithm doesn't respond: {err:?}"))
-        })
+            .map_err(|_| GatewayProviderError::AlgorithmShutDown)?;
+        rx.await
+            .map_err(|_| GatewayProviderError::AlgorithmInternal)
     }
 
     pub async fn reset(&self) -> Result<(), GatewayProviderError> {
         let (response, rx) = oneshot::channel();
         self.req_tx
             .send(AlgorithmRequest::Reset { response })
-            .map_err(|err| {
-                GatewayProviderError::Internal(format!("selection algorithm shut down: {err:?}"))
-            })?;
-        rx.await.map_err(|err| {
-            GatewayProviderError::Internal(format!("selection algorithm doesn't respond: {err:?}"))
-        })
+            .map_err(|_| GatewayProviderError::AlgorithmShutDown)?;
+        rx.await
+            .map_err(|_| GatewayProviderError::AlgorithmInternal)
     }
 }
 
@@ -407,7 +398,9 @@ impl<C: GatewayCache> SelectionAlgorithm<C> {
                     ) => {},
             }
         }
-        self.selection_cache.wg_keys_db.close().await;
+        let wg_keys_db = self.selection_cache.wg_keys_db.clone();
+        drop(self);
+        wg_keys_db.close().await;
     }
 }
 
@@ -550,9 +543,9 @@ mod tests {
             WireguardKeysDb::Ephemeral(Default::default()),
         );
         // push some errors to cache
-        for i in 0..5 {
+        for _ in 0..5 {
             selection_cache
-                .push_val(Err(GatewayProviderError::Internal(i.to_string())))
+                .push_val(Err(GatewayProviderError::AlgorithmInternal))
                 .await;
         }
         assert_matches!(
@@ -902,16 +895,16 @@ mod tests {
             handler
                 .set_new_settings(default_tunnel_settings(), false)
                 .await,
-            Err(GatewayProviderError::Internal(_))
+            Err(GatewayProviderError::AlgorithmInternal)
         ));
         let (event_tx, _event_rx) = mpsc::unbounded_channel();
         assert!(matches!(
             handler.set_new_event_sender(event_tx).await,
-            Err(GatewayProviderError::Internal(_))
+            Err(GatewayProviderError::AlgorithmInternal)
         ));
         assert!(matches!(
             handler.reset().await,
-            Err(GatewayProviderError::Internal(_))
+            Err(GatewayProviderError::AlgorithmInternal)
         ));
     }
 }

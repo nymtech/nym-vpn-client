@@ -93,7 +93,7 @@ use crate::{
     tunnel_state_machine::{
         GatewayPerformanceOptions, NymConfig, TunnelCommand, TunnelConstants, TunnelStateMachine,
         TunnelStateMachineArguments, dns_servers_from_hickory_config,
-        tunnel::gateway_provider::GatewayProvider,
+        tunnel::gateway_provider::{GatewayProvider, GatewayProviderSettings},
     },
 };
 
@@ -810,7 +810,7 @@ impl NymVpnService {
         let (gateway_provider, gateway_provider_handle) = GatewayProvider::new(
             gateway_cache_handle.clone(),
             nym_vpn_api_client,
-            (&tunnel_settings).into(),
+            GatewayProviderSettings::from(&tunnel_settings),
             wireguard_keys_db,
             state_machine_shutdown_token.child_token(),
         );
