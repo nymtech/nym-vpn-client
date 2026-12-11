@@ -118,8 +118,16 @@ impl VpnTopologyService {
                         min_mixnode_performance,
                         min_gateway_performance,
                     } => {
-                        self.config.min_mixnode_performance = min_mixnode_performance;
-                        self.config.min_gateway_performance = min_gateway_performance;
+                        if self.config.min_mixnode_performance != min_mixnode_performance
+                            || self.config.min_gateway_performance != min_gateway_performance
+                        {
+                            tracing::info!(
+                                "Performance thresholds have changed. Clearing topology cache"
+                            );
+                            self.config.min_mixnode_performance = min_mixnode_performance;
+                            self.config.min_gateway_performance = min_gateway_performance;
+                            self.latest_topology = None;
+                        }
                     }
                     Command::ClearCache { completion_tx } => {
                         tracing::info!("Clearing topology cache");
