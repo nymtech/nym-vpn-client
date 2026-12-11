@@ -432,6 +432,7 @@
     "help-data": "Help and data"
   },
   "search": {
-    "placeholder": "Search settings"
+    "placeholder": "Search settings",
+    "includes": "Includes {{keyword}}"
   }
 }
