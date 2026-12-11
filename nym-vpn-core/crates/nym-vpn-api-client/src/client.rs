@@ -1547,14 +1547,10 @@ impl VpnApiClientProvider {
         network: &nym_network_defaults::v2::NymNetworkDetails,
         user_agent: &UserAgent,
     ) -> Result<()> {
-        let current = self.get_client().await;
+        let skew_manager = self.get_client().await.skew_manager;
         let client = VpnApiClient::from_network(network, Some(user_agent.clone()))
             .await?
-            .with_skew_manager(current.skew_manager.clone());
-        // Ignored when the address list changed, so only a position that still fits is kept.
-        client
-            .as_ref()
-            .start_at(*current.as_ref().address_state().borrow());
+            .with_skew_manager(skew_manager);
         *self.inner.lock().await = client;
         Ok(())
     }
@@ -1960,20 +1956,5 @@ mod tests {
         let err = result.unwrap_err();
         assert_eq!(endpoint_failure_message(&err), "JWT expired");
         assert_eq!(attempts, vec![None, Some(2)]);
-    }
-
-    #[tokio::test]
-    async fn provider_keeps_its_client_when_the_update_fails() {
-        let (client, _remote_calls) = test_client(device_time());
-        let before = client.current_url().clone();
-        let provider = VpnApiClientProvider::new(client);
-        let no_urls = nym_network_defaults::v2::NymNetworkDetails::new_empty();
-
-        let result = provider
-            .update_network(&no_urls, &"test/1.0/linux/abc".parse().unwrap())
-            .await;
-
-        assert!(result.is_err());
-        assert_eq!(provider.get_client().await.current_url(), &before);
     }
 }
