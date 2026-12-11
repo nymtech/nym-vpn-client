@@ -277,6 +277,13 @@ final class SettingsSearchTests: XCTestCase {
         XCTAssertFalse(SettingsSearch.matchesKeyword("SOCKS5 proxy (for apps)", query: "ock"))
     }
 
+    /// Full-width Latin from a CJK keyboard folds to plain Latin.
+    func testFullWidthLatinMatches() {
+        XCTAssertEqual(SettingsSearch.fold("ＳＯＣＫＳ"), "socks")
+        XCTAssertTrue(SettingsSearch.matchesKeyword("SOCKS5 proxy (for apps)", query: "ＳＯＣＫＳ"))
+        XCTAssertEqual(keywordTitles("ＳＯＣＫＳ"), ["App & wallet proxy"])
+    }
+
     /// Han right after a Latin letter: the match itself starts on Han, so it counts as a word start.
     func testHanQueryRightAfterALatinLetterMatches() {
         XCTAssertTrue(SettingsSearch.matchesKeyword("VPN设置", query: "设置"))

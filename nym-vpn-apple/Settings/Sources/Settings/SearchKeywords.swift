@@ -4,6 +4,7 @@ import Theme
 /// Picked for the words people type when they look for a feature, not every label on the subpage:
 /// a name that repeats the row's own title, or says nothing on its own, stays out.
 /// Only controls the subpage always draws are listed; one shown only under a condition stays out.
+/// One exception: Dark theme and Light theme sit one tap deeper, on the Display theme picker, by product choice.
 enum SearchKeywords {
     /// "Includes %@": the hint a row found through a keyword shows in place of its subtitle.
     static let hintKey = "settings.search.includes"
