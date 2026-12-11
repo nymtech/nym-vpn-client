@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The clock check at connect now goes through the VPN API client the account calls use, so it tries the same addresses and learns a working one for all of them (https://github.com/nymtech/nym-vpn-client/pull/7421)
 - A dVPN connect no longer queues gateway registration behind the start-up nym-api request, because the topology config update is sent without waiting for a reply
 - When an account request such as a credential top-up cannot reach the API address, the next request now goes to the next address instead of the same one
 - Account registration, free pass redemption and the pairing secret request are no longer resent after the server may have received them, and the public gateway and directory requests try every API address instead of retrying one three times
