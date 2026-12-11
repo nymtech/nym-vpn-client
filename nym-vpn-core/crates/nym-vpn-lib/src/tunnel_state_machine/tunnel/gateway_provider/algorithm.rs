@@ -407,7 +407,9 @@ impl<C: GatewayCache> SelectionAlgorithm<C> {
                     ) => {},
             }
         }
-        self.selection_cache.wg_keys_db.close().await;
+        let wg_keys_db = self.selection_cache.wg_keys_db.clone();
+        drop(self);
+        wg_keys_db.close().await;
     }
 }
 
