@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- iOS, macOS: Connect automatically after redeeming a free pass, and on iOS after signing in with a QR code. A checkbox, on by default, turns it off (https://github.com/nymtech/nym-vpn-client/pull/7480)
+
 ### Changed
 
 - Mixnet tuning: the continuous traffic slider now runs from Less data (0.7 Mbps) to + Anonymity (2 Mbps) (https://github.com/nymtech/nym-vpn-client/pull/7238)
