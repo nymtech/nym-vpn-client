@@ -17,9 +17,9 @@ import {
 import { AccountSettingRow, LogoutButton } from './account';
 import { InfoData } from './info-data';
 import SettingsGroup, { Setting } from './SettingsGroup';
+import { fold, matchesText, rowMatch } from './search';
 
-// Hidden until search also reaches subpage settings (#7186)
-const SEARCH_ENABLED = false;
+const SEARCH_ENABLED = true;
 
 function Settings() {
   const {
@@ -126,6 +126,10 @@ function Settings() {
           leadingIcon: 'visibility_off',
           onClick: () => navigate(routes.mixnetTuning),
           trailing: chevron,
+          keywords: [
+            t('mixnet-tuning.background-cover.title'),
+            t('mixnet-tuning.mixing-delay.title'),
+          ],
         },
       ],
     },
@@ -166,6 +170,13 @@ function Settings() {
           leadingIcon: 'campaign',
           onClick: () => navigate(routes.antiCensorship),
           trailing: chevron,
+          keywords: [
+            t('anti-censorship.transport-preference.options.tls.label'),
+            t('anti-censorship.transport-preference.options.quic.label'),
+            t('anti-censorship.transport-preference.options.ssh.label'),
+            t('anti-censorship.transport-preference.label'),
+            t('anti-censorship.bridge-mode.label'),
+          ],
         },
         {
           title: t('profiles.title', { ns: 'common' }),
@@ -202,6 +213,10 @@ function Settings() {
           leadingIcon: 'public',
           onClick: () => navigate(routes.geoExclusion),
           trailing: chevron,
+          keywords: [
+            t('geo-exclusion.port.socks5-port'),
+            t('geo-exclusion.excluded-regions.title'),
+          ],
         },
         {
           title: t('app-proxy.title'),
@@ -210,6 +225,10 @@ function Settings() {
           leadingIcon: 'alt_route',
           onClick: () => navigate(routes.socks5),
           trailing: chevron,
+          keywords: [
+            t('app-proxy.socks5.url-title'),
+            t('app-proxy.http-rpc.url-title'),
+          ],
         },
       ],
     },
@@ -234,6 +253,11 @@ function Settings() {
           leadingIcon: 'view_comfy',
           onClick: () => navigate(routes.appearance),
           trailing: chevron,
+          keywords: [
+            t('options.dark', { ns: 'display' }),
+            t('options.light', { ns: 'display' }),
+            t('language', { ns: 'common' }),
+          ],
         },
         {
           title: t('notifications.title'),
@@ -259,6 +283,10 @@ function Settings() {
           onClick: () =>
             navigate(routes.dataPrivacy, { state: { resetScroll: true } }),
           trailing: chevron,
+          keywords: [
+            t('monitoring.label', { ns: 'welcome' }),
+            t('diagnostic.title'),
+          ],
         },
         {
           title: t('legal.title'),
@@ -270,23 +298,28 @@ function Settings() {
     },
   ];
 
-  // ignore case and accents, so "ecran" finds "Écran"
-  const fold = (text: string) =>
-    text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const search = fold(query.trim());
-  const matches = (text: string) => fold(text).includes(search);
-  // a row matches on its title or its plain-text description
-  const rowMatches = (s: Setting) =>
-    matches(s.title) || (typeof s.desc === 'string' && matches(s.desc));
+  const matches = (text: string) => matchesText(text, search);
+  // a row matches on its title or plain-text description (anywhere), or on a
+  // keyword from its subpage (word start); a keyword-only match says which
+  // keyword in place of the description
+  const filterRows = (settings: Setting[], keepAll: boolean) =>
+    settings.flatMap((s) => {
+      if (!search) {
+        return [s];
+      }
+      const hit = rowMatch(s, search);
+      if (hit?.keyword) {
+        return [{ ...s, desc: t('search.includes', { keyword: hit.keyword }) }];
+      }
+      return hit || keepAll ? [s] : [];
+    });
   // while searching, keep only matching rows under their section header;
   // a match on the header keeps the whole section
   const visibleSections = sections
     .map((section) => ({
       ...section,
-      settings:
-        !search || matches(section.title)
-          ? section.settings
-          : section.settings.filter(rowMatches),
+      settings: filterRows(section.settings, !search || matches(section.title)),
     }))
     .filter((section) => section.settings.length > 0);
   // the account section matches on its heading and on the titles it shows

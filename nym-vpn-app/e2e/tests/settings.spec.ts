@@ -2,9 +2,6 @@ import { expect, test } from '@playwright/test';
 import MainPage from '../pages/MainPage';
 import SettingsPage from '../pages/SettingsPage';
 
-// Settings search is hidden until it also reaches subpage settings (#7186)
-const searchTest = test.skip;
-
 test.describe('Settings', () => {
   let settingsPage: SettingsPage;
 
@@ -40,39 +37,35 @@ test.describe('Settings', () => {
     await expect(settingsPage.networkName).toHaveText('mainnet');
   });
 
-  searchTest(
-    'search keeps matches under their section with their description',
-    async ({ page }) => {
-      await settingsPage.search('dns');
-      await expect(settingsPage.row('Customize DNS')).toBeVisible();
-      await expect(page.getByText('Connection', { exact: true })).toBeVisible();
-      await expect(settingsPage.row('Kill switch')).toBeHidden();
+  test('search keeps matches under their section with their description', async ({
+    page,
+  }) => {
+    await settingsPage.search('dns');
+    await expect(settingsPage.row('Customize DNS')).toBeVisible();
+    await expect(page.getByText('Connection', { exact: true })).toBeVisible();
+    await expect(settingsPage.row('Kill switch')).toBeHidden();
 
-      await settingsPage.search('kill');
-      await expect(settingsPage.row('Kill switch')).toContainText(
-        'Always on to protect your data',
-      );
-      await expect(settingsPage.quitButton).toBeHidden();
-    },
-  );
+    await settingsPage.search('kill');
+    await expect(settingsPage.row('Kill switch')).toContainText(
+      'Always on to protect your data',
+    );
+    await expect(settingsPage.quitButton).toBeHidden();
+  });
 
-  searchTest('search matches a row by its description', async () => {
+  test('search matches a row by its description', async () => {
     await settingsPage.search('local network');
     await expect(settingsPage.row('Bypass LAN')).toBeVisible();
     await expect(settingsPage.row('Kill switch')).toBeHidden();
   });
 
-  searchTest(
-    'search on a section heading keeps the whole section',
-    async () => {
-      await settingsPage.search('routing');
-      await expect(settingsPage.row('Split tunneling')).toBeVisible();
-      await expect(settingsPage.row('App & wallet proxy')).toBeVisible();
-      await expect(settingsPage.row('Legal')).toBeHidden();
-    },
-  );
+  test('search on a section heading keeps the whole section', async () => {
+    await settingsPage.search('routing');
+    await expect(settingsPage.row('Split tunneling')).toBeVisible();
+    await expect(settingsPage.row('App & wallet proxy')).toBeVisible();
+    await expect(settingsPage.row('Legal')).toBeHidden();
+  });
 
-  searchTest('search finds Log out and Quit like any other item', async () => {
+  test('search finds Log out and Quit like any other item', async () => {
     await settingsPage.search('log out');
     await expect(settingsPage.logoutButton).toBeVisible();
     await expect(settingsPage.quitButton).toBeHidden();
@@ -81,6 +74,55 @@ test.describe('Settings', () => {
     await settingsPage.search('quit');
     await expect(settingsPage.quitButton).toBeVisible();
     await expect(settingsPage.logoutButton).toBeHidden();
+  });
+
+  test('search reaches subpage settings through keywords', async () => {
+    await settingsPage.search('tls');
+    await expect(settingsPage.row('Anti-censorship')).toContainText(
+      'Includes TLS',
+    );
+
+    await settingsPage.search('crash');
+    await expect(settingsPage.row('Data, privacy')).toContainText(
+      'Includes Your app errors & crashes',
+    );
+
+    await settingsPage.search('dark');
+    await expect(settingsPage.row('Appearance')).toContainText(
+      'Includes Dark theme',
+    );
+
+    await settingsPage.search('socks');
+    await expect(settingsPage.row('Geo-exclusion')).toContainText(
+      'Includes SOCKS5 port',
+    );
+
+    await settingsPage.search('port');
+    await expect(settingsPage.row('Geo-exclusion')).toContainText(
+      'Includes SOCKS5 port',
+    );
+  });
+
+  test('search ignores accents and case in keywords', async () => {
+    await settingsPage.search('DÁRK');
+    await expect(settingsPage.row('Appearance')).toContainText(
+      'Includes Dark theme',
+    );
+  });
+
+  test('keywords match only where a word starts', async () => {
+    await settingsPage.search('ransport');
+    await expect(settingsPage.noResults).toBeVisible();
+
+    await settingsPage.search('nerd');
+    await expect(settingsPage.noResults).toBeVisible();
+  });
+
+  test('a row that matches on its own title shows no keyword hint', async () => {
+    await settingsPage.search('mix');
+    const row = settingsPage.row('Mixnet tuning');
+    await expect(row).toContainText('Customize traffic patterns');
+    await expect(row).not.toContainText('Includes');
   });
 
   test('Log out asks first: Cancel keeps the account, Log out ends it', async () => {
@@ -101,26 +143,23 @@ test.describe('Settings', () => {
     await expect(settingsPage.logoutButton).toBeHidden();
   });
 
-  searchTest('search finds the account row by its own title', async () => {
+  test('search finds the account row by its own title', async () => {
     await settingsPage.search('your account');
     await expect(settingsPage.row('Your account')).toBeVisible();
     await expect(settingsPage.noResults).toBeHidden();
   });
 
-  searchTest(
-    'search with no match shows no results and clearing restores the list',
-    async () => {
-      await settingsPage.search('zzz');
-      await expect(settingsPage.noResults).toBeVisible();
-      await expect(settingsPage.quitButton).toBeHidden();
+  test('search with no match shows no results and clearing restores the list', async () => {
+    await settingsPage.search('zzz');
+    await expect(settingsPage.noResults).toBeVisible();
+    await expect(settingsPage.quitButton).toBeHidden();
 
-      await settingsPage.search('');
-      await expect(settingsPage.noResults).toBeHidden();
-      await expect(settingsPage.row('Your account')).toBeVisible();
-      await expect(settingsPage.row('Legal')).toBeVisible();
-      await expect(settingsPage.quitButton).toBeVisible();
-    },
-  );
+    await settingsPage.search('');
+    await expect(settingsPage.noResults).toBeHidden();
+    await expect(settingsPage.row('Your account')).toBeVisible();
+    await expect(settingsPage.row('Legal')).toBeVisible();
+    await expect(settingsPage.quitButton).toBeVisible();
+  });
 
   test('closes settings screen correctly', async ({ page }) => {
     const mainPage = new MainPage(page);
