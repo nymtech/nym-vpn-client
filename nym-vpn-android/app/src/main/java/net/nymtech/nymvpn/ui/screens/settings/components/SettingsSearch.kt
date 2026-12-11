@@ -27,7 +27,7 @@ private fun startsWordAt(text: String, at: Int): Boolean {
 }
 
 /**
- * True when [query] starts a word in [keyword], ignoring case and accents: "ssh" finds SSH and "crash" finds
+ * True when [query] starts a word in [keyword], ignoring case and accents: "disguise" finds "Disguise your traffic" and "crash" finds
  * "errors & crashes", but a fragment inside a word does not, so keywords stay precise.
  * Chinese, Japanese and Korean put no spaces between words, so there a match may start at any character ("主题" finds "深色主题").
  */
@@ -47,7 +47,7 @@ private fun SettingsEntry.matchesOwnText(query: String): Boolean = matchesSearch
 
 /**
  * The subpage setting that made this entry match, or null when the entry matched on its own
- * title or description (or not at all). Shown under the row so a search for "TLS" says where TLS lives.
+ * title or description (or not at all). Shown under the row so a search for "dark" says where Dark theme lives.
  */
 fun matchedKeyword(entry: SettingsEntry, query: String): String? {
 	val search = query.trim()

@@ -13,12 +13,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.ui.common.buttons.surface.SelectionItem
 import net.nymtech.nymvpn.ui.screens.settings.SettingsActions
-import net.nymtech.nymvpn.ui.screens.settings.SettingsValues
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
 
 @Composable
-fun routingEntries(values: SettingsValues, actions: SettingsActions): List<SettingsEntry> = buildList {
+fun routingEntries(actions: SettingsActions): List<SettingsEntry> = buildList {
 	add(
 		SettingsRow(
 			section = SettingsSection.ROUTING,
@@ -47,7 +46,6 @@ fun routingEntries(values: SettingsValues, actions: SettingsActions): List<Setti
 			section = SettingsSection.ROUTING,
 			title = stringResource(R.string.settings_geo_exclusion_title),
 			description = geoExclusionDescription,
-			keywords = searchKeywords(SearchKeywords.geoExclusion(values.geoExclusionEnabled)),
 			item = SelectionItem(
 				leading = {
 					SettingsIcon(
@@ -78,6 +76,6 @@ fun routingEntries(values: SettingsValues, actions: SettingsActions): List<Setti
 @Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
 internal fun PreviewRoutingEntries() {
 	NymVPNTheme(Theme.default()) {
-		SettingsEntryList(entries = routingEntries(SettingsValues(), SettingsActions()))
+		SettingsEntryList(entries = routingEntries(SettingsActions()))
 	}
 }

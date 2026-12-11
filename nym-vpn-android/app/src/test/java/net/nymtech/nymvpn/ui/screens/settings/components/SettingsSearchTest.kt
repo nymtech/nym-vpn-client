@@ -97,52 +97,76 @@ class SettingsSearchTest {
 		assertTrue(filter("zzz").isEmpty())
 	}
 
-	// Subpage keywords (#7186)
+	// Subpage keywords (#7186): only controls the subpage always shows
+
+	private val englishLabels = mapOf(
+		R.string.censorship_quic_title to "Disguise your traffic",
+		R.string.mixnet_tuning_traffic_off_title to "Background cover traffic rate",
+		R.string.mixnet_tuning_delays_title to "Packet mixing",
+		R.string.optin_monitoring_title to "Your app errors & crashes",
+		R.string.privacy_diagnostic_tool to "Diagnostic tool",
+		R.string.dark_theme to "Dark theme",
+		R.string.light_theme to "Light theme",
+		R.string.language to "Language",
+		R.string.app_icon_title to "App icon",
+	)
+
+	private fun keywordRow(section: SettingsSection, title: String, keywords: List<Int>, description: String? = null) = SettingsRow(
+		section = section,
+		title = title,
+		description = description,
+		item = SelectionItem(title = {}),
+		keywords = keywords.map(englishLabels::getValue),
+	)
 
 	private val keywordEntries = listOf(
 		row(SettingsSection.PROTECTION, "Kill switch"),
-		SettingsRow(
-			section = SettingsSection.CONNECTION,
-			title = "Anti-censorship",
-			item = SelectionItem(title = {}),
-			keywords = listOf("Bridge transport", "TLS", "SSH"),
-		),
-		SettingsRow(
-			section = SettingsSection.HELP_DATA,
-			title = "Logs & data",
-			item = SelectionItem(title = {}),
-			keywords = listOf("Your app errors & crashes", "Diagnostic tool"),
-		),
-		SettingsRow(
-			section = SettingsSection.ROUTING,
-			title = "Geo-exclusion",
-			description = "Specific IP ranges connect directly",
-			item = SelectionItem(title = {}),
-			keywords = listOf("SOCKS5 port", "Excluded regions"),
-		),
-		SettingsRow(
-			section = SettingsSection.APP,
-			title = "Appearance",
-			item = SelectionItem(title = {}),
-			keywords = listOf("Dark theme", "Light theme", "Language", "App icon"),
-		),
+		keywordRow(SettingsSection.PROTECTION, "Mixnet tuning", SearchKeywords.mixnetTuning),
+		keywordRow(SettingsSection.CONNECTION, "Anti-censorship", SearchKeywords.antiCensorship),
+		row(SettingsSection.ROUTING, "Geo-exclusion", "Specific IP ranges connect directly"),
+		keywordRow(SettingsSection.APP, "Appearance", SearchKeywords.appearance),
+		keywordRow(SettingsSection.HELP_DATA, "Logs & data", SearchKeywords.logsAndData),
+		row(SettingsSection.HELP_DATA, "Support"),
 	)
+
+	private val antiCensorship = keywordEntries[2]
+	private val geoExclusion = keywordEntries[3]
 
 	private fun keywordFilter(query: String) = filterSettingsEntries(keywordEntries, query) { sectionTitles.getValue(it) }
 		.values.flatten().map { it.title }
 
 	@Test
 	fun `a subpage keyword finds the row that opens that subpage`() {
-		assertEquals(listOf("Anti-censorship"), keywordFilter("tls"))
 		assertEquals(listOf("Logs & data"), keywordFilter("crash"))
 		assertEquals(listOf("Appearance"), keywordFilter("dark"))
-		assertEquals(listOf("Geo-exclusion"), keywordFilter("socks"))
+		assertEquals(listOf("Mixnet tuning"), keywordFilter("packet"))
 	}
 
 	@Test
-	fun `port finds Geo-exclusion, because it starts a word in SOCKS5 port`() {
-		assertEquals(listOf("Geo-exclusion"), keywordFilter("port"))
-		assertEquals("SOCKS5 port", matchedKeyword(keywordEntries[3], "port"))
+	fun `disguise finds Anti-censorship and names Disguise your traffic`() {
+		assertEquals(listOf("Anti-censorship"), keywordFilter("disguise"))
+		assertEquals("Disguise your traffic", matchedKeyword(antiCensorship, "disguise"))
+	}
+
+	@Test
+	fun `Anti-censorship keeps only the always-shown Disguise your traffic, Geo-exclusion has no keywords`() {
+		assertEquals(listOf(R.string.censorship_quic_title), SearchKeywords.antiCensorship)
+		assertTrue(geoExclusion.keywords.isEmpty())
+	}
+
+	@Test
+	fun `tls and socks find no keyword`() {
+		assertTrue(keywordFilter("tls").isEmpty())
+		assertTrue(keywordFilter("socks").isEmpty())
+	}
+
+	@Test
+	fun `port carries no hint on Anti-censorship or Geo-exclusion`() {
+		val found = keywordFilter("port")
+		assertFalse("Anti-censorship" in found)
+		assertFalse("Geo-exclusion" in found)
+		assertEquals(null, matchedKeyword(antiCensorship, "port"))
+		assertEquals(null, matchedKeyword(geoExclusion, "port"))
 	}
 
 	@Test
@@ -162,22 +186,25 @@ class SettingsSearchTest {
 		assertTrue(matchesKeyword("Bridge transport", "bridge tr"))
 		assertFalse(matchesKeyword("Bridge transport", "ridge"))
 		assertFalse(matchesKeyword("Bridge transport", "port"))
-		assertFalse(matchesKeyword("TLS", " "))
+		assertFalse(matchesKeyword("Disguise your traffic", " "))
 		assertTrue(keywordFilter("ransport").isEmpty())
+		assertTrue(keywordFilter("isguise").isEmpty())
 	}
 
 	@Test
 	fun `matchedKeyword names the subpage setting, and nothing when the row matched itself`() {
-		val antiCensorship = keywordEntries[1]
-		assertEquals("TLS", matchedKeyword(antiCensorship, "tls"))
+		assertEquals("Dark theme", matchedKeyword(keywordEntries[4], "dark"))
 		assertEquals(null, matchedKeyword(antiCensorship, "censorship"))
 		assertEquals(null, matchedKeyword(antiCensorship, " "))
-		assertEquals(null, matchedKeyword(keywordEntries[3], "geo"))
+		assertEquals(null, matchedKeyword(geoExclusion, "geo"))
 	}
 
 	@Test
 	fun `nothing is hidden, every row shows in the browse view`() {
-		assertEquals(listOf("Kill switch", "Anti-censorship", "Geo-exclusion", "Appearance", "Logs & data"), keywordFilter(""))
+		assertEquals(
+			listOf("Kill switch", "Mixnet tuning", "Anti-censorship", "Geo-exclusion", "Appearance", "Logs & data", "Support"),
+			keywordFilter(""),
+		)
 	}
 
 	@Test
@@ -193,74 +220,6 @@ class SettingsSearchTest {
 		assertFalse(matchesKeyword("Bridge transport", "ransport"))
 		assertFalse(matchesKeyword("SOCKS5 port", "ock"))
 		assertFalse(matchesKeyword("深色主题 theme", "heme"))
-	}
-
-	// Search only what is visible: a keyword counts while its control is shown on the subpage
-
-	private val englishLabels = mapOf(
-		R.string.censorship_transport_tls_title to "TLS",
-		R.string.censorship_transport_quic_title to "QUIC",
-		R.string.censorship_transport_ssh_title to "SSH",
-		R.string.censorship_transport_title to "Bridge transport",
-		R.string.censorship_quic_title to "Disguise your traffic",
-		R.string.geo_exclusion_sock55_title to "SOCKS5 port",
-		R.string.geo_exclusion_excluded_regions_label to "Excluded regions",
-	)
-
-	private fun visibleEntries(bridgeOn: Boolean, geoExclusionOn: Boolean) = listOf(
-		row(SettingsSection.PROTECTION, "Kill switch"),
-		SettingsRow(
-			section = SettingsSection.CONNECTION,
-			title = "Anti-censorship",
-			item = SelectionItem(title = {}),
-			keywords = SearchKeywords.antiCensorship(bridgeOn).map(englishLabels::getValue),
-		),
-		SettingsRow(
-			section = SettingsSection.ROUTING,
-			title = "Geo-exclusion",
-			description = "Specific IP ranges connect directly",
-			item = SelectionItem(title = {}),
-			keywords = SearchKeywords.geoExclusion(geoExclusionOn).map(englishLabels::getValue),
-		),
-	)
-
-	private fun visibleFilter(query: String, bridgeOn: Boolean = false, geoExclusionOn: Boolean = false) =
-		filterSettingsEntries(visibleEntries(bridgeOn, geoExclusionOn), query) { sectionTitles.getValue(it) }.values.flatten()
-
-	@Test
-	fun `with the bridge off, the transport picker is hidden and tls finds nothing`() {
-		assertTrue(visibleFilter("tls", bridgeOn = false).isEmpty())
-		assertTrue(visibleFilter("bridge transport", bridgeOn = false).isEmpty())
-	}
-
-	@Test
-	fun `with the bridge on, tls finds Anti-censorship and names TLS`() {
-		val found = visibleFilter("tls", bridgeOn = true)
-		assertEquals(listOf("Anti-censorship"), found.map { it.title })
-		assertEquals("TLS", matchedKeyword(found.single(), "tls"))
-	}
-
-	@Test
-	fun `Disguise your traffic is always shown, so it is always found`() {
-		listOf(false, true).forEach { bridgeOn ->
-			val found = visibleFilter("disguise", bridgeOn = bridgeOn)
-			assertEquals(listOf("Anti-censorship"), found.map { it.title })
-			assertEquals("Disguise your traffic", matchedKeyword(found.single(), "disguise"))
-		}
-	}
-
-	@Test
-	fun `with geo-exclusion off, socks and port find nothing`() {
-		assertTrue(visibleFilter("socks", geoExclusionOn = false).isEmpty())
-		assertTrue(visibleFilter("port", geoExclusionOn = false).isEmpty())
-		assertTrue(visibleFilter("excluded", geoExclusionOn = false).isEmpty())
-	}
-
-	@Test
-	fun `with geo-exclusion on, socks finds Geo-exclusion and names SOCKS5 port`() {
-		val found = visibleFilter("socks", geoExclusionOn = true)
-		assertEquals(listOf("Geo-exclusion"), found.map { it.title })
-		assertEquals("SOCKS5 port", matchedKeyword(found.single(), "socks"))
-		assertEquals("Excluded regions", matchedKeyword(visibleFilter("excluded", geoExclusionOn = true).single(), "excluded"))
+		assertTrue(keywordFilter("ock").isEmpty())
 	}
 }
