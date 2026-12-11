@@ -11,7 +11,8 @@ use futures::{
 };
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use nym_firewall::AllowedDns;
-use tokio::sync::mpsc;
+use nym_http_api_client::AddressState;
+use tokio::{sync::mpsc, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -45,6 +46,7 @@ use nym_gateway_directory::Gateway;
 use nym_gateway_directory::{BlacklistReason, ResolvedConfig};
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use nym_vpn_lib_types::TunnelConnectionData;
+use nym_vpn_lib_types::{ApiRoute, TunnelEvent};
 use nym_vpn_lib_types::{
     BridgeMode, EntryPoint, EstablishConnectionData, EstablishConnectionState, ExitPoint,
     GatewayLightInfo, SelectorFallbackState, TunnelType,
@@ -1083,6 +1085,43 @@ impl TunnelStateHandler for ConnectingState {
     }
 }
 
+/// The shared client that failed over most decides; fronted is Front, host 0 is Main, else Relay.
+/// A failover that is back at the main host keeps the route shown, so it publishes nothing.
+fn api_route(vpn_api: AddressState, nym_api: AddressState) -> Option<ApiRoute> {
+    let s = std::cmp::max_by_key(nym_api, vpn_api, |s| s.attempt);
+    match (s.attempt, s.fronted, s.host) {
+        (0, _, _) => Some(ApiRoute::Main),
+        (_, true, _) => Some(ApiRoute::Front),
+        (_, false, 0) => None,
+        (_, false, _) => Some(ApiRoute::Relay),
+    }
+}
+
+/// Publishes the API route on every change until aborted or both clients are gone.
+pub async fn spawn_api_route_publisher(
+    shared_state: &SharedState,
+    event_sender: mpsc::UnboundedSender<TunnelEvent>,
+) -> JoinHandle<()> {
+    let client = &shared_state.nym_config.vpn_api_client;
+    let mut vpn_api = client.get_client().await.as_ref().address_state();
+    let topology = &shared_state.topology_service;
+    let mut nym_api = topology.nym_api_client().address_state();
+    tokio::spawn(async move {
+        loop {
+            if let Some(route) =
+                api_route(*vpn_api.borrow_and_update(), *nym_api.borrow_and_update())
+            {
+                let _ = event_sender.send(TunnelEvent::ApiRouteChanged(route));
+            }
+            tokio::select! {
+                Ok(()) = vpn_api.changed() => {}
+                Ok(()) = nym_api.changed() => {}
+                else => break,
+            }
+        }
+    })
+}
+
 /// Firewall policy configuration when connecting
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[derive(Debug, Clone, Eq, PartialEq)]
@@ -1297,6 +1336,31 @@ fn wait_delay(retry_attempt: u32) -> Duration {
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[test]
+    fn api_route_picks_higher_attempt_and_maps_kind() {
+        let state = |fronted, host, attempt| AddressState {
+            fronted,
+            host,
+            attempt,
+            total: 6,
+            ..Default::default()
+        };
+
+        assert_eq!(
+            api_route(state(false, 0, 0), state(false, 0, 0)),
+            Some(ApiRoute::Main)
+        );
+        assert_eq!(
+            api_route(state(false, 1, 1), state(true, 0, 2)),
+            Some(ApiRoute::Front)
+        );
+        assert_eq!(
+            api_route(state(false, 1, 3), state(true, 0, 2)),
+            Some(ApiRoute::Relay)
+        );
+        assert_eq!(api_route(state(false, 0, 1), state(false, 0, 0)), None);
+    }
 
     #[test]
     fn reconnect_keeps_gateways_on_odd_attempts_and_resets_on_even() {

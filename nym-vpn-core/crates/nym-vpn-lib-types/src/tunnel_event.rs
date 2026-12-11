@@ -9,7 +9,7 @@ use si_scale::helpers::bibytes2;
 #[cfg(feature = "typescript-bindings")]
 use ts_rs::TS;
 
-use crate::{AccountControllerState, ErrorStateReason, service::VpnServiceConfig};
+use crate::{AccountControllerState, ApiRoute, ErrorStateReason, service::VpnServiceConfig};
 
 #[cfg(feature = "nym-type-conversions")]
 use nym_statistics_common::clients::packet_statistics::{
@@ -36,6 +36,8 @@ pub enum TunnelEvent {
     DiagnosticsSuggested(DiagnosticsSuggestionReason),
     ConflictDetected(ConflictDetected),
     Pairing(PairingEvent),
+    /// The kind of API route the shared http clients use while connecting, Main without a failover.
+    ApiRouteChanged(ApiRoute),
 }
 
 impl fmt::Display for TunnelEvent {
@@ -53,6 +55,9 @@ impl fmt::Display for TunnelEvent {
             }
             Self::Pairing(event) => {
                 write!(f, "Pairing check result for {event}")
+            }
+            Self::ApiRouteChanged(route) => {
+                write!(f, "API route: {route:?}")
             }
         }
     }

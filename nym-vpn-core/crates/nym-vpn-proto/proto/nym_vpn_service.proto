@@ -672,7 +672,19 @@ message TunnelEvent {
     DiagnosticsSuggestedEvent diagnostics_suggested_event = 5;
     ConflictDetectedEvent conflict_detected_event = 6;
     PairingCheckResult pairing_check_result = 7;
+    ApiRouteEvent api_route_event = 8;
   }
+}
+
+// Kind of API route the shared http clients use while TunnelState is Connecting, MAIN without a
+// failover. Does not change TunnelState.
+message ApiRouteEvent {
+  enum Route {
+    MAIN = 0;
+    FRONT = 1;
+    RELAY = 2;
+  }
+  Route route = 1;
 }
 
 // Advisory hint that running the diagnostic tool might help. Does not change TunnelState.

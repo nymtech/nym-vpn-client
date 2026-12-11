@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use nym_vpn_lib_types::{
-    AccountControllerState, BandwidthEvent, ConflictDetected, ConnectionEvent,
+    AccountControllerState, ApiRoute, BandwidthEvent, ConflictDetected, ConnectionEvent,
     ConnectionStatisticsEvent, DiagnosticsSuggestionReason, ErrorStateReason, MixnetEvent,
     PairingEvent, PairingResult, SphinxPacketRates, TunnelEvent, TunnelState,
 };
@@ -42,6 +42,9 @@ impl TryFrom<proto::TunnelEvent> for TunnelEvent {
             proto::tunnel_event::Event::PairingCheckResult(res) => {
                 TunnelEvent::Pairing(PairingEvent::try_from(res)?)
             }
+            proto::tunnel_event::Event::ApiRouteEvent(event) => {
+                TunnelEvent::ApiRouteChanged(ApiRoute::try_from(event)?)
+            }
         })
     }
 }
@@ -76,8 +79,40 @@ impl From<TunnelEvent> for proto::TunnelEvent {
             TunnelEvent::Pairing(event) => proto::tunnel_event::Event::PairingCheckResult(
                 proto::PairingCheckResult::from(event),
             ),
+            TunnelEvent::ApiRouteChanged(route) => {
+                proto::tunnel_event::Event::ApiRouteEvent(proto::ApiRouteEvent::from(route))
+            }
         };
         Self { event: Some(event) }
+    }
+}
+
+impl TryFrom<proto::ApiRouteEvent> for ApiRoute {
+    type Error = ConversionError;
+
+    fn try_from(value: proto::ApiRouteEvent) -> Result<Self, Self::Error> {
+        Ok(
+            match proto::api_route_event::Route::try_from(value.route)
+                .map_err(|e| ConversionError::Decode("ApiRouteEvent.route", e))?
+            {
+                proto::api_route_event::Route::Main => ApiRoute::Main,
+                proto::api_route_event::Route::Front => ApiRoute::Front,
+                proto::api_route_event::Route::Relay => ApiRoute::Relay,
+            },
+        )
+    }
+}
+
+impl From<ApiRoute> for proto::ApiRouteEvent {
+    fn from(value: ApiRoute) -> Self {
+        let route = match value {
+            ApiRoute::Main => proto::api_route_event::Route::Main,
+            ApiRoute::Front => proto::api_route_event::Route::Front,
+            ApiRoute::Relay => proto::api_route_event::Route::Relay,
+        };
+        Self {
+            route: route as i32,
+        }
     }
 }
 
