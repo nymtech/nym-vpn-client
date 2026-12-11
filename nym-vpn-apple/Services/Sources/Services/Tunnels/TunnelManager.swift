@@ -60,13 +60,13 @@ extension TunnelManagerState: CustomDebugStringConvertible {
     var debugDescription: String {
         switch self {
         case .connecting:
-            "connecting"
+            return "connecting"
         case .connected:
-            "connected"
+            return "connected"
         case let .disconnecting(reconnectOptions):
-            "disconnecting(reconnect: \(reconnectOptions != nil))"
+            return "disconnecting(reconnect: \(reconnectOptions != nil))"
         case .disconnected:
-            "disconnected"
+            return "disconnected"
         }
     }
 }
@@ -76,6 +76,10 @@ extension TunnelManagerState: CustomDebugStringConvertible {
 
     @Published public var isLoaded: Result<Void, Error>?
     @Published public var tunnelStatus: TunnelStatus = .unknown
+
+    /// Contains error received when starting the VPN tunnel from within the app.
+    /// It's reset on successful start.
+    @Published public var startError: Error?
 
     /// RPC to the network extension, always routed through the current `activeTunnel`.
     public var rpc: TunnelProviderRpc {
@@ -170,9 +174,11 @@ extension TunnelManagerState: CustomDebugStringConvertible {
             do {
                 let tunnel = try await setupTunnel(options: options)
                 try await tunnel.connect()
+                startError = nil
                 state = .connecting
             } catch {
                 logger.error("Failed to connect tunnel: \(error)")
+                startError = error
                 tunnelStatus = .disconnected
             }
         }
