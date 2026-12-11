@@ -366,7 +366,13 @@ class MainActivity : AppCompatActivity() {
 									)
 								}
 
-								composable<Route.MixnetTuning> { MixnetTuningScreen(appState) }
+								composable<Route.MixnetTuning> {
+									MixnetTuningScreen(
+										appState,
+										onBackEventConsume = { onBackClickEventFromRoute = null },
+										onBackClickEventTriggered = onBackClickEventFromRoute == Route.MixnetTuning,
+									)
+								}
 
 								composable<Route.Diagnostic> { DiagnosticScreen() }
 								composable<Route.Notifications> { NotificationsScreen(appState) }

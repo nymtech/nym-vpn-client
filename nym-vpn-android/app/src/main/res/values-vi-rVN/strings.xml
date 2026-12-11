@@ -594,9 +594,9 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ Tính năng chống phân tích thời gian hiện đang tắt và có thể ảnh hưởng đến quyền riêng tư của bạn.</string>
 	<string name="mixnet_tuning_delays_title">Xáo trộn gói tin</string>
 	<string name="mixnet_tuning_delays_description">Điều chỉnh độ trễ thời gian để thay đổi cách các gói dữ liệu được trộn.</string>
-	<string name="mixnet_tuning_delays_low">Thấp\n0 ms</string>
-	<string name="mixnet_tuning_delays_high">Cao\n200 ms</string>
-	<string name="mixnet_tuning_delays_default">Mặc định\n15 ms</string>
+	<string name="mixnet_tuning_delays_min">Thấp\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_max">Cao\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">Mặc định\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Hiện tại\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Nhanh hơn</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Tính ẩn danh</string>

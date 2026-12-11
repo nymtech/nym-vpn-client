@@ -625,9 +625,9 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ Timing protection is currently turned off and could affect your privacy.</string>
 	<string name="mixnet_tuning_delays_title">Packet mixing</string>
 	<string name="mixnet_tuning_delays_description">Adjust timing delays to change how well your packets are mixed.</string>
-	<string name="mixnet_tuning_delays_low">Low\n0 ms</string>
-	<string name="mixnet_tuning_delays_high">High\n200 ms</string>
-	<string name="mixnet_tuning_delays_default">Default\n15 ms</string>
+	<string name="mixnet_tuning_delays_min">Low\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_max">High\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">Default\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Current\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Faster</string>
 	<string name="mixnet_tuning_slider_less_data_label">Less data</string>
@@ -636,6 +636,8 @@
 	<string name="mixnet_tuning_link" translatable="false">https://nym.com/features/mixnet-tuning</string>
 	<string name="mixnet_tuning_save_button">Save custom settings</string>
 	<string name="mixnet_tuning_restore_button">Restore default settings</string>
+	<string name="mixnet_tuning_saved">Mixnet tuning custom settings saved. They apply on your next connection.</string>
+	<string name="mixnet_tuning_save_failed">Couldn\'t save mixnet tuning settings. Try again.</string>
 	<!-- Diagnostic screen -->
 	<string name="diagnostic_run_button">Run diagnostics</string>
 	<string name="diagnostic_share_button">Share report</string>

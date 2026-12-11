@@ -601,10 +601,9 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ A proteção de temporização está desativada no momento e pode afetar sua privacidade.</string>
 	<string name="mixnet_tuning_delays_title">Mistura de pacotes</string>
 	<string name="mixnet_tuning_delays_description">Ajuste os atrasos para melhorar a forma como seus pacotes são misturados.</string>
-	<string name="mixnet_tuning_delays_low">Baixo\n0m</string>
-	<string name="mixnet_tuning_delays_high">Alto\n200 ms</string>
-	<string name="mixnet_tuning_delays_default">Padrão
-15 ms</string>
+	<string name="mixnet_tuning_delays_min">Baixo\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_max">Alto\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">Padrão\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Atual\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Mais rápido</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonimato</string>
