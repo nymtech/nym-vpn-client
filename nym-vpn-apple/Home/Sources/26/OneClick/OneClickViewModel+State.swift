@@ -123,7 +123,9 @@ extension OneClickViewModel {
         switch connectionManager.currentTunnelStatus {
         case .connected:
             return .connected
-        case .disconnecting:
+        case .disconnecting(.reconnect):
+            return .connecting
+        case .disconnecting(.nothing), .disconnecting(.offline), .disconnecting(.error):
             return .disconnecting
         case .error:
             return .stop
@@ -217,7 +219,7 @@ extension OneClickViewModel {
             return
         }
         switch connectionManager.currentTunnelStatus {
-        case .disconnecting, .disconnected, .error:
+        case .disconnecting(.nothing), .disconnecting(.offline), .disconnecting(.error), .disconnected, .error:
             connectionManager.lastError = nil
         default:
             break

@@ -100,7 +100,7 @@ extension ConnectionManager {
 
     func shouldDisconnectActiveTunnel() -> Bool {
         switch currentTunnelStatus {
-        case .connected, .connecting, .offline(reconnect: true), .error:
+        case .connected, .connecting, .offline(reconnect: true), .error, .disconnecting(.reconnect):
             true
         case .disconnecting, .disconnected, .offline, .unknown:
             false
