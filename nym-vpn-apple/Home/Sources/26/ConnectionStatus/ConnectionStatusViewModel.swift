@@ -174,14 +174,7 @@ private extension ConnectionStatusViewModel {
 
     func apply(status newStatus: TunnelStatus) {
         let wasConnecting = status.isConnectingLike
-        let statusChanged = status != newStatus
-
-        if case .connecting = newStatus {
-            hasFailure = false
-        }
-        if case .connected = newStatus {
-            hasFailure = false
-        }
+        let statusChanged = status.primitive != newStatus.primitive
 
         status = newStatus
 
@@ -191,6 +184,7 @@ private extension ConnectionStatusViewModel {
 
         switch newStatus {
         case .connected:
+            hasFailure = false
             lastDisplayedStep = .establishingConnection
             showsIndependenceWarning = false
             resumeFromIndependenceConsent = false
@@ -222,6 +216,7 @@ private extension ConnectionStatusViewModel {
             cancelQueue()
 
         case .connecting, .offline(reconnect: true):
+            hasFailure = false
             if !wasConnecting {
                 if resumeFromIndependenceConsent {
                     lastDisplayedStep = Self.resumedDisplayedStep(current: lastDisplayedStep)

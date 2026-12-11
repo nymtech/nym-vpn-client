@@ -9,10 +9,8 @@ public enum TunnelStatus: Equatable, Codable {
     case error(ErrorStateReason)
     case offline(reconnect: Bool)
     case unknown
-}
 
-public extension TunnelStatus {
-    init(_ tunnelState: TunnelState) {
+    public init(_ tunnelState: TunnelState) {
         switch tunnelState {
         case .disconnected:
             self = .disconnected
@@ -29,21 +27,43 @@ public extension TunnelStatus {
         }
     }
 
-    var isConnected: Bool {
+    public var isConnected: Bool {
         if case .connected = self { true } else { false }
     }
 
-    var isConnecting: Bool {
+    public var isConnecting: Bool {
         if case .connecting = self { true } else { false }
     }
 
-    var isDisconnecting: Bool {
+    public var isDisconnecting: Bool {
         if case .disconnecting = self { true } else { false }
     }
 
-    var isError: Bool {
+    public var isError: Bool {
         if case .error = self { true } else { false }
     }
+
+    public var primitive: PrimitiveTunnelStatus {
+        switch self {
+        case .connecting: .connecting
+        case .connected: .connected
+        case .disconnected: .disconnected
+        case .disconnecting: .disconnecting
+        case .error: .error
+        case .offline: .offline
+        case .unknown: .unknown
+        }
+    }
+}
+
+public enum PrimitiveTunnelStatus: Equatable {
+    case connecting
+    case connected
+    case disconnected
+    case disconnecting
+    case error
+    case offline
+    case unknown
 }
 
 extension ConnectionData: @retroactive Codable {
