@@ -222,6 +222,7 @@
 	<string name="home_pill_excluded">Excluded</string>
 	<string name="home_pill_dns">DNS</string>
 	<string name="home_pill_custom">Custom</string>
+	<string name="home_pill_click_label">open this setting</string>
 	<plurals name="home_pill_apps">
 		<item quantity="one">%d app</item>
 		<item quantity="other">%d apps</item>

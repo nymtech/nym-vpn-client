@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import net.nymtech.nymvpn.ui.theme.CustomTypography
@@ -24,9 +25,12 @@ import net.nymtech.nymvpn.ui.theme.Theme
 
 private val PillShape = RoundedCornerShape(12.dp)
 
-/** Label and value on one line. Clickable when [onClick] is set. */
+/**
+ * Label and value on one line. Clickable when [onClick] is set; Compose already
+ * extends a small clickable's touch area to 48dp without changing its layout.
+ */
 @Composable
-fun Pill(label: String, value: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun Pill(label: String, value: String, modifier: Modifier = Modifier, onClickLabel: String? = null, onClick: (() -> Unit)? = null) {
 	Row(
 		horizontalArrangement = Arrangement.spacedBy(6.dp),
 		verticalAlignment = Alignment.CenterVertically,
@@ -34,7 +38,13 @@ fun Pill(label: String, value: String, modifier: Modifier = Modifier, onClick: (
 			.defaultMinSize(minHeight = 24.dp)
 			.clip(PillShape)
 			.background(LocalNymColors.current.pillFill)
-			.then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+			.then(
+				if (onClick != null) {
+					Modifier.clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+				} else {
+					Modifier.semantics(mergeDescendants = true) {}
+				},
+			)
 			.padding(horizontal = 10.dp),
 	) {
 		Text(text = label, style = CustomTypography.pillLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

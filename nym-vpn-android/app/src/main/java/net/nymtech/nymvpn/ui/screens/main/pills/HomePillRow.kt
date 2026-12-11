@@ -50,17 +50,17 @@ fun HomePillRow(pills: List<HomePill>, onPillClick: (HomePill) -> Unit, modifier
 	) {
 		pills.forEach { pill ->
 			val (label, value) = pill.text()
-			Pill(label = label, value = value, onClick = { onPillClick(pill) })
+			Pill(label = label, value = value, onClickLabel = stringResource(R.string.home_pill_click_label), onClick = { onPillClick(pill) })
 		}
 	}
 }
 
-// a pinned transport shows only with bridges on; otherwise "Auto"
+// a pinned transport shows only with bridges on; otherwise the bridge mode
 private fun HomePill.Bridge.valueRes(): Int = when (transport.takeIf { mode == BridgeMode.ON }) {
 	BridgeTransport.QUIC -> R.string.censorship_transport_quic_title
 	BridgeTransport.TLS -> R.string.censorship_transport_tls_title
 	BridgeTransport.SSH -> R.string.censorship_transport_ssh_title
-	null -> R.string.censorship_bridge_auto_title
+	null -> if (mode == BridgeMode.ON) R.string.censorship_bridge_on_title else R.string.censorship_bridge_auto_title
 }
 
 @Composable

@@ -24,6 +24,7 @@ import kotlin.math.sin
 
 // Marker v1.2c. All geometry is in an 86-unit box, scaled at draw time.
 
+private const val FRAME_MS = 1000L / 30
 private const val BOX = 86f
 private const val MID_Y = 43f
 private const val PACKET_R = 2.064f
@@ -167,7 +168,12 @@ private fun rememberPlayClock(running: Boolean, vpnMode: Tunnel.Mode): State<Lon
 		elapsed.longValue = 0L
 		if (!running) return@LaunchedEffect
 		val start = withFrameMillis { it }
-		while (true) withFrameMillis { elapsed.longValue = it - start }
+		// 30 fps is enough for the marker; skip the frames in between
+		while (true) {
+			withFrameMillis {
+				if (it - start - elapsed.longValue >= FRAME_MS) elapsed.longValue = it - start
+			}
+		}
 	}
 	return elapsed
 }
