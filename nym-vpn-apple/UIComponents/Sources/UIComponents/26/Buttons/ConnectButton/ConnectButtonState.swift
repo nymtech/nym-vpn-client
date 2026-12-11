@@ -21,7 +21,7 @@ public enum ConnectButtonState {
         switch tunnelStatus {
         case .connected:
             self = .disconnect
-        case .connecting:
+        case .connecting, .disconnecting(.reconnect):
             self = .stop
         case .disconnected:
             self = .connect
