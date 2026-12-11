@@ -162,10 +162,11 @@ impl HttpRpc {
             }
         };
 
-        // Log the incoming request
+        // Log the incoming request. The target URL is where the user's app is sending
+        // requests (RPC URLs can also carry API keys), so it is never logged.
         info!(
-            "Attempting to proxy {} request from {} to: {}",
-            method, client_addr, target_url
+            "Attempting to proxy {} request from {}",
+            method, client_addr
         );
 
         // Collect request headers and body
@@ -182,9 +183,8 @@ impl HttpRpc {
         };
 
         debug!(
-            "Building {} request to {} with body size: {}",
+            "Building {} request with body size: {}",
             method,
-            target_url,
             body_bytes.len()
         );
 
@@ -200,17 +200,14 @@ impl HttpRpc {
         {
             Ok(response_bytes) => {
                 let elapsed = start_time.elapsed();
-                info!(
-                    "Successfully proxied {} request to {} in {:?}",
-                    method, target_url, elapsed
-                );
+                info!("Successfully proxied {} request in {:?}", method, elapsed);
                 Ok(response_bytes)
             }
             Err(e) => {
                 let elapsed = start_time.elapsed();
                 error!(
-                    "Failed to forward {} request to {} after {:?}: {}",
-                    method, target_url, elapsed, e
+                    "Failed to forward {} request after {:?}: {}",
+                    method, elapsed, e
                 );
                 Ok(Self::error_response(StatusCode::BAD_GATEWAY, "Proxy error"))
             }
@@ -271,27 +268,22 @@ impl HttpRpc {
         }
 
         debug!(
-            "Sending request through SOCKS5 to {} with {} headers",
-            target_url,
+            "Sending request through SOCKS5 with {} headers",
             headers.len()
         );
 
         // Send the request through SOCKS5
         let response = request_builder.send().await.map_err(|e| {
+            // reqwest errors include the request URL: drop it before logging or returning.
+            let e = e.without_url();
             let send_elapsed = send_start.elapsed();
             error!("Request failed after {:?}: {}", send_elapsed, e);
 
             // Log specific error types
             if e.is_timeout() {
-                error!(
-                    "Request timeout for {} after {:?}",
-                    target_url, send_elapsed
-                );
+                error!("Request timeout after {:?}", send_elapsed);
             } else if e.is_connect() {
-                error!(
-                    "Connection error for {} after {:?}",
-                    target_url, send_elapsed
-                );
+                error!("Connection error after {:?}", send_elapsed);
             }
 
             // Log error source chain
@@ -303,7 +295,7 @@ impl HttpRpc {
         })?;
 
         let status = response.status();
-        debug!("Received response from {}: status={}", target_url, status);
+        debug!("Received response: status={}", status);
 
         // Build hyper response
         let mut hyper_response = Response::builder().status(status);
@@ -314,8 +306,9 @@ impl HttpRpc {
         }
 
         // Read response body
-        debug!("Reading response body from {}", target_url);
+        debug!("Reading response body");
         let response_bytes = response.bytes().await.map_err(|e| {
+            let e = e.without_url();
             error!("Failed to read response body: {}", e);
             if let Some(source) = e.source() {
                 error!("Error source when reading body: {}", source);
@@ -323,11 +316,7 @@ impl HttpRpc {
             e
         })?;
 
-        debug!(
-            "Successfully read {} bytes from {}",
-            response_bytes.len(),
-            target_url
-        );
+        debug!("Successfully read {} bytes", response_bytes.len());
 
         // Build final response
         let response_body = Full::new(response_bytes);
