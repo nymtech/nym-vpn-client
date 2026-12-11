@@ -25,7 +25,7 @@ time = { workspace = true, features = ["parsing"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tokio-stream.workspace = true
 enum-iterator.workspace = true
-hickory-resolver = { workspace = true, features = ["https-ring"] }
+hickory-resolver = { workspace = true, features = ["https-aws-lc-rs"] }
 
 nym-diagnostic.workspace = true
 nym-favorites.workspace = true

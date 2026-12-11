@@ -21,7 +21,7 @@ hyper-rustls = { workspace = true, features = [
     "logging",
     "webpki-roots",
     "http1",
-    "ring",
+    "aws-lc-rs",
 ] }
 hyper-util = { workspace = true }
 log = { workspace = true }
