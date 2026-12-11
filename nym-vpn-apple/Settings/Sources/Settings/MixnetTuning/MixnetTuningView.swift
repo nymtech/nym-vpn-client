@@ -16,14 +16,6 @@ struct MixnetTuningView: View {
     private var coverTrafficOptions: [BackgroundCoverTrafficRate] {
         mixnetDefaults.allBackgroundTraffic()
     }
-    private var defaultConfig: MixnetTuningConfig {
-        MixnetTuningConfig(
-            backgroundTraffic: mixnetDefaults.defaultBackgroundTraffic(),
-            continuousTraffic: mixnetDefaults.defaultContinuousTraffic(),
-            dissablePoissonRate: mixnetDefaults.defaultDisablePoissionRate(),
-            averagePacketDelay: Int(mixnetDefaults.defaultMixingDelay().defaultValue)
-        )
-    }
     private var continuousTrafficOptions: [ContinuousTrafficSendingRate] {
         // Slowest (0.7 Mbps) to fastest (2 Mbps): a denser cover stream is "+ Anonymity", on the right
         mixnetDefaults.allContinuousTraffic()
@@ -537,7 +529,7 @@ private extension MixnetTuningView {
 
     func updateButtonStates() {
         isSaveButtonDisabled = connectionManager.connectionConfig.mixnetTuningConfig == config
-        isRestoreButtonDisabled = config == defaultConfig
+        isRestoreButtonDisabled = config == .defaults
     }
 }
 

@@ -125,6 +125,8 @@ public class SettingsListItemViewModel: ObservableObject, Identifiable, Hashable
     let badge: String?
     public let type: ItemType
     let isHoveredHighlightDisabled: Bool
+    /// Tinted, for the row a home pill came through.
+    public let isHighlighted: Bool
     let accessory: Accessory
     let action: (() -> Void)
     /// Names of settings on the subpage this row opens, so search reaches them.
@@ -145,6 +147,7 @@ public class SettingsListItemViewModel: ObservableObject, Identifiable, Hashable
         badge: String? = nil,
         type: ItemType = .regular,
         isHoveredHighlightDisabled: Bool = false,
+        isHighlighted: Bool = false,
         position: SettingsListItemPosition = SettingsListItemPosition(isFirst: false, isLast: false),
         searchKeywords: [String] = [],
         action: @escaping (() -> Void)
@@ -165,6 +168,7 @@ public class SettingsListItemViewModel: ObservableObject, Identifiable, Hashable
         self.type = type
         self.accessory = accessory
         self.isHoveredHighlightDisabled = isHoveredHighlightDisabled
+        self.isHighlighted = isHighlighted
         self.position = position
         self.searchKeywords = searchKeywords
         self.action = action

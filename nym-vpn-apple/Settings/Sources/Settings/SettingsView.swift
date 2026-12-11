@@ -13,6 +13,7 @@ public struct SettingsView: View {
     @EnvironmentObject private var connectionManager: ConnectionManager
     @StateObject private var viewModel: SettingsViewModel
     @State private var searchText = ""
+    @State private var didScrollToHighlight = false
     @FocusState private var isSearchFocused: Bool
 #if os(macOS)
     @State private var autologinState = AutologinState()
@@ -32,25 +33,38 @@ private extension SettingsView {
     func content() -> some View {
         VStack(spacing: 0) {
             navbar()
-            ScrollView {
-                VStack(spacing: 0) {
-                    Spacer()
-                        .frame(height: NymSpacing.section)
-                    SearchView(
-                        searchText: $searchText,
-                        isSearchFocused: $isSearchFocused,
-                        placeholder: "settings.search.placeholder".localizedString
-                    )
-                    // setting names are not prose: autocorrect would rewrite typed terms
-                    .autocorrectionDisabled()
-                    Spacer()
-                        .frame(height: NymSpacing.section)
-                    settingsList()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        Spacer()
+                            .frame(height: NymSpacing.section)
+                        SearchView(
+                            searchText: $searchText,
+                            isSearchFocused: $isSearchFocused,
+                            placeholder: "settings.search.placeholder".localizedString
+                        )
+                        // setting names are not prose: autocorrect would rewrite typed terms
+                        .autocorrectionDisabled()
+                        Spacer()
+                            .frame(height: NymSpacing.section)
+                        settingsList()
+                    }
+                    .padding(.horizontal, NymSpacing.large)
                 }
-                .padding(.horizontal, NymSpacing.large)
+                .scrollIndicators(.never)
+                .frame(maxWidth: MagicNumbers.maxWidth)
+                .onAppear {
+                    // once, when back from the page a home pill opened; not while that page is still on top
+                    guard viewModel.highlight != nil, !didScrollToHighlight, viewModel.path.count == 1 else { return }
+                    didScrollToHighlight = true
+                    proxy.scrollTo(SettingsListItem.highlightID, anchor: .center)
+                }
+                .onDisappear {
+                    if didScrollToHighlight {
+                        viewModel.clearHighlight()
+                    }
+                }
             }
-            .scrollIndicators(.never)
-            .frame(maxWidth: MagicNumbers.maxWidth)
         }
         .navigationBarBackButtonHidden(true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

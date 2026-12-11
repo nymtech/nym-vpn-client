@@ -16,6 +16,8 @@ import Theme
 
     @Published var isEnabled = false
     @Published var isLoading = false
+    /// A toggle change is going through the daemon.
+    @Published var isApplying = false
     @Published var failedToStart = false
     @Published var portText = "\(GeoExclusionConfig.defaultPort)"
     @Published var portError: String?
@@ -60,25 +62,45 @@ import Theme
     func loadState() async {
         isLoading = true
         let config = await grpcManager.config()?.geoExclusionConfig ?? GeoExclusionConfig()
-        isEnabled = config.isEnabled
+        // a change still going through sets it when it settles
+        if !isApplying {
+            isEnabled = config.isEnabled
+        }
         listenPort = config.listenPort
         portText = "\(listenPort)"
         isLoading = false
     }
 
     func setEnabled(_ enabled: Bool) {
+        // one change at a time, so an older one can't finish last
+        guard !isApplying else { return }
         isEnabled = enabled
+        isApplying = true
         Task {
+            defer { isApplying = false }
             do {
                 try await grpcManager.setGeoExclusionEnabled(enabled)
                 if enabled {
                     try await grpcManager.setGeoExclusionExcludedCountries(GeoExclusionConfig.defaultExcludedCountries)
                     try await grpcManager.setGeoExclusionListenPort(listenPort)
                 }
+                // mirror the daemon, so home updates without a config refetch
+                connectionManager.connectionConfig.geoExclusionConfig.isEnabled = enabled
+                if enabled {
+                    connectionManager.connectionConfig.geoExclusionConfig.excludedCountries = GeoExclusionConfig.defaultExcludedCountries
+                }
                 failedToStart = false
             } catch {
+                if enabled {
+                    // a later step may have failed after it was turned on; turn it back off
+                    try? await grpcManager.setGeoExclusionEnabled(false)
+                }
+                // show what the daemon has now, on the screen and on home
+                let config = await grpcManager.config()?.geoExclusionConfig
+                    ?? connectionManager.connectionConfig.geoExclusionConfig
+                connectionManager.connectionConfig.geoExclusionConfig = config
                 failedToStart = true
-                isEnabled = false
+                isEnabled = config.isEnabled
             }
         }
     }

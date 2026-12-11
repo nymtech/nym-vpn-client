@@ -27,4 +27,22 @@ import NymVPNLib
         #expect(fromDaemon.disableBackgroundCoverTraffic)
         #expect(fromDaemon.mixnetTrafficConfig().disableBackgroundCoverTraffic)
     }
+
+    @Test func coreDefaultsAreDefault() {
+        #expect(MixnetTuningConfig.defaults.isDefault)
+        var changed = MixnetTuningConfig.defaults
+        changed.disableBackgroundCoverTraffic = true
+        #expect(!changed.isDefault)
+    }
+
+    /// A core change to a default turns every untouched config into "Tuning Custom" on home; update this on purpose.
+    @Test func coreDefaultsArePinned() {
+        let pinned = MixnetTuningConfig(
+            backgroundTraffic: .ms200,
+            continuousTraffic: .ms20,
+            dissablePoissonRate: false,
+            averagePacketDelay: 15
+        )
+        #expect(MixnetTuningConfig.defaults == pinned)
+    }
 }

@@ -9,11 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- iOS, macOS: Home screen: exit IP while connected, and pills for settings that are off their default (https://github.com/nymtech/nym-vpn-client/pull/7476)
 - [iOS, macOS] Connect automatically after redeeming a free pass, and on iOS after signing in with a QR code. A checkbox, on by default, turns it off (https://github.com/nymtech/nym-vpn-client/pull/7480)
 - [iOS, macOS] Search in Settings. It also finds settings inside subpages, for example "dark" finds Appearance (https://github.com/nymtech/nym-vpn-client/pull/7477)
 
 ### Changed
 
+- iOS, macOS: Home screen: new connection marker animation (https://github.com/nymtech/nym-vpn-client/pull/7476)
+- iOS, macOS: Settings: Mixnet tuning moves above Kill switch in Protection (https://github.com/nymtech/nym-vpn-client/pull/7476)
+- iOS, macOS: Home screen: the server card no longer shows which bridge is in use; the Bridge pill shows the bridge setting instead (https://github.com/nymtech/nym-vpn-client/pull/7476)
 - Mixnet tuning: the continuous traffic slider now runs from Less data (0.7 Mbps) to + Anonymity (2 Mbps) (https://github.com/nymtech/nym-vpn-client/pull/7238)
 - Mixnet tuning: the screen now matches Android and desktop (https://github.com/nymtech/nym-vpn-client/pull/7238)
 

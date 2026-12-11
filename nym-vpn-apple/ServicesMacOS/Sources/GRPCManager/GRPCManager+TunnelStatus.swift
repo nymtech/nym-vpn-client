@@ -15,7 +15,7 @@ extension GRPCManager {
                 entryGatewayId: details.entryGateway.id,
                 exitGatewayId: details.exitGateway.id,
                 tunnelType: ConnectionTunnelType(details.tunnel),
-                bridgeTransport: details.tunnel.bridgeTransportName
+                exitIp: details.tunnel.exitIp
             )
         case let .connecting(
             retryAttempt: retryAttempt,
@@ -30,8 +30,7 @@ extension GRPCManager {
             connectionInfoData = ConnectionInfoData(
                 entryGatewayId: connectionData?.entryGateway.id,
                 exitGatewayId: connectionData?.exitGateway.id,
-                tunnelType: ConnectionTunnelType(tunnelType),
-                bridgeTransport: connectionData?.tunnel?.bridgeTransportName
+                tunnelType: ConnectionTunnelType(tunnelType)
             )
         case .disconnected:
             tunnelStatus = .disconnected

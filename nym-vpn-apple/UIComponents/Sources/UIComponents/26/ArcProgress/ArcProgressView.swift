@@ -65,6 +65,21 @@ public struct ArcProgressView: View {
     }
 }
 
+public extension ArcProgressView {
+    /// The scale the block takes to fit `availableHeight`.
+    static func contentScale(availableHeight: CGFloat?) -> CGFloat {
+        guard let availableHeight, availableHeight > 0 else { return 1 }
+        let required = Constants.requiredCenteredHeight
+        guard required > 0 else { return 1 }
+        return min(1, max(Constants.minContentScale, availableHeight / required))
+    }
+
+    /// From the block's centre down to the bottom of the timer, before scaling.
+    static var timerBottomFromCenter: CGFloat {
+        Constants.timerTopOffset + Constants.labelMinHeight - Constants.vstackHeight / 2
+    }
+}
+
 private extension ArcProgressView {
     var arcStack: some View {
         ZStack {
@@ -403,10 +418,7 @@ private extension ArcProgressView {
     /// twice the below-VStack extent + the VStack height must clear the
     /// available height.
     var contentScale: CGFloat {
-        guard let availableHeight, availableHeight > 0 else { return 1 }
-        let required = Constants.requiredCenteredHeight
-        guard required > 0 else { return 1 }
-        return min(1, max(Constants.minContentScale, availableHeight / required))
+        Self.contentScale(availableHeight: availableHeight)
     }
 
     func fastHMS(from start: Date, to now: Date) -> String {
@@ -466,8 +478,9 @@ private extension ArcProgressView {
         /// extends past the VStack bottom by `timerTopOffset + timer
         /// height - vstackHeight`; doubling that overhang and adding
         /// the VStack itself yields the minimum centered envelope.
+        static let vstackHeight: CGFloat = canvasSize + labelTopSpacing + labelMinHeight
+
         static var requiredCenteredHeight: CGFloat {
-            let vstackHeight = canvasSize + labelTopSpacing + labelMinHeight
             let timerOverhang = max(0, timerTopOffset + labelMinHeight - vstackHeight)
             let safety: CGFloat = 36
             return vstackHeight + 2 * timerOverhang + 2 * safety

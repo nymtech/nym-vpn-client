@@ -14,6 +14,7 @@ extension SettingsViewModel {
                         accessory: .arrow,
                         title: "settings.splitTunnel".localizedString,
                         imageName: "arrow.trianglehead.branch",
+                        isHighlighted: highlight == .splitTunnel,
                         action: { [weak self] in
                             self?.navigate(to: .splitTunnel)
                         }
@@ -25,6 +26,7 @@ extension SettingsViewModel {
                         subtitle: "settings.geoExclusion.subtitle".localizedString,
                         imageName: "pin",
                         badge: "general.beta".localizedString,
+                        isHighlighted: highlight == .geoExclusion,
                         action: { [weak self] in
                             self?.navigate(to: .geoExclusion)
                         }

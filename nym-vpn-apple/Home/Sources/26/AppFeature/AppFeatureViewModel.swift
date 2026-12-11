@@ -24,8 +24,18 @@ import GRPCManager
     public let snackbarManager: SnackbarManager
     public let connectionStatus: ConnectionStatusViewModel
     public let oneClick: OneClickViewModel
+    let homePills: HomePillsViewModel
+    @ObservationIgnored private let impactGenerator: ImpactGenerator
 
-    public var path = NavigationPath()
+    public var path = NavigationPath() {
+        didSet {
+            if path.isEmpty {
+                settingsHighlight = nil
+            }
+        }
+    }
+    /// The Settings row a pill came through; cleared back on home.
+    private(set) var settingsHighlight: SettingsHighlight?
     public private(set) var navigationIntent: NavigationIntent?
     public private(set) var planPurchaseNavigationToken: UInt = 0
 
@@ -87,7 +97,9 @@ import GRPCManager
         self.appSettings = appSettings
         self.credentialsManager = credentialsManager
         self.snackbarManager = snackbarManager
+        self.impactGenerator = impactGenerator
         self.connectionStatus = ConnectionStatusViewModel(connectionManager: connectionManager, networkMonitor: networkMonitor)
+        self.homePills = HomePillsViewModel(appSettings: appSettings, connectionManager: connectionManager)
         self.oneClick = OneClickViewModel(
             appSettings: appSettings,
             connectionManager: connectionManager,
@@ -114,7 +126,9 @@ import GRPCManager
         self.appSettings = appSettings
         self.credentialsManager = credentialsManager
         self.snackbarManager = snackbarManager
+        self.impactGenerator = impactGenerator
         self.connectionStatus = ConnectionStatusViewModel(connectionManager: connectionManager, networkMonitor: networkMonitor)
+        self.homePills = HomePillsViewModel(appSettings: appSettings, connectionManager: connectionManager)
         self.oneClick = OneClickViewModel(
             appSettings: appSettings,
             connectionManager: connectionManager,
@@ -371,6 +385,17 @@ import GRPCManager
     func dismissFamilyWarning() {
         oneClick.cancelGatewayIndependenceConsent()
         isFamilyWarningModalDisplayed = false
+    }
+
+    /// Settings goes under the pill's page, so back lands on Settings with the row highlighted.
+    func openPill(_ pill: HomePill) {
+        // from home only, so a double tap can't open it twice
+        guard path.isEmpty else { return }
+        impactGenerator.softImpact()
+        let destination = pill.destination
+        settingsHighlight = destination.highlight
+        path.append(HomeLink.settings)
+        path.append(destination.link)
     }
 
     func openNotificationSettingsFromFamilyWarning() {

@@ -13,6 +13,7 @@ public final class SettingsListRow<ID: Hashable>: SettingsListItemViewModel {
         badge: String? = nil,
         type: ItemType = .regular,
         isHoveredHighlightDisabled: Bool = false,
+        isHighlighted: Bool = false,
         position: SettingsListItemPosition = SettingsListItemPosition(isFirst: false, isLast: false),
         searchKeywords: [String] = [],
         action: @escaping (() -> Void)
@@ -29,6 +30,7 @@ public final class SettingsListRow<ID: Hashable>: SettingsListItemViewModel {
             badge: badge,
             type: type,
             isHoveredHighlightDisabled: isHoveredHighlightDisabled,
+            isHighlighted: isHighlighted,
             position: position,
             searchKeywords: searchKeywords,
             action: action

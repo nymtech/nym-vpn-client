@@ -13,62 +13,84 @@ final class MarkerVisualTests: XCTestCase {
         }
     }
 
-    func testFaceIsStillWithoutATick() {
-        XCTAssertNil(MarkerFaceModel.dvpnHop(tick: nil))
-        XCTAssertNil(MarkerFaceModel.mixHop(tick: nil))
-        XCTAssertEqual(MarkerFaceModel.mixRouteIndex(tick: nil), 0)
-        for element in 0..<3 {
-            XCTAssertEqual(MarkerFaceModel.dvpnOpacity(element: element, tick: nil), 1)
-        }
-        for index in 0..<5 {
-            XCTAssertEqual(MarkerFaceModel.mixHopOpacity(index: index, tick: nil), 1)
-        }
+    func testFaceIsStillWithoutElapsedTime() {
+        XCTAssertEqual(MarkerFaceModel.dvpnFrame(elapsed: nil), MarkerFaceModel.DvpnFrame())
+        XCTAssertEqual(MarkerFaceModel.mixFrame(elapsed: nil), MarkerFaceModel.MixFrame())
+        XCTAssertTrue(MarkerFaceModel.mixPackets(elapsed: nil).isEmpty)
     }
 
-    func testDvpnPassIsEntryLinkExitAndTwoRestBeats() {
-        let hops = (0..<16).map { MarkerFaceModel.dvpnHop(tick: $0) }
-        XCTAssertEqual(hops, [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 0])
-        XCTAssertEqual(MarkerFaceModel.dvpnOpacity(element: 1, tick: 3), 1)
-        XCTAssertEqual(MarkerFaceModel.dvpnOpacity(element: 0, tick: 3), MarkerFaceModel.dim)
-        // the rest beats dim every element
-        for element in 0..<3 {
-            XCTAssertEqual(MarkerFaceModel.dvpnOpacity(element: element, tick: 9), MarkerFaceModel.dim)
-            XCTAssertEqual(MarkerFaceModel.dvpnOpacity(element: element, tick: 14), MarkerFaceModel.dim)
-        }
+    func testDvpnLoopIsTwelveLegsOverFourAndAHalfSeconds() {
+        XCTAssertEqual(MarkerFaceModel.dvpnLegs.count, 12)
+        XCTAssertEqual(MarkerFaceModel.dvpnLoop, 4.5, accuracy: 0.0001)
     }
 
-    func testMixnetPassIsFiveHopsAndARest() {
-        let hops = stride(from: 0, to: 14, by: 2).map { MarkerFaceModel.mixHop(tick: $0) }
-        XCTAssertEqual(hops, [0, 1, 2, 3, 4, 5, 0])
-        // tick 4 lights hop 2: passed hops trail, upcoming hops dim
-        XCTAssertEqual(MarkerFaceModel.mixHopOpacity(index: 2, tick: 4), 1)
-        XCTAssertEqual(MarkerFaceModel.mixHopOpacity(index: 1, tick: 4), MarkerFaceModel.trail)
-        XCTAssertEqual(MarkerFaceModel.mixHopOpacity(index: 3, tick: 4), MarkerFaceModel.dim)
-        // the rest beat leaves every hop passed
-        XCTAssertEqual(MarkerFaceModel.mixHopOpacity(index: 4, tick: 10), MarkerFaceModel.trail)
+    func testDvpnPacketSwellsTheNodeItRestsIn() {
+        let start = MarkerFaceModel.dvpnFrame(elapsed: 0)
+        XCTAssertNil(start.packet)
+        XCTAssertEqual(start.swellNode, MarkerFaceModel.device)
+        XCTAssertEqual(start.swell, 0, accuracy: 0.0001)
+        // halfway through the first pause the device ring is at full swell
+        XCTAssertEqual(MarkerFaceModel.dvpnFrame(elapsed: 0.175).swell, 1, accuracy: 0.0001)
     }
 
-    func testMixnetRouteChangesEveryTwoPasses() {
-        // two passes of six beats, two ticks per beat
-        XCTAssertEqual(MarkerFaceModel.mixRouteIndex(tick: 23), 0)
-        XCTAssertEqual(MarkerFaceModel.mixRouteIndex(tick: 24), 1)
-        XCTAssertEqual(MarkerFaceModel.mixRouteIndex(tick: 72), 3)
-        XCTAssertEqual(MarkerFaceModel.mixRouteIndex(tick: 96), 0)
+    func testDvpnGoesOutOverTheUpperLaneAndBackOverTheLower() throws {
+        // legs: pause 0.35, hop 0.3, pause 0.35, tunnel 0.6 (1.0 to 1.6) ... tunnel back 3.25 to 3.85
+        let out = try XCTUnwrap(MarkerFaceModel.dvpnFrame(elapsed: 1.3).packet)
+        XCTAssertLessThan(out.y, MarkerFaceModel.midY)
+        let back = try XCTUnwrap(MarkerFaceModel.dvpnFrame(elapsed: 3.55).packet)
+        XCTAssertGreaterThan(back.y, MarkerFaceModel.midY)
+        let hop = try XCTUnwrap(MarkerFaceModel.dvpnFrame(elapsed: 0.5).packet)
+        XCTAssertGreaterThan(hop.x, MarkerFaceModel.device.x)
+        XCTAssertLessThan(hop.x, MarkerFaceModel.entry.x)
     }
 
-    func testTickCountsWholeIntervalsSincePlayStarted() {
-        let start = Date(timeIntervalSinceReferenceDate: 0)
-        XCTAssertEqual(MarkerFaceModel.tick(from: start, to: start, interval: 0.08), 0)
-        XCTAssertEqual(MarkerFaceModel.tick(from: start, to: start.addingTimeInterval(0.24), interval: 0.08), 3)
-        XCTAssertEqual(MarkerFaceModel.tick(from: start, to: start.addingTimeInterval(-1), interval: 0.08), 0)
+    func testDvpnLoops() {
+        XCTAssertEqual(
+            MarkerFaceModel.dvpnFrame(elapsed: 0.5).packet?.x ?? 0,
+            MarkerFaceModel.dvpnFrame(elapsed: 5.0).packet?.x ?? 0,
+            accuracy: 0.0001
+        )
+    }
+
+    func testEasingStartsSlowAndEndsSlow() {
+        XCTAssertEqual(MarkerFaceModel.fastOutSlowIn(0), 0)
+        XCTAssertEqual(MarkerFaceModel.fastOutSlowIn(1), 1)
+        XCTAssertGreaterThan(MarkerFaceModel.fastOutSlowIn(0.5), 0.5)
+        XCTAssertLessThan(MarkerFaceModel.fastOutSlowIn(0.1), 0.1)
+    }
+
+    func testMixnetRouteChangesEachPeriodAndCrossfades() {
+        XCTAssertEqual(MarkerFaceModel.mixFrame(elapsed: 0).route, 0)
+        XCTAssertEqual(MarkerFaceModel.mixFrame(elapsed: 3.0).fade, 0, accuracy: 0.0001)
+        let fading = MarkerFaceModel.mixFrame(elapsed: 3.225)
+        XCTAssertEqual(fading.fade, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(fading.next, 1)
+        XCTAssertEqual(MarkerFaceModel.mixFrame(elapsed: 3.46).route, 1)
+        XCTAssertEqual(MarkerFaceModel.mixFrame(elapsed: 3.45 * 5 + 0.01).route, 0)
+    }
+
+    func testMixnetPacketsLeaveOppositeEndsAndSwapAtHalfCycle() throws {
+        let start = MarkerFaceModel.mixPackets(elapsed: 0)
+        XCTAssertEqual(start.map(\.center), [MarkerFaceModel.mixEntry, MarkerFaceModel.mixExit])
+        let packets = MarkerFaceModel.mixPackets(elapsed: 1.5)
+        XCTAssertEqual(packets.count, 8)
+        try XCTSkipUnless(packets.count >= 2, "no packets to compare")
+        // newest positions are last: at half a cycle each packet is at the far end
+        let half = packets.suffix(2).map(\.center)
+        XCTAssertEqual(half[0].x, MarkerFaceModel.mixExit.x, accuracy: 0.0001)
+        XCTAssertEqual(half[1].x, MarkerFaceModel.mixEntry.x, accuracy: 0.0001)
+    }
+
+    func testMixnetHasNoPacketsDuringTheCrossfade() {
+        XCTAssertTrue(MarkerFaceModel.mixPackets(elapsed: 3.2).isEmpty)
     }
 
     func testMixnetRoutesRunEntryThroughEachLayerToExit() {
         for route in MarkerFaceModel.mixRoutes {
-            XCTAssertEqual(route.count, 5)
-            XCTAssertEqual(route.first, MarkerFaceModel.mixEntry)
-            XCTAssertEqual(route.last, MarkerFaceModel.mixExit)
-            XCTAssertEqual(route[1...3].map(\.x), MarkerFaceModel.layerX)
+            XCTAssertEqual(route.points.count, 5)
+            XCTAssertEqual(route.points.first, MarkerFaceModel.mixEntry)
+            XCTAssertEqual(route.points.last, MarkerFaceModel.mixExit)
+            XCTAssertEqual(route.points.dropFirst().dropLast().map(\.x), MarkerFaceModel.layerX)
         }
     }
 }
