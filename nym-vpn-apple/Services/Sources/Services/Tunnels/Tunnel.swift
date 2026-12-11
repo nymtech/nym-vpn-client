@@ -7,7 +7,7 @@ import TunnelStatus
 @MainActor public final class Tunnel {
     let tunnelProviderManager: NETunnelProviderManager
 
-    private var logger: Logger
+    private let logger = Logger(label: "Tunnel")
     private var vpnStatusObserver: AnyCancellable?
 
     public let status: CurrentValueSubject<NEVPNStatus, Never>
@@ -19,7 +19,6 @@ import TunnelStatus
     public init(tunnelProviderManager: NETunnelProviderManager) {
         self.tunnelProviderManager = tunnelProviderManager
         self.status = .init(tunnelProviderManager.connection.status)
-        self.logger = Logger(label: "Tunnel")
 
         observeVPNStatus()
     }
