@@ -24,15 +24,15 @@ public enum StatusButtonConfig: String {
         switch tunnelStatus {
         case .connected:
             self = .connected
-        case .connecting, .reasserting, .restarting:
+        case .connecting, .disconnecting(.reconnect):
             self = .connecting
         case .disconnected, .unknown:
             self = .disconnected
         case .disconnecting:
             self = .disconnecting
-        case .offline:
+        case .offline(reconnect: false):
             self = .noInternet
-        case .offlineReconnect:
+        case .offline(reconnect: true):
             self = .noInternetReconnect
         case .error:
             self = .error

@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Mixnet tuning: the continuous traffic slider now runs from Less data (0.7 Mbps) to + Anonymity (2 Mbps) (https://github.com/nymtech/nym-vpn-client/pull/7238)
 - Mixnet tuning: the screen now matches Android and desktop (https://github.com/nymtech/nym-vpn-client/pull/7238)
+- [iOS, macOS] Smoother connection state transitions (https://github.com/nymtech/nym-vpn-client/pull/7440)
+
+### Removed
+
+- [iOS] Remove LAN bypass. It's always on and based on our tests cannot be disabled without larger changes to the project. (https://github.com/nymtech/nym-vpn-client/pull/7440)
 
 ### Fixed
 
@@ -46,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode (https://github.com/nymtech/nym-vpn-client/pull/7191)
 - iOS: The VPN connection's error reporting follows the "Your app errors & crashes" setting (https://github.com/nymtech/nym-vpn-client/pull/7138)
+
 
 ## [2026.16.0] - 2026-11-18
 

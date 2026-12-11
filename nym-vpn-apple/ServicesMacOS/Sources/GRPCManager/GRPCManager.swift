@@ -32,10 +32,6 @@ public enum GRPCManagerError: Error {
     @Published public var isServing = false
     @Published public var tunnelStatus: TunnelStatus = .unknown
     @Published public var errorReason: Error?
-    @Published public var connectedDate: Date?
-    @Published public var connectionRetryAttempt: Int?
-    @Published public var tunnelConnectingState: TunnelConnectingState?
-    @Published public var connectionInfoData: ConnectionInfoData?
     @Published public var networkName: String?
     @Published public var daemonVersion = "unknown"
 

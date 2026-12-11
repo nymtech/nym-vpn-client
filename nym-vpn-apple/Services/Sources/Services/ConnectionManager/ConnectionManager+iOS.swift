@@ -20,7 +20,7 @@ extension ConnectionManager {
     )
 
     func setupTunnelManagerObservers() {
-        tunnelsManager.$isLoaded
+        tunnelManager.$isLoaded
             .receive(on: DispatchQueue.main)
             .sink { [weak self] isLoaded in
                 MainActor.assumeIsolated {
@@ -29,11 +29,11 @@ extension ConnectionManager {
             }
             .store(in: &cancellables)
 
-        tunnelsManager.$activeTunnel
+        tunnelManager.$tunnelStatus
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] tunnel in
+            .sink { [weak self] status in
                 MainActor.assumeIsolated {
-                    self?.activeTunnel = tunnel
+                    self?.applyTunnelStatus(status)
                 }
             }
             .store(in: &cancellables)
@@ -46,76 +46,11 @@ extension ConnectionManager {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 MainActor.assumeIsolated {
-                    self?.persistConfigIfPresent()
+                    // todo: handle errors
+                    try? self?.persistConfigIfPresent()
                 }
             }
             .store(in: &cancellables)
-    }
-
-    func configureTunnelStatusObserver(tunnel: Tunnel) {
-        tunnelStatusUpdateCancellable = tunnel.$status
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] status in
-                MainActor.assumeIsolated {
-                    if status == .disconnecting, let afterDisconnectAction = self?.afterDisconnectAction {
-                        switch afterDisconnectAction {
-                        case .offline:
-                            self?.currentTunnelStatus = .offline
-                        case .reconnect:
-                            self?.currentTunnelStatus = .connecting
-                        }
-                    }
-                    self?.currentTunnelStatus = status
-                    self?.updateTimeConnected()
-                }
-            }
-
-        tunnelRetryAttemptCancellable = tunnel.$retryAttempt
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] attempt in
-                MainActor.assumeIsolated {
-                    self?.connectionRetryAttempt = attempt
-                }
-            }
-
-        tunnelAfterRetryCancellable = tunnel.$afterDisconnectAction
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] action in
-                MainActor.assumeIsolated {
-                    self?.afterDisconnectAction = action
-                }
-            }
-
-        tunnelLastErrorCancelable = tunnel.$lastError
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] newError in
-                MainActor.assumeIsolated {
-                    self?.lastError = newError
-                }
-            }
-
-        tunnelConnectingStateCancellable = tunnel.$tunnelConnectingState
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] newState in
-                MainActor.assumeIsolated {
-                    self?.tunnelConnectingState = newState
-                }
-            }
-
-        tunnelConnectionInfoDataCancellable = tunnel.$connectionInfoData
-            .removeDuplicates()
-            .receive(on: DispatchQueue.main)
-            .assign(to: \.connectionInfoData, on: self)
-
-        tunnelConnectedAtCancellable = connectedAtCancellable(for: tunnel)
-    }
-
-    private func connectedAtCancellable(for tunnel: Tunnel) -> AnyCancellable {
-        tunnel.$connectedAt
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                MainActor.assumeIsolated { self?.updateTimeConnected() }
-            }
     }
 }
 
@@ -143,7 +78,6 @@ extension ConnectionManager {
             bridgeMode: appSettings.bridgeMode,
             isStealthApiEnabled: appSettings.isStealthApiEnabled,
             transportPreference: appSettings.transportPreference,
-            isLanBypassEnabled: appSettings.isLanBypassEnabled,
             isAdBlockingEnabled: appSettings.isAdBlockerEnabled,
             isTwoHopEnabled: connectionType == .wireguard,
             gatewaySelectionAlgorithmConfig: algorithmConfig,
@@ -153,36 +87,23 @@ extension ConnectionManager {
 
     @MainActor func connect(with config: MixnetConfig) async throws {
         credentialsManager.shutdownControllers()
-        do {
-            try await tunnelsManager.loadTunnels()
-            let tunnel = try await tunnelsManager.addUpdate(tunnelConfiguration: config, isOndemandEnabled: true)
-            activeTunnel = tunnel
-            try await tunnelsManager.connect(tunnel: tunnel)
-            appSettings.statisticsConnectionCount += 1
-        } catch {
-            throw error
-        }
+
+        let options = TunnelConnectOptions(config: config, isAlwaysOnEnabled: true)
+        tunnelManager.connect(options: options)
+        appSettings.statisticsConnectionCount += 1
     }
 
     func disconnectActiveTunnel() async throws {
-        guard let activeTunnel,
-              shouldDisconnectActiveTunnel()
-        else {
-            return
-        }
-        activeTunnel.tunnel.isOnDemandEnabled = false
-        try await activeTunnel.saveToPreferencesAndLoadTunnels()
-        tunnelsManager.disconnect(tunnel: activeTunnel)
+        guard shouldDisconnectActiveTunnel() else { return }
+        tunnelManager.disconnect()
     }
 
     func shouldDisconnectActiveTunnel() -> Bool {
-        guard let activeTunnel else { return false }
-
-        switch activeTunnel.status {
-        case .connected, .connecting, .reasserting, .restarting, .offlineReconnect, .error:
-            return true
+        switch currentTunnelStatus {
+        case .connected, .connecting, .offline(reconnect: true), .error, .disconnecting(.reconnect):
+            true
         case .disconnecting, .disconnected, .offline, .unknown:
-            return false
+            false
         }
     }
 
@@ -190,25 +111,28 @@ extension ConnectionManager {
 
     /// Rewrites the persisted tunnel config only if one exists; before the first connect there is nothing to update.
     /// On failure the previous value stays in place until the next successful save (every connect saves).
-    func persistConfigIfPresent() {
-        guard MixnetConfigStorage.exists() else { return }
+    func persistConfigIfPresent() throws {
+        guard try MixnetConfigStorage.exists() else { return }
         do {
-            if !MixnetConfigStorage.save(try generateConfig()) {
-                Self.configLogger.error("Failed to persist tunnel config after error-reporting change")
-            }
+            try MixnetConfigStorage.save(generateConfig())
         } catch {
             Self.configLogger.error(
-                "Failed to generate tunnel config after error-reporting change: \(error.localizedDescription, privacy: .public)"
+                "Failed to save tunnel config after error-reporting change: \(error.localizedDescription, privacy: .public)"
             )
         }
     }
 
     @MainActor
-    func sendAfterPersistingConfig(_ message: TunnelProviderMessage) async throws {
-        if let cfg = try? generateConfig() {
-            MixnetConfigStorage.save(cfg)
+    func sendAfterPersistingConfig(_ request: (TunnelProviderRpc) async throws -> Void) async throws {
+        do {
+            try MixnetConfigStorage.save(generateConfig())
+        } catch {
+            Self.configLogger.error(
+                "Failed to save tunnel config: \(error.localizedDescription, privacy: .public)"
+            )
         }
-        try await tunnelsManager.send(message: message)
+
+        try await request(tunnelManager.rpc)
     }
 
     @MainActor
@@ -230,7 +154,7 @@ extension ConnectionManager {
     /// connects disconnects VPN, depending on current VPN status
     @MainActor public func connectDisconnect() async throws {
         if MockMode.isEnabled {
-            if currentTunnelStatus == .connected || currentTunnelStatus == .connecting {
+            if currentTunnelStatus.isConnected || currentTunnelStatus.isConnecting {
                 MockConnectionState.shared.disconnect()
             } else if !ConfigurationManager.shared.blocksConnectForAppUpdate {
                 MockConnectionState.shared.connect()
@@ -238,7 +162,6 @@ extension ConnectionManager {
             return
         }
         if shouldDisconnectActiveTunnel() {
-            isDisconnecting = true
             try await disconnectActiveTunnel()
             if !GatewayIndependenceArcPolicy.isIndependenceConsentError(lastError) {
                 lastError = nil
@@ -253,13 +176,4 @@ extension ConnectionManager {
     }
 }
 
-// MARK: - Connection Time -
-extension ConnectionManager {
-    func updateTimeConnected() {
-        connectedDate = connectionTimerAnchor(
-            isConnected: activeTunnel?.status == .connected,
-            tunnelConnectedAt: activeTunnel?.connectedAt
-        )
-    }
-}
 #endif

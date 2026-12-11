@@ -41,10 +41,9 @@ struct AccountZkNymPrefetchGateTests {
     }
 
     @Test func tunnelConnectingBlocksAccountController() {
-        #expect(AccountTunnelPrefetchGate.isTunnelActive(status: .connecting))
-        #expect(AccountTunnelPrefetchGate.isTunnelActive(status: .connected))
-        #expect(AccountTunnelPrefetchGate.isTunnelActive(status: .disconnecting))
-        #expect(AccountTunnelPrefetchGate.isTunnelActive(status: .reasserting))
+        #expect(AccountTunnelPrefetchGate.isTunnelActive(status: .connecting(nil)))
+        #expect(AccountTunnelPrefetchGate.isTunnelActive(status: .connected(nil)))
+        #expect(AccountTunnelPrefetchGate.isTunnelActive(status: .disconnecting(.nothing)))
     }
 }
 

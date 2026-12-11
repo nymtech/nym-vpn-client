@@ -28,7 +28,7 @@ final class ConnectionStatusViewModelTests: XCTestCase {
 
     func testIndependenceErrorUsesAwaitingGatewayConsentArc() {
         let viewModel = makeViewModel()
-        viewModel.status = .error
+        viewModel.status = .error(.tunnelProvider)
         viewModel.lastDisplayedStep = .establishingConnection
         ConnectionManager.shared.lastError = ErrorReason(.needsRelaxedIndependenceCriteria)
 
@@ -37,7 +37,7 @@ final class ConnectionStatusViewModelTests: XCTestCase {
 
     func testIndependenceErrorDoesNotUseEstablishingConnectionStepArc() {
         let viewModel = makeViewModel()
-        viewModel.status = .error
+        viewModel.status = .error(.tunnelProvider)
         viewModel.lastDisplayedStep = .establishingConnection
         ConnectionManager.shared.lastError = ErrorReason(.needsRelaxedIndependenceCriteria)
 
@@ -66,7 +66,7 @@ final class ConnectionStatusViewModelTests: XCTestCase {
 
     func testClearingIndependenceErrorRemovesAwaitingGatewayConsentArc() {
         let viewModel = makeViewModel()
-        viewModel.status = .error
+        viewModel.status = .error(.tunnelProvider)
         ConnectionManager.shared.lastError = ErrorReason(.needsRelaxedIndependenceCriteria)
         guard case .awaitingGatewayConsent = viewModel.arcProgressState else {
             return XCTFail("Independence error must use the awaitingGatewayConsent arc")
@@ -80,7 +80,7 @@ final class ConnectionStatusViewModelTests: XCTestCase {
 
     func testOfflineMidSessionIsBlocked() {
         let viewModel = makeViewModel()
-        viewModel.status = .offlineReconnect
+        viewModel.status = .offline(reconnect: true)
         viewModel.isOnline = false
 
         XCTAssertEqual(viewModel.arcProgressState, .blocked)
@@ -88,7 +88,7 @@ final class ConnectionStatusViewModelTests: XCTestCase {
 
     func testOfflineWithNoSessionIsOffline() {
         let viewModel = makeViewModel()
-        viewModel.status = .offline
+        viewModel.status = .offline(reconnect: false)
         viewModel.isOnline = false
 
         XCTAssertEqual(viewModel.arcProgressState, .offline)
@@ -96,7 +96,7 @@ final class ConnectionStatusViewModelTests: XCTestCase {
 
     func testErrorWhileOfflineStillReadsAsError() {
         let viewModel = makeViewModel()
-        viewModel.status = .error
+        viewModel.status = .error(.tunnelProvider)
         viewModel.isOnline = false
         ConnectionManager.shared.lastError = nil
 
@@ -105,7 +105,7 @@ final class ConnectionStatusViewModelTests: XCTestCase {
 
     func testConnectedWhileNetworkDropsKeepsTunnelState() {
         let viewModel = makeViewModel()
-        viewModel.status = .connected
+        viewModel.status = .connected(nil)
         viewModel.isOnline = false
 
         XCTAssertEqual(viewModel.arcProgressState, .connected)
@@ -113,7 +113,7 @@ final class ConnectionStatusViewModelTests: XCTestCase {
 
     func testCancelingHoldsTheLastDisplayedStep() {
         let viewModel = makeViewModel()
-        viewModel.status = .disconnecting
+        viewModel.status = .disconnecting(.nothing)
         viewModel.lastDisplayedStep = .choosingBestServers
 
         XCTAssertEqual(viewModel.arcProgressState, .canceling(.choosingBestServers))
@@ -121,7 +121,7 @@ final class ConnectionStatusViewModelTests: XCTestCase {
 
     func testIndependenceErrorWithNoReachedStepHoldsTheOuterRing() {
         let viewModel = makeViewModel()
-        viewModel.status = .error
+        viewModel.status = .error(.tunnelProvider)
         viewModel.lastDisplayedStep = nil
         ConnectionManager.shared.lastError = ErrorReason(.needsRelaxedIndependenceCriteria)
 
@@ -130,7 +130,7 @@ final class ConnectionStatusViewModelTests: XCTestCase {
 
     func testOfflineMidSessionIsBlockedEvenWhileTheNetworkReadsOnline() {
         let viewModel = makeViewModel()
-        viewModel.status = .offlineReconnect
+        viewModel.status = .offline(reconnect: true)
         viewModel.isOnline = true
 
         XCTAssertEqual(viewModel.arcProgressState, .blocked)

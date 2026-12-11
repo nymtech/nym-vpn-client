@@ -21,16 +21,16 @@ public enum ConnectButtonState {
         switch tunnelStatus {
         case .connected:
             self = .disconnect
-        case .connecting, .reasserting, .restarting:
+        case .connecting, .disconnecting(.reconnect):
             self = .stop
         case .disconnected:
             self = .connect
         case .disconnecting:
             self = .disconnecting
+        case .offline(reconnect: true):
+            self = .noInternetReconnect
         case .offline, .unknown:
             self = .noInternet
-        case .offlineReconnect:
-            self = .noInternetReconnect
         case .error:
             self = .stop
         }

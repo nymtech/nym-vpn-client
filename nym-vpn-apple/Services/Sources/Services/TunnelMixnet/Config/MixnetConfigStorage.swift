@@ -16,51 +16,49 @@ public enum MixnetConfigStorage {
         return folder.appendingPathComponent(fileName)
     }
 
-    @discardableResult
-    public static func save(_ config: MixnetConfig) -> Bool {
-        guard let json = config.toJson() else { return false }
+    public static func save(_ config: MixnetConfig) throws {
+        let json = try config.toJson()
         do {
-            let url = try fileURL()
-            try json.write(to: url, atomically: true, encoding: .utf8)
-            return true
+            try json.write(to: fileURL(), options: .atomic)
         } catch {
             logger.error("Failed to write MixnetConfig: \(error.localizedDescription)")
-            return false
+            throw error
         }
     }
 
-    public static func load() -> MixnetConfig? {
+    public static func load() throws -> MixnetConfig {
         do {
-            let url = try fileURL()
-            guard FileManager.default.fileExists(atPath: url.path()) else { return nil }
-            let json = try String(contentsOf: url, encoding: .utf8)
-            return MixnetConfig.from(jsonString: json)
+            let json = try Data(contentsOf: fileURL())
+            return try MixnetConfig.from(jsonData: json)
         } catch {
             logger.error("Failed to read MixnetConfig: \(error.localizedDescription)")
-            return nil
+            throw error
         }
     }
 
-    public static func delete() {
+    public static func delete() throws {
         do {
             let url = try fileURL()
             guard FileManager.default.fileExists(atPath: url.path()) else { return }
             try FileManager.default.removeItem(at: url)
         } catch {
             logger.error("Failed to delete MixnetConfig: \(error.localizedDescription)")
+            throw error
         }
     }
 
-    public static func exists() -> Bool {
-        guard let url = try? fileURL() else { return false }
+    public static func exists() throws -> Bool {
+        let url = try fileURL()
+
         return FileManager.default.fileExists(atPath: url.path())
     }
 
     /// One-time migration: if no file exists but legacy keychain entry does, copy JSON to file
     /// and delete the keychain item. Safe to call repeatedly — no-op once migrated.
     @discardableResult
-    public static func migrateFromKeychainIfNeeded() -> Bool {
-        guard !exists() else { return false }
+    public static func migrateFromKeychainIfNeeded() throws -> Bool {
+        let fileExists = try exists()
+        guard !fileExists else { return false }
 
         guard var bundleIdentifier = Bundle.main.bundleIdentifier else { return false }
         if bundleIdentifier.hasSuffix(".network-extension") {
@@ -81,15 +79,14 @@ public enum MixnetConfigStorage {
         guard status == errSecSuccess,
               let dict = result as? [CFString: Any],
               let data = dict[kSecValueData] as? Data,
-              let ref = dict[kSecValuePersistentRef] as? Data,
-              let json = String(data: data, encoding: .utf8)
+              let ref = dict[kSecValuePersistentRef] as? Data
         else {
             return false
         }
 
         do {
             let url = try fileURL()
-            try json.write(to: url, atomically: true, encoding: .utf8)
+            try data.write(to: url, options: .atomic)
         } catch {
             logger.error("Keychain migration: failed to write file: \(error.localizedDescription)")
             return false

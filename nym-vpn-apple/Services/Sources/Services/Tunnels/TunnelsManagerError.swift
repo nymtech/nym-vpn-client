@@ -11,7 +11,7 @@ public enum TunnelsManagerError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .addTunnel(let error) where Self.isVPNPermissionDenied(error):
+        case .addTunnel(let error) where isVPNPermissionDenied(error):
             String(
                 localized: "error.vpnPermissionDenied",
                 defaultValue: "VPN permission was not granted. Please allow the VPN configuration to connect.",
@@ -27,11 +27,11 @@ public enum TunnelsManagerError: LocalizedError {
             )
         }
     }
+}
 
-    private static func isVPNPermissionDenied(_ error: Error) -> Bool {
-        let nsError = error as NSError
-        // User denied/cancelled VPN profile installation
-        return nsError.domain == NEVPNErrorDomain
-            && nsError.code == NEVPNError.configurationReadWriteFailed.rawValue
-    }
+
+private func isVPNPermissionDenied(_ error: Error) -> Bool {
+    guard let error = error as? NEVPNError else { return false }
+
+    return error.code == .configurationReadWriteFailed
 }

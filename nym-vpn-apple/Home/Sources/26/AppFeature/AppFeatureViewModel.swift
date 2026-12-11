@@ -292,7 +292,7 @@ import GRPCManager
     func handleTunnelStatusChange(from oldStatus: TunnelStatus, to newStatus: TunnelStatus) {
         guard oldStatus != newStatus else { return }
 
-        if newStatus == .connecting || newStatus == .connected {
+        if newStatus.isConnecting || newStatus.isReconnecting || newStatus.isConnected {
             pendingPostDisconnectAccountRefresh?.cancel()
             pendingPostDisconnectAccountRefresh = nil
             return

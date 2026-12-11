@@ -25,9 +25,9 @@ public enum AccountTunnelPrefetchGate: Equatable, Sendable {
     public static func isTunnelActive(status: TunnelStatus?) -> Bool {
         guard let status else { return false }
         switch status {
-        case .connecting, .connected, .disconnecting, .reasserting, .restarting, .offlineReconnect, .error:
+        case .connecting, .connected, .disconnecting, .offline(reconnect: true), .error:
             return true
-        case .disconnected, .offline, .unknown:
+        case .disconnected, .offline(reconnect: false), .unknown:
             return false
         }
     }
