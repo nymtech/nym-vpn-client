@@ -22,6 +22,7 @@ use crate::tunnel_state_machine::{
     ErrorStateReason, NextTunnelState, PrivateActionAfterDisconnect, PrivateTunnelState, Result,
     SharedState, TunnelCommand, TunnelInterface, TunnelStateHandler,
     states::{ConnectedState, DisconnectingState, ErrorState, OfflineState},
+    transport_preference,
     tunnel::{
         SelectedGateways, Tombstone,
         gateway_provider::{GatewayProviderEvent, GatewayProviderEventReceiver},
@@ -332,7 +333,14 @@ impl ConnectingState {
                     .wireguard_tunnel_options
                     .bridge_mode
                 {
-                    BridgeMode::Auto => !self.use_bridges,
+                    // Stay on a bridge while a transport is left to try after one carried no traffic.
+                    BridgeMode::Auto => {
+                        !self.use_bridges
+                            || transport_preference::next_after_failures(
+                                &shared_state.failed_bridge_transports,
+                            )
+                            .is_some()
+                    }
                     BridgeMode::On => true,
                     BridgeMode::Off => false,
                 };
@@ -880,6 +888,7 @@ impl TunnelStateHandler for ConnectingState {
                     TunnelMonitorEvent::ConnectionFailed { entry_gateway_id, exit_gateway_id, bridge_transport } => {
                         // A bridge that connected but carried no traffic is the transport's fault, not the gateways'.
                         if let Some(transport) = bridge_transport
+                            && self.bridge_fallback
                             && shared_state.tunnel_settings.wireguard_tunnel_options.transport_preference.is_none()
                             && !shared_state.failed_bridge_transports.contains(&transport)
                         {
