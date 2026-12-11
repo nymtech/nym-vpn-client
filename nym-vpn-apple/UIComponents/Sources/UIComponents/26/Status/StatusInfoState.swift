@@ -1,12 +1,13 @@
 import ConnectionTypes
 import Foundation
+import NymVPNLib
 import SwiftUI
 import Theme
 import TunnelStatus
 
 public enum StatusInfoState: Equatable {
     case initialising
-    case connecting(retryAttempt: Int?, tunnelConnectingState: TunnelConnectingState?)
+    case connecting(retryAttempt: Int?, tunnelConnectingState: EstablishConnectionState?)
     case connectionTime
     case error(message: String)
     case noInternet
@@ -18,7 +19,7 @@ public enum StatusInfoState: Equatable {
         tunnelStatus: TunnelStatus,
         isOnline: Bool,
         retryAttempt: Int?,
-        tunnelConnectingState: TunnelConnectingState?,
+        tunnelConnectingState: EstablishConnectionState?,
         subscriptionStatus: VpnSubscriptionStatus?
     ) {
         switch tunnelStatus {
@@ -87,5 +88,11 @@ public enum StatusInfoState: Equatable {
         case .error, .unknown:
             NymColor.error
         }
+    }
+}
+
+private extension EstablishConnectionState {
+    var localizedStringKey: String {
+        "tunnelConnectingState.\(self)"
     }
 }
