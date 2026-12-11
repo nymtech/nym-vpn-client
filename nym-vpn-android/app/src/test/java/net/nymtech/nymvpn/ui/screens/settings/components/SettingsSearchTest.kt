@@ -99,6 +99,8 @@ class SettingsSearchTest {
 
 	// Subpage keywords (#7186): only controls the subpage always shows
 
+	// The keyword ids come from SearchKeywords, but their English text is copied from values/strings.xml:
+	// update this map when one of those labels is renamed, or these tests check the old wording.
 	private val englishLabels = mapOf(
 		R.string.censorship_quic_title to "Disguise your traffic",
 		R.string.mixnet_tuning_traffic_off_title to "Background cover traffic rate",

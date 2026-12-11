@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- _pending changelog_
+- Settings search also finds settings inside subpages, such as Disguise your traffic, Packet mixing or Dark theme, and says which one matched (https://github.com/nymtech/nym-vpn-client/pull/7432)
 
 ### Changed
 - Mixnet tuning: the Send continuous traffic slider now runs from 0.7 Mbps (Less data) to 2 Mbps (+ Anonymity), traffic sliders are dimmed and locked while their switch is off, and Restore default settings is always shown (https://github.com/nymtech/nym-vpn-client/pull/7240)

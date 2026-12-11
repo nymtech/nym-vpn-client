@@ -31,7 +31,7 @@ private fun startsWordAt(text: String, at: Int): Boolean {
  * Chinese and Japanese put no spaces between words, so there a match may start at any character ("主题" finds "深色主题").
  * Korean is written with spaces, so like Latin a Korean match must start a word ("모드" finds "다크 모드", not "다크모드").
  */
-fun matchesKeyword(keyword: String, query: String): Boolean {
+internal fun matchesKeyword(keyword: String, query: String): Boolean {
 	val text = foldForSearch(keyword)
 	val search = foldForSearch(query)
 	if (search.isEmpty()) return false
@@ -49,7 +49,7 @@ private fun SettingsEntry.matchesOwnText(query: String): Boolean = matchesSearch
  * The subpage setting that made this entry match, or null when the entry matched on its own
  * title or description (or not at all). Shown under the row so a search for "dark" says where Dark theme lives.
  */
-fun matchedKeyword(entry: SettingsEntry, query: String): String? {
+internal fun matchedKeyword(entry: SettingsEntry, query: String): String? {
 	val search = query.trim()
 	if (search.isEmpty() || entry.matchesOwnText(search)) return null
 	return entry.keywords.firstOrNull { matchesKeyword(it, search) }
