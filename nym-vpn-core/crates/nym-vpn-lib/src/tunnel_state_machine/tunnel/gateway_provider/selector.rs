@@ -13,11 +13,11 @@ use nym_registration_common::{NymNodeInformation, NymNodeLPInformation};
 use nym_vpn_store::keys::wireguard::{WireguardKeyStore, WireguardKeysDb};
 
 use crate::tunnel_state_machine::{
-    TunnelSettings, TunnelType,
+    TunnelType,
     tunnel::{
         self,
         gateway_provider::{
-            GatewayProviderEvent, GatewayProviderEventSender,
+            GatewayProviderEvent, GatewayProviderEventSender, GatewayProviderSettings,
             error::GatewayProviderError,
             gateway_cache::GatewayCache,
             geo_ip::{closest_gateway, same_jurisdiction},
@@ -301,14 +301,14 @@ fn find_best_exit_gateway(
 fn select_entry(
     mut entry_gateways: GatewayList,
     blacklisted_gateways: &BlacklistedGateways,
-    tunnel_settings: &TunnelSettings,
+    settings: &GatewayProviderSettings,
     use_bridges: bool,
     gateway_provider_event_sender: Option<GatewayProviderEventSender>,
     device_location: Option<&Location>,
 ) -> Result<Gateway, GatewayProviderError> {
     // A gateway picked by identity is the user's call, so the blacklist does not exclude it.
     let pinned_entry = matches!(
-        tunnel_settings.entry_point.as_ref(),
+        settings.entry_point.as_ref(),
         nym_vpn_lib_types::EntryPoint::Gateway { .. }
     );
     let mut entry_filters = if pinned_entry || blacklisted_gateways.is_empty().unwrap_or(true) {
@@ -332,7 +332,7 @@ fn select_entry(
 
     let entry_ordering_criteria = OrderingCriteria::new_entry(
         &mut entry_gateways,
-        tunnel_settings.entry_point.as_ref().clone(),
+        settings.entry_point.as_ref().clone(),
         gateway_provider_event_sender,
         device_location,
     );
@@ -356,34 +356,30 @@ fn select_exit(
     entry_gateway: &Gateway,
     mut exit_gateways: GatewayList,
     blacklisted_gateways: &BlacklistedGateways,
-    tunnel_settings: &TunnelSettings,
+    settings: &GatewayProviderSettings,
     gateway_provider_event_sender: Option<GatewayProviderEventSender>,
     device_location: Option<&Location>,
 ) -> Result<Gateway, GatewayProviderError> {
     // Exclude the entry gateway from the list of exit gateways for privacy reasons
     exit_gateways.retain_gateways_by(|exit_gateway| {
-        gateways_are_independent(
-            entry_gateway,
-            exit_gateway,
-            tunnel_settings.gateway_independence,
-        )
+        gateways_are_independent(entry_gateway, exit_gateway, settings.gateway_independence)
     });
 
     let exit_ordering_criteria = OrderingCriteria::new_exit(
         entry_gateway.location.clone(),
         &mut exit_gateways,
-        tunnel_settings.exit_point.as_ref().clone(),
+        settings.exit_point.as_ref().clone(),
         gateway_provider_event_sender,
         device_location,
     );
 
     let mut exit_filter_items: Vec<GatewayFilter> = Vec::new();
-    if tunnel_settings.residential_exit {
+    if settings.residential_exit {
         exit_filter_items.push(GatewayFilter::Exit);
         exit_filter_items.push(GatewayFilter::Residential);
     }
     let pinned_exit = matches!(
-        tunnel_settings.exit_point.as_ref(),
+        settings.exit_point.as_ref(),
         nym_vpn_lib_types::ExitPoint::Gateway { .. } | nym_vpn_lib_types::ExitPoint::Address { .. }
     );
     if !pinned_exit && !blacklisted_gateways.is_empty().unwrap_or(true) {
@@ -399,7 +395,7 @@ fn loop_select(
     mut entry_gateways: GatewayList,
     exit_gateways: GatewayList,
     blacklisted_gateways: &BlacklistedGateways,
-    tunnel_settings: &TunnelSettings,
+    settings: &GatewayProviderSettings,
     use_bridges: bool,
     gateway_provider_event_sender: Option<GatewayProviderEventSender>,
     device_location: Option<&Location>,
@@ -409,7 +405,7 @@ fn loop_select(
         let entry_gateway = select_entry(
             entry_gateways.clone(),
             blacklisted_gateways,
-            tunnel_settings,
+            settings,
             use_bridges,
             gateway_provider_event_sender.clone(),
             device_location,
@@ -421,7 +417,7 @@ fn loop_select(
             &entry_gateway,
             exit_gateways.clone(),
             blacklisted_gateways,
-            tunnel_settings,
+            settings,
             gateway_provider_event_sender.clone(),
             device_location,
         ) {
@@ -438,7 +434,7 @@ fn loop_select(
 pub async fn select_gateways(
     gateway_cache: impl GatewayCache,
     blacklisted_gateways: &BlacklistedGateways,
-    tunnel_settings: &TunnelSettings,
+    settings: &GatewayProviderSettings,
     use_bridges: bool,
     gateway_provider_event_sender: Option<GatewayProviderEventSender>,
     device_location: Option<Location>,
@@ -454,17 +450,15 @@ pub async fn select_gateways(
         nym_vpn_lib_types::ExitPoint::Gateway {
             identity: exit_identity,
         },
-    ) = (
-        tunnel_settings.entry_point.as_ref(),
-        tunnel_settings.exit_point.as_ref(),
-    ) && *entry_identity == *exit_identity
+    ) = (settings.entry_point.as_ref(), settings.exit_point.as_ref())
+        && *entry_identity == *exit_identity
     {
         return Err(GatewayProviderError::SameEntryAndExitGateway {
             identity: entry_identity.to_string(),
         });
     };
 
-    let tunnel_type = tunnel_settings.tunnel_type_used();
+    let tunnel_type = settings.tunnel_type;
     // Bridges are a WireGuard transport; the mixnet entry list is never narrowed to them.
     let use_bridges = use_bridges && matches!(tunnel_type, TunnelType::Wireguard);
 
@@ -492,13 +486,13 @@ pub async fn select_gateways(
         }
     };
 
-    let (entry_gateway, exit_gateway) = if tunnel_settings.gateway_independence.active() {
+    let (entry_gateway, exit_gateway) = if settings.gateway_independence.active() {
         // Try with gateway independent gateways first
         if let Ok(pair) = loop_select(
             entry_gateways.clone(),
             exit_gateways.clone(),
             blacklisted_gateways,
-            tunnel_settings,
+            settings,
             use_bridges,
             gateway_provider_event_sender.clone(),
             device_location.as_ref(),
@@ -507,7 +501,7 @@ pub async fn select_gateways(
         } else {
             // Check if removing the independence criteria allows us to select a gateway pair
             // so we know what to tell the user.
-            let mut no_gateway_independence_settings = tunnel_settings.clone();
+            let mut no_gateway_independence_settings = settings.clone();
             no_gateway_independence_settings
                 .gateway_independence
                 .set_enabled(false);
@@ -528,7 +522,7 @@ pub async fn select_gateways(
         let entry_gateway = select_entry(
             entry_gateways,
             blacklisted_gateways,
-            tunnel_settings,
+            settings,
             use_bridges,
             gateway_provider_event_sender.clone(),
             device_location.as_ref(),
@@ -537,7 +531,7 @@ pub async fn select_gateways(
             &entry_gateway,
             exit_gateways,
             blacklisted_gateways,
-            tunnel_settings,
+            settings,
             gateway_provider_event_sender,
             device_location.as_ref(),
         )?;
@@ -654,7 +648,6 @@ mod tests {
             gateway_id_to_gateway(GW_ID_2),
         ])));
         let mut settings = default_tunnel_settings();
-        settings.wireguard_tunnel_options.bridge_mode = bridge_mode;
         *settings.entry_point = EntryPoint::Gateway {
             identity: GW_ID_1.parse().unwrap(),
         };

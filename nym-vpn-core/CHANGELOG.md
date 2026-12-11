@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Choosing TLS or SSH as the bridge transport now selects entry gateways that have that bridge, instead of only gateways that have QUIC
 - Changing the bridge mode no longer disconnects and reconnects the tunnel in Mixnet mode, where bridges are not used
 - [Linux] When no polkit authentication agent is running to prompt for a password, `nym-vpnc` now says so and suggests starting one or adding your user to the `nym-vpn` group, instead of reporting a generic authentication failure (https://github.com/nymtech/nym-vpn-client/pull/7402)
+- Gateway provider refactor for more stable API, fixing stale values when location changes and errors queuing up (https://github.com/nymtech/nym-vpn-client/pull/7469)
 
 
 ## [2026.17.0] - 2026-12-03

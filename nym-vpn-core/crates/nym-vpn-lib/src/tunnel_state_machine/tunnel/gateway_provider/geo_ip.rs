@@ -1,7 +1,7 @@
 // Copyright 2026 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::{cmp, pin::pin, sync::Arc, time::Duration};
+use std::{cmp, future::pending, pin::pin, sync::Arc, time::Duration};
 
 use futures::future::{BoxFuture, Fuse, FusedFuture as _, FutureExt as _};
 use geo::{Distance, Haversine, Point};
@@ -255,8 +255,10 @@ impl GeoIpProvider {
     pub(crate) async fn new_location(&mut self) -> Option<Location> {
         loop {
             // if changed() fails, there will never be a new location because the fetcher is gone
-            // So we should return from the loop
-            self.location_rx.changed().await.ok()?;
+            // So we should never return, as there will never be a new location (this is on shutdown anyway, but we avoid unnecessary spinning on consumer)
+            if self.location_rx.changed().await.is_err() {
+                pending::<()>().await;
+            };
             let Some(latest_location) = self.location_rx.borrow_and_update().clone() else {
                 tracing::debug!(
                     "Received empty location, because of an API error, not updating it as new location"

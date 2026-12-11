@@ -810,7 +810,7 @@ impl NymVpnService {
         let (gateway_provider, gateway_provider_handle) = GatewayProvider::new(
             gateway_cache_handle.clone(),
             nym_vpn_api_client,
-            tunnel_settings.clone(),
+            (&tunnel_settings).into(),
             wireguard_keys_db,
             state_machine_shutdown_token.child_token(),
         );

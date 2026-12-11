@@ -1002,14 +1002,14 @@ impl SharedState {
     }
 
     async fn set_tunnel_settings(&mut self, tunnel_settings: TunnelSettings, use_bridges: bool) {
-        self.tunnel_settings = tunnel_settings.clone();
         if let Err(err) = self
             .gateway_provider
-            .set_tunnel_settings(tunnel_settings, use_bridges)
+            .set_tunnel_settings((&tunnel_settings).into(), use_bridges)
             .await
         {
             tracing::error!("Could not update gateway provider with new tunnel settings: {err:?}");
         }
+        self.tunnel_settings = tunnel_settings;
     }
 
     #[cfg(not(target_os = "ios"))]
