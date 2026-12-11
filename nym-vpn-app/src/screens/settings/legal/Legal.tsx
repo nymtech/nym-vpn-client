@@ -5,14 +5,11 @@ import { PrivacyPolicyUrl, ToSUrl } from '../../../constants';
 import { routes } from '../../../router';
 import { PageAnim } from '../../../ui';
 import SettingsGroup from '../SettingsGroup';
-import { useMainState } from '../../../store';
 
 function Legal() {
   const { t } = useTranslation('settings');
-  const { codeDepsJs, codeDepsRust } = useMainState();
 
   const navigate = useNavigate();
-  const licensesAvailable = codeDepsJs.length > 0 || codeDepsRust.length > 0;
 
   return (
     <PageAnim className="mt-2 flex h-full flex-col gap-6">
@@ -24,6 +21,7 @@ function Legal() {
               openUrl(ToSUrl);
             },
             trailingIcon: 'open_in_new',
+            'data-setting': 'legal.tos',
           },
           {
             title: t('legal.policy'),
@@ -31,29 +29,30 @@ function Legal() {
               openUrl(PrivacyPolicyUrl);
             },
             trailingIcon: 'open_in_new',
+            'data-setting': 'legal.policy',
           },
         ]}
       />
-      {licensesAvailable && (
-        <SettingsGroup
-          settings={[
-            codeDepsRust.length > 0 && {
-              title: t('legal.licenses-rust'),
-              onClick: () => {
-                navigate(routes.licensesRust);
-              },
-              trailingIcon: 'arrow_right',
+      <SettingsGroup
+        settings={[
+          {
+            title: t('legal.licenses-rust'),
+            onClick: () => {
+              navigate(routes.licensesRust);
             },
-            codeDepsJs.length > 0 && {
-              title: t('legal.licenses-js'),
-              onClick: () => {
-                navigate(routes.licensesJs);
-              },
-              trailingIcon: 'arrow_right',
+            trailingIcon: 'arrow_right',
+            'data-setting': 'legal.licenses-rust',
+          },
+          {
+            title: t('legal.licenses-js'),
+            onClick: () => {
+              navigate(routes.licensesJs);
             },
-          ]}
-        />
-      )}
+            trailingIcon: 'arrow_right',
+            'data-setting': 'legal.licenses-js',
+          },
+        ]}
+      />
     </PageAnim>
   );
 }

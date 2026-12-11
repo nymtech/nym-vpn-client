@@ -13,6 +13,7 @@ import {
 } from '../../../ui';
 import { useMainState, useSocks5 } from '../../../store';
 import { useToast } from '../../../hooks/index';
+import SettingAnchor from '../SettingAnchor';
 import { ProxyInfo, ProxyPortInput, ProxyUrl } from './components';
 
 const DefaultSocks5Port = '1080';
@@ -144,105 +145,109 @@ function Socks5() {
     <PageAnim className="mt-2 flex h-full flex-col gap-6 select-none">
       <div className="text-text-secondary">{t('app-proxy.intro')}</div>
 
-      <CardNew>
-        <CardHeaderSwitch
-          checked={isEnabled}
-          onClick={handleToggle}
-          header={t('app-proxy.switch-title')}
-          disabled={isLoading || !portValid}
-        />
-        <CardNewBody className="py-4">
-          <CardDataRow label={t('app-proxy.proxy-status')}>
-            <span className={clsx(getStatusColor())}>{getStatusString()}</span>
-          </CardDataRow>
-          <CardDivider />
-          <CardDataRow label={t('app-proxy.active-connections')}>
-            <span
-              className={clsx(
-                status?.state === 'connected'
-                  ? 'text-brand-primary'
-                  : 'text-text-primary',
-              )}
-            >
-              {status?.activeConnections ?? 0}
-            </span>
-          </CardDataRow>
-        </CardNewBody>
-      </CardNew>
+      <SettingAnchor id="app-proxy.enable" className="rounded-2xl">
+        <CardNew>
+          <CardHeaderSwitch
+            checked={isEnabled}
+            onClick={handleToggle}
+            header={t('app-proxy.switch-title')}
+            disabled={isLoading || !portValid}
+          />
+          <CardNewBody className="py-4">
+            <CardDataRow label={t('app-proxy.proxy-status')}>
+              <span className={clsx(getStatusColor())}>
+                {getStatusString()}
+              </span>
+            </CardDataRow>
+            <CardDivider />
+            <CardDataRow label={t('app-proxy.active-connections')}>
+              <span
+                className={clsx(
+                  status?.state === 'connected'
+                    ? 'text-brand-primary'
+                    : 'text-text-primary',
+                )}
+              >
+                {status?.activeConnections ?? 0}
+              </span>
+            </CardDataRow>
+          </CardNewBody>
+        </CardNew>
+      </SettingAnchor>
 
-      <CardNew>
-        <CardNewHeader className="gap-2">
-          <MsIcon icon="tag" className="text-text-secondary" />
-          <p className="text-text-primary font-medium">
-            {t('app-proxy.socks5.proxy-title')}
-          </p>
-        </CardNewHeader>
-        <CardNewBody className="py-4">
-          <div className="flex w-full flex-col gap-4">
-            <ProxyPortInput
-              value={socks5Port}
-              defaultValue={DefaultSocks5Port}
-              disabled={isEnabled || isLoading}
-              onChange={(value, valid) => {
-                setSocks5Port(value);
-                setSocks5PortValid(valid);
-              }}
-            />
-            <ProxyUrl
-              value={`${socks5Address}:${socks5Port}`}
-              title={t('app-proxy.socks5.listen-address')}
-              borderBottom={isConnected}
-            />
-            {isConnected && (
-              <>
+      <SettingAnchor id="app-proxy.socks5" className="rounded-2xl">
+        <CardNew>
+          <CardNewHeader className="gap-2">
+            <MsIcon icon="tag" className="text-text-secondary" />
+            <p className="text-text-primary font-medium">
+              {t('app-proxy.socks5.proxy-title')}
+            </p>
+          </CardNewHeader>
+          <CardNewBody className="py-4">
+            <div className="flex w-full flex-col gap-4">
+              <ProxyPortInput
+                value={socks5Port}
+                defaultValue={DefaultSocks5Port}
+                disabled={isEnabled || isLoading}
+                onChange={(value, valid) => {
+                  setSocks5Port(value);
+                  setSocks5PortValid(valid);
+                }}
+              />
+              <ProxyUrl
+                value={`${socks5Address}:${socks5Port}`}
+                title={t('app-proxy.socks5.listen-address')}
+                borderBottom={isConnected}
+              />
+              <SettingAnchor id="app-proxy.socks5-url">
                 <ProxyUrl
                   value={socks5Url}
                   title={t('app-proxy.socks5.url-title')}
                   borderBottom={isConnected}
                 />
-                <ProxyInfo text={t('app-proxy.socks5.info')} />
-              </>
-            )}
-          </div>
-        </CardNewBody>
-      </CardNew>
+              </SettingAnchor>
+              {isConnected && <ProxyInfo text={t('app-proxy.socks5.info')} />}
+            </div>
+          </CardNewBody>
+        </CardNew>
+      </SettingAnchor>
 
-      <CardNew>
-        <CardNewHeader className="items-center gap-2">
-          <MsIcon icon="tag" className="text-text-secondary" />
-          <p className="text-text-primary font-medium">
-            {t('app-proxy.http-rpc.proxy-title')}
-          </p>
-        </CardNewHeader>
-        <CardNewBody className="py-4">
-          <div className="flex w-full flex-col gap-4">
-            <ProxyPortInput
-              value={httpRpcPort}
-              defaultValue={DefaultHttpRpcPort}
-              disabled={isEnabled || isLoading}
-              onChange={(value, valid) => {
-                setHttpRpcPort(value);
-                setHttpRpcPortValid(valid);
-              }}
-            />
-            <ProxyUrl
-              value={`${httpRpcAddress}:${httpRpcPort}`}
-              title={t('app-proxy.http-rpc.listen-address')}
-              borderBottom={isConnected}
-            />
-            {isConnected && (
-              <>
+      <SettingAnchor id="app-proxy.http-rpc" className="rounded-2xl">
+        <CardNew>
+          <CardNewHeader className="items-center gap-2">
+            <MsIcon icon="tag" className="text-text-secondary" />
+            <p className="text-text-primary font-medium">
+              {t('app-proxy.http-rpc.proxy-title')}
+            </p>
+          </CardNewHeader>
+          <CardNewBody className="py-4">
+            <div className="flex w-full flex-col gap-4">
+              <ProxyPortInput
+                value={httpRpcPort}
+                defaultValue={DefaultHttpRpcPort}
+                disabled={isEnabled || isLoading}
+                onChange={(value, valid) => {
+                  setHttpRpcPort(value);
+                  setHttpRpcPortValid(valid);
+                }}
+              />
+              <ProxyUrl
+                value={`${httpRpcAddress}:${httpRpcPort}`}
+                title={t('app-proxy.http-rpc.listen-address')}
+                borderBottom={isConnected}
+              />
+              <SettingAnchor id="app-proxy.http-rpc-url">
                 <ProxyUrl
                   value={httpRpcUrl}
                   title={t('app-proxy.http-rpc.url-title')}
                   borderBottom={isConnected}
                 />
-                <ProxyInfo text={t('app-proxy.http-rpc.info')} />
-              </>
-            )}
-          </div>
-        </CardNewBody>
-      </CardNew>
+              </SettingAnchor>
+              {isConnected && <ProxyInfo text={t('app-proxy.http-rpc.info')} />}
+            </div>
+          </CardNewBody>
+        </CardNew>
+      </SettingAnchor>
     </PageAnim>
   );
 }
