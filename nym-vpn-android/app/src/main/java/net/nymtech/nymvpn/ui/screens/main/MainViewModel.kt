@@ -18,10 +18,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import net.nymtech.connectivity.NetworkStatus
@@ -99,6 +101,12 @@ constructor(
 		}.flowOn(ioDispatcher),
 		::homePills,
 	).distinctUntilChanged()
+		// the connection state doesn't wait for the pills, or fail with them
+		.onStart { emit(emptyList()) }
+		.catch {
+			Timber.tag(TAG).e(it, "Home pills failed")
+			emit(emptyList())
+		}
 
 	val uiState: StateFlow<MainUiState> = combine(
 		backendManager.stateFlow,
@@ -324,6 +332,6 @@ private fun PackageManager.isInstalled(packageName: String): Boolean = try {
 		getApplicationInfo(packageName, 0)
 	}
 	true
-} catch (_: PackageManager.NameNotFoundException) {
+} catch (_: Exception) {
 	false
 }

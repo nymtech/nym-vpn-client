@@ -73,7 +73,8 @@ private fun HomePill.text(): Pair<String, String> = when (this) {
 }
 
 private fun Modifier.fadeBottom(scroll: ScrollState): Modifier = this
-	.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+	// offscreen only when the row can scroll, the only time the fade draws
+	.graphicsLayer { compositingStrategy = if (scroll.maxValue > 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
 	.drawWithContent {
 		drawContent()
 		if (scroll.canScrollForward) {
