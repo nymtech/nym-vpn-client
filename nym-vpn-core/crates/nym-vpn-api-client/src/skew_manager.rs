@@ -71,7 +71,7 @@ struct SkewManagerInner {
     skew_state: RwLock<Option<SkewState>>,
     refresh_lock: Mutex<()>,
     device_time_provider: Box<dyn DeviceTimeProvider + Send + Sync>,
-    remote_time_provider: Box<dyn RemoteTimeProvider + Send + Sync>,
+    remote_time_provider: StdMutex<Arc<dyn RemoteTimeProvider + Send + Sync>>,
     // (wall, monotonic) snapshot as of the last clock-jump check, used to detect the system clock
     // being stepped between one call to `cached_skew` and the next.
     clock_jump_watch: StdMutex<Option<(OffsetDateTime, Instant)>>,
@@ -98,10 +98,22 @@ impl SkewManager {
                 skew_state: RwLock::new(None),
                 refresh_lock: Mutex::new(()),
                 device_time_provider: Box::new(device_time_provider),
-                remote_time_provider: Box::new(remote_time_provider),
+                remote_time_provider: StdMutex::new(Arc::new(remote_time_provider)),
                 clock_jump_watch: StdMutex::new(None),
             }),
         }
+    }
+
+    /// Swaps where the remote time is requested from, keeping the cached skew.
+    pub fn set_remote_time_provider(
+        &self,
+        remote_time_provider: impl RemoteTimeProvider + Send + Sync + 'static,
+    ) {
+        *self
+            .inner
+            .remote_time_provider
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Arc::new(remote_time_provider);
     }
 
     pub async fn current_remote_time(&self) -> Result<Option<VpnApiTime>> {
@@ -219,9 +231,16 @@ impl SkewManager {
     pub async fn get_remote_time(&self) -> Result<VpnApiTime> {
         let mut last_error: Option<VpnApiClientError> = None;
 
+        let remote_time_provider = self
+            .inner
+            .remote_time_provider
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+
         for retry in 0..=REMOTE_TIME_MAX_RETRIES {
             let time_before = self.device_time();
-            match self.inner.remote_time_provider.request_remote_time().await {
+            match remote_time_provider.request_remote_time().await {
                 Ok(remote_timestamp) => {
                     let time_after = self.device_time();
                     let request_time = time_after - time_before;
@@ -410,6 +429,28 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
+
+    #[tokio::test]
+    async fn test_swapped_remote_time_provider_is_used_for_the_next_refresh() {
+        let old_calls = Arc::new(AtomicUsize::new(0));
+        let new_calls = Arc::new(AtomicUsize::new(0));
+        let skew_manager = SkewManager::new_for_testing(
+            MockDeviceTimeProvider::new(vec![]),
+            CountingDelayedTimeProvider {
+                calls: old_calls.clone(),
+                delay: Duration::ZERO,
+            },
+        );
+        skew_manager.set_remote_time_provider(CountingDelayedTimeProvider {
+            calls: new_calls.clone(),
+            delay: Duration::ZERO,
+        });
+
+        skew_manager.get_remote_time().await.unwrap();
+
+        assert_eq!(old_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(new_calls.load(Ordering::SeqCst), 1);
+    }
 
     #[tokio::test]
     #[tracing_test::traced_test]

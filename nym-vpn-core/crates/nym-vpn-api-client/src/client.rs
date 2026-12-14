@@ -1559,7 +1559,11 @@ impl VpnApiClientProvider {
         let mut current = self.inner.lock().await;
         // Same addresses: keep the client, so what it learned about dead ones is not lost.
         if client.inner.base_urls() != current.inner.base_urls() {
-            *current = client.with_skew_manager(current.skew_manager.clone());
+            // The shared skew manager keeps its cached skew but asks the new client for the time.
+            let skew_manager = current.skew_manager.clone();
+            skew_manager
+                .set_remote_time_provider(VpnApiRemoteTimeProvider::new(client.inner.clone()));
+            *current = client.with_skew_manager(skew_manager);
         }
         Ok(())
     }
