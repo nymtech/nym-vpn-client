@@ -3,6 +3,9 @@ import AppSettings
 import Theme
 
 public struct SettingsListItem: View {
+    /// Scroll target of the highlighted row.
+    public static let highlightID = "settings.highlightedRow"
+
     @ObservedObject private var viewModel: SettingsListItemViewModel
     private let subtitleOverride: String?
 
@@ -66,6 +69,13 @@ public struct SettingsListItem: View {
                 topTrailingRadius: viewModel.topRadius
             )
             .fill(viewModel.type.backgroundColor.opacity(isHovered ? 0.7 : 1))
+            .overlay {
+                if viewModel.isHighlighted {
+                    // the scroll target lives only on the highlighted row, so other rows keep their identity
+                    Color.Nym.primary.opacity(0.1)
+                        .id(Self.highlightID)
+                }
+            }
         }
         .overlay {
             UnevenRoundedRectangle(

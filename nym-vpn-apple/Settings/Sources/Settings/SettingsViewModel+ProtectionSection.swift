@@ -30,6 +30,18 @@ extension SettingsViewModel {
                 viewModels: [
                     adBlockViewModel,
                     SettingsListRow(
+                        id: ProtectionRow.mixnetTuning,
+                        accessory: .arrow,
+                        title: "settings.mixnetTuning.title".localizedString,
+                        subtitle: "settings.mixnetTuning.subtitle".localizedString,
+                        systemImageName: "eye.slash",
+                        isHighlighted: highlight == .mixnetTuning,
+                        searchKeywords: SearchKeywords.mixnetTuning,
+                        action: { [weak self] in
+                            self?.navigate(to: .mixnetTuning)
+                        }
+                    ),
+                    SettingsListRow(
                         id: ProtectionRow.killSwitch,
                         accessory: .empty,
                         title: "settings.killswitch.title".localizedString,
@@ -37,17 +49,6 @@ extension SettingsViewModel {
                         systemImageName: "power",
                         isHoveredHighlightDisabled: true,
                         action: {}
-                    ),
-                    SettingsListRow(
-                        id: ProtectionRow.mixnetTuning,
-                        accessory: .arrow,
-                        title: "settings.mixnetTuning.title".localizedString,
-                        subtitle: "settings.mixnetTuning.subtitle".localizedString,
-                        systemImageName: "eye.slash",
-                        searchKeywords: SearchKeywords.mixnetTuning,
-                        action: { [weak self] in
-                            self?.navigate(to: .mixnetTuning)
-                        }
                     )
                 ]
             )

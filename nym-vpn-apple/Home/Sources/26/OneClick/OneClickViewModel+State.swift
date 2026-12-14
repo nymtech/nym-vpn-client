@@ -51,8 +51,7 @@ extension OneClickViewModel {
 
         connectionManager.$connectionInfoData
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] info in
-                self?.bridgeTransport = info?.bridgeTransport
+            .sink { [weak self] _ in
                 self?.refreshSelection()
             }
             .store(in: &cancellables)

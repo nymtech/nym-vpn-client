@@ -8,7 +8,7 @@ extension ConnectionInfoData {
             entryGatewayId: data.entryGateway.id,
             exitGatewayId: data.exitGateway.id,
             tunnelType: data.tunnel.tunnelType,
-            bridgeTransport: data.tunnel.bridgeTransportName
+            exitIp: data.tunnel.exitIp
         )
     }
 
@@ -16,8 +16,7 @@ extension ConnectionInfoData {
         self.init(
             entryGatewayId: data.entryGateway.id,
             exitGatewayId: data.exitGateway.id,
-            tunnelType: data.tunnel?.tunnelType,
-            bridgeTransport: data.tunnel?.bridgeTransportName
+            tunnelType: data.tunnel?.tunnelType
         )
     }
 }

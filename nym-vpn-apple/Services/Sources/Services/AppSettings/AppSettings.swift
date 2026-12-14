@@ -141,7 +141,9 @@ import ConnectionTypes
     }
 
     @AppStorage(AppSettingKey.customDns.rawValue)
-    public var customDns: [String] = []
+    public var customDns: [String] = [] {
+        didSet { customDnsPublisher = customDns }
+    }
 
     @AppStorage(AppSettingKey.isDebugLogsOn.rawValue, store: UserDefaults(suiteName: Constants.groupID.rawValue))
     public var isDebugLogsOn = false

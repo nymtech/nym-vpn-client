@@ -27,6 +27,8 @@ import UIKit
     var status: TunnelStatus = .unknown
     var connectedDate: Date?
     var showsIndependenceWarning = false
+    /// The exit gateway's public address.
+    var exitIp: String?
 
     @ObservationIgnored private var lastErrorSignature: ErrorSignature?
     @ObservationIgnored private var didFireForCurrentError = false
@@ -101,6 +103,11 @@ import UIKit
     }
 
     public var isConnectingLike: Bool { status.isConnectingLike }
+
+    /// Shown only while connected.
+    var connectedExitIp: String? {
+        status.isConnected ? exitIp : nil
+    }
 }
 
 private extension ConnectionStatusViewModel {
@@ -108,6 +115,7 @@ private extension ConnectionStatusViewModel {
         status = connectionManager.currentTunnelStatus
         lastConnectingStep = connectionManager.tunnelConnectingState
         connectedDate = connectionManager.connectedDate
+        exitIp = connectionManager.connectionInfoData?.exitIp
         mode = resolvedArcMode(
             liveTunnelType: connectionManager.connectionInfoData?.tunnelType,
             connectionType: connectionManager.connectionType
@@ -159,6 +167,7 @@ private extension ConnectionStatusViewModel {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] info in
                 guard let self else { return }
+                self.exitIp = info?.exitIp
                 self.mode = resolvedArcMode(
                     liveTunnelType: info?.tunnelType,
                     connectionType: self.connectionManager.connectionType
