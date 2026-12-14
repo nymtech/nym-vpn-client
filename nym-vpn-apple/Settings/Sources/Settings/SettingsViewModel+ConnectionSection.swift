@@ -4,10 +4,11 @@ import Theme
 
 extension SettingsViewModel {
     func connectionSection() -> AppSettingsSection {
-        var viewModels = [SettingsListItemViewModel]()
+        var viewModels = [SettingsListRow<ConnectionRow>]()
 #if os(macOS)
         viewModels.append(
-            SettingsListItemViewModel(
+            SettingsListRow(
+                id: ConnectionRow.ipv6,
                 accessory: .toggle(
                     isOn: Binding(
                         get: { [appSettings] in appSettings.isIPv6TrafficEnabled },
@@ -20,32 +21,38 @@ extension SettingsViewModel {
                 action: {}
             )
         )
+        viewModels.append(
+            SettingsListRow(
+                id: ConnectionRow.lanBypass,
+                accessory: .toggle(
+                    isOn: Binding(
+                        get: { [appSettings] in appSettings.isLanBypassEnabled },
+                        set: { [connectionManager] newValue in connectionManager.setLanBypassEnabled(newValue) }
+                    )
+                ),
+                title: "settings.lanBypass.title".localizedString,
+                subtitle: "settings.lanBypass.subtitle".localizedString,
+                imageName: "lan",
+                action: {}
+            )
+        )
 #endif
         viewModels.append(
             contentsOf: [
-                SettingsListItemViewModel(
-                    accessory: .toggle(
-                        isOn: Binding(
-                            get: { [appSettings] in appSettings.isLanBypassEnabled },
-                            set: { [connectionManager] newValue in connectionManager.setLanBypassEnabled(newValue) }
-                        )
-                    ),
-                    title: "settings.lanBypass.title".localizedString,
-                    subtitle: "settings.lanBypass.subtitle".localizedString,
-                    imageName: "lan",
-                    action: {}
-                ),
-                SettingsListItemViewModel(
+                SettingsListRow(
+                    id: ConnectionRow.censorship,
                     accessory: .arrow,
                     title: "settings.censorship.title".localizedString,
                     imageName: "domain",
+                    searchKeywords: SearchKeywords.antiCensorship,
                     action: { [weak self] in
                         Task { @MainActor in
                             self?.navigate(to: .censorship)
                         }
                     }
                 ),
-                SettingsListItemViewModel(
+                SettingsListRow(
+                    id: ConnectionRow.profiles,
                     accessory: .arrow,
                     title: "settings.profiles.title".localizedString,
                     subtitle: "settings.profiles.subtitle".localizedString,
@@ -54,7 +61,8 @@ extension SettingsViewModel {
                         self?.navigate(to: .profiles)
                     }
                 ),
-                SettingsListItemViewModel(
+                SettingsListRow(
+                    id: ConnectionRow.dns,
                     accessory: .arrow,
                     title: "settings.dns.title".localizedString,
                     imageName: "dns",
@@ -66,6 +74,16 @@ extension SettingsViewModel {
                 )
             ]
         )
-        return AppSettingsSection(kind: .connection, viewModels: viewModels)
+        return AppSettingsSection(SettingsSection(viewModels: viewModels))
     }
+}
+
+private enum ConnectionRow: SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .connection }
+
+    case ipv6
+    case lanBypass
+    case censorship
+    case profiles
+    case dns
 }

@@ -4,7 +4,7 @@ import ExternalLinkManager
 import UIComponents
 
 @MainActor final class SupportViewModel: ObservableObject {
-    typealias SupportSection = SettingsSection<SupportSectionKind>
+    typealias SupportSection = AnySettingsSection<SupportSectionKind>
 
     private let externalLinkManager: ExternalLinkManager
     private let faqLink = Constants.supportURL.rawValue
@@ -20,9 +20,9 @@ import UIComponents
 
     var sections: [SupportSection] {
         [
-            SupportSection(kind: .faq, viewModels: faqRows()),
-            SupportSection(kind: .contacts, viewModels: contactRows()),
-            SupportSection(kind: .translations, viewModels: translateRows())
+            SupportSection(SettingsSection(viewModels: faqRows())),
+            SupportSection(SettingsSection(viewModels: contactRows())),
+            SupportSection(SettingsSection(viewModels: translateRows()))
         ]
     }
 
@@ -53,9 +53,10 @@ extension SupportViewModel {
 // MARK: - Sections -
 
 private extension SupportViewModel {
-    func faqRows() -> [SettingsListItemViewModel] {
+    func faqRows() -> [SettingsListRow<SupportFAQRow>] {
         [
-            SettingsListItemViewModel(
+            SettingsListRow(
+                id: SupportFAQRow.faq,
                 accessory: .externalLink,
                 title: "checkFAQ".localizedString,
                 imageName: "faq",
@@ -64,7 +65,8 @@ private extension SupportViewModel {
                     self?.openExternalURL(urlString: self?.faqLink)
                 }
             ),
-            SettingsListItemViewModel(
+            SettingsListRow(
+                id: SupportFAQRow.getInTouch,
                 accessory: .externalLink,
                 title: "settings.getInTouch".localizedString,
                 imageName: "email",
@@ -76,9 +78,10 @@ private extension SupportViewModel {
         ]
     }
 
-    func contactRows() -> [SettingsListItemViewModel] {
+    func contactRows() -> [SettingsListRow<SupportContactRow>] {
         [
-            SettingsListItemViewModel(
+            SettingsListRow(
+                id: SupportContactRow.githubIssue,
                 accessory: .externalLink,
                 title: "feedback.githubIssue".localizedString,
                 imageName: "github",
@@ -87,7 +90,8 @@ private extension SupportViewModel {
                     self?.openExternalURL(urlString: self?.githubIssueLink)
                 }
             ),
-            SettingsListItemViewModel(
+            SettingsListRow(
+                id: SupportContactRow.matrix,
                 accessory: .externalLink,
                 title: "joinMatrix".localizedString,
                 imageName: "matrix",
@@ -96,7 +100,8 @@ private extension SupportViewModel {
                     self?.openExternalURL(urlString: self?.matrixLink)
                 }
             ),
-            SettingsListItemViewModel(
+            SettingsListRow(
+                id: SupportContactRow.discord,
                 accessory: .externalLink,
                 title: "joinDiscord".localizedString,
                 imageName: "discord",
@@ -105,7 +110,8 @@ private extension SupportViewModel {
                     self?.openExternalURL(urlString: self?.discordLink)
                 }
             ),
-            SettingsListItemViewModel(
+            SettingsListRow(
+                id: SupportContactRow.telegram,
                 accessory: .externalLink,
                 title: "settings.chatOnTelegram".localizedString,
                 imageName: "telegram",
@@ -117,9 +123,10 @@ private extension SupportViewModel {
         ]
     }
 
-    func translateRows() -> [SettingsListItemViewModel] {
+    func translateRows() -> [SettingsListRow<SupportTranslationRow>] {
         [
-            SettingsListItemViewModel(
+            SettingsListRow(
+                id: SupportTranslationRow.helpTranslate,
                 accessory: .externalLink,
                 title: "settings.helpTranslate.title".localizedString,
                 subtitle: "settings.helpTranslate.subtitle".localizedString,
@@ -130,4 +137,26 @@ private extension SupportViewModel {
             )
         ]
     }
+}
+
+private enum SupportFAQRow: SettingsRowKind {
+    static var sectionKind: SupportSectionKind { .faq }
+
+    case faq
+    case getInTouch
+}
+
+private enum SupportContactRow: SettingsRowKind {
+    static var sectionKind: SupportSectionKind { .contacts }
+
+    case githubIssue
+    case matrix
+    case discord
+    case telegram
+}
+
+private enum SupportTranslationRow: SettingsRowKind {
+    static var sectionKind: SupportSectionKind { .translations }
+
+    case helpTranslate
 }

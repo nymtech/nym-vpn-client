@@ -7,6 +7,7 @@ import Theme
 public struct QRScanner: View {
     private let secondaryAction: QRScanAction?
     private let isPaused: Bool
+    private let bottomContent: ((_ isEnabled: Bool) -> AnyView)?
     private let onResult: (QRScanResult) -> Void
     private let onClose: () -> Void
 
@@ -29,11 +30,13 @@ public struct QRScanner: View {
         validator: QRScanValidator,
         secondaryAction: QRScanAction? = nil,
         isPaused: Bool = false,
+        bottomContent: ((_ isEnabled: Bool) -> AnyView)? = nil,
         onResult: @escaping (QRScanResult) -> Void,
         onClose: @escaping () -> Void
     ) {
         self.secondaryAction = secondaryAction
         self.isPaused = isPaused
+        self.bottomContent = bottomContent
         self.onResult = onResult
         self.onClose = onClose
         _viewModel = State(wrappedValue: QRScannerViewModel(validator: validator))
@@ -110,7 +113,8 @@ private extension QRScanner {
                     QRScannerOverlay(
                         invalidMessage: viewModel.invalidMessage,
                         isValidating: viewModel.isValidating,
-                        secondaryAction: secondaryAction
+                        secondaryAction: secondaryAction,
+                        bottomContent: bottomContent
                     )
                 }
             }

@@ -96,6 +96,11 @@ existing changelog already names the same feature/setting. Never invent ad-hoc p
 write an accurate entry — but be conservative: never claim more than the diff proves.
 - This is the technical/developer changelog (feeds GitHub release notes + TestFlight), NOT \
 app-store copy. Clear, precise, technical-but-readable — not marketing.
+- Platform tag: if the change applies to only some of the platforms this component ships on, start \
+the entry with a bracket tag naming them, e.g. `[iOS] ...`, `[macOS] ...`, `[Linux, macOS] ...`, \
+`[CLI] ...` (the `nym-vpnc` tool). Use only iOS, iPadOS, macOS, Android, Linux, Windows, CLI. No tag \
+when it applies everywhere the component ships. Never the `iOS: ...` prefix form. Tag from what the \
+diff touches, not the PR title (a macOS-only screen is `[macOS]`, even in the Apple changelog).
 - Classify into Added / Changed / Fixed / Security (Security = a fix with a security impact). Usually \
 ONE line total for a PR; split only if the PR genuinely makes two distinct user-facing changes to \
 this component.
@@ -370,11 +375,32 @@ def stub(title):
     return {"added": [], "changed": [title], "fixed": []}
 
 
+# Canonical spelling of each platform tag. Changelogs use a leading bracket tag (`[macOS] ...`,
+# `[Linux, macOS] ...`), never an `iOS: ...` prefix; author_store reads the tag to scope store copy.
+PLATFORM_NAMES = {n.lower(): n for n in
+                  ("iOS", "iPadOS", "macOS", "Android", "Linux", "Windows", "CLI", "tvOS", "watchOS")}
+_TAG_LIST = r"[A-Za-z]+(?:\s*,\s*[A-Za-z]+)*"
+
+
+def platform_tagged(text):
+    """Normalize a leading platform marker to the bracket form: `iOS: x` / `iOS, macOS: x` /
+    `[ios] x` -> `[iOS] x` / `[iOS, macOS] x`. Leaves a leading word that isn't a platform
+    (`Home screen: x`, `Note: x`) and untagged text unchanged."""
+    t = text.strip()
+    m = re.match(rf"\[({_TAG_LIST})\]\s*(.*)$", t, re.S) or re.match(rf"({_TAG_LIST}):\s+(.*)$", t, re.S)
+    if not m:
+        return t
+    names = [n.strip() for n in m.group(1).split(",")]
+    if any(n.lower() not in PLATFORM_NAMES for n in names):
+        return t
+    return f"[{', '.join(PLATFORM_NAMES[n.lower()] for n in names)}] {m.group(2).strip()}"
+
+
 def bullet(text, pr_url):
     """One changelog bullet in the house format: '- <text> ([#N](url))'. The parenthesised URL is
     also the dedup / already-applied key, so upsert and the suggestion must build it identically."""
     num = pr_url.rstrip("/").split("/")[-1]
-    return f"- {text.rstrip('.')} ([#{num}]({pr_url}))"
+    return f"- {platform_tagged(text).rstrip('.')} ([#{num}]({pr_url}))"
 
 
 # ----------------------------------------------------------------------------- suggest mode

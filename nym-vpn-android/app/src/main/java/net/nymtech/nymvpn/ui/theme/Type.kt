@@ -11,6 +11,7 @@ import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.util.extensions.scaled
 
 private val sans = FontFamily(Font(R.font.lab_grotesque_regular))
+private val mono = FontFamily(Font(R.font.lab_grotesque_mono))
 
 // ── Material 3 type scale ─────────────────────────────────────────────────────
 
@@ -156,5 +157,20 @@ object CustomTypography {
 		fontSize = 16.sp.scaled(),
 		lineHeight = 24.sp.scaled(),
 		letterSpacing = 0.15.sp.scaled(),
+	)
+
+	val pillLabel = TextStyle(
+		fontFamily = sans,
+		fontWeight = FontWeight.Medium,
+		fontSize = 11.sp.scaled(),
+		lineHeight = 13.sp.scaled(),
+		letterSpacing = 0.3.sp.scaled(),
+	)
+
+	val pillValue = TextStyle(
+		fontFamily = mono,
+		fontWeight = FontWeight.Normal,
+		fontSize = 11.sp.scaled(),
+		lineHeight = 13.sp.scaled(),
 	)
 }

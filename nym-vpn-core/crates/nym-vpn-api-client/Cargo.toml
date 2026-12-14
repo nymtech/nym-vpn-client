@@ -12,7 +12,6 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
-backon.workspace = true
 base64-url.workspace = true
 bip39 = { workspace = true, features = ["zeroize"] }
 bs58.workspace = true

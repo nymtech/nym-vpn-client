@@ -14,7 +14,7 @@ use nym_validator_client::{
     nym_nodes::SkimmedNodesWithMetadata,
 };
 use nym_vpn_api_client::{
-    ResolverOverrides, api_urls_to_urls, fronted_http_client,
+    ResolverOverrides, api_urls_to_urls, fronted_read_only_http_client,
     types::{GatewayMinPerformance, Percent},
     url_to_socket_addr,
 };
@@ -182,7 +182,7 @@ impl GatewayClient {
     pub fn new(config: Config, user_agent: UserAgent) -> Result<Self> {
         let nym_urls = api_urls_to_urls(config.nym_api_urls())?;
 
-        let api_client = fronted_http_client(nym_urls, Some(user_agent.clone()), None)
+        let api_client = fronted_read_only_http_client(nym_urls, Some(user_agent.clone()), None)
             .map_err(Error::VpnApiClientError)?;
 
         let nym_vpn_urls = api_urls_to_urls(config.nym_vpn_api_urls())?;
@@ -210,7 +210,7 @@ impl GatewayClient {
         let nym_urls = api_urls_to_urls(&config.nym_api_urls)?;
 
         // No resolver overrides for this client?
-        let api_client = fronted_http_client(nym_urls, Some(user_agent.clone()), None)
+        let api_client = fronted_read_only_http_client(nym_urls, Some(user_agent.clone()), None)
             .map_err(Error::VpnApiClientError)?;
 
         let vpn_api_client = nym_vpn_api_client::VpnApiClient::from_network(

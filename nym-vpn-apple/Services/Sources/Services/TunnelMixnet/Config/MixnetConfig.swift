@@ -3,7 +3,6 @@ import Network
 import AppSettings
 import Constants
 import ConnectionTypes
-import CredentialsManager
 #if os(iOS)
 import AppVersionProvider
 import ConfigurationManager
@@ -26,7 +25,6 @@ public struct MixnetConfig: Codable, Equatable {
     public let isAdBlockingEnabled: Bool
     public let isErrorReportingEnabled: Bool
     public let isStatisticsEnabled: Bool
-    public let isLanBypassEnabled: Bool
     public let mixnetTuning: MixnetTuningConfig
 #if os(iOS)
     public let gatewaySelectionAlgorithmConfig: NymGatewaySelectionAlgorithmConfig
@@ -48,7 +46,6 @@ public struct MixnetConfig: Codable, Equatable {
         bridgeMode: BridgeModeSetting,
         isStealthApiEnabled: Bool,
         transportPreference: TransportPreferenceSetting = .auto,
-        isLanBypassEnabled: Bool,
         isAdBlockingEnabled: Bool,
         isTwoHopEnabled: Bool = false,
         gatewaySelectionAlgorithmConfig: NymGatewaySelectionAlgorithmConfig = NymGatewaySelectionAlgorithmConfig(),
@@ -67,7 +64,6 @@ public struct MixnetConfig: Codable, Equatable {
         self.bridgeMode = bridgeMode
         self.isStealthApiEnabled = isStealthApiEnabled
         self.transportPreference = transportPreference
-        self.isLanBypassEnabled = isLanBypassEnabled
         self.isTwoHopEnabled = isTwoHopEnabled
         self.isAdBlockingEnabled = isAdBlockingEnabled
         self.gatewaySelectionAlgorithmConfig = gatewaySelectionAlgorithmConfig
@@ -78,7 +74,7 @@ public struct MixnetConfig: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case entryGateway, exitRouter, isTwoHopEnabled, bridgeMode, isStealthApiEnabled, transportPreference
-        case isAdBlockingEnabled, isErrorReportingEnabled, isStatisticsEnabled, isLanBypassEnabled
+        case isAdBlockingEnabled, isErrorReportingEnabled, isStatisticsEnabled
         case mixnetTuning, name
 #if os(iOS)
         case configPath, dataPath, logPath, customDns, gatewaySelectionAlgorithmConfig, isServerFamilyRemindersEnabled
@@ -109,7 +105,6 @@ public struct MixnetConfig: Codable, Equatable {
         isAdBlockingEnabled = try container.decode(Bool.self, forKey: .isAdBlockingEnabled)
         isErrorReportingEnabled = try container.decode(Bool.self, forKey: .isErrorReportingEnabled)
         isStatisticsEnabled = try container.decode(Bool.self, forKey: .isStatisticsEnabled)
-        isLanBypassEnabled = try container.decode(Bool.self, forKey: .isLanBypassEnabled)
         mixnetTuning = try container.decode(MixnetTuningConfig.self, forKey: .mixnetTuning)
         name = try container.decode(String.self, forKey: .name)
 #if os(iOS)
@@ -164,16 +159,13 @@ extension MixnetConfig {
 
 // MARK: - JSON -
 extension MixnetConfig {
-    // TODO: inject JSONEncoder + JSONDecoder
-    public func toJson() -> String? {
+    public func toJson() throws -> Data {
         let encoder = JSONEncoder()
-        guard let jsonData = try? encoder.encode(self) else { return nil }
-        return String(data: jsonData, encoding: .utf8)
+        return try encoder.encode(self)
     }
 
-    public static func from(jsonString: String) -> MixnetConfig? {
+    public static func from(jsonData: Data) throws -> MixnetConfig {
         let decoder = JSONDecoder()
-        guard let jsonData = jsonString.data(using: .utf8) else { return nil }
-        return try? decoder.decode(MixnetConfig.self, from: jsonData)
+        return try decoder.decode(MixnetConfig.self, from: jsonData)
     }
 }

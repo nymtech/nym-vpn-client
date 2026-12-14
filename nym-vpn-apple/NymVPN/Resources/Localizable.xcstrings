@@ -1080,6 +1080,17 @@
         }
       }
     },
+    "accessibility.tunnelStatus.reconnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reconnecting"
+          }
+        }
+      }
+    },
     "accountToken.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2587,6 +2598,17 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Not protected"
+          }
+        }
+      }
+    },
+    "arcProgress.reconnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reconnecting"
           }
         }
       }
@@ -23463,6 +23485,17 @@
         }
       }
     },
+    "qrScanner.connectWhenDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect when done"
+          }
+        }
+      }
+    },
     "qrScanner.hint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24085,6 +24118,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checking code…"
+          }
+        }
+      }
+    },
+    "redeemCode.connectAfter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect after redeeming"
           }
         }
       }
@@ -28471,6 +28515,18 @@
         }
       }
     },
+    "settings.search.includes" : {
+      "comment" : "Shown under a settings row found through a setting on the page it opens. %@ is that setting's name, for example Dark theme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includes %@"
+          }
+        }
+      }
+    },
     "settings.search.placeholder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29981,17 +30037,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "选择最佳服务器 (5/7)"
-          }
-        }
-      }
-    },
-    "tunnelConnectingState.unrecognized" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connecting"
           }
         }
       }

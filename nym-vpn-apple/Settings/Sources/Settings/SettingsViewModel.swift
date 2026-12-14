@@ -17,7 +17,7 @@ import UIComponents
 import Theme
 
 @MainActor public class SettingsViewModel: SettingsFlowState {
-    public typealias AppSettingsSection = SettingsSection<AppSettingsSectionKind>
+    public typealias AppSettingsSection = AnySettingsSection<AppSettingsSectionKind>
 
     let appSettings: AppSettings
     let configurationManager: ConfigurationManager

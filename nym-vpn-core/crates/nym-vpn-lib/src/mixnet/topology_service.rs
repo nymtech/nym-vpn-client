@@ -8,7 +8,7 @@ use nym_client_core::{NymTopology, client::topology_control::nym_api_provider::C
 use nym_common::trace_err_chain;
 use nym_http_api_client::{Url, UserAgent};
 use nym_sdk::{NymApiTopologyProvider, TopologyProvider};
-use nym_vpn_api_client::{error::VpnApiClientError, fronted_http_client};
+use nym_vpn_api_client::{error::VpnApiClientError, fronted_read_only_http_client};
 use tokio::{
     sync::{
         mpsc::{self, UnboundedReceiver, UnboundedSender},
@@ -186,7 +186,7 @@ impl VpnTopologyService {
 
     /// Fetch new topology from the network.
     async fn fetch(&self) -> Result<NymTopology, VpnTopologyServiceError> {
-        let validator_client = fronted_http_client(
+        let validator_client = fronted_read_only_http_client(
             self.nym_api_urls.clone(),
             Some(self.user_agent.clone()),
             None,

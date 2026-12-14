@@ -14,6 +14,8 @@ export type Setting = {
   disabled?: boolean;
   className?: string;
   'data-testid'?: string;
+  // subpage labels that settings search also matches on
+  keywords?: string[];
 };
 function isSettingItem(item: Setting | undefined | boolean): item is Setting {
   return (
