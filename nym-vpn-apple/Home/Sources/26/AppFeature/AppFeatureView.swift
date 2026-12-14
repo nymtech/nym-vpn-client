@@ -137,10 +137,15 @@ private struct ConnectionStatusBackdropLayer: View {
                     y: arcHeight / 2
                 )
                 if !pills.isEmpty {
+                    // the route message takes the pills' place while it shows
+                    let showsRoute = connectionStatus.connectingRouteKey != nil
                     HomePillRow(pills: pills, onTap: onPillTap)
                         .padding(.horizontal, 16)
                         .frame(width: innerGeometry.size.width)
                         .offset(y: pillsTop)
+                        .opacity(showsRoute ? 0 : 1)
+                        .allowsHitTesting(!showsRoute)
+                        .animation(.easeInOut(duration: 0.25), value: showsRoute)
                         .transition(.opacity)
                 }
             }

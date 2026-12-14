@@ -106,8 +106,8 @@ private extension PacketTunnelProvider {
     }
 
     func handleStatusMessage() async -> Data? {
-        let reply: TunnelProviderReply<TunnelStatus> = if let tunnelState = await tunnelActor.tunnelState {
-            .success(TunnelStatus(tunnelState))
+        let reply: TunnelProviderReply<TunnelStatus> = if let tunnelStatus = await tunnelActor.tunnelStatus {
+            .success(tunnelStatus)
         } else {
             .failure("Tunnel state is not available")
         }

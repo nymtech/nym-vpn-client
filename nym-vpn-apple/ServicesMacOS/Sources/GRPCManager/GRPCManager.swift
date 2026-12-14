@@ -100,6 +100,11 @@ private extension GRPCManager {
         switch event {
         case let .newState(tunnelState):
             updateTunnelStatus(with: tunnelState)
+        case let .apiRoutesChanged(routes):
+            if case var .connecting(state?) = tunnelStatus, let route = routes.shown {
+                state.apiRoute = route
+                tunnelStatus = .connecting(state)
+            }
         case .mixnetState:
             break
         case .configChanged:
