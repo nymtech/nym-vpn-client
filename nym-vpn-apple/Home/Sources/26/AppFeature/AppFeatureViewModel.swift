@@ -25,7 +25,7 @@ import GRPCManager
     public let connectionStatus: ConnectionStatusViewModel
     public let oneClick: OneClickViewModel
     let homePills: HomePillsViewModel
-    @ObservationIgnored private let impactGenerator: ImpactGenerator
+    private let impactGenerator: ImpactGenerator
 
     public var path = NavigationPath() {
         didSet {

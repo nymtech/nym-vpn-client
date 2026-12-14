@@ -12,8 +12,8 @@ import AppKit
 @MainActor final class HomePillsViewModel {
     private(set) var pills: [HomePill] = []
 
-    @ObservationIgnored private let appSettings: AppSettings
-    @ObservationIgnored private let connectionManager: ConnectionManager
+    private let appSettings: AppSettings
+    private let connectionManager: ConnectionManager
     @ObservationIgnored private var cancellables = Set<AnyCancellable>()
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
