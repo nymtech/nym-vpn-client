@@ -95,7 +95,7 @@ impl TryFrom<proto::ApiRouteEvent> for ApiRoute {
             match proto::api_route_event::Route::try_from(value.route)
                 .map_err(|e| ConversionError::Decode("ApiRouteEvent.route", e))?
             {
-                proto::api_route_event::Route::Main => ApiRoute::Main,
+                proto::api_route_event::Route::Direct => ApiRoute::Direct,
                 proto::api_route_event::Route::Front => ApiRoute::Front,
                 proto::api_route_event::Route::Relay => ApiRoute::Relay,
             },
@@ -106,7 +106,7 @@ impl TryFrom<proto::ApiRouteEvent> for ApiRoute {
 impl From<ApiRoute> for proto::ApiRouteEvent {
     fn from(value: ApiRoute) -> Self {
         let route = match value {
-            ApiRoute::Main => proto::api_route_event::Route::Main,
+            ApiRoute::Direct => proto::api_route_event::Route::Direct,
             ApiRoute::Front => proto::api_route_event::Route::Front,
             ApiRoute::Relay => proto::api_route_event::Route::Relay,
         };

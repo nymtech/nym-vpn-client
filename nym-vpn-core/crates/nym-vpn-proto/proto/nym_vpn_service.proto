@@ -676,11 +676,11 @@ message TunnelEvent {
   }
 }
 
-// Kind of API route the shared http clients use while TunnelState is Connecting, MAIN without a
+// Kind of API route the shared http clients use while TunnelState is Connecting, DIRECT without a
 // failover. Does not change TunnelState.
 message ApiRouteEvent {
   enum Route {
-    MAIN = 0;
+    DIRECT = 0;
     FRONT = 1;
     RELAY = 2;
   }

@@ -48,7 +48,7 @@ impl TunnelType {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "typescript-bindings", serde(rename_all = "camelCase"))]
 pub enum ApiRoute {
-    Main,
+    Direct,
     Front,
     Relay,
 }

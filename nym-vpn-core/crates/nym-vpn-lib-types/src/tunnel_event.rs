@@ -36,7 +36,7 @@ pub enum TunnelEvent {
     DiagnosticsSuggested(DiagnosticsSuggestionReason),
     ConflictDetected(ConflictDetected),
     Pairing(PairingEvent),
-    /// The kind of API route the shared http clients use while connecting, Main without a failover.
+    /// The kind of API route the shared http clients use while connecting, Direct without a failover.
     ApiRouteChanged(ApiRoute),
 }
 
