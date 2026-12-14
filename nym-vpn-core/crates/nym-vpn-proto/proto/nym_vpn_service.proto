@@ -672,7 +672,21 @@ message TunnelEvent {
     DiagnosticsSuggestedEvent diagnostics_suggested_event = 5;
     ConflictDetectedEvent conflict_detected_event = 6;
     PairingCheckResult pairing_check_result = 7;
+    ApiRoutesEvent api_routes_event = 8;
   }
+}
+
+// Kind of API route each shared http client uses, DIRECT without a failover. It is sent whenever one
+// changes, whatever TunnelState is. The clients fail over on their own, equal values mean they are in
+// sync. Does not change TunnelState.
+message ApiRoutesEvent {
+  enum Route {
+    DIRECT = 0;
+    FRONT = 1;
+    RELAY = 2;
+  }
+  Route vpn_api = 1;
+  Route nym_api = 2;
 }
 
 // Advisory hint that running the diagnostic tool might help. Does not change TunnelState.

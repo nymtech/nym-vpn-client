@@ -66,7 +66,7 @@ use nym_vpn_lib_types::{RegisterAccountRequest, RegisterAccountResponse};
 use nym_vpn_network_config::{DiscoveryRefresher, Network, NetworkCache};
 
 use super::{
-    Socks5Error, Socks5Service, Socks5Status,
+    Socks5Error, Socks5Service, Socks5Status, api_route,
     config::{NetworkEnvironments, VpnServiceConfigManager},
     error::{
         AccountLinksError, Error, GeoExclusionConfigError, GlobalConfigError, ListGatewaysError,
@@ -402,6 +402,9 @@ pub struct NymVpnService {
 
     // Tunnel state machine handle
     state_machine_handle: Option<JoinHandle<()>>,
+
+    // Publishes the API route while the tunnel is connecting
+    api_route_task: JoinHandle<()>,
 
     // Account controller handle
     account_controller_handle: JoinHandle<()>,
@@ -866,6 +869,12 @@ impl NymVpnService {
         .await
         .map_err(Error::StateMachine)?;
 
+        let api_route_task = api_route::spawn_publisher(
+            vpn_api_client_provider.clone(),
+            topology_service.nym_api_client(),
+            tunnel_event_tx.clone(),
+        );
+
         Ok(Self {
             paths,
             network_tx,
@@ -880,6 +889,7 @@ impl NymVpnService {
             tunnel_state: watch::Sender::new(tunnel_state),
             tunnel_settings_update_timer: Box::pin(Fuse::terminated()),
             state_machine_handle: Some(state_machine_handle),
+            api_route_task,
             account_controller_handle,
             statistics_controller_handle,
             bandwidth_controller_handle,
@@ -1004,6 +1014,8 @@ impl NymVpnService {
         if let Err(e) = self.statistics_controller_handle.await {
             tracing::error!("Failed to join on statistics controller handle: {e}");
         }
+
+        self.api_route_task.abort();
 
         if let Err(e) = self.gateway_cache_join_handle.await {
             tracing::error!("Failed to join on gateway cache handle: {e}");
@@ -1166,6 +1178,14 @@ impl NymVpnService {
             tracing::warn!("Failed to rebuild the VPN API client: {err}");
             return;
         }
+
+        // The tracker watches the client that was just replaced
+        self.api_route_task.abort();
+        self.api_route_task = api_route::spawn_publisher(
+            self.vpn_api_client_provider.clone(),
+            self.topology_service.nym_api_client(),
+            self.tunnel_event_tx.clone(),
+        );
 
         // Point the gateway client at the refreshed API endpoints
         crate::cache_refresh::update_caches_for_network(
