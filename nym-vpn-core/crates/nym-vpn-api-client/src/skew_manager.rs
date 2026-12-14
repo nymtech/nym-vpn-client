@@ -71,7 +71,7 @@ struct SkewManagerInner {
     skew_state: RwLock<Option<SkewState>>,
     refresh_lock: Mutex<()>,
     device_time_provider: Box<dyn DeviceTimeProvider + Send + Sync>,
-    remote_time_provider: StdMutex<Arc<dyn RemoteTimeProvider + Send + Sync>>,
+    remote_time_provider: Mutex<Arc<dyn RemoteTimeProvider + Send + Sync>>,
     // (wall, monotonic) snapshot as of the last clock-jump check, used to detect the system clock
     // being stepped between one call to `cached_skew` and the next.
     clock_jump_watch: StdMutex<Option<(OffsetDateTime, Instant)>>,
@@ -98,22 +98,18 @@ impl SkewManager {
                 skew_state: RwLock::new(None),
                 refresh_lock: Mutex::new(()),
                 device_time_provider: Box::new(device_time_provider),
-                remote_time_provider: StdMutex::new(Arc::new(remote_time_provider)),
+                remote_time_provider: Mutex::new(Arc::new(remote_time_provider)),
                 clock_jump_watch: StdMutex::new(None),
             }),
         }
     }
 
     /// Swaps where the remote time is requested from, keeping the cached skew.
-    pub fn set_remote_time_provider(
+    pub async fn set_remote_time_provider(
         &self,
         remote_time_provider: impl RemoteTimeProvider + Send + Sync + 'static,
     ) {
-        *self
-            .inner
-            .remote_time_provider
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = Arc::new(remote_time_provider);
+        *self.inner.remote_time_provider.lock().await = Arc::new(remote_time_provider);
     }
 
     pub async fn current_remote_time(&self) -> Result<Option<VpnApiTime>> {
@@ -231,12 +227,7 @@ impl SkewManager {
     pub async fn get_remote_time(&self) -> Result<VpnApiTime> {
         let mut last_error: Option<VpnApiClientError> = None;
 
-        let remote_time_provider = self
-            .inner
-            .remote_time_provider
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
+        let remote_time_provider = self.inner.remote_time_provider.lock().await.clone();
 
         for retry in 0..=REMOTE_TIME_MAX_RETRIES {
             let time_before = self.device_time();
@@ -441,10 +432,12 @@ mod tests {
                 delay: Duration::ZERO,
             },
         );
-        skew_manager.set_remote_time_provider(CountingDelayedTimeProvider {
-            calls: new_calls.clone(),
-            delay: Duration::ZERO,
-        });
+        skew_manager
+            .set_remote_time_provider(CountingDelayedTimeProvider {
+                calls: new_calls.clone(),
+                delay: Duration::ZERO,
+            })
+            .await;
 
         skew_manager.get_remote_time().await.unwrap();
 

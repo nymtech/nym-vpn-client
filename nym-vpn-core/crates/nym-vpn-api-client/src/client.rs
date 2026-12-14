@@ -1562,7 +1562,8 @@ impl VpnApiClientProvider {
             // The shared skew manager keeps its cached skew but asks the new client for the time.
             let skew_manager = current.skew_manager.clone();
             skew_manager
-                .set_remote_time_provider(VpnApiRemoteTimeProvider::new(client.inner.clone()));
+                .set_remote_time_provider(VpnApiRemoteTimeProvider::new(client.inner.clone()))
+                .await;
             *current = client.with_skew_manager(skew_manager);
         }
         Ok(())
