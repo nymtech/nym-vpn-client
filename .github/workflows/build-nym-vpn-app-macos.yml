@@ -172,7 +172,7 @@ jobs:
           brew install xmlstarlet
           brew install jq
           brew install brotli
-          brew install getsentry/tools/sentry-cli
+          brew install getsentry/tools/sentry-cli@3
           brew install fastlane
 
       - name: Set locale (for Fastlane)
@@ -748,11 +748,11 @@ jobs:
           fi
 
           echo "🧹 Removing downloaded certificates..."
-          if [ -d "$CERTIFICATES_DIR" ]; then
+          if [ -d "${CERTIFICATES_DIR:-}" ]; then
             rm -rf "$CERTIFICATES_DIR"/*
           fi
 
           echo "🧹 Removing downloaded provisioning profiles..."
-          if [ -d "$PROVISIONING_PROFILES_DIR" ]; then
+          if [ -d "${PROVISIONING_PROFILES_DIR:-}" ]; then
             rm -rf "$PROVISIONING_PROFILES_DIR"/*
           fi
