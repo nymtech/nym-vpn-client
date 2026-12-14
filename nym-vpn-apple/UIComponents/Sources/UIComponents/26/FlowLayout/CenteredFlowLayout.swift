@@ -53,9 +53,8 @@ private extension CenteredFlowLayout {
         for (index, subview) in subviews.enumerated() {
             var size = subview.sizeThatFits(.unspecified)
             if size.width > maxWidth {
-                // narrower can mean taller
+                // narrower can mean taller; a child that can't shrink keeps its width and stays centred
                 size = subview.sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
-                size.width = min(size.width, maxWidth)
             }
             let width = row.items.isEmpty ? size.width : row.width + spacing + size.width
             if width > maxWidth, !row.items.isEmpty {
