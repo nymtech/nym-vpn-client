@@ -73,6 +73,8 @@ export type AppState = {
     | (ConnectingState & {
         route?: ConnectingRoute | null;
         routeLanded?: boolean;
+        // when the landed line started, so leaving and returning to Home does not restart its window
+        routeLandedAt?: number;
       })
     | null;
   tunnelError?: TunnelError | null;

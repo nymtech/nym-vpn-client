@@ -126,14 +126,17 @@ export function TunnelState() {
     isRelaxedIndependenceError && !showRelaxedIndependenceError;
 
   const routeLanded = !!connectingState?.routeLanded;
+  const routeLandedAt = connectingState?.routeLandedAt;
   useEffect(() => {
     if (state !== 'connected' || !routeLanded) return;
-    const id = setTimeout(
-      () => dispatch({ type: 'clear-route-landed' }),
-      ROUTE_LANDED_MS,
-    );
+    const left = ROUTE_LANDED_MS - (Date.now() - (routeLandedAt ?? 0));
+    if (left <= 0) {
+      dispatch({ type: 'clear-route-landed' });
+      return;
+    }
+    const id = setTimeout(() => dispatch({ type: 'clear-route-landed' }), left);
     return () => clearTimeout(id);
-  }, [state, routeLanded]);
+  }, [state, routeLanded, routeLandedAt]);
 
   // the marker model: blocked = offline mid-session (traffic held), and the
   // connecting step (1 to 6) that the rings draw
@@ -455,6 +458,7 @@ export function TunnelState() {
             'transition-opacity duration-200',
             hintShown && 'pointer-events-none opacity-0',
           )}
+          inert={hintShown}
         >
           <SettingPills />
         </div>

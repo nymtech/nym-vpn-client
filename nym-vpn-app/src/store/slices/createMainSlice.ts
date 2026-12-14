@@ -355,7 +355,12 @@ export const createMainSlice: StateCreator<BoundStore, [], [], MainSlice> = (
           tunnelError: null,
           error: null,
           connectingState: landed
-            ? { ...prev, route: null, routeLanded: true }
+            ? {
+                ...prev,
+                route: null,
+                routeLanded: true,
+                routeLandedAt: Date.now(),
+              }
             : null,
         });
         break;
