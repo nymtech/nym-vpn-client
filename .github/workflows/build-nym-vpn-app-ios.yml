@@ -172,8 +172,7 @@ jobs:
           brew install crowdin
           brew install xmlstarlet
           brew install brotli
-          brew trust --formula getsentry/tools/sentry
-          brew install getsentry/tools/sentry-cli@3
+          brew install --cask sentry-cli
           brew install fastlane
 
       - name: Set locale (for Fastlane)
