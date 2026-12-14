@@ -26,18 +26,14 @@ where
         self.storage
             .store_account(account)
             .await
-            .map_err(|err| Error::AccountStore {
-                source: Box::new(err),
-            })
+            .map_err(|err| Error::AccountStore(Box::new(err)))
     }
 
     pub(crate) async fn load_stored_account(&self) -> Result<Option<StorableAccount>, Error> {
         self.storage
             .load_account()
             .await
-            .map_err(|err| Error::AccountStore {
-                source: Box::new(err),
-            })
+            .map_err(|err| Error::AccountStore(Box::new(err)))
     }
 
     pub(crate) async fn load_vpn_account(&self) -> Result<Option<VpnAccount>, Error> {
@@ -52,27 +48,21 @@ where
         self.storage
             .remove_account()
             .await
-            .map_err(|err| Error::AccountStore {
-                source: Box::new(err),
-            })
+            .map_err(|err| Error::AccountStore(Box::new(err)))
     }
 
     pub(crate) async fn init_keys(&self) -> Result<(), Error> {
         self.storage
             .init_keys(None)
             .await
-            .map_err(|err| Error::KeyStore {
-                source: Box::new(err),
-            })
+            .map_err(|err| Error::KeyStore(Box::new(err)))
     }
 
     pub(crate) async fn reset_keys(&self, seed: Option<[u8; 32]>) -> Result<(), Error> {
         self.storage
             .reset_keys(seed)
             .await
-            .map_err(|err| Error::KeyStore {
-                source: Box::new(err),
-            })
+            .map_err(|err| Error::KeyStore(Box::new(err)))
     }
 
     pub(crate) async fn load_device_keys(&self) -> Result<Option<Device>, Error> {
@@ -80,9 +70,7 @@ where
             .storage
             .load_keys()
             .await
-            .map_err(|err| Error::KeyStore {
-                source: Box::new(err),
-            })?;
+            .map_err(|err| Error::KeyStore(Box::new(err)))?;
         Ok(maybe_keys
             .map(|keys| Device::from(keys.device_keypair()))
             .inspect(|device| {
@@ -94,18 +82,14 @@ where
         self.storage
             .remove_keys()
             .await
-            .map_err(|err| Error::KeyStore {
-                source: Box::new(err),
-            })
+            .map_err(|err| Error::KeyStore(Box::new(err)))
     }
 
     pub(crate) async fn load_account_summary(&self) -> Result<Option<VpnAccountSummary>, Error> {
         self.storage
             .load_summary()
             .await
-            .map_err(|err| Error::AccountSummaryStore {
-                source: Box::new(err),
-            })
+            .map_err(|err| Error::AccountSummaryStore(Box::new(err)))
     }
 
     pub(crate) async fn store_account_summary(
@@ -115,18 +99,14 @@ where
         self.storage
             .store_summary(summary)
             .await
-            .map_err(|err| Error::AccountSummaryStore {
-                source: Box::new(err),
-            })
+            .map_err(|err| Error::AccountSummaryStore(Box::new(err)))
     }
 
     pub(crate) async fn remove_account_summary(&self) -> Result<(), Error> {
         self.storage
             .remove_summary()
             .await
-            .map_err(|err| Error::AccountSummaryStore {
-                source: Box::new(err),
-            })
+            .map_err(|err| Error::AccountSummaryStore(Box::new(err)))
     }
 
     async fn init_account(&self, account: StorableAccount) -> Result<Device, Error> {
