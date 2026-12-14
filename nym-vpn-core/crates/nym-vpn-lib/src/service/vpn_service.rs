@@ -43,6 +43,7 @@ use nym_vpn_account_controller::{
 };
 use nym_vpn_api_client::{VpnApiClientProvider, api_urls_to_urls, fronted_http_client};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
+use nym_http_api_client::AddressState;
 use nym_vpn_lib_types::ErrorStateReason;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::SplitApp;
@@ -58,7 +59,7 @@ use nym_vpn_lib_types::{
     MixnetTrafficConfig, NetworkStatisticsIdentity, NymNetworkDetails, NymVpnDevice, NymVpnNetwork,
     NymVpnUsage, ParsedAccountLinks, Profile, QrPairingConfirmation, QrUrl, RecentGateways,
     RegistrationReport, StorableAccount, StoreAccountRequest, StoredAccountMode, SystemMessage,
-    TargetState, TentativeGateways, TunnelEvent, TunnelState, TunnelType, VpnAccountSummary,
+    ApiRoute, TargetState, TentativeGateways, TunnelEvent, TunnelState, TunnelType, VpnAccountSummary,
     VpnServiceConfig, VpnServiceInfo,
 };
 #[cfg(any(target_os = "android", target_os = "ios"))]
@@ -402,6 +403,9 @@ pub struct NymVpnService {
 
     // Tunnel state machine handle
     state_machine_handle: Option<JoinHandle<()>>,
+
+    // Publishes the API route while the tunnel is connecting
+    api_route_task: Option<JoinHandle<()>>,
 
     // Account controller handle
     account_controller_handle: JoinHandle<()>,
@@ -880,6 +884,7 @@ impl NymVpnService {
             tunnel_state: watch::Sender::new(tunnel_state),
             tunnel_settings_update_timer: Box::pin(Fuse::terminated()),
             state_machine_handle: Some(state_machine_handle),
+            api_route_task: None,
             account_controller_handle,
             statistics_controller_handle,
             bandwidth_controller_handle,
@@ -1131,12 +1136,34 @@ impl NymVpnService {
     }
 
     fn handle_tunnel_event(&mut self, event: TunnelEvent) {
-        if let TunnelEvent::NewState(ref new_state) = event {
-            self.tunnel_state.send_replace(new_state.clone());
-            self.socks5_service.tunnel_state_changed(new_state.clone());
-        }
+        let connecting = match event {
+            TunnelEvent::NewState(ref new_state) => {
+                self.tunnel_state.send_replace(new_state.clone());
+                self.socks5_service.tunnel_state_changed(new_state.clone());
+                Some(matches!(new_state, TunnelState::Connecting { .. }))
+            }
+            _ => None,
+        };
         if self.tunnel_event_tx.send(event).is_err() {
             tracing::error!("Failed to send tunnel event");
+        }
+        if let Some(connecting) = connecting {
+            self.update_api_route_publisher(connecting);
+        }
+    }
+
+    fn update_api_route_publisher(&mut self, connecting: bool) {
+        if connecting && self.api_route_task.is_none() {
+            self.api_route_task = Some(spawn_api_route_publisher(
+                self.vpn_api_client_provider.clone(),
+                self.topology_service.nym_api_client(),
+                self.tunnel_event_tx.clone(),
+            ));
+        } else if !connecting && let Some(task) = self.api_route_task.take() {
+            task.abort();
+            let _ = self
+                .tunnel_event_tx
+                .send(TunnelEvent::ApiRouteChanged(ApiRoute::Direct));
         }
     }
 
@@ -3005,6 +3032,42 @@ fn update_active_network(network_tx: &watch::Sender<Box<Network>>, new_network: 
     true
 }
 
+/// The shared client that failed over most decides; fronted is Front, host 0 is Direct, else Relay.
+/// A failover that is back at the main host keeps the route shown, so it publishes nothing.
+fn api_route(vpn_api: AddressState, nym_api: AddressState) -> Option<ApiRoute> {
+    let s = std::cmp::max_by_key(nym_api, vpn_api, |s| s.attempt);
+    match (s.attempt, s.fronted, s.host) {
+        (0, _, _) => Some(ApiRoute::Direct),
+        (_, true, _) => Some(ApiRoute::Front),
+        (_, false, 0) => None,
+        (_, false, _) => Some(ApiRoute::Relay),
+    }
+}
+
+/// Publishes the API route on every change until aborted or both clients are gone.
+fn spawn_api_route_publisher(
+    provider: VpnApiClientProvider,
+    nym_api: nym_http_api_client::Client,
+    event_sender: broadcast::Sender<TunnelEvent>,
+) -> JoinHandle<()> {
+    tokio::spawn(async move {
+        let mut vpn_api = provider.get_client().await.as_ref().address_state();
+        let mut nym_api = nym_api.address_state();
+        loop {
+            if let Some(route) =
+                api_route(*vpn_api.borrow_and_update(), *nym_api.borrow_and_update())
+            {
+                let _ = event_sender.send(TunnelEvent::ApiRouteChanged(route));
+            }
+            tokio::select! {
+                Ok(()) = vpn_api.changed() => {}
+                Ok(()) = nym_api.changed() => {}
+                else => break,
+            }
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3012,6 +3075,31 @@ mod tests {
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
+
+    #[test]
+    fn api_route_picks_higher_attempt_and_maps_kind() {
+        let state = |fronted, host, attempt| AddressState {
+            fronted,
+            host,
+            attempt,
+            total: 6,
+            ..Default::default()
+        };
+
+        assert_eq!(
+            api_route(state(false, 0, 0), state(false, 0, 0)),
+            Some(ApiRoute::Direct)
+        );
+        assert_eq!(
+            api_route(state(false, 1, 1), state(true, 0, 2)),
+            Some(ApiRoute::Front)
+        );
+        assert_eq!(
+            api_route(state(false, 1, 3), state(true, 0, 2)),
+            Some(ApiRoute::Relay)
+        );
+        assert_eq!(api_route(state(false, 0, 1), state(false, 0, 0)), None);
+    }
 
     fn distinct_networks() -> (Network, Network) {
         let a = Network::mainnet_default().expect("bundled mainnet network");
