@@ -7,6 +7,7 @@ public struct ConnectingState: Equatable, Codable {
     public let selectorFallbackState: SelectorFallbackState
     public let tunnelType: TunnelType
     public let connectionData: EstablishConnectionData?
+    public var apiRoute: ApiRoute?
 }
 
 public enum TunnelStatus: Equatable, Codable {
@@ -18,7 +19,7 @@ public enum TunnelStatus: Equatable, Codable {
     case offline(reconnect: Bool)
     case unknown
 
-    public init(_ tunnelState: TunnelState) {
+    public init(_ tunnelState: TunnelState, apiRoute: ApiRoute? = nil) {
         switch tunnelState {
         case .disconnected:
             self = .disconnected
@@ -29,7 +30,8 @@ public enum TunnelStatus: Equatable, Codable {
                     state: state,
                     selectorFallbackState: selectorFallbackState,
                     tunnelType: tunnelType,
-                    connectionData: connectionData
+                    connectionData: connectionData,
+                    apiRoute: apiRoute
                 )
             )
         case let .connected(connectionData):
@@ -41,6 +43,10 @@ public enum TunnelStatus: Equatable, Codable {
         case let .offline(reconnect):
             self = .offline(reconnect: reconnect)
         }
+    }
+
+    public var apiRoute: ApiRoute? {
+        if case let .connecting(state) = self { state?.apiRoute } else { nil }
     }
 
     public var isConnected: Bool {
@@ -646,5 +652,56 @@ extension WireguardNode: @retroactive Codable {
         try container.encode(publicKey, forKey: .publicKey)
         try container.encode(privateIpv4, forKey: .privateIpv4)
         try container.encodeIfPresent(privateIpv6, forKey: .privateIpv6)
+    }
+}
+
+extension ApiRoute: @retroactive Codable {
+    private enum Value: Int, Codable {
+        case direct
+        case front
+        case relay
+    }
+
+    public init(from decoder: Decoder) throws {
+        switch try decoder.singleValueContainer().decode(Value.self) {
+        case .direct:
+            self = .direct
+        case .front:
+            self = .front
+        case .relay:
+            self = .relay
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        let value: Value = switch self {
+        case .direct:
+            .direct
+        case .front:
+            .front
+        case .relay:
+            .relay
+        }
+        var container = encoder.singleValueContainer()
+        try container.encode(value)
+    }
+}
+
+extension ApiRoutes {
+    /// One line is shown, for the more indirect of the two clients. Direct shows nothing.
+    public var shown: ApiRoute? {
+        if vpnApi == .relay || nymApi == .relay {
+            return .relay
+        }
+        if vpnApi == .front || nymApi == .front {
+            return .front
+        }
+        return nil
+    }
+}
+
+extension ApiRoute {
+    public var localizedStringKey: String? {
+        self == .direct ? nil : "connectingRoute.\(self)"
     }
 }
