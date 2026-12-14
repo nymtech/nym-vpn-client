@@ -8,6 +8,7 @@ import {
   AccountLinks,
   BackendError,
   ConflictDetected,
+  ConnectingRoute,
   DiagnosticsSuggestedReason,
   FeatureFlags,
   MixnetEventPayload,
@@ -22,6 +23,7 @@ import {
 import {
   AccountStateEvent,
   ConflictDetectedEvent,
+  ConnectingRouteEvent,
   DaemonEvent,
   DiagnosticsSuggestedEvent,
   MixnetEvent,
@@ -172,6 +174,15 @@ export function useTauriEvents(
     });
   }, [add, t]);
 
+  const registerConnectingRouteListener = useCallback(() => {
+    return listen<ConnectingRoute | null>(
+      ConnectingRouteEvent,
+      ({ payload }) => {
+        dispatch({ type: 'set-connecting-route', route: payload });
+      },
+    );
+  }, []);
+
   // register/unregister event listeners
   useEffect(() => {
     const unlistenDaemon = registerDaemonListener();
@@ -183,6 +194,7 @@ export function useTauriEvents(
     const unlistenUpdatePending = registerUpdatePendingListener();
     const unlistenDiagnosticsSuggested = registerDiagnosticsSuggestedListener();
     const unlistenConflictDetected = registerConflictDetectedListener();
+    const unlistenConnectingRoute = registerConnectingRouteListener();
 
     return () => {
       unlistenDaemon.then((f) => f());
@@ -194,6 +206,7 @@ export function useTauriEvents(
       unlistenUpdatePending.then((f) => f());
       unlistenDiagnosticsSuggested.then((f) => f());
       unlistenConflictDetected.then((f) => f());
+      unlistenConnectingRoute.then((f) => f());
     };
   }, [
     registerDaemonListener,
@@ -205,5 +218,6 @@ export function useTauriEvents(
     registerUpdatePendingListener,
     registerDiagnosticsSuggestedListener,
     registerConflictDetectedListener,
+    registerConnectingRouteListener,
   ]);
 }
