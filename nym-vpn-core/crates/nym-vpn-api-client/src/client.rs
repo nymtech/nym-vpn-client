@@ -1,7 +1,10 @@
 // Copyright 2024 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, Mutex as StdMutex},
+    time::Duration,
+};
 
 use futures::TryFutureExt;
 use nym_credential_proxy_requests::api::v1::ticketbook::models::{
@@ -78,6 +81,7 @@ enum RemoteTimeRetry {
 pub struct VpnApiClient {
     inner: Client,
     skew_manager: SkewManager,
+    time_client: Arc<StdMutex<Client>>,
 }
 
 impl AsRef<Client> for VpnApiClient {
@@ -96,11 +100,13 @@ impl VpnApiClient {
     pub fn new(urls: Vec<Url>, user_agent: Option<UserAgent>) -> Result<Self> {
         let inner = vpn_api_http_client(urls.clone(), user_agent.clone())?;
 
-        let skew_manager = SkewManager::new(VpnApiRemoteTimeProvider::new(inner.clone()));
+        let time_client = Arc::new(StdMutex::new(inner.clone()));
+        let skew_manager = SkewManager::new(VpnApiRemoteTimeProvider::new(time_client.clone()));
 
         Ok(Self {
             inner,
             skew_manager,
+            time_client,
         })
     }
 
@@ -118,11 +124,13 @@ impl VpnApiClient {
 
         let inner = vpn_api_http_client(urls.clone(), user_agent.clone())?;
 
-        let skew_manager = SkewManager::new(VpnApiRemoteTimeProvider::new(inner.clone()));
+        let time_client = Arc::new(StdMutex::new(inner.clone()));
+        let skew_manager = SkewManager::new(VpnApiRemoteTimeProvider::new(time_client.clone()));
 
         Ok(Self {
             inner,
             skew_manager,
+            time_client,
         })
     }
 
@@ -130,8 +138,14 @@ impl VpnApiClient {
         self.skew_manager.clone()
     }
 
-    pub fn with_skew_manager(mut self, skew_manager: SkewManager) -> Self {
-        self.skew_manager = skew_manager;
+    /// Replaces `previous` while keeping its skew manager, which asks the new client for the time.
+    fn replacing(mut self, previous: &VpnApiClient) -> Self {
+        *previous
+            .time_client
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = self.inner.clone();
+        self.skew_manager = previous.skew_manager.clone();
+        self.time_client = previous.time_client.clone();
         self
     }
 
@@ -1551,7 +1565,8 @@ impl VpnApiClientProvider {
         let mut current = self.inner.lock().await;
         // Same addresses: keep the client, so what it learned about dead ones is not lost.
         if client.inner.base_urls() != current.inner.base_urls() {
-            *current = client.with_skew_manager(current.skew_manager.clone());
+            let next = client.replacing(&current);
+            *current = next;
         }
         Ok(())
     }
@@ -1578,11 +1593,11 @@ fn parse_date_header(headers: &HeaderMap) -> Option<OffsetDateTime> {
 
 #[derive(Debug)]
 struct VpnApiRemoteTimeProvider {
-    inner: Client,
+    inner: Arc<StdMutex<Client>>,
 }
 
 impl VpnApiRemoteTimeProvider {
-    pub fn new(inner: Client) -> Self {
+    pub fn new(inner: Arc<StdMutex<Client>>) -> Self {
         Self { inner }
     }
 }
@@ -1590,9 +1605,8 @@ impl VpnApiRemoteTimeProvider {
 #[async_trait::async_trait]
 impl RemoteTimeProvider for VpnApiRemoteTimeProvider {
     async fn request_remote_time(&self) -> Result<OffsetDateTime> {
-        let res: NymVpnHealthResponse = self
-            .inner
-            .clone()
+        let client = self.inner.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let res: NymVpnHealthResponse = client
             .with_retry_strategy(RetryStrategy::AllEndpoints)
             .get_json(&[routes::PUBLIC, routes::V1, routes::HEALTH], NO_PARAMS)
             .await?;
@@ -1698,6 +1712,7 @@ mod tests {
         .unwrap();
         (
             VpnApiClient {
+                time_client: Arc::new(StdMutex::new(inner.clone())),
                 inner,
                 skew_manager,
             },
