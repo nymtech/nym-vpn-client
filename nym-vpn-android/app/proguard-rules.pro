@@ -37,6 +37,7 @@
 
 # navigation
 -keep class net.nymtech.nymvpn.ui.screens.permission.Permission
+-keep class net.nymtech.nymvpn.ui.screens.settings.SettingsHighlight
 -keep class net.nymtech.nymvpn.ui.Route
 
 -keep class net.nymtech.nymvpn.ui.Route$* {
