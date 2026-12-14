@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2026.18.0] - TBD
+
 ### Added
 
 - Home screen: pills under the timer show changed connection settings such as custom DNS or split tunneling; tap one to open that setting ([#7474](https://github.com/nymtech/nym-vpn-client/pull/7474))
