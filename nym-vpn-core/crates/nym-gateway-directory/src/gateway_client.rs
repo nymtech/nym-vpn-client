@@ -14,7 +14,7 @@ use nym_validator_client::{
     nym_nodes::SkimmedNodesWithMetadata,
 };
 use nym_vpn_api_client::{
-    ResolverOverrides, api_urls_to_urls, fronted_read_only_http_client,
+    ResolverOverrides, VpnApiClientProvider, api_urls_to_urls, fronted_read_only_http_client,
     types::{GatewayMinPerformance, Percent},
     url_to_socket_addr,
 };
@@ -169,63 +169,43 @@ impl ResolvedConfig {
 #[derive(Clone)]
 pub struct GatewayClient {
     api_client: nym_http_api_client::Client,
-    vpn_api_client: nym_vpn_api_client::VpnApiClient,
-
-    #[allow(unused)]
-    nyxd_url: Url,
+    vpn_api_client: VpnApiClientProvider,
 
     min_gateway_performance: Option<GatewayMinPerformance>,
     config: Config,
 }
 
 impl GatewayClient {
-    pub fn new(config: Config, user_agent: UserAgent) -> Result<Self> {
-        let nym_urls = api_urls_to_urls(config.nym_api_urls())?;
-
-        let api_client = fronted_read_only_http_client(nym_urls, Some(user_agent.clone()), None)
-            .map_err(Error::VpnApiClientError)?;
-
-        let nym_vpn_urls = api_urls_to_urls(config.nym_vpn_api_urls())?;
-
-        let vpn_api_client =
-            nym_vpn_api_client::VpnApiClient::new(nym_vpn_urls, Some(user_agent.clone()))
-                .map_err(Error::VpnApiClientError)?;
-
-        Ok(GatewayClient {
-            api_client,
-            vpn_api_client,
-            nyxd_url: config.nyxd_url.clone(),
-            min_gateway_performance: config.min_gateway_performance,
-            config,
-        })
-    }
-
-    // So this function is pretty much the same as new_with_resolver_overrides(),
-    // except it uses the network_details.nym_vpn_api_urls to create the vpn_api_client.
-    pub async fn from_network(
+    /// A gateway client is only built with the VPN API client provider, so every consumer shares
+    /// the one client that follows the network.
+    pub fn new(
         config: Config,
-        network_details: &nym_network_defaults::v2::NymNetworkDetails,
+        vpn_api_client: VpnApiClientProvider,
         user_agent: UserAgent,
     ) -> Result<Self> {
-        let nym_urls = api_urls_to_urls(&config.nym_api_urls)?;
-
-        // No resolver overrides for this client?
-        let api_client = fronted_read_only_http_client(nym_urls, Some(user_agent.clone()), None)
+        let nym_urls = api_urls_to_urls(config.nym_api_urls())?;
+        let api_client = fronted_read_only_http_client(nym_urls, Some(user_agent), None)
             .map_err(Error::VpnApiClientError)?;
 
-        let vpn_api_client = nym_vpn_api_client::VpnApiClient::from_network(
-            network_details,
-            Some(user_agent.clone()),
-        )
-        .await?;
+        Ok(Self::with_vpn_api_client(
+            config,
+            vpn_api_client,
+            api_client,
+        ))
+    }
 
-        Ok(GatewayClient {
+    /// Like [`Self::new`], with the given nym-api client; its urls win over the config's.
+    pub fn with_vpn_api_client(
+        config: Config,
+        vpn_api_client: VpnApiClientProvider,
+        api_client: nym_http_api_client::Client,
+    ) -> Self {
+        GatewayClient {
             api_client,
             vpn_api_client,
-            nyxd_url: config.nyxd_url.clone(),
             min_gateway_performance: config.min_gateway_performance,
             config,
-        })
+        }
     }
 
     /// Return the config of this instance.
@@ -377,6 +357,8 @@ impl GatewayClient {
         debug!("Fetching NymNodes from nym-vpn-api for SOCKS5 selection (with probe data)...");
         let vpn_gateways = self
             .vpn_api_client
+            .get_client()
+            .await
             .get_gateways(self.min_gateway_performance)
             .await?
             .into_inner();
@@ -462,6 +444,8 @@ impl GatewayClient {
         debug!("Fetching gateway ip from nym-vpn-api...");
         let gateway = self
             .vpn_api_client
+            .get_client()
+            .await
             .get_gateways(None)
             .await?
             .into_iter()
@@ -484,6 +468,8 @@ impl GatewayClient {
         debug!("Fetching all gateways from nym-vpn-api...");
         let gateways: Vec<_> = self
             .vpn_api_client
+            .get_client()
+            .await
             .get_gateways(self.min_gateway_performance)
             .await?
             .into_iter()
@@ -506,6 +492,8 @@ impl GatewayClient {
         debug!("Fetching {gw_type} gateways from nym-vpn-api...");
         let raw_gateways = self
             .vpn_api_client
+            .get_client()
+            .await
             .get_gateways_by_type(gw_type.into(), self.min_gateway_performance)
             .await?;
 
@@ -614,7 +602,15 @@ mod test {
 
     fn mainnet_gateway_client() -> GatewayClient {
         let config = new_mainnet();
-        GatewayClient::new(config, user_agent()).unwrap()
+        let urls = api_urls_to_urls(config.nym_vpn_api_urls()).unwrap();
+        let vpn_api_client =
+            nym_vpn_api_client::VpnApiClient::new(urls, Some(user_agent())).unwrap();
+        GatewayClient::new(
+            config,
+            VpnApiClientProvider::new(vpn_api_client),
+            user_agent(),
+        )
+        .unwrap()
     }
 
     #[tokio::test]

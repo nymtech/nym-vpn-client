@@ -29,6 +29,8 @@ import kotlinx.coroutines.launch
 import net.nymtech.connectivity.NetworkStatus
 import net.nymtech.connectivity.NetworkService
 import net.nymtech.nymvpn.NymVpn
+import net.nymtech.nymvpn.R
+import net.nymtech.nymvpn.data.GatewayRepository
 import net.nymtech.nymvpn.data.SettingsRepository
 import net.nymtech.nymvpn.data.SplitTunnelingRepository
 import net.nymtech.nymvpn.di.qualifiers.IoDispatcher
@@ -38,9 +40,11 @@ import net.nymtech.nymvpn.manager.backend.VpnServiceConnectionManager
 import nym_vpn_lib_types.TentativeGateways
 import net.nymtech.nymvpn.manager.backend.model.BackendUiEvent
 import net.nymtech.nymvpn.manager.backend.model.TunnelManagerState
+import net.nymtech.nymvpn.ui.common.snackbar.SnackbarController
 import net.nymtech.nymvpn.ui.model.ConnectionState
 import net.nymtech.nymvpn.ui.screens.main.panel.PanelState
 import net.nymtech.nymvpn.ui.screens.main.pills.homePills
+import net.nymtech.nymvpn.util.StringValue
 import net.nymtech.vpn.backend.Tunnel
 import net.nymtech.vpn.config.CoreVpnConfigUpdate
 import nym_vpn_lib_types.ErrorStateReason
@@ -56,6 +60,7 @@ constructor(
 	private val settingsRepository: SettingsRepository,
 	private val vpnConfigRepository: VpnConfigRepository,
 	splitTunnelingRepository: SplitTunnelingRepository,
+	private val gatewayRepository: GatewayRepository,
 	private val backendManager: BackendManager,
 	private val networkService: NetworkService,
 	private val serviceConnection: VpnServiceConnectionManager,
@@ -170,6 +175,10 @@ constructor(
 	}
 
 	fun onTwoHopSelected() = viewModelScope.launch {
+		if (gatewayRepository.gatewayFlow.value.isPinnedNodeUnavailable(vpnConfigRepository.getConfig(), Tunnel.Mode.TWO_HOP_MIXNET)) {
+			SnackbarController.showMessage(StringValue.StringResource(R.string.node_unavailable_in_dvpn))
+			return@launch
+		}
 		Timber.tag(TAG).i("ConnectModeChangeRequested mode=FAST")
 		runCatching {
 			vpnConfigRepository.apply(CoreVpnConfigUpdate.SetMode(Tunnel.Mode.TWO_HOP_MIXNET))
@@ -179,6 +188,10 @@ constructor(
 	}
 
 	fun onFiveHopSelected() = viewModelScope.launch {
+		if (gatewayRepository.gatewayFlow.value.isPinnedNodeUnavailable(vpnConfigRepository.getConfig(), Tunnel.Mode.FIVE_HOP_MIXNET)) {
+			SnackbarController.showMessage(StringValue.StringResource(R.string.node_unavailable_in_mixnet))
+			return@launch
+		}
 		Timber.tag(TAG).i("ConnectModeChangeRequested mode=MIXNET")
 		runCatching {
 			vpnConfigRepository.apply(CoreVpnConfigUpdate.SetMode(Tunnel.Mode.FIVE_HOP_MIXNET))

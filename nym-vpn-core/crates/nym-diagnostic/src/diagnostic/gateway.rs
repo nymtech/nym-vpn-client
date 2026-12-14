@@ -9,6 +9,7 @@ use nym_lp::{Ciphersuite, peer::LpRemotePeer};
 use nym_lp_data::packet::version;
 use nym_platform_metadata::new_user_agent;
 use nym_registration_client::LpGatewayControlClient;
+use nym_vpn_api_client::{VpnApiClient, VpnApiClientProvider, api_urls_to_urls};
 use nym_vpn_lib_types::{DiagnosticResult, GatewayReport};
 use nym_vpn_network_config::Network;
 
@@ -137,7 +138,13 @@ impl GatewayDiagnostic {
             None,
         )?;
 
-        GatewayClient::new(config, new_user_agent!())
+        let urls = api_urls_to_urls(config.nym_vpn_api_urls())?;
+        let vpn_api_client = VpnApiClient::new(urls, Some(new_user_agent!()))?;
+        GatewayClient::new(
+            config,
+            VpnApiClientProvider::new(vpn_api_client),
+            new_user_agent!(),
+        )
     }
 
     async fn lookup_gateway(

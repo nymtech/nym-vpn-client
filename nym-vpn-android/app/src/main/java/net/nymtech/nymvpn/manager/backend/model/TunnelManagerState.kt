@@ -11,6 +11,7 @@ data class TunnelManagerState(
 	val backendUiEvent: BackendUiEvent? = null,
 	val connectionData: ConnectionInfo? = null,
 	val establishConnectionState: EstablishConnectionState? = null,
+	val routeStatus: RouteStatus? = null,
 	val mixnetConnectionState: MixnetConnectionState? = null,
 	val isMnemonicStored: Boolean = false,
 	val deviceId: String? = null,

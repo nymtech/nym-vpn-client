@@ -3,6 +3,7 @@ import Foundation
 import Logging
 import ErrorHandler
 import NymVPNLib
+import NymVpnApiClientStore
 import Tunnels
 import PathManager
 import ConfigurationManager

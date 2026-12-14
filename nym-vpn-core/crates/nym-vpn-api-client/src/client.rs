@@ -1,7 +1,7 @@
 // Copyright 2024 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use futures::TryFutureExt;
 use nym_credential_proxy_requests::api::v1::ticketbook::models::{
@@ -26,6 +26,7 @@ use time::{
     Date, OffsetDateTime,
     format_description::{BorrowedFormatItem, well_known::Rfc2822},
 };
+use tokio::sync::Mutex;
 
 use crate::{
     api_urls_to_urls,
@@ -137,9 +138,6 @@ impl VpnApiClient {
         })
     }
 
-    /// Replaces this client's skew manager with an externally-shared one (e.g. built via
-    /// [`Self::health_endpoint_time_provider`]), so both observe and update the same cache
-    /// instead of the client tracking its own, unshared skew state.
     pub fn with_skew_manager(mut self, skew_manager: SkewManager) -> Self {
         self.skew_manager = skew_manager;
         self
@@ -1532,6 +1530,43 @@ impl VpnApiClient {
             )
             .await
             .map_err(VpnApiClientError::from)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct VpnApiClientProvider {
+    inner: Arc<Mutex<VpnApiClient>>,
+}
+
+impl VpnApiClientProvider {
+    pub fn new(client: VpnApiClient) -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(client)),
+        }
+    }
+
+    pub async fn get_client(&self) -> VpnApiClient {
+        self.inner.lock().await.clone()
+    }
+
+    #[cfg(feature = "network-defaults")]
+    pub async fn update_network(
+        &self,
+        network: &nym_network_defaults::v2::NymNetworkDetails,
+        user_agent: &UserAgent,
+    ) -> Result<()> {
+        let client = VpnApiClient::from_network(network, Some(user_agent.clone())).await?;
+        let mut current = self.inner.lock().await;
+        // Same addresses: keep the client, so what it learned about dead ones is not lost.
+        if client.inner.base_urls() != current.inner.base_urls() {
+            // The shared skew manager keeps its cached skew but asks the new client for the time.
+            let skew_manager = current.skew_manager.clone();
+            skew_manager
+                .set_remote_time_provider(VpnApiRemoteTimeProvider::new(client.inner.clone()))
+                .await;
+            *current = client.with_skew_manager(skew_manager);
+        }
+        Ok(())
     }
 }
 
