@@ -42,8 +42,8 @@ use nym_vpn_account_controller::{
     AccountControllerConfig, AccountStateReceiver, NyxdClient,
 };
 use nym_vpn_api_client::{VpnApiClientProvider, api_urls_to_urls, fronted_http_client};
-#[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_http_api_client::AddressState;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::ErrorStateReason;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::SplitApp;
