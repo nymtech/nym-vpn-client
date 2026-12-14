@@ -14,7 +14,9 @@ use super::{
     events::{ConflictDetected, DiagnosticsSuggestedReason, MixnetEvent},
     gateway::{Gateway, GatewayType, RecentGateways, parse_gateways},
     tentative_gateways::TentativeGateways,
-    tunnel::{BridgeMode, BridgeTransport, FrontingMode, Profile, SplitApp, TunnelState},
+    tunnel::{
+        BridgeMode, BridgeTransport, ConnectingRoute, FrontingMode, Profile, SplitApp, TunnelState,
+    },
 };
 
 use anyhow::Result;
@@ -314,8 +316,22 @@ impl VpndClient {
             lib::TunnelEvent::Pairing(event) => {
                 debug!("pairing event: {event}");
             }
-            lib::TunnelEvent::ApiRouteChanged(route) => {
-                trace!("api route event {:?}", route);
+            lib::TunnelEvent::ApiRoutesChanged(routes) => {
+                trace!("api routes event {:?}", routes);
+                // one line is shown, for the more indirect of the two clients; direct is not
+                // forwarded, the screen works out when a route landed from the connect finishing
+                let route = match (routes.vpn_api, routes.nym_api) {
+                    (lib::ApiRoute::Relay, _) | (_, lib::ApiRoute::Relay) => {
+                        Some(ConnectingRoute::Relay)
+                    }
+                    (lib::ApiRoute::Front, _) | (_, lib::ApiRoute::Front) => {
+                        Some(ConnectingRoute::Front)
+                    }
+                    _ => None,
+                };
+                if route.is_some() {
+                    app.emit_connecting_route(route);
+                }
             }
         }
         Ok(())
