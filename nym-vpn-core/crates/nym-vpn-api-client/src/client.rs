@@ -1547,11 +1547,12 @@ impl VpnApiClientProvider {
         network: &nym_network_defaults::v2::NymNetworkDetails,
         user_agent: &UserAgent,
     ) -> Result<()> {
-        let skew_manager = self.get_client().await.skew_manager;
-        let client = VpnApiClient::from_network(network, Some(user_agent.clone()))
-            .await?
-            .with_skew_manager(skew_manager);
-        *self.inner.lock().await = client;
+        let client = VpnApiClient::from_network(network, Some(user_agent.clone())).await?;
+        let mut current = self.inner.lock().await;
+        // Same addresses: keep the client, so what it learned about dead ones is not lost.
+        if client.inner.base_urls() != current.inner.base_urls() {
+            *current = client.with_skew_manager(current.skew_manager.clone());
+        }
         Ok(())
     }
 }
