@@ -8,6 +8,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -58,6 +60,7 @@ import net.nymtech.nymvpn.ui.model.ConnectionState
 import net.nymtech.nymvpn.ui.AuthRoute
 import net.nymtech.nymvpn.ui.screens.main.bottomsheet.MainBottomSheetContent
 import net.nymtech.nymvpn.ui.screens.main.components.ConnectionStatus
+import net.nymtech.nymvpn.ui.screens.main.components.routeToShow
 import net.nymtech.nymvpn.ui.screens.main.components.ExitIpPill
 import net.nymtech.nymvpn.ui.screens.main.components.exitIp
 import net.nymtech.nymvpn.ui.screens.main.panel.ConnectAction
@@ -508,6 +511,10 @@ private fun MainScreenContent(
 		hasSubscriptionHistory = appUiState.hasSubscriptionHistory,
 	)
 
+	// the route line takes the pills' place while it shows
+	val showsRoute = routeToShow(connectionState, appUiState.managerState.routeStatus) != null
+	val pillsAlpha by animateFloatAsState(if (showsRoute) 0f else 1f, label = "pillsAlpha")
+
 	Box(
 		modifier = modifier
 			.fillMaxSize()
@@ -530,12 +537,13 @@ private fun MainScreenContent(
 					lockdown = lockdown,
 					vpnMode = appUiState.vpnConfig.mode,
 					connectionTime = connectionTime,
+					routeStatus = appUiState.managerState.routeStatus,
 				)
 			}
 			HomePillRow(
 				pills = pills,
-				onPillClick = onPillClick,
-				modifier = Modifier.padding(top = 14.dp, start = 16.dp, end = 16.dp),
+				onPillClick = { if (!showsRoute) onPillClick(it) },
+				modifier = Modifier.padding(top = 14.dp, start = 16.dp, end = 16.dp).graphicsLayer { alpha = pillsAlpha },
 			)
 		}
 
