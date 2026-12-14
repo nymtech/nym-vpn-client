@@ -172,8 +172,21 @@ jobs:
           brew install crowdin
           brew install xmlstarlet
           brew install brotli
-          brew install getsentry/tools/sentry-cli@3
           brew install fastlane
+
+      # Not via brew: getsentry/tools renamed sentry-cli to the v4 `sentry`, which tap trust refuses to load.
+      - name: Install sentry-cli
+        env:
+          SENTRY_CLI_VERSION: "3.8.2"
+          SENTRY_CLI_SHA256: 2d1b118fa46960ba5e8e0cca9a6e197366905776a0ddc5a89c7d05a3908b77db
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/bin/sentry-cli"
+          mkdir -p "$(dirname "$bin")"
+          curl -sSfL -o "$bin" "https://github.com/getsentry/sentry-cli/releases/download/${SENTRY_CLI_VERSION}/sentry-cli-Darwin-universal"
+          echo "$SENTRY_CLI_SHA256  $bin" | shasum -a 256 --check
+          chmod +x "$bin"
+          echo "$(dirname "$bin")" >> "$GITHUB_PATH"
 
       - name: Set locale (for Fastlane)
         run: |
