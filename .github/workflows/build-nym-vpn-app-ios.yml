@@ -172,6 +172,10 @@ jobs:
           brew install crowdin
           brew install xmlstarlet
           brew install brotli
+          # Drop the old getsentry tap install (renamed to v4 `sentry`); best effort, the cask replaces it.
+          brew uninstall --formula getsentry/tools/sentry-cli || true
+          brew uninstall --formula getsentry/tools/sentry || true
+          brew untap getsentry/tools || true
           brew install --cask sentry-cli
           brew install fastlane
 
