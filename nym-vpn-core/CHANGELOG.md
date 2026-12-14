@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The clock check at connect now goes through the VPN API client the account calls use, so it tries the same addresses and learns a working one for all of them (https://github.com/nymtech/nym-vpn-client/pull/7421)
+- A dVPN connect no longer queues gateway registration behind the start-up nym-api request, because the topology config update is sent without waiting for a reply
 - When an account request such as a credential top-up cannot reach the API address, the next request now goes to the next address instead of the same one
 - Account registration, free pass redemption and the pairing secret request are no longer resent after the server may have received them, and the public gateway and directory requests try every API address instead of retrying one three times
 - [iOS] Limit adblocker SQLite memory per connection instead of setting process-wide heap limits that affected other SQLite databases (https://github.com/nymtech/nym-vpn-client/pull/6963)
@@ -21,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A new connection now uses the refreshed VPN API addresses for its gateway lookup instead of the ones the service started with
 - The VPN API client no longer sends the nym HTTP client internal host marker header on the wire (https://github.com/nymtech/nym-vpn-client/pull/7419)
 - Changing the bridge mode no longer disconnects and reconnects the tunnel in Mixnet mode, where bridges are not used
 - Choosing TLS or SSH as the bridge transport now selects entry gateways that have that bridge, instead of only gateways that have QUIC (https://github.com/nymtech/nym-vpn-client/pull/7460)

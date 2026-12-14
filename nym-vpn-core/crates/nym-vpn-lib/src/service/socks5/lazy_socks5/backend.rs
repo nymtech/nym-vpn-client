@@ -105,6 +105,14 @@ impl LazySocks5 {
             );
         }
 
+        // Without these the SDK looks gateways up with a client of its own that only knows the
+        // first nym-api address.
+        if let Some(ref topology_service) = shared.config.topology_service {
+            builder = builder
+                .custom_topology_provider(Box::new(topology_service.make_topology_provider()))
+                .with_nym_api_client(topology_service.nym_api_client());
+        }
+
         // Configure gateway if specified
         if let Some(gateway_id) = gateway_id {
             builder = builder.request_gateway(gateway_id.clone());

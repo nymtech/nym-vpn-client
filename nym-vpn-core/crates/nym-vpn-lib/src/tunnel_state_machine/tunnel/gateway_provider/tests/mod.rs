@@ -9,7 +9,9 @@ use nym_gateway_directory::{
     ScoreValue,
 };
 use nym_sdk::UserAgent;
-use nym_vpn_api_client::response::NodeFamily;
+use nym_vpn_api_client::{
+    VpnApiClient, VpnApiClientProvider, api_urls_to_urls, response::NodeFamily,
+};
 use nym_vpn_lib_types::{
     EntryPoint, ExitPoint, GatewayIndependence, TentativeGateways, TunnelType,
 };
@@ -182,7 +184,14 @@ fn new_mainnet() -> Config {
 
 fn mainnet_gateway_client() -> GatewayClient {
     let config = new_mainnet();
-    GatewayClient::new(config, user_agent()).unwrap()
+    let urls = api_urls_to_urls(config.nym_vpn_api_urls()).unwrap();
+    let vpn_api_client = VpnApiClient::new(urls, Some(user_agent())).unwrap();
+    GatewayClient::new(
+        config,
+        VpnApiClientProvider::new(vpn_api_client),
+        user_agent(),
+    )
+    .unwrap()
 }
 
 pub fn default_tunnel_settings() -> TunnelSettings {
