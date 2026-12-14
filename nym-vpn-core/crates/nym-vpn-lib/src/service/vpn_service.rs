@@ -34,6 +34,7 @@ use nym_authorization_service::Client;
 use nym_common::trace_err_chain;
 use nym_favorites::RecentsManager;
 use nym_gateway_directory::{GatewayFilter, GatewayFilters, GatewayList};
+use nym_http_api_client::AddressState;
 use nym_statistics::{
     StatisticsCommandsSender, StatisticsController, StatisticsControllerError, StatisticsSender,
 };
@@ -42,7 +43,6 @@ use nym_vpn_account_controller::{
     AccountControllerConfig, AccountStateReceiver, NyxdClient,
 };
 use nym_vpn_api_client::{VpnApiClientProvider, api_urls_to_urls, fronted_http_client};
-use nym_http_api_client::AddressState;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::ErrorStateReason;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -52,14 +52,14 @@ use nym_vpn_lib_types::SplitTunnelExcludedProcess;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use nym_vpn_lib_types::SplitTunnelExcludedProcessList;
 use nym_vpn_lib_types::{
-    AccountBalanceResponse, AccountCommandError, AccountControllerState, AppCompatibility,
-    AutologinResponse, DeeplinkClient, DeeplinkKind, DiagnosticRegisterParams, DiagnosticReport,
-    DiagnosticRunParams, DnsServer, EnableSocks5Request, EntryPoint, ExitPoint, FeatureFlags,
-    Gateway, GetDeeplinkParams, ListGatewaysOptions, LogPath, LookupGatewayFilters,
+    AccountBalanceResponse, AccountCommandError, AccountControllerState, ApiRoute,
+    AppCompatibility, AutologinResponse, DeeplinkClient, DeeplinkKind, DiagnosticRegisterParams,
+    DiagnosticReport, DiagnosticRunParams, DnsServer, EnableSocks5Request, EntryPoint, ExitPoint,
+    FeatureFlags, Gateway, GetDeeplinkParams, ListGatewaysOptions, LogPath, LookupGatewayFilters,
     MixnetTrafficConfig, NetworkStatisticsIdentity, NymNetworkDetails, NymVpnDevice, NymVpnNetwork,
     NymVpnUsage, ParsedAccountLinks, Profile, QrPairingConfirmation, QrUrl, RecentGateways,
     RegistrationReport, StorableAccount, StoreAccountRequest, StoredAccountMode, SystemMessage,
-    ApiRoute, TargetState, TentativeGateways, TunnelEvent, TunnelState, TunnelType, VpnAccountSummary,
+    TargetState, TentativeGateways, TunnelEvent, TunnelState, TunnelType, VpnAccountSummary,
     VpnServiceConfig, VpnServiceInfo,
 };
 #[cfg(any(target_os = "android", target_os = "ios"))]

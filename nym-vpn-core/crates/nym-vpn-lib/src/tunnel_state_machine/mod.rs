@@ -90,12 +90,11 @@ use nym_gateway_directory::{
     Config as GatewayDirectoryConfig, Gateway, GatewayCacheHandle, Location, NodeIdentity,
 };
 use nym_vpn_lib_types::{
-    AccountControllerErrorStateReason, ActionAfterDisconnect, BridgeMode,
-    BridgeTransport, ConflictDetected, ConnectionData, DefaultDnsSettings,
-    DiagnosticsSuggestionReason, DnsServer, EntryPoint, ErrorStateReason, EstablishConnectionData,
-    EstablishConnectionState, ExitPoint, GatewayIndependence, GatewaySelectionAlgorithmConfig,
-    GeoExclusionSettings, SelectorFallbackState, SplitTunnelSettings, TunnelEvent, TunnelState,
-    TunnelType,
+    AccountControllerErrorStateReason, ActionAfterDisconnect, BridgeMode, BridgeTransport,
+    ConflictDetected, ConnectionData, DefaultDnsSettings, DiagnosticsSuggestionReason, DnsServer,
+    EntryPoint, ErrorStateReason, EstablishConnectionData, EstablishConnectionState, ExitPoint,
+    GatewayIndependence, GatewaySelectionAlgorithmConfig, GeoExclusionSettings,
+    SelectorFallbackState, SplitTunnelSettings, TunnelEvent, TunnelState, TunnelType,
 };
 
 use tunnel::SelectedGateways;
