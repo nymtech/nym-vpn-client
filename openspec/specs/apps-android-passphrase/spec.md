@@ -61,25 +61,25 @@ The reveal state SHALL be derived from the passphrase being non-empty. Pressing 
 - **THEN** `viewModel.lock()` is called, so the passphrase is hidden again
 
 ### Requirement: NYM-VPN-REQ-00262 — Revealing the passphrase is gated by device authentication when possible
-The system SHALL, when the show button is pressed, request device authentication through `DeviceAuthHelper.authenticate` using a prompt built with the passphrase title and description strings, SHALL reveal the passphrase on successful authentication, SHALL also reveal the passphrase when the helper reports authentication as unavailable, and SHALL leave the passphrase hidden when authentication reports an error (including user cancellation). The system SHALL pass no `onFailed` handler, so a failed biometric attempt leaves the prompt open and the passphrase hidden.
+The system SHALL, when the show button is pressed, call `request(DeviceAuthAction.REVEAL_PASSPHRASE)` on the `DeviceAuth` returned by `rememberDeviceAuth`, which authenticates through `DeviceAuthViewModel.authenticate` with the passphrase title and description strings and a key-bound prompt. The system SHALL reveal the passphrase only on `DeviceAuthResult.Success`, by passing its crypto object to `viewModel.reveal`. When no screen lock is set, or the result is `NotSetUp`, the system SHALL show the screen-lock setup prompt and keep the passphrase hidden; on `Cancelled` it SHALL do nothing; on `Unavailable` or `Error` it SHALL show the `device_auth_error` snackbar message and keep the passphrase hidden. A request made while another is in progress SHALL be ignored.
 - **Implementation**: `PassphraseScreen::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/screens/account/passphrase/PassphraseScreen.kt`
-- **Implementation**: `DeviceAuthHelper.authenticate::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/util/DeviceAuthHelper.kt`
+- **Implementation**: `rememberDeviceAuth::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/common/deviceauth/DeviceAuth.kt`
 
 #### Scenario: NYM-VPN-SCE-00900 — Device authentication succeeds
 - **WHEN** the user passes the biometric or device-credential prompt
-- **THEN** `onAuthenticated` fires and the reveal state is set to true
+- **THEN** the `onAuthenticated` callback calls `viewModel.reveal` with the returned crypto object
 
-#### Scenario: NYM-VPN-SCE-00901 — Device authentication is unavailable
-- **WHEN** `DeviceAuthHelper` reports an `UnavailableReason` such as `NONE_ENROLLED` or `NO_HARDWARE`
-- **THEN** the passphrase is revealed without a prompt
+#### Scenario: NYM-VPN-SCE-00901 — Device authentication is unavailable or not set up
+- **WHEN** no screen lock is set or authentication returns `NotSetUp`, or authentication returns `Unavailable` or `Error`
+- **THEN** the screen-lock setup prompt is shown in the first case and the `device_auth_error` snackbar message in the second, and the passphrase stays hidden
 
-#### Scenario: NYM-VPN-SCE-00902 — User cancels or the prompt errors
-- **WHEN** the prompt invokes `onError` with any error code
-- **THEN** the reveal state is unchanged and the passphrase remains hidden
+#### Scenario: NYM-VPN-SCE-00902 — User cancels the prompt
+- **WHEN** authentication returns `Cancelled`
+- **THEN** nothing is shown and the passphrase remains hidden
 
 #### Scenario: NYM-VPN-SCE-00903 — Host context is not a FragmentActivity
-- **WHEN** the composition's `LocalContext` cannot be cast to `FragmentActivity`
-- **THEN** the authentication step is skipped and the passphrase is revealed directly
+- **WHEN** the context cannot be resolved to a `FragmentActivity`
+- **THEN** a warning is logged, no authentication is attempted, and the passphrase stays hidden
 
 #### Scenario: NYM-VPN-SCE-00904 — Biometric attempt fails without error
 - **WHEN** `BiometricPrompt` reports `onAuthenticationFailed` (e.g. an unrecognised fingerprint)

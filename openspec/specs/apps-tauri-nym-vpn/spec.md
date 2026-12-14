@@ -7,7 +7,7 @@
 ## Requirements
 
 ### Requirement: NYM-VPN-REQ-00165 — The UI bootstraps from host-injected configuration and mocks IPC in browser dev mode
-The frontend entry point `nym-vpn-app/src/main.tsx` SHALL read its launch configuration from `window._APP` (`devMode`, `startupError`, `defaultVpnMode`, `defaultQuic`), which the Tauri host injects before `index.html` loads `src/dev.ts` and then `src/main.tsx`. When Vite runs with `MODE === 'dev-browser'`, `src/dev.ts` SHALL populate `window._APP` with development defaults (`defaultVpnMode: 'wg'`, `devMode: true`, `noSplash: true`, `startupError: null`) plus a fake Linux `__TAURI_OS_PLUGIN_INTERNALS__`, and `main.tsx` SHALL install `mockTauriIPC()` so the UI runs without a Tauri host. In production builds the entry point SHALL disable the right-click context menu. Logging (`init()` from `./log`) SHALL only be initialised when running inside Tauri.
+The frontend entry point `nym-vpn-app/src/main.tsx` SHALL read its launch configuration from `window._APP` (`devMode`, `startupError`, `defaultVpnMode`, `defaultBridgeMode`), which the Tauri host injects before `index.html` loads `src/dev.ts` and then `src/main.tsx`. When Vite runs with `MODE === 'dev-browser'`, `src/dev.ts` SHALL populate `window._APP` with development defaults (`defaultVpnMode: 'wg'`, `defaultBridgeMode: 'off'`, `devMode: true`, `noSplash: true`, `startupError: null`) plus a fake Linux `__TAURI_OS_PLUGIN_INTERNALS__`, and `main.tsx` SHALL install `mockTauriIPC()` so the UI runs without a Tauri host. In production builds the entry point SHALL disable the right-click context menu. Logging (`init()` from `./log`) SHALL only be initialised when running inside Tauri.
 
 #### Scenario: NYM-VPN-SCE-00567 — Running under Vite in dev-browser mode
 - **WHEN** the UI is served with `import.meta.env.MODE === 'dev-browser'`
@@ -37,16 +37,16 @@ The entry point SHALL keep a single React root for `#root` (creating a second ro
 - **THEN** the error is logged with `describeError`, the webview window is shown, and `FatalError` is rendered on the same root that `App` would have used
 
 ### Requirement: NYM-VPN-REQ-00167 — Initial application state is derived from the daemon config with fixed fallbacks
-Before rendering `App`, the entry point SHALL call `invoke('get_vpn_config')` and `invoke('daemon_status')` and build an `InitState` where every field falls back to a documented default when the daemon config omits it: `vpnd` defaults to `'down'`; `vpnMode` to `window._APP.defaultVpnMode`; `entryNode` and `exitNode` to `DefaultNode` (the `SafestNode` selector); `quic` maps from `config.bridges` else `window._APP.defaultQuic`; `noIpv6`, `allowLan`, `enableAdBlocking`, `customDnsEnabled` default to `false`; `customDns` to `[]`; `mixnetTrafficConfig` to `{ poissonParameterForLoopCoverStream: null, averagePacketDelay: null, messageSendingAverageDelay: null, disablePoissonRate: false, disableBackgroundCoverTraffic: false, minMixnodePerformance: null, minGatewayMixnetPerformance: null }` when `config?.mixnetTraffic` is absent; `mixnetTrafficDefaults` to its zeroed `MixnetTrafficDefaults` fallback when `config?.mixnetTrafficDefaults` is absent; `splitTunnel` to `{ enabled: false, apps: [] }`; `geoExclusion` to `{ enabled: false, listenPort: 1081, excludedCountries: ['CN'] }`; `gatewaySelectionAlgorithmConfig` to `{ enableGeoLocation: true }`; `frontingMode` to `'onRetry'`; `gatewayIndependenceNotifications` to `true`; and `technicalOptinSeen` from the `technical-optin-seen` key in the kv store, defaulting to `false`.
+Before rendering `App`, the entry point SHALL call `invoke('get_vpn_config')` and `invoke('daemon_status')` and build an `InitState` where every field falls back to a documented default when the daemon config omits it: `vpnd` defaults to `'down'`; `vpnMode` to `window._APP.defaultVpnMode`; `entryNode` and `exitNode` to `DefaultNode` (the `SafestNode` selector); `bridgeMode` to `config.bridgeMode` else `window._APP.defaultBridgeMode`; `noIpv6`, `allowLan`, `enableAdBlocking`, `customDnsEnabled` default to `false`; `customDns` to `[]`; `mixnetTrafficConfig` to `{ poissonParameterForLoopCoverStream: null, averagePacketDelay: null, messageSendingAverageDelay: null, disablePoissonRate: false, disableBackgroundCoverTraffic: false, minMixnodePerformance: null, minGatewayMixnetPerformance: null }` when `config?.mixnetTraffic` is absent; `mixnetTrafficDefaults` to its zeroed `MixnetTrafficDefaults` fallback when `config?.mixnetTrafficDefaults` is absent; `splitTunnel` to `{ enabled: false, apps: [] }`; `geoExclusion` to `{ enabled: false, listenPort: 1081, excludedCountries: ['CN'] }`; `gatewaySelectionAlgorithmConfig` to `{ enableGeoLocation: true }`; `frontingMode` to `'onRetry'`; `gatewayIndependenceNotifications` to `true`; and `technicalOptinSeen` from the `technical-optin-seen` key in the kv store, defaulting to `false`.
 - **Implementation**: `DefaultNode::nym-vpn-app/src/constants.ts`
 
 #### Scenario: NYM-VPN-SCE-00573 — Daemon is not running at startup
 - **WHEN** `invoke('daemon_status')` resolves to `undefined`
 - **THEN** `initState.vpnd` is `'down'` and the rest of the state is built from whatever `get_vpn_config` returned
 
-#### Scenario: NYM-VPN-SCE-00574 — Daemon config carries bridges and custom DNS
-- **WHEN** `get_vpn_config` resolves with `bridges: true`, `enableCustomDns: true` and `customDns: ['1.1.1.1']`
-- **THEN** `initState.quic` is `true`, `initState.customDnsEnabled` is `true` and `initState.customDns` is `['1.1.1.1']`
+#### Scenario: NYM-VPN-SCE-00574 — Daemon config carries bridge mode and custom DNS
+- **WHEN** `get_vpn_config` resolves with `bridgeMode: 'on'`, `enableCustomDns: true` and `customDns: ['1.1.1.1']`
+- **THEN** `initState.bridgeMode` is `'on'`, `initState.customDnsEnabled` is `true` and `initState.customDns` is `['1.1.1.1']`
 
 #### Scenario: NYM-VPN-SCE-00575 — Daemon config is entirely absent
 - **WHEN** `get_vpn_config` resolves to `undefined`
@@ -148,11 +148,11 @@ The entry point SHALL seed `useAppStore.uiTheme` from `window.matchMedia('(prefe
 - **THEN** it returns `'Mixnet'`
 
 ### Requirement: NYM-VPN-REQ-00173 — The client declares which daemon versions it supports
-The supported `nym-vpnd` semver requirement SHALL live in `nym-vpn-app/vpnd_compat.toml` under the `version` key (currently `>=2026.13.0-beta.1`). `nym-vpn-app/src-tauri/build.rs` SHALL read and parse that file at build time and expose the requirement to the Rust host as the `VPND_COMPAT_REQ` compile-time environment variable, SHALL emit `cargo::warning` lines rather than failing the build when the file is missing, unparsable or lacks `version`, and SHALL declare `rerun-if-changed` on the file. The Debian package in `tauri.conf.json` SHALL depend on `nym-vpnd (>= 2026.13.0~beta.1)`, the same lower bound.
+The supported `nym-vpnd` semver requirement SHALL live in `nym-vpn-app/vpnd_compat.toml` under the `version` key (currently `>=2026.18.0-beta.1`). `nym-vpn-app/src-tauri/build.rs` SHALL read and parse that file at build time and expose the requirement to the Rust host as the `VPND_COMPAT_REQ` compile-time environment variable, SHALL emit `cargo::warning` lines rather than failing the build when the file is missing, unparsable or lacks `version`, and SHALL declare `rerun-if-changed` on the file. The Debian package in `tauri.conf.json` SHALL depend on `nym-vpnd (>= 2026.18.0~beta.1)`, the same lower bound.
 
 #### Scenario: NYM-VPN-SCE-00592 — Compatibility file is present and valid
-- **WHEN** `vpnd_compat.toml` contains `version = ">=2026.13.0-beta.1"` and the Tauri crate is built
-- **THEN** `VPND_COMPAT_REQ` is set to `>=2026.13.0-beta.1` for the compiled host
+- **WHEN** `vpnd_compat.toml` contains `version = ">=2026.18.0-beta.1"` and the Tauri crate is built
+- **THEN** `VPND_COMPAT_REQ` is set to `>=2026.18.0-beta.1` for the compiled host
 
 #### Scenario: NYM-VPN-SCE-00593 — Compatibility file is missing
 - **WHEN** `../vpnd_compat.toml` cannot be read during the build
@@ -160,10 +160,10 @@ The supported `nym-vpnd` semver requirement SHALL live in `nym-vpn-app/vpnd_comp
 
 #### Scenario: NYM-VPN-SCE-00594 — Debian package installation
 - **WHEN** the `.deb` produced from `tauri.conf.json` is installed
-- **THEN** apt requires `nym-vpnd` at version `2026.13.0~beta.1` or newer
+- **THEN** apt requires `nym-vpnd` at version `2026.18.0~beta.1` or newer
 
 ### Requirement: NYM-VPN-REQ-00174 — Tauri bundle, security and updater configuration
-`nym-vpn-app/src-tauri/tauri.conf.json` SHALL set `productName` to `NymVPN` and `identifier` to `net.nymtech.vpn`, SHALL run `npm run dev` against `http://localhost:1420` for development and `npm run build` into `../dist` for production, and SHALL disable `withGlobalTauri`. The CSP SHALL be `default-src 'self' ipc: http://ipc.localhost; img-src 'self' asset: http://asset.localhost`, with the asset protocol enabled only for `$APPCACHE` and the listed system/Flatpak/Snap icon directories. The updater plugin SHALL verify releases against the embedded minisign public key and fetch `.pkg/tauri-updater/stable.json` from the `develop` branch; `tauri.conf.dev.json` SHALL override the endpoint to `dev.json`; `updater.conf.json` SHALL enable `createUpdaterArtifacts`; Windows updates SHALL use `installMode: passive`. The desktop deep-link scheme SHALL be `nymvpn`. On Windows `tauri.windows.conf.json` SHALL name the main binary `NymVPN`, and NSIS SHALL use `bundle/windows/installer.nsi` with `perMachine` install mode and `scripts/sign.sh` as the sign command.
+`nym-vpn-app/src-tauri/tauri.conf.json` SHALL set `productName` to `NymVPN` and `identifier` to `net.nymtech.vpn`, SHALL run `npm run dev` against `http://localhost:1420` for development and `npm run build` into `../dist` for production, and SHALL disable `withGlobalTauri`. The CSP SHALL be `default-src 'self' ipc: http://ipc.localhost; img-src 'self' asset: http://asset.localhost`, with the asset protocol enabled only for `$APPCACHE`, `/tmp/**/*` and the listed system/Flatpak/Snap icon directories. The updater plugin SHALL verify releases against the embedded minisign public key and fetch `.pkg/tauri-updater/stable.json` from the `develop` branch; `tauri.conf.dev.json` SHALL override the endpoint to `dev.json`; `updater.conf.json` SHALL enable `createUpdaterArtifacts`; Windows updates SHALL use `installMode: passive`. The desktop deep-link scheme SHALL be `nymvpn`. On Windows `tauri.windows.conf.json` SHALL name the main binary `NymVPN`, and NSIS SHALL use `bundle/windows/installer.nsi` with `perMachine` install mode and `scripts/sign.sh` as the sign command.
 
 #### Scenario: NYM-VPN-SCE-00595 — Stable build checks for updates
 - **WHEN** the app built with the base `tauri.conf.json` queries the updater
