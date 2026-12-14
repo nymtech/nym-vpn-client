@@ -14,7 +14,6 @@ use tokio::{
     net::TcpStream,
     time::{Instant, sleep, timeout},
 };
-use tracing::{debug, error, info, warn};
 
 const REJECT_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -24,20 +23,21 @@ impl LazySocks5 {
         mut client_stream: TcpStream,
         client_addr: SocketAddr,
     ) -> Result<(), LazySocks5Error> {
-        debug!("Routing connection from {client_addr} via existing Mixnet tunnel");
+        tracing::debug!("Routing connection from {client_addr} via existing Mixnet tunnel");
 
         // Parse SOCKS5 handshake and request
         let target_addr = match Self::socks5_handshake(&mut client_stream).await {
             Ok(addr) => addr,
             Err(e) => {
-                error!("SOCKS5 handshake failed for {}: {}", client_addr, e);
+                tracing::error!("SOCKS5 handshake failed for {}: {}", client_addr, e);
                 return Err(e);
             }
         };
 
-        debug!(
+        tracing::debug!(
             "dVPN: Connecting from {} to target {}",
-            client_addr, target_addr
+            client_addr,
+            target_addr
         );
 
         // Connect directly to the target (routes through dVPN tunnel)
@@ -45,9 +45,11 @@ impl LazySocks5 {
         let target_stream = match TcpStream::connect(&target_addr).await {
             Ok(stream) => stream,
             Err(e) => {
-                error!(
+                tracing::error!(
                     "Failed to connect to target {} from {}: {}",
-                    target_addr, client_addr, e
+                    target_addr,
+                    client_addr,
+                    e
                 );
                 // Send SOCKS5 error response with a dummy bind address
                 let reply_code = if e.kind() == std::io::ErrorKind::ConnectionRefused {
@@ -67,9 +69,10 @@ impl LazySocks5 {
             }
         };
 
-        debug!(
+        tracing::debug!(
             "dVPN: Successfully connected from {} to {}",
-            client_addr, target_addr
+            client_addr,
+            target_addr
         );
 
         // Get the local address of the established connection for SOCKS5 reply
@@ -79,9 +82,10 @@ impl LazySocks5 {
 
         // Send SOCKS5 success response with the actual bind address
         if let Err(e) = Self::send_socks5_reply(&mut client_stream, 0x00, bind_addr).await {
-            error!(
+            tracing::error!(
                 "Failed to send SOCKS5 success response to {}: {}",
-                client_addr, e
+                client_addr,
+                e
             );
             return Err(LazySocks5Error::Internal(format!(
                 "Failed to send SOCKS5 response: {}",
@@ -93,15 +97,20 @@ impl LazySocks5 {
         let mut target_stream = target_stream;
         match copy_bidirectional(&mut client_stream, &mut target_stream).await {
             Ok((client_to_target, target_to_client)) => {
-                debug!(
+                tracing::debug!(
                     "dVPN connection from {} to {} closed: {}↑ {}↓",
-                    client_addr, target_addr, client_to_target, target_to_client
+                    client_addr,
+                    target_addr,
+                    client_to_target,
+                    target_to_client
                 );
             }
             Err(e) => {
-                debug!(
+                tracing::debug!(
                     "dVPN proxy error for {} to {}: {}",
-                    client_addr, target_addr, e
+                    client_addr,
+                    target_addr,
+                    e
                 );
             }
         }
@@ -115,12 +124,12 @@ impl LazySocks5 {
         mut client_stream: TcpStream,
         client_addr: SocketAddr,
     ) -> Result<(), LazySocks5Error> {
-        debug!("Routing connection from {client_addr} via new Mixnet tunnel");
+        tracing::debug!("Routing connection from {client_addr} via new Mixnet tunnel");
 
         // Ensure backend is started (lazy initialization) with retries
         if let Err(e) = Box::pin(Self::ensure_backend_started_with_retry(shared, client_addr)).await
         {
-            error!("Failed to start backend for {}: {}", client_addr, e);
+            tracing::error!("Failed to start backend for {}: {}", client_addr, e);
             Self::reject_connection(&mut client_stream).await;
             return Err(e);
         }
@@ -130,7 +139,7 @@ impl LazySocks5 {
         let internal_stream = match Self::connect_to_internal_with_retry(shared).await {
             Ok(stream) => stream,
             Err(e) => {
-                error!(
+                tracing::error!(
                     "Failed to connect to internal SOCKS5 server at {}: {}",
                     shared.config.internal_listen_address.to_owned(),
                     e
@@ -140,7 +149,7 @@ impl LazySocks5 {
             }
         };
 
-        debug!(
+        tracing::debug!(
             "Proxying connection from {} to internal SOCKS5 server",
             client_addr
         );
@@ -149,13 +158,15 @@ impl LazySocks5 {
         let mut internal_stream = internal_stream;
         match copy_bidirectional(&mut client_stream, &mut internal_stream).await {
             Ok((client_to_server, server_to_client)) => {
-                debug!(
+                tracing::debug!(
                     "Connection from {} closed: {}↑ {}↓",
-                    client_addr, client_to_server, server_to_client
+                    client_addr,
+                    client_to_server,
+                    server_to_client
                 );
             }
             Err(e) => {
-                debug!("Proxy error for {}: {}", client_addr, e);
+                tracing::debug!("Proxy error for {}: {}", client_addr, e);
             }
         }
 
@@ -333,7 +344,7 @@ impl LazySocks5 {
         for attempt in 0..MAX_RETRIES {
             // Check if we've exceeded total timeout
             if start.elapsed() > shared.config.request_timeout {
-                debug!(
+                tracing::debug!(
                     "Timeout waiting for internal SOCKS5 server after {:?}",
                     start.elapsed()
                 );
@@ -344,16 +355,16 @@ impl LazySocks5 {
                 Ok(stream) => {
                     // Configure TCP options for better performance
                     if let Err(e) = stream.set_nodelay(true) {
-                        warn!("Failed to set TCP_NODELAY for internal connection: {}", e);
+                        tracing::warn!("Failed to set TCP_NODELAY for internal connection: {}", e);
                     }
                     if attempt > 0 {
-                        info!(
+                        tracing::info!(
                             "Connected to internal SOCKS5 server after {} attempts ({:?})",
                             attempt + 1,
                             start.elapsed()
                         );
                     } else {
-                        debug!("Connected to internal SOCKS5 server on first attempt");
+                        tracing::debug!("Connected to internal SOCKS5 server on first attempt");
                     }
                     return Ok(stream);
                 }
@@ -362,7 +373,7 @@ impl LazySocks5 {
                     if attempt < MAX_RETRIES - 1 {
                         // Only log after a few attempts to avoid spam
                         if attempt > 0 && attempt % 10 == 0 {
-                            debug!(
+                            tracing::debug!(
                                 "Internal SOCKS5 server not ready yet (attempt {}/{}), retrying...",
                                 attempt + 1,
                                 MAX_RETRIES

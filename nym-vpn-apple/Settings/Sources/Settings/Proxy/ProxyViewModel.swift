@@ -108,8 +108,7 @@ import Theme
             } else {
                 try await grpcManager.enableSocks5(
                     socks5Settings: Socks5Settings(listenAddress: socks5ProxyListenAddress.url),
-                    httpRpcSettings: HttpRpcSettings(listenAddress: httpRpcProxyListenAddress.url),
-                    exitPoint: connectionManager.connectionConfig.exitPoint
+                    httpRpcSettings: HttpRpcSettings(listenAddress: httpRpcProxyListenAddress.url)
                 )
             }
 

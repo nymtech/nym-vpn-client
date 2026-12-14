@@ -901,7 +901,6 @@ impl RpcClient {
         &mut self,
         socks5_settings: Socks5Settings,
         http_rpc_settings: HttpRpcSettings,
-        exit_point: ExitPoint,
     ) -> Result<()> {
         let request = proto::EnableSocks5Request {
             socks5_settings: Some(proto::Socks5Settings {
@@ -916,7 +915,6 @@ impl RpcClient {
                     None => String::new(),
                 },
             }),
-            exit: Some(proto::ExitNode::from(exit_point)),
         };
 
         self.0

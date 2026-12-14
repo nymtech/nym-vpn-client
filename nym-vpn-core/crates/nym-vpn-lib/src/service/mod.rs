@@ -17,7 +17,8 @@ pub use error::{
     SetCustomDnsError, SetNetworkError, SetTransportPreferenceError,
 };
 pub use socks5::{
-    Socks5Error, Socks5Service, Socks5Status, socks5_idle_timeout, socks5_request_timeout,
+    Socks5Error, Socks5Service, Socks5ServiceHandle, Socks5Status, socks5_idle_timeout,
+    socks5_request_timeout,
 };
 pub use vpn_service::{
     ClientRequest, NymVpnService, NymVpnServiceParameters, ServiceConfigStorageType,

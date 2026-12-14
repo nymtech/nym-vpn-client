@@ -863,11 +863,8 @@ impl VpndClient {
         &self,
         socks5_settings: Socks5Settings,
         http_rpc_settings: HttpRpcSettings,
-        exit_node: Node,
     ) -> Result<(), VpndError> {
         let mut vpnd = self.vpnd().await?;
-
-        let exit_point: lib::ExitPoint = exit_node.try_into()?;
 
         let lib_socks5_settings = lib::Socks5Settings {
             listen_address: socks5_settings.listen_address,
@@ -877,7 +874,7 @@ impl VpndClient {
             listen_address: http_rpc_settings.listen_address,
         };
 
-        vpnd.enable_socks5(lib_socks5_settings, lib_http_rpc_settings, exit_point)
+        vpnd.enable_socks5(lib_socks5_settings, lib_http_rpc_settings)
             .or_else(async |e| self.handle_rpc_error("enable_socks5", e).await)
             .await?;
 
