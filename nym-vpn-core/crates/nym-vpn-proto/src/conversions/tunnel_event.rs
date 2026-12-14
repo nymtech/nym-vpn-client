@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use nym_vpn_lib_types::{
-    AccountControllerState, BandwidthEvent, ConflictDetected, ConnectionEvent,
+    AccountControllerState, ApiRoute, ApiRoutes, BandwidthEvent, ConflictDetected, ConnectionEvent,
     ConnectionStatisticsEvent, DiagnosticsSuggestionReason, ErrorStateReason, MixnetEvent,
     PairingEvent, PairingResult, SphinxPacketRates, TunnelEvent, TunnelState,
 };
@@ -42,6 +42,9 @@ impl TryFrom<proto::TunnelEvent> for TunnelEvent {
             proto::tunnel_event::Event::PairingCheckResult(res) => {
                 TunnelEvent::Pairing(PairingEvent::try_from(res)?)
             }
+            proto::tunnel_event::Event::ApiRoutesEvent(event) => {
+                TunnelEvent::ApiRoutesChanged(ApiRoutes::try_from(event)?)
+            }
         })
     }
 }
@@ -76,8 +79,49 @@ impl From<TunnelEvent> for proto::TunnelEvent {
             TunnelEvent::Pairing(event) => proto::tunnel_event::Event::PairingCheckResult(
                 proto::PairingCheckResult::from(event),
             ),
+            TunnelEvent::ApiRoutesChanged(routes) => {
+                proto::tunnel_event::Event::ApiRoutesEvent(proto::ApiRoutesEvent::from(routes))
+            }
         };
         Self { event: Some(event) }
+    }
+}
+
+impl TryFrom<proto::ApiRoutesEvent> for ApiRoutes {
+    type Error = ConversionError;
+
+    fn try_from(value: proto::ApiRoutesEvent) -> Result<Self, Self::Error> {
+        fn route(value: i32, field: &'static str) -> Result<ApiRoute, ConversionError> {
+            Ok(
+                match proto::api_routes_event::Route::try_from(value)
+                    .map_err(|e| ConversionError::Decode(field, e))?
+                {
+                    proto::api_routes_event::Route::Direct => ApiRoute::Direct,
+                    proto::api_routes_event::Route::Front => ApiRoute::Front,
+                    proto::api_routes_event::Route::Relay => ApiRoute::Relay,
+                },
+            )
+        }
+        Ok(Self {
+            vpn_api: route(value.vpn_api, "ApiRoutesEvent.vpn_api")?,
+            nym_api: route(value.nym_api, "ApiRoutesEvent.nym_api")?,
+        })
+    }
+}
+
+impl From<ApiRoutes> for proto::ApiRoutesEvent {
+    fn from(value: ApiRoutes) -> Self {
+        fn route(value: ApiRoute) -> i32 {
+            (match value {
+                ApiRoute::Direct => proto::api_routes_event::Route::Direct,
+                ApiRoute::Front => proto::api_routes_event::Route::Front,
+                ApiRoute::Relay => proto::api_routes_event::Route::Relay,
+            }) as i32
+        }
+        Self {
+            vpn_api: route(value.vpn_api),
+            nym_api: route(value.nym_api),
+        }
     }
 }
 
