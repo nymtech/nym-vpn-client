@@ -10,6 +10,18 @@ use nym_vpn_network_config::Network;
 
 use crate::gateway_directory::GatewayCacheHandle;
 
+pub fn gateway_config_for_network(
+    network: &Network,
+    min_gateway_performance: Option<GatewayMinPerformance>,
+) -> Result<GatewayConfig, nym_gateway_directory::Error> {
+    GatewayConfig::new(
+        network.nyxd_url(),
+        network.nym_api_urls().unwrap_or_default(),
+        network.nym_vpn_api_urls().unwrap_or_default(),
+        min_gateway_performance,
+    )
+}
+
 /// Point the gateway cache at the API endpoints of an updated network.
 /// Discovery only refreshes the running environment (a network switch needs a restart), so the
 /// cached gateway lists and topology stay valid and are not cleared. The cache clears itself when
@@ -27,13 +39,8 @@ pub async fn update_caches_for_network(
         "Updating gateway client for network environment change"
     );
 
-    // Create new gateway client for the new environment
-    let nyxd_url = network.nyxd_url();
-    let nym_api_urls = network.nym_api_urls().unwrap_or_default();
-    let nym_vpn_api_urls = network.nym_vpn_api_urls().unwrap_or_default();
-
     // Validate that we have the necessary URLs
-    if nym_vpn_api_urls.is_empty() {
+    if network.nym_vpn_api_urls().unwrap_or_default().is_empty() {
         tracing::error!(
             network = %network_name,
             "No VPN API URLs available for new environment, cannot update gateway cache"
@@ -41,26 +48,19 @@ pub async fn update_caches_for_network(
         return;
     }
 
-    if nym_api_urls.is_empty() {
+    if network.nym_api_urls().unwrap_or_default().is_empty() {
         tracing::warn!(
             network = %network_name,
             "No Nym API URLs available for new environment"
         );
     }
 
-    let gateway_config = match GatewayConfig::new(
-        nyxd_url,
-        nym_api_urls.clone(),
-        nym_vpn_api_urls.clone(),
-        min_gateway_performance,
-    ) {
+    let gateway_config = match gateway_config_for_network(network, min_gateway_performance) {
         Ok(config) => config,
         Err(e) => {
             tracing::error!(
                 network = %network_name,
                 error = %e,
-                vpn_api_urls = ?nym_vpn_api_urls,
-                nym_api_urls = ?nym_api_urls,
                 "Failed to create gateway config for new environment"
             );
             return;

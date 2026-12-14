@@ -418,8 +418,6 @@ pub struct NymVpnService {
     // Topology service join handle
     topology_service_join_handle: JoinHandle<()>,
 
-    // Startup gateway config, installed with the shared provider in the gateway cache on SOCKS5 enable
-    gateway_config: gateway_directory::Config,
     vpn_api_client_provider: VpnApiClientProvider,
 
     // Configuration Manager
@@ -875,7 +873,6 @@ impl NymVpnService {
             bandwidth_controller_handle,
             topology_service,
             topology_service_join_handle,
-            gateway_config,
             vpn_api_client_provider,
             config_manager,
             command_sender,
@@ -2020,14 +2017,16 @@ impl NymVpnService {
         tracing::info!("Enabling SOCKS5 client: {:?}", enable_socks5_request);
 
         // A network refresh leaves fresh clients in the cache; install the shared ones, as a connect does.
-        let mut gateway_config = self.gateway_config.clone();
-        if let Some(min_performance) = min_gateway_performance(
-            self.config_manager
-                .generate_tunnel_settings()
-                .gateway_performance_options,
-        ) {
-            gateway_config = gateway_config.with_min_gateway_performance(min_performance);
-        }
+        let network = self.network_tx.borrow().clone();
+        let gateway_config = crate::cache_refresh::gateway_config_for_network(
+            &network,
+            min_gateway_performance(
+                self.config_manager
+                    .generate_tunnel_settings()
+                    .gateway_performance_options,
+            ),
+        )
+        .map_err(|e| Socks5Error::InvalidConfig(format!("Failed to build gateway config: {e}")))?;
         let gateway_client = GatewayClient::with_vpn_api_client(
             gateway_config,
             self.vpn_api_client_provider.clone(),
