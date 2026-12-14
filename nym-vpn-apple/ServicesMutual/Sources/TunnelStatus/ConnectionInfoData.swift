@@ -1,3 +1,5 @@
+import NymVPNLib
+
 public struct ConnectionInfoData: Codable, Equatable {
     public let entryGatewayId: String?
     public let exitGatewayId: String?
@@ -15,6 +17,17 @@ public struct ConnectionInfoData: Codable, Equatable {
         self.exitGatewayId = exitGatewayId
         self.tunnelType = tunnelType
         self.exitIp = exitIp
+    }
+}
+
+public extension TunnelConnectionData {
+    var tunnelType: ConnectionTunnelType {
+        switch self {
+        case .mixnet:
+            return .mixnet
+        case .wireguard:
+            return .wireguard
+        }
     }
 }
 

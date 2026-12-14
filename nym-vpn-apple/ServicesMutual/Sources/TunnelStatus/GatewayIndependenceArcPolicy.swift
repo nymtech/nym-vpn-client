@@ -12,7 +12,7 @@ public enum GatewayIndependenceArcPolicy {
 
     /// True when the connection arc should use the red failed state for a tunnel error.
     public static func shouldUseFailedArc(status: TunnelStatus, lastError: Error?) -> Bool {
-        guard status == .error else { return false }
+        guard status.isError else { return false }
         return !isIndependenceConsentError(lastError)
     }
 
@@ -23,7 +23,7 @@ public enum GatewayIndependenceArcPolicy {
 
     /// True when the arc should show the gateway-independence consent state instead of a connect step.
     public static func shouldUseAwaitingGatewayConsentArc(status: TunnelStatus, lastError: Error?) -> Bool {
-        status == .error && isIndependenceConsentError(lastError)
+        status.isError && isIndependenceConsentError(lastError)
     }
 
     /// Whether the iOS app should call `connect` after `setGatewayIndependence(false)`.
@@ -38,6 +38,6 @@ public enum GatewayIndependenceArcPolicy {
         status: TunnelStatus,
         lastError: Error?
     ) -> Bool {
-        status == .error && isIndependenceConsentError(lastError)
+        status.isError && isIndependenceConsentError(lastError)
     }
 }

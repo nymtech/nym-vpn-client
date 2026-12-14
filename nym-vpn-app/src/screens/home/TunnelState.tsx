@@ -12,7 +12,7 @@ import {
 } from '../../hooks';
 import { setToString } from '../../util';
 import ConnectionTimer from './ConnectionTimer';
-import ExitAddress from './ExitAddress';
+import SettingPills from './SettingPills';
 import { MarkerFace } from './marker/MarkerFace';
 import { markerFromTunnel, markerMode } from './marker/markerState';
 
@@ -35,6 +35,13 @@ const TRACK = 'var(--nv-connection-arc-track)';
 const FILL = 'var(--nv-brand-primary)';
 const CONNECTING_CLR = 'var(--nv-connection-connecting)';
 const ERROR_CLR = 'var(--nv-status-error)';
+
+// Connected glow, two wide, faint strokes under each ring
+// (stroke width x5 at 12%, x2.5 at 30%), breathing via .nv-marker-glow.
+const GLOW_LAYERS = [
+  { width: STROKE * 5, alpha: 0.12 },
+  { width: STROKE * 2.5, alpha: 0.3 },
+] as const;
 
 // Delay (ms) before surfacing the transient `needs-relaxed-independence-criteria`
 // error, so a quick auto-relax + reconnect (e.g. when switching servers while
@@ -269,7 +276,12 @@ export function TunnelState() {
           width={SIZE}
           height={SIZE}
           viewBox={`0 0 ${SIZE} ${SIZE}`}
-          style={{ transform: 'rotate(-90deg)', display: 'block' }}
+          // the outer ring's glow reaches past the box
+          style={{
+            transform: 'rotate(-90deg)',
+            display: 'block',
+            overflow: 'visible',
+          }}
         >
           {/* Track circles (always-visible gray guides) */}
           {RADII.map((r, i) => (
@@ -297,6 +309,33 @@ export function TunnelState() {
               style={{ stroke: TRACK }}
             />
           ))}
+
+          {/* Connected glow: always mounted and following each ring's fill, so
+              it grows in with the fill; shown only while connected */}
+          <g
+            className={phase === 'connected' ? 'nv-marker-glow' : undefined}
+            opacity={phase === 'connected' ? undefined : 0}
+          >
+            {RADII.flatMap((r, i) =>
+              GLOW_LAYERS.map((g) => (
+                <circle
+                  key={`glow-${i}-${g.width}`}
+                  cx={CX}
+                  cy={CX}
+                  r={r}
+                  fill="none"
+                  strokeWidth={g.width}
+                  strokeDasharray={CIRCS[i]}
+                  strokeDashoffset={effectiveOffsets[i]}
+                  style={{
+                    stroke: FILL,
+                    strokeOpacity: g.alpha,
+                    transition: ringTransition,
+                  }}
+                />
+              )),
+            )}
+          </g>
 
           {/* Animated fill arcs */}
           {RADII.map((r, i) => (
@@ -350,7 +389,6 @@ export function TunnelState() {
 
       <div className="flex w-full flex-col items-center">
         <ConnectionTimer />
-        <ExitAddress />
         {/* one polite live region, mounted before any change, so a new state is announced (the timer stays outside it) */}
         <div role="status" className="flex w-full flex-col items-center">
           <div className="min-h-8 w-full">
@@ -389,6 +427,7 @@ export function TunnelState() {
             )}
           </div>
         </div>
+        <SettingPills />
       </div>
     </div>
   );

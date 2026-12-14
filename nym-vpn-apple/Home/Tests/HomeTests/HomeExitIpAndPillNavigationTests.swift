@@ -15,14 +15,14 @@ final class HomeExitIpAndPillNavigationTests: XCTestCase {
         let viewModel = ConnectionStatusViewModel(connectionManager: .shared)
         viewModel.exitIp = "203.0.113.42"
         let others: [TunnelStatus] = [
-            .connecting, .disconnected, .disconnecting, .error, .reasserting,
-            .restarting, .offline, .offlineReconnect, .unknown
+            .connecting(nil), .disconnected, .disconnecting(.nothing), .disconnecting(.reconnect),
+            .error(.tunnelProvider), .offline(reconnect: false), .offline(reconnect: true), .unknown
         ]
         for status in others {
             viewModel.status = status
             XCTAssertNil(viewModel.connectedExitIp, "\(status)")
         }
-        viewModel.status = .connected
+        viewModel.status = .connected(nil)
         XCTAssertEqual(viewModel.connectedExitIp, "203.0.113.42")
     }
 

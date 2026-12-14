@@ -87,14 +87,14 @@ extension OneClickViewModel {
             }
             .store(in: &cancellables)
 
-        networkMonitor.$isAvailable
+        networkMonitor.$isNetworkReachable
             .removeDuplicates()
             .dropFirst()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] isAvailable in
+            .sink { [weak self] isNetworkReachable in
                 guard let self else { return }
                 recomputeConnectState()
-                if isAvailable {
+                if isNetworkReachable {
                     snackbarManager.clear()
                 } else {
                     presentOfflineAlert()
@@ -122,18 +122,20 @@ extension OneClickViewModel {
         switch connectionManager.currentTunnelStatus {
         case .connected:
             return .connected
-        case .disconnecting:
+        case .disconnecting(.reconnect):
+            return .connecting
+        case .disconnecting(.nothing), .disconnecting(.offline), .disconnecting(.error):
             return .disconnecting
         case .error:
             return .stop
-        case .offlineReconnect:
+        case .offline(reconnect: true):
             return .blocked
         case .offline:
             return .noInternet
-        case .connecting, .reasserting, .restarting:
+        case .connecting:
             return .connecting
         case .disconnected, .unknown:
-            if !networkMonitor.isAvailable {
+            if !networkMonitor.isNetworkReachable {
                 return .noInternet
             }
             if credentialsManager.isValidCredentialImported, !credentialsManager.isAccountActive() {
@@ -166,7 +168,7 @@ extension OneClickViewModel {
 
     func passesConnectPreflight() async -> Bool {
 #if os(iOS)
-        if !networkMonitor.isAvailable {
+        if !networkMonitor.isNetworkReachable {
             presentOfflineAlert()
             return false
         }
@@ -199,7 +201,7 @@ extension OneClickViewModel {
     }
 
     func handleInactiveSubscriptionErrorIfNeeded() {
-        guard connectionManager.currentTunnelStatus == .error else { return }
+        guard connectionManager.currentTunnelStatus.isError else { return }
         guard let error = connectionManager.lastError else { return }
         let reason: ErrorReason?
         if let typed = error as? ErrorReason {
@@ -216,7 +218,7 @@ extension OneClickViewModel {
             return
         }
         switch connectionManager.currentTunnelStatus {
-        case .disconnecting, .disconnected, .error:
+        case .disconnecting(.nothing), .disconnecting(.offline), .disconnecting(.error), .disconnected, .error:
             connectionManager.lastError = nil
         default:
             break
@@ -239,7 +241,7 @@ extension OneClickViewModel {
     func presentOfflineAlert() {
         let tunnelIsUp: Bool
         switch connectionManager.currentTunnelStatus {
-        case .offline, .offlineReconnect:
+        case .offline:
             tunnelIsUp = true
         default:
             tunnelIsUp = false

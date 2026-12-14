@@ -371,3 +371,22 @@
     animation: none;
   }
 }
+
+/* connection marker: connected = the rings' glow breathes, 0.10 to 0.32 over 1.4 s each way; still at 0.10 with reduced motion */
+@keyframes nv-marker-glow {
+  from {
+    opacity: 0.1;
+  }
+  to {
+    opacity: 0.32;
+  }
+}
+.nv-marker-glow {
+  opacity: 0.1;
+  animation: nv-marker-glow 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nv-marker-glow {
+    animation: none;
+  }
+}

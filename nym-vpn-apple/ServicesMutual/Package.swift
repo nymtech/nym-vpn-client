@@ -94,7 +94,8 @@ let package = Package(
         .target(
             name: "TunnelStatus",
             dependencies: [
-                "ErrorReason"
+                "ErrorReason",
+                .product(name: "NymVPNLib", package: "NymVPNLib", condition: .when(platforms: [.iOS, .macOS]))
             ],
             path: "Sources/TunnelStatus"
         ),

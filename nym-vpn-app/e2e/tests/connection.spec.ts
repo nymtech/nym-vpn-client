@@ -85,6 +85,9 @@ test.describe('Connection', () => {
     await expect(face).toHaveAttribute('data-lit', 'false');
 
     await mainPage.connectButton.click();
+    // while connecting (Cancel showing) the pill stays hidden
+    await expect(mainPage.cancelButton).toBeVisible();
+    await expect(exitAddress).toHaveCount(0);
     await expect(mainPage.disconnectButton).toBeVisible({ timeout: 15_000 });
     await expect(exitAddress).toBeVisible();
     await expect(face).toHaveAttribute('data-playing', 'true');

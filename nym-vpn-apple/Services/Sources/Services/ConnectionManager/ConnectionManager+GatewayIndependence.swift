@@ -13,19 +13,19 @@ extension ConnectionManager {
     /// the connect is kicked off explicitly.
     public func acceptRelaxedGatewayIndependence() async throws {
 #if os(iOS)
-        try await tunnelsManager.send(message: .setGatewayIndependence(false))
+        try await tunnelManager.rpc.setEnableGatewayIndependence(false)
 #elseif os(macOS)
         try await grpcManager.setGatewayIndependence(false)
         // The daemon does not auto-reconnect after relaxing, so kick the
         // connect from the error (or disconnected) state explicitly.
-        guard currentTunnelStatus == .disconnected || currentTunnelStatus == .error else { return }
+        guard currentTunnelStatus == .disconnected || currentTunnelStatus.isError else { return }
         // From the error state the daemon throttles the relaxed-criteria push
         // by ~1s; wait it out so the connect re-selects with relaxed settings
         // instead of the stale strict ones (disconnected applies immediately,
         // so no wait needed there).
         // STOPGAP: remove once core pushes the setting immediately
         // (vpn_service `handle_set_enable_gateway_independence`).
-        if currentTunnelStatus == .error {
+        if currentTunnelStatus.isError {
             try? await Task.sleep(for: .seconds(1.2))
         }
         try await startTunnel()
