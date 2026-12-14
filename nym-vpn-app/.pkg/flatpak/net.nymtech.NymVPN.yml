@@ -4,7 +4,7 @@
 
 id: net.nymtech.NymVPN
 runtime: org.gnome.Platform
-runtime-version: '47'
+runtime-version: '51'
 sdk: org.gnome.Sdk
 command: nym-vpn
 

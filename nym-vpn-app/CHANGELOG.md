@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Anti-censorship: the automatic bridge transport option reads "Auto" instead of "Default", as on iOS and macOS (https://github.com/nymtech/nym-vpn-client/pull/7311)
 - Home screen: while the kill switch is blocking traffic the button reads "Tap to disconnect" instead of "Tap to cancel", and after a disconnect the rings stay faded while they empty instead of flashing back to full strength, as on iOS and Android (https://github.com/nymtech/nym-vpn-client/pull/7254)
 - Split tunneling shows one warning above the app list instead of several notes (https://github.com/nymtech/nym-vpn-client/pull/7229)
+- [Linux] The Flatpak now runs on the GNOME 51 runtime. Flatpak no longer warns that the app uses the end-of-life GNOME 49 runtime
 
 ### Fixed
 
