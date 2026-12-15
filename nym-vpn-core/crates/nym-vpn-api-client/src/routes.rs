@@ -51,4 +51,5 @@ pub(crate) const MIXNET_MIN_PERFORMANCE: &str = "mixnet_min_performance";
 pub(crate) const WELLKNOWN: &str = ".wellknown";
 pub(crate) const ENVS_FILE: &str = "envs.json";
 pub(crate) const DISCOVERY_FILE: &str = "discovery.json";
+pub(crate) const DISCOVERY_SIGNED_FILE: &str = "discovery.signed.json";
 pub(crate) const CURRENT_ENV: &str = "current-env.json";

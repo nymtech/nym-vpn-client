@@ -551,6 +551,25 @@ impl VpnApiClient {
             .map_err(VpnApiClientError::from)
     }
 
+    pub async fn get_wellknown_discovery_signed(
+        &self,
+        network: &str,
+    ) -> Result<crate::response::SignedDiscoveryResponse> {
+        self.all_endpoints()
+            .get_json(
+                &[
+                    routes::PUBLIC,
+                    routes::V1,
+                    routes::WELLKNOWN,
+                    network,
+                    routes::DISCOVERY_SIGNED_FILE,
+                ],
+                NO_PARAMS,
+            )
+            .await
+            .map_err(VpnApiClientError::from)
+    }
+
     pub async fn get_account_summary(
         &self,
         account: &VpnAccount,

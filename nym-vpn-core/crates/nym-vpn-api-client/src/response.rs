@@ -801,6 +801,21 @@ pub struct NymWellknownDiscoveryItemResponse {
     pub networking: Option<nym_network_defaults::v2::NetworkingSpecifics>,
 }
 
+// `sig` covers the `payload` string verbatim, domain-prefixed
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct SignedDiscoveryResponse {
+    pub payload: String,
+    pub sig: String,
+    pub delegation: DiscoveryDelegationResponse,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct DiscoveryDelegationResponse {
+    pub key: String,
+    pub expires_at: String,
+    pub sig: String,
+}
+
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 pub struct AccountManagementResponse {
     pub url: String,
