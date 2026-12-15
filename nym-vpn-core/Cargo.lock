@@ -8117,8 +8117,10 @@ dependencies = [
 name = "nym-vpn-network-config"
 version = "2027.1.0-beta.1"
 dependencies = [
+ "hex",
  "itertools 0.15.0",
  "nym-common 2027.1.0-beta.1",
+ "nym-crypto",
  "nym-http-api-client",
  "nym-network-defaults",
  "nym-offline-monitor",

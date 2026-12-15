@@ -14,6 +14,7 @@ mod persistent_discovery;
 mod persistent_envs;
 mod persistent_network_details;
 mod serialization;
+mod signed_discovery;
 mod system_configuration;
 
 use std::{
@@ -435,6 +436,9 @@ impl NetworkCache {
 pub enum Error {
     #[error("no endpoints found in nym network")]
     NoEndpointsFound,
+
+    #[error("discovery signature rejected: {0}")]
+    DiscoverySignature(String),
 
     #[error("discovery response is missing required networking information")]
     InvalidDiscoveryNetworking,

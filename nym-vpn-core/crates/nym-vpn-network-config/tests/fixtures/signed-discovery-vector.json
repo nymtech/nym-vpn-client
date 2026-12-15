@@ -1,0 +1,12 @@
+{
+  "root_public": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+  "signed": {
+    "payload": "{\"v\":1,\"network_name\":\"mainnet\",\"issued_at\":\"2026-11-26T12:00:00.000Z\",\"expires_at\":\"2026-11-29T12:00:00.000Z\",\"body\":{\"network_name\":\"mainnet\",\"networking\":{\"nym_api_urls\":[{\"url\":\"https://a.test/api/\"}],\"nym_vpn_api_urls\":[{\"url\":\"https://a.test/api/\"}],\"dns_fallbacks\":[]}}}",
+    "sig": "454d4582a9ade83e0bfeb0f5a317b65f842b8cc02d6a86b58477b5dcd72ca34565aa36c3b28b00f02840c3380c6ffe5c8760c123d86a6d17f4b0278b4c1b6b00",
+    "delegation": {
+      "key": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+      "expires_at": "2027-01-01T00:00:00.000Z",
+      "sig": "62736a4bdea27c8302becbb6e1d7caaf9d00b077c1324b352ed9cc9ba64cfedf24d268ae9b5d1e4c6f5b4823807350839b48f45de9b88a850b39cbb99eac7806"
+    }
+  }
+}

@@ -9,7 +9,7 @@ use nym_sdk::UserAgent;
 use nym_validator_client::nym_api::NymApiClientExt;
 use nym_vpn_api_client::{VpnApiClient, api_urls_to_urls, fronted_read_only_http_client};
 
-use crate::{Error, Result, discovery::Discovery, envs::RegisteredNetworks};
+use crate::{Error, Result, discovery::Discovery, envs::RegisteredNetworks, signed_discovery};
 
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -57,13 +57,28 @@ impl Fetcher {
             .map(RegisteredNetworks::without_retired)
     }
 
-    /// Fetch discovery information from the API.
+    /// Fetch discovery information from the API, verified when the network has root keys.
     pub async fn fetch_discovery(&self, network_name: &str) -> Result<Discovery> {
-        self.vpn_api_client
-            .get_wellknown_discovery(network_name)
-            .await
-            .map_err(Error::GetWellKnownDiscovery)
-            .and_then(Discovery::try_from)
+        let roots = signed_discovery::root_keys(network_name);
+        let response = if roots.is_empty() {
+            self.vpn_api_client
+                .get_wellknown_discovery(network_name)
+                .await
+                .map_err(Error::GetWellKnownDiscovery)?
+        } else {
+            let signed = self
+                .vpn_api_client
+                .get_wellknown_discovery_signed(network_name)
+                .await
+                .map_err(Error::GetWellKnownDiscovery)?;
+            signed_discovery::verify(
+                &signed,
+                network_name,
+                roots,
+                time::OffsetDateTime::now_utc(),
+            )?
+        };
+        Discovery::try_from(response)
     }
 
     /// Fetch network details from the API.
