@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- iOS, macOS: Data, privacy & logs is reordered to match desktop and Android, and Run diagnostics now sits on it and starts the run as soon as the diagnostic screen opens (https://github.com/nymtech/nym-vpn-client/pull/7242)
-- iOS: "Your troubleshooting detail" is now "Your debug logs" (https://github.com/nymtech/nym-vpn-client/pull/7242)
-- iOS, macOS: Logs is now "View & share logs", with a line saying logs stay on this device, and its "Export all" button reads "Share logs", as on Android and desktop (https://github.com/nymtech/nym-vpn-client/pull/7242)
+- [iOS, macOS] Data, privacy & logs matches desktop and Android, and Run diagnostics starts from it (https://github.com/nymtech/nym-vpn-client/pull/7242)
 
 ## [2026.17.0] - 2026-12-03
 

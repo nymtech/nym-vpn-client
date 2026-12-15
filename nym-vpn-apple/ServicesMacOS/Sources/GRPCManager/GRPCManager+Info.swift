@@ -26,11 +26,6 @@ extension GRPCManager {
     }
 
     public func runDiagnostic() async throws -> String? {
-        do {
-            return try await client.runDiagnostic()
-        } catch {
-            logger.error("Diagnostic run failed: \(error)")
-            throw error
-        }
+        try await client.runDiagnostic()
     }
 }

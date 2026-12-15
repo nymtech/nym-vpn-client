@@ -1,4 +1,5 @@
 import SwiftUI
+import Logging
 import Theme
 import UIComponents
 #if os(macOS)
@@ -10,6 +11,8 @@ import ConnectionManager
 #endif
 
 struct DiagnosticToolView: View {
+    private static let logger = Logger(label: "DiagnosticTool")
+
 #if os(macOS)
     @EnvironmentObject private var grpcManager: GRPCManager
 #endif
@@ -158,14 +161,22 @@ private extension DiagnosticToolView {
     func runDiagnostics() {
         isLoading = true
         Task {
-            let result: String?
+            var result: String?
+            do {
 #if os(macOS)
-            result = try? await grpcManager.runDiagnostic()
+                result = try await grpcManager.runDiagnostic()
 #elseif os(iOS)
-            result = await ConnectionManager.shared.runDiagnostic()
+                result = try await ConnectionManager.shared.runDiagnostic()
 #endif
+                if result == nil {
+                    Self.logger.error("Diagnostic run returned no report")
+                }
+            } catch {
+                Self.logger.error("Diagnostic run failed: \(error.localizedDescription)")
+            }
+            let report = result
             await MainActor.run {
-                reportText = formatJSON(result)
+                reportText = formatJSON(report)
                 isLoading = false
             }
         }
