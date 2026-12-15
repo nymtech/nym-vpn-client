@@ -871,7 +871,7 @@ impl NymVpnService {
 
         let api_route_task = api_route::spawn_publisher(
             vpn_api_client_provider.clone(),
-            topology_service.nym_api_client(),
+            topology_service.nym_api_client().await,
             tunnel_event_tx.clone(),
         );
 
@@ -1179,11 +1179,16 @@ impl NymVpnService {
             return;
         }
 
-        // The tracker watches the client that was just replaced
+        self.topology_service
+            .update_network(new_network.nym_network_details(), &self.user_agent)
+            .await;
+        self.topology_service.clear_cache().await;
+
+        // The tracker watches the clients that were just replaced
         self.api_route_task.abort();
         self.api_route_task = api_route::spawn_publisher(
             self.vpn_api_client_provider.clone(),
-            self.topology_service.nym_api_client(),
+            self.topology_service.nym_api_client().await,
             self.tunnel_event_tx.clone(),
         );
 
@@ -2062,7 +2067,7 @@ impl NymVpnService {
         let gateway_client = GatewayClient::with_vpn_api_client(
             gateway_config,
             self.vpn_api_client_provider.clone(),
-            self.topology_service.nym_api_client(),
+            self.topology_service.nym_api_client().await,
         );
         self.gateway_cache_handle
             .replace_gateway_client(gateway_client)
