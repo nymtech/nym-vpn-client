@@ -12,7 +12,6 @@ public struct ConnectionConfig: Codable {
     public var enableAdBlocking: Bool
     public var stealthMode: Bool
     public var transportPreference: TransportPreferenceSetting
-    public var netstack: Bool
     public var residentialExit: Bool
     public var mixnetTuningConfig: MixnetTuningConfig
     public var splitTunnelConfig: SplitTunnelConfig
@@ -35,7 +34,6 @@ public struct ConnectionConfig: Codable {
         enableTwoHop: Bool,
         bridgeMode: BridgeModeSetting,
         enableAdBlocking: Bool,
-        netstack: Bool,
         residentialExit: Bool,
         mixnetTuningConfig: MixnetTuningConfig,
         splitTunnelConfig: SplitTunnelConfig,
@@ -55,7 +53,6 @@ public struct ConnectionConfig: Codable {
         self.enableAdBlocking = enableAdBlocking
         self.stealthMode = stealthMode
         self.transportPreference = transportPreference
-        self.netstack = netstack
         self.residentialExit = residentialExit
         self.mixnetTuningConfig = mixnetTuningConfig
         self.splitTunnelConfig = splitTunnelConfig
@@ -73,7 +70,6 @@ public struct ConnectionConfig: Codable {
         self.bridgeMode = BridgeModeSetting(config.bridgeMode)
         self.stealthMode = config.frontingMode == .always
         self.transportPreference = TransportPreferenceSetting(config.transportPreference)
-        self.netstack = config.netstack
         self.residentialExit = config.residentialExit
         self.mixnetTuningConfig = MixnetTuningConfig(from: config.mixnetTraffic)
         self.enableAdBlocking = config.enableAdBlocking
@@ -166,7 +162,6 @@ extension ConnectionConfig: Equatable {
         lhs.bridgeMode == rhs.bridgeMode &&
         lhs.stealthMode == rhs.stealthMode &&
         lhs.transportPreference == rhs.transportPreference &&
-        lhs.netstack == rhs.netstack &&
         lhs.residentialExit == rhs.residentialExit &&
         lhs.mixnetTuningConfig == rhs.mixnetTuningConfig &&
         lhs.splitTunnelConfig == rhs.splitTunnelConfig &&
@@ -236,7 +231,7 @@ extension ConnectionConfig {
 
     private enum CodingKeys: String, CodingKey {
         case entry, exit, customDns, allowLan, disableIpv6, enableTwoHop
-        case bridgeMode, enableAdBlocking, stealthMode, transportPreference, netstack
+        case bridgeMode, enableAdBlocking, stealthMode, transportPreference
         case residentialExit, mixnetTuningConfig, splitTunnelConfig
         case geoExclusionConfig
         case gatewaySelectionAlgorithmConfig
@@ -267,7 +262,6 @@ extension ConnectionConfig {
             TransportPreferenceSetting.self,
             forKey: .transportPreference
         ) ?? .auto
-        self.netstack = try container.decode(Bool.self, forKey: .netstack)
         self.residentialExit = try container.decode(Bool.self, forKey: .residentialExit)
         self.mixnetTuningConfig = try container.decode(MixnetTuningConfig.self, forKey: .mixnetTuningConfig)
         self.splitTunnelConfig = try container.decode(SplitTunnelConfig.self, forKey: .splitTunnelConfig)

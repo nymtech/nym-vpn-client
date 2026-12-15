@@ -53,11 +53,6 @@ pub struct SetParams {
     #[arg(long, value_parser = clap::value_parser!(BooleanOption))]
     two_hop: Option<BooleanOption>,
 
-    /// Enable or disable netstack in two-hop mode
-    /// Normally this is only used for testing purposes and should always be off
-    #[arg(long, value_parser = clap::value_parser!(BooleanOption))]
-    netstack: Option<BooleanOption>,
-
     /// Set the bridge mode: auto tries plain WireGuard first and uses a bridge when that fails,
     /// on always uses a bridge, off never does.
     #[arg(long, value_enum)]
@@ -124,10 +119,6 @@ impl Command {
             Command::Set(params) => {
                 if let Some(two_hop) = params.two_hop {
                     rpc_client.set_enable_two_hop(*two_hop).await?;
-                }
-
-                if let Some(netstack) = params.netstack {
-                    rpc_client.set_netstack(*netstack).await?;
                 }
 
                 if let Some(ipv6) = params.ipv6 {
@@ -200,7 +191,6 @@ fn print_config(config: &VpnServiceConfig) {
     Rows::default()
         .row("IPv6", display_on_off(!config.disable_ipv6))
         .row("Two-hop", display_on_off(config.enable_two_hop))
-        .row("Netstack", display_on_off(config.netstack))
         .row("Bridge mode", display_bridge_mode(config.bridge_mode))
         .row(
             "Transport preference",

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- [Desktop] Remove the netstack two-hop mode: the `netstack` setting and `nym-vpnc tunnel set --netstack` are gone, and two-hop always uses two tunnel interfaces (https://github.com/nymtech/nym-vpn-client/pull/7505)
+
+
 ## [2026.18.0] - TBD
 
 ### Added

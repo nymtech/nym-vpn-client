@@ -26,7 +26,7 @@ use crate::{
     },
     tunnel_state_machine::{
         DnsOptions, GatewayPerformanceOptions, MixnetTunnelOptions, TunnelSettings,
-        WireguardMultihopMode, WireguardTunnelOptions,
+        WireguardTunnelOptions,
     },
 };
 
@@ -132,13 +132,6 @@ impl VpnServiceConfigManager {
     pub async fn set_enable_two_hop(&mut self, enable_two_hop: bool) {
         if self.config.enable_two_hop != enable_two_hop {
             self.config.enable_two_hop = enable_two_hop;
-            self.save_config_and_send_event().await;
-        }
-    }
-
-    pub async fn set_netstack(&mut self, netstack: bool) {
-        if self.config.netstack != netstack {
-            self.config.netstack = netstack;
             self.save_config_and_send_event().await;
         }
     }
@@ -600,14 +593,6 @@ impl VpnServiceConfigManager {
             tunnel_type,
             mixnet_tunnel_options: MixnetTunnelOptions { mtu: None },
             wireguard_tunnel_options: WireguardTunnelOptions {
-                #[cfg(not(any(target_os = "android", target_os = "ios")))]
-                multihop_mode: if self.config.netstack {
-                    WireguardMultihopMode::Netstack
-                } else {
-                    WireguardMultihopMode::TunTun
-                },
-                #[cfg(any(target_os = "android", target_os = "ios"))]
-                multihop_mode: WireguardMultihopMode::Netstack,
                 bridge_mode: self.config.bridge_mode,
                 transport_preference: self.config.transport_preference,
             },

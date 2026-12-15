@@ -75,11 +75,6 @@ impl RpcClient {
         Ok(())
     }
 
-    pub async fn set_netstack(&self, netstack: bool) -> Result<()> {
-        self.inner.clone().set_netstack(netstack).await?;
-        Ok(())
-    }
-
     pub async fn set_allow_lan(&self, allow_lan: bool) -> Result<()> {
         self.inner.clone().set_allow_lan(allow_lan).await?;
         Ok(())

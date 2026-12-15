@@ -320,7 +320,6 @@ message VpnServiceConfig {
   bool enable_ad_blocking = 27;
   bool enable_conflict_detection = 33;
   bool residential_exit = 15;
-  bool netstack = 13;
   reserved 17; // formerly enable_custom_dns, now CustomDnsSettings.enabled
   CustomDnsSettings custom_dns = 16;
   optional uint32 min_gateway_vpn_performance = 10;
@@ -1366,7 +1365,6 @@ service NymVpnService {
   rpc SetBridgeMode(BridgeModeRequest) returns (google.protobuf.Empty) {}
   rpc SetEnableAdBlocking(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetEnableConflictDetection(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
-  rpc SetNetstack(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetAllowLan(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetResidentialExit(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetAutoConnect(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}

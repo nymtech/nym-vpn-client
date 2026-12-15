@@ -3,6 +3,7 @@
 
 #[cfg(feature = "amnezia")]
 pub mod amnezia;
+#[cfg(any(target_os = "android", target_os = "ios"))]
 pub mod netstack;
 pub mod stats;
 pub mod uapi;
