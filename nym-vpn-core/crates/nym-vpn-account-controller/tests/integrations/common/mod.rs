@@ -27,6 +27,8 @@ use tokio::{
 };
 use tokio_util::sync::{CancellationToken, DropGuard};
 
+const STATE_TIMEOUT: Duration = Duration::from_secs(60);
+
 pub mod account_summary;
 pub mod credential_proxy;
 pub mod endpoints;
@@ -331,10 +333,23 @@ impl TestBench {
 
         let wait_for_state_fut = state_watcher.wait_for(|state| *state == expected_state);
 
-        let _ = tokio::time::timeout(Duration::from_secs(60), wait_for_state_fut).await;
+        let _ = tokio::time::timeout(STATE_TIMEOUT, wait_for_state_fut).await;
 
         // For the nice output in tests
         assert_eq!(self.state_receiver.get_state(), expected_state);
+    }
+
+    /// Run a command and wait for any state change; Syncing can be over before we look.
+    pub async fn assert_state_changes<T>(&self, command: impl Future<Output = T>) -> T {
+        let mut state_watcher = self.state_receiver.subscribe();
+        state_watcher.mark_unchanged();
+        let output = command.await;
+        let changed = tokio::time::timeout(STATE_TIMEOUT, state_watcher.changed()).await;
+        assert!(
+            matches!(changed, Ok(Ok(()))),
+            "account controller state did not change within {STATE_TIMEOUT:?}"
+        );
+        output
     }
 
     /// Tell the mock connectivity monitor to go offline
