@@ -4,7 +4,7 @@
 //! Helper functions for refreshing caches when network environment changes.
 
 use nym_gateway_directory::{Config as GatewayConfig, GatewayClient, GatewayMinPerformance};
-use nym_http_api_client::UserAgent;
+use nym_http_api_client::RetryStrategy;
 use nym_vpn_api_client::VpnApiClientProvider;
 use nym_vpn_network_config::Network;
 
@@ -30,8 +30,8 @@ pub async fn update_caches_for_network(
     network: &Network,
     gateway_cache_handle: &GatewayCacheHandle,
     min_gateway_performance: Option<GatewayMinPerformance>,
-    user_agent: &UserAgent,
     vpn_api_client: &VpnApiClientProvider,
+    nym_api_client: nym_http_api_client::Client,
 ) {
     let network_name = &network.nym_network.network_name;
     tracing::info!(
@@ -67,18 +67,11 @@ pub async fn update_caches_for_network(
         }
     };
 
-    let new_gateway_client =
-        match GatewayClient::new(gateway_config, vpn_api_client.clone(), user_agent.clone()) {
-            Ok(client) => client,
-            Err(e) => {
-                tracing::error!(
-                    network = %network_name,
-                    error = %e,
-                    "Failed to create gateway client for new environment"
-                );
-                return;
-            }
-        };
+    let new_gateway_client = GatewayClient::with_vpn_api_client(
+        gateway_config,
+        vpn_api_client.clone(),
+        nym_api_client.with_retry_strategy(RetryStrategy::AllEndpoints),
+    );
 
     // Replace the gateway client in the cache
     if let Err(e) = gateway_cache_handle.replace_gateway_client(new_gateway_client) {
