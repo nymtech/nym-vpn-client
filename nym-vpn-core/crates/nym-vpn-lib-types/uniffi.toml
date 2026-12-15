@@ -7,3 +7,25 @@ package_name = "nym_vpn_lib_types"
 # fails to truncate, so the check spuriously fails and UniffiLib init throws
 # (login hangs on e.g. Android 9 armeabi-v7a). See uniffi 0.29.1+ omit_checksums.
 omit_checksums = true
+
+[bindings.swift]
+generate_codable_types = [
+    "ActionAfterDisconnect",
+    "ApiRoute",
+    "BackgroundCoverTrafficRate",
+    "BridgeAddress",
+    "BridgeTransport",
+    "ConnectionData",
+    "ContinuousTrafficSendingRate",
+    "ErrorStateReason",
+    "EstablishConnectionData",
+    "EstablishConnectionState",
+    "GatewayLightInfo",
+    "MixnetConnectionData",
+    "NymAddress",
+    "SelectorFallbackState",
+    "TunnelConnectionData",
+    "TunnelType",
+    "WireguardConnectionData",
+    "WireguardNode",
+]

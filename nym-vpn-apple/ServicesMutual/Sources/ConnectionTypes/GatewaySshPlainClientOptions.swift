@@ -1,7 +1,7 @@
 import NymVPNLib
 
 public struct GatewaySshPlainClientOptions: Hashable, Codable {
-    public var addresses: [BridgeSocketAddr]
+    public var addresses: [SocketAddr]
     public var idPubkey: String
     public var username: String?
     public var clientAuthKey: String

@@ -468,9 +468,8 @@ impl TryFrom<proto::RecentGateways> for nym_vpn_lib_types::RecentGateways {
 impl From<BridgeInformation> for proto::BridgeInformation {
     fn from(value: BridgeInformation) -> Self {
         let transports = value
-            .advertised()
-            .iter()
-            .cloned()
+            .transports
+            .into_iter()
             .map(proto::BridgeParameters::from)
             .collect::<Vec<_>>();
 
@@ -491,11 +490,9 @@ impl TryFrom<proto::BridgeInformation> for BridgeInformation {
             .map(BridgeParameters::try_from)
             .collect::<Result<Vec<BridgeParameters>, ConversionError>>()?;
 
-        // The proto carries one list; `advertised()` falls back to `transports`.
         Ok(Self {
             version: value.version,
             transports,
-            transports_v2: Vec::new(),
         })
     }
 }

@@ -350,6 +350,7 @@ impl Default for MixingDelay {
 )]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "typescript-bindings", serde(rename_all = "camelCase"))]
+#[repr(u8)]
 pub enum BackgroundCoverTrafficRate {
     #[default]
     Ms200, // DEFAULT_LOOP_COVER_STREAM_AVERAGE_DELAY
@@ -392,6 +393,7 @@ impl BackgroundCoverTrafficRate {
 )]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "typescript-bindings", serde(rename_all = "camelCase"))]
+#[repr(u8)]
 pub enum ContinuousTrafficSendingRate {
     Ms30,
     #[default]
