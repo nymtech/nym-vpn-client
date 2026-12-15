@@ -4,6 +4,8 @@
  * Copyright (C) 2024 Nym Technologies SA <contact@nymtech.net>. All Rights Reserved.
  */
 
+//go:build ios || android
+
 package main
 
 import "C"

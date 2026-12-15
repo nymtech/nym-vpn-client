@@ -5,10 +5,11 @@ import Theme
 extension SettingsViewModel {
     /// Log out while signed in; the app version is a block drawn by SettingsView.
     func footerSection() -> AppSettingsSection {
-        var viewModels = [SettingsListItemViewModel]()
+        var viewModels = [SettingsListRow<FooterRow>]()
         if appSettings.isCredentialImported {
             viewModels.append(
-                SettingsListItemViewModel(
+                SettingsListRow(
+                    id: FooterRow.logout,
                     accessory: .empty,
                     title: "settings.logout".localizedString,
                     systemImageName: "rectangle.portrait.and.arrow.right",
@@ -21,6 +22,12 @@ extension SettingsViewModel {
                 )
             )
         }
-        return AppSettingsSection(kind: .footer, viewModels: viewModels)
+        return AppSettingsSection(SettingsSection(viewModels: viewModels))
     }
+}
+
+private enum FooterRow: SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .footer }
+
+    case logout
 }

@@ -48,7 +48,6 @@ pub struct VpnServiceConfig {
     pub fronting_mode: FrontingMode,
     /// Pin bridge connections to one transport; `None` keeps today's QUIC-first-then-fallback.
     pub transport_preference: Option<BridgeTransport>,
-    pub netstack: bool,
     pub min_gateway_vpn_performance: Option<u8>,
     pub residential_exit: bool,
     pub custom_dns: CustomDnsSettings,
@@ -76,8 +75,8 @@ impl fmt::Display for VpnServiceConfig {
         )?;
         writeln!(
             f,
-            "enable_ad_blocking: {}, enable_conflict_detection: {}, netstack: {}",
-            self.enable_ad_blocking, self.enable_conflict_detection, self.netstack
+            "enable_ad_blocking: {}, enable_conflict_detection: {}",
+            self.enable_ad_blocking, self.enable_conflict_detection
         )?;
 
         writeln!(
@@ -130,7 +129,6 @@ impl Default for VpnServiceConfig {
             enable_conflict_detection: true,
             fronting_mode: FrontingMode::default(),
             transport_preference: None,
-            netstack: false,
             min_gateway_vpn_performance: None,
             residential_exit: false,
             custom_dns: CustomDnsSettings::default(),

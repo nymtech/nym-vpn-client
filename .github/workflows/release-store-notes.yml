@@ -70,12 +70,20 @@ jobs:
       - name: Translate + auto-fit the store copy
         env:
           DEEPL_AUTH_KEY: ${{ secrets.DEEPL_AUTH_KEY }}
+          # auto-fit asks the model to shorten the English when a translation is over Play's limit
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          ANTHROPIC_MODEL: claude-opus-4-8
         run: python scripts/release-changelog/translate.py
 
       # Same guard as check-fastlane-metadata.yml, run in-generator — but only over the files THIS run
       # generated (from translate.py's manifest), NOT `--all`: the tree carries pre-existing
       # over-limit legacy changelogs from older releases that would otherwise fail every run.
+      # It doesn't stop the PR: auto-fit never drops a bullet, so a locale it couldn't shorten enough
+      # is trimmed by hand in the proofread PR. The run still fails at the end.
       - name: Check generated fastlane fields against store limits
+        id: limits
+        continue-on-error: true
         run: |
           set -euo pipefail
           manifest=scripts/release-changelog/out/generated.txt
@@ -90,6 +98,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ inputs.release_branch || github.ref_name }}
+          OVER_LIMIT: ${{ steps.limits.outcome == 'failure' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           HEAD="l10n/store-notes-${BASE//\//-}"
@@ -117,3 +127,12 @@ jobs:
               --label "needs-proofread" \
               --body "Auto-generated app-store \"What's new\" for \`${BASE}\`: derived from the release changelog (LLM) and translated (DeepL round-1, informal register, brand/protocol terms kept Latin). **Proofread the translations before release — never auto-merge.** English source: \`scripts/release-changelog/out/\`."
           fi
+          if [ "$OVER_LIMIT" = true ]; then
+            gh pr comment "$HEAD" --body "**Over a store length limit.** Auto-fit kept every item but couldn't shorten some locales enough. Trim them in this PR before merging; the run log names them: ${RUN_URL}"
+          fi
+
+      - name: Fail if over a store limit
+        if: steps.limits.outcome == 'failure'
+        run: |
+          echo "::error::store notes are over a store length limit; trim them in the store-notes PR"
+          exit 1

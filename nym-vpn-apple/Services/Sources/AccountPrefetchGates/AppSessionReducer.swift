@@ -16,6 +16,8 @@ public enum SessionEvent: Equatable, Sendable {
     case processingFinished
     case processingFailed(ProcessingFailure)
     case technicalOptInsContinued
+    /// Connect once the account is ready and the home drawer shows OneClick, e.g. after redeeming a code.
+    case connectWhenReady
 }
 
 public struct AppSessionContext: Equatable, Sendable {
@@ -155,6 +157,9 @@ public enum AppSessionReducer: Equatable, Sendable {
             return processingFailed(context: context)
         case .technicalOptInsContinued:
             return technicalOptInsContinued(context: context, environment: environment)
+        case .connectWhenReady:
+            // A UI request with no session state; the coordinator acts on it.
+            return AppSessionReducerResult(context: context)
         }
     }
 

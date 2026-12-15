@@ -60,13 +60,13 @@ private extension TechnicalOptInsView {
     func settingsList() -> some View {
         SettingsList(
             viewModel: SettingsListViewModel(
-                sections: [SettingsSection(kind: TechnicalOptInsSectionKind.main, viewModels: items)]
+                sections: [AnySettingsSection(SettingsSection(viewModels: items))]
             )
         )
     }
 
-    var items: [SettingsListItemViewModel] {
-        var result: [SettingsListItemViewModel] = []
+    var items: [SettingsListRow<TechnicalOptInRow>] {
+        var result: [SettingsListRow<TechnicalOptInRow>] = []
         #if os(iOS)
         result.append(debugLogsViewModel())
         #endif
@@ -90,8 +90,9 @@ private extension TechnicalOptInsView {
 }
 
 private extension TechnicalOptInsView {
-    func debugLogsViewModel() -> SettingsListItemViewModel {
-        SettingsListItemViewModel(
+    func debugLogsViewModel() -> SettingsListRow<TechnicalOptInRow> {
+        SettingsListRow(
+            id: TechnicalOptInRow.debugLogs,
             accessory: .toggle(
                 isOn: $appSettings.isDebugLogsOn
             ),
@@ -101,8 +102,9 @@ private extension TechnicalOptInsView {
         )
     }
 
-    func sentryViewModel() -> SettingsListItemViewModel {
-        SettingsListItemViewModel(
+    func sentryViewModel() -> SettingsListRow<TechnicalOptInRow> {
+        SettingsListRow(
+            id: TechnicalOptInRow.errorReports,
             accessory: .toggle(
                 isOn: $appSettings.isErrorReportingOn
             ),
@@ -122,8 +124,9 @@ private extension TechnicalOptInsView {
         return first + AttributedString(" ") + second + AttributedString(")")
     }
 
-    func statisticsViewModel() -> SettingsListItemViewModel {
-        SettingsListItemViewModel(
+    func statisticsViewModel() -> SettingsListRow<TechnicalOptInRow> {
+        SettingsListRow(
+            id: TechnicalOptInRow.analytics,
             accessory: .toggle(
                 isOn: $appSettings.isStatisticsEnabled
             ),
@@ -141,4 +144,12 @@ extension TechnicalOptInsView {
         appSettings.welcomeScreenDidDisplay = true
         path = .init()
     }
+}
+
+private enum TechnicalOptInRow: SettingsRowKind {
+    static var sectionKind: TechnicalOptInsSectionKind { .main }
+
+    case debugLogs
+    case errorReports
+    case analytics
 }

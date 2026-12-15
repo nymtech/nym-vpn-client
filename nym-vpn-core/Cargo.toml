@@ -63,7 +63,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "2026.18.0-beta.1"
+version = "2027.1.0-beta.1"
 authors = ["Nym Technologies SA"]
 repository = "https://github.com/nymtech/nym-vpn-client"
 homepage = "https://nymvpn.com/"
@@ -110,7 +110,6 @@ async-compression = "0.4.52"
 async-stream = "0.3.6"
 async-tempfile = "0.8"
 async-trait = "0.1.92"
-backon = "1.6"
 base64 = "0.22.1"
 base64-url = "3.0.5"
 bincode = "=1.3.3"
@@ -282,6 +281,7 @@ nym-offline-monitor = { path = "crates/nym-offline-monitor" }
 nym-platform-metadata = { path = "crates/nym-platform-metadata" }
 nym-qr-pairing-requests = { path = "crates/nym-qr-pairing-requests" }
 nym-routing = { path = "crates/nym-routing" }
+nym-secure-enclave = { path = "crates/nym-secure-enclave" }
 nym-statistics = { path = "crates/nym-statistics" }
 nym-statistics-api-client = { path = "crates/nym-statistics-api-client" }
 nym-vpn-account-controller = { path = "crates/nym-vpn-account-controller" }

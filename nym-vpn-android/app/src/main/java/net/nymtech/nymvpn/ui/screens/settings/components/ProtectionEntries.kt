@@ -16,6 +16,7 @@ import net.nymtech.nymvpn.ui.common.buttons.ScaledSwitch
 import net.nymtech.nymvpn.ui.common.buttons.surface.SelectionItem
 import net.nymtech.nymvpn.ui.common.functions.boldMarkupText
 import net.nymtech.nymvpn.ui.screens.settings.SettingsActions
+import net.nymtech.nymvpn.ui.screens.settings.SettingsHighlight
 import net.nymtech.nymvpn.ui.screens.settings.SettingsValues
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
@@ -57,6 +58,39 @@ fun protectionEntries(values: SettingsValues, actions: SettingsActions): List<Se
 		),
 	)
 
+	val mixnetTuningDescription = stringResource(R.string.settings_mixnet_tuning_description)
+	add(
+		SettingsRow(
+			section = SettingsSection.PROTECTION,
+			title = stringResource(R.string.settings_mixnet_tuning_title),
+			description = mixnetTuningDescription,
+			keywords = searchKeywords(SearchKeywords.mixnetTuning),
+			item = SelectionItem(
+				leading = {
+					SettingsIcon(
+						ImageVector.vectorResource(R.drawable.ic_mixnet_tuning),
+						stringResource(R.string.settings_mixnet_tuning_title),
+					)
+				},
+				trailing = {
+					SettingsArrowIcon()
+				},
+				description = {
+					Text(
+						mixnetTuningDescription,
+						style = MaterialTheme.typography.bodySmall,
+						color = MaterialTheme.colorScheme.onBackground,
+					)
+				},
+				title = {
+					SettingsTitle(stringResource(R.string.settings_mixnet_tuning_title))
+				},
+				onClick = actions.onMixnetTuningClick,
+				highlighted = values.highlight == SettingsHighlight.MIXNET_TUNING,
+			),
+		),
+	)
+
 	val killSwitchDescription = boldMarkupText(stringResource(R.string.settings_kill_switch_description))
 	add(
 		SettingsRow(
@@ -84,37 +118,6 @@ fun protectionEntries(values: SettingsValues, actions: SettingsActions): List<Se
 						color = MaterialTheme.colorScheme.onBackground,
 					)
 				},
-			),
-		),
-	)
-
-	val mixnetTuningDescription = stringResource(R.string.settings_mixnet_tuning_description)
-	add(
-		SettingsRow(
-			section = SettingsSection.PROTECTION,
-			title = stringResource(R.string.settings_mixnet_tuning_title),
-			description = mixnetTuningDescription,
-			item = SelectionItem(
-				leading = {
-					SettingsIcon(
-						ImageVector.vectorResource(R.drawable.ic_mixnet_tuning),
-						stringResource(R.string.settings_mixnet_tuning_title),
-					)
-				},
-				trailing = {
-					SettingsArrowIcon()
-				},
-				description = {
-					Text(
-						mixnetTuningDescription,
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.onBackground,
-					)
-				},
-				title = {
-					SettingsTitle(stringResource(R.string.settings_mixnet_tuning_title))
-				},
-				onClick = actions.onMixnetTuningClick,
 			),
 		),
 	)

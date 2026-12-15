@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store';
-import { TunnelData, isWireguardData } from '../../types';
+import { type TunnelData, isWireguardData } from '../../types';
+import Pill from './Pill';
 
 // The exit gateway's public address: what websites see. Shared by everyone
 // on that exit.
@@ -18,24 +19,19 @@ export function exitAddressOf(data: TunnelData): string | null {
   return ip.trim() ? ip : null;
 }
 
+// Fixed pill at the top of home, shown only while connected; its row is always
+// reserved so the marker never moves.
 function ExitAddress() {
   const state = useAppStore((s) => s.state);
   const tunnel = useAppStore((s) => s.tunnel);
   const { t } = useTranslation('home');
 
-  const ip = tunnel ? exitAddressOf(tunnel.data) : null;
-  if (state !== 'connected' || !ip) {
-    return null;
-  }
+  const ip =
+    state === 'connected' && tunnel ? exitAddressOf(tunnel.data) : null;
 
   return (
-    <div
-      className="mt-1.5 cursor-default text-center select-text"
-      data-testid="exit-address"
-    >
-      <p className="text-text-primary text-base">
-        {t('exit-address.label')} <span className="tabular-nums">{ip}</span>
-      </p>
+    <div className="mt-3 flex h-6 shrink-0 justify-center px-4">
+      {ip && <Pill label={t('exit-ip')} value={ip} testId="exit-address" />}
     </div>
   );
 }

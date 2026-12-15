@@ -4,6 +4,7 @@ import ErrorReason
 import NymVPNLib
 import NotificationMessages
 import NymLogger
+import TunnelStatus
 import Tunnels
 
 actor TunnelActor {
@@ -22,6 +23,12 @@ actor TunnelActor {
 
     @Published private(set) var tunnelState: TunnelState?
 
+    private(set) var apiRoute: ApiRoute?
+
+    var tunnelStatus: TunnelStatus? {
+        tunnelState.map { TunnelStatus($0, apiRoute: apiRoute) }
+    }
+
     /// Suspends `startTunnel` while the gateway-independence pre-flight waits
     /// for the user to accept relaxed criteria (resumed by the
     /// `setGatewayIndependence(false)` app message).
@@ -32,8 +39,15 @@ actor TunnelActor {
         self.eventContinuation = eventContinuation
 
         Task.detached { [weak self, eventStream] in
-            for await case let .newState(tunnelState) in eventStream {
-                await self?.setCurrentState(tunnelState)
+            for await event in eventStream {
+                switch event {
+                case let .newState(tunnelState):
+                    await self?.setCurrentState(tunnelState)
+                case let .apiRoutesChanged(routes):
+                    await self?.setApiRoute(routes.shown)
+                default:
+                    break
+                }
             }
         }
     }
@@ -72,26 +86,37 @@ actor TunnelActor {
         commandSender = nil
     }
 
+    private func setApiRoute(_ route: ApiRoute?) {
+        guard case .connecting = tunnelState, let route else { return }
+        apiRoute = route
+    }
+
     private func setCurrentState(_ state: TunnelState) async {
+        if case .connecting = state {} else { apiRoute = nil }
+
         switch state {
         case .connecting:
             if canReassert {
                 tunnelProvider?.reasserting = true
             }
+
         case .connected:
             if canReassert {
                 tunnelProvider?.reasserting = false
             }
             canReassert = true
-        case let .error(errorStateReason):
-            if canReassert, errorStateReason != .needsRelaxedIndependenceCriteria {
-                tunnelProvider?.cancelTunnelWithError(PacketTunnelProviderError.errorState)
+
+        case .error, .offline:
+            if canReassert {
+                tunnelProvider?.reasserting = false
             }
-            tunnelState = .error(errorStateReason)
-            return
-        case .disconnecting(.error):
-            await NotificationMessages.scheduleDisconnectNotification()
-        default:
+
+        case let .disconnecting(afterDisconnect):
+            if case .error = afterDisconnect {
+                await NotificationMessages.scheduleDisconnectNotification()
+            }
+
+        case .disconnected:
             break
         }
 
@@ -127,13 +152,6 @@ actor TunnelActor {
     func cancelRelaxConsent() {
         relaxConsentContinuation?.resume(throwing: CancellationError())
         relaxConsentContinuation = nil
-    }
-
-    /// The app reads the error from `tunnelState`, so leave the error state.
-    func clearError() {
-        if case .error = tunnelState {
-            tunnelState = nil
-        }
     }
 
     /// Wait until the tunnel state shifted into either connected, disconnected or error state.

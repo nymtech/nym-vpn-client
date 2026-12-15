@@ -3,6 +3,7 @@ import Logging
 #if os(iOS)
 import ErrorHandler
 import PathManager
+import NymVpnApiClientStore
 #elseif os(macOS)
 import GRPCManager
 #endif

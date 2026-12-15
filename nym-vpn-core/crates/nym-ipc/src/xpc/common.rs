@@ -114,6 +114,7 @@ impl XpcConnection {
         self
     }
 
+    #[cfg(feature = "daemon")]
     pub(crate) fn with_peer_credentials(mut self, peer_credentials: PeerCredentials) -> Self {
         self.peer_credentials = Some(peer_credentials);
         self

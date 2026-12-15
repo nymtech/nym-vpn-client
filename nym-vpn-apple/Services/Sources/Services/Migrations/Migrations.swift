@@ -29,7 +29,8 @@ import TunnelMixnet
     public func setup() {
         migrateToMainnet()
 #if os(iOS)
-        MixnetConfigStorage.migrateFromKeychainIfNeeded()
+        // todo: handle errors
+        _ = try? MixnetConfigStorage.migrateFromKeychainIfNeeded()
 #endif
     }
 }

@@ -41,6 +41,7 @@ fun helpDataEntries(onSupportClick: () -> Unit, onPrivacyClick: () -> Unit, onLe
 		SettingsRow(
 			section = SettingsSection.HELP_DATA,
 			title = stringResource(R.string.settings_logs_title),
+			keywords = searchKeywords(SearchKeywords.logsAndData),
 			item = SelectionItem(
 				leading = {
 					SettingsIcon(

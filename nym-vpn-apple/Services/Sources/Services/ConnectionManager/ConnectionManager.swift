@@ -5,10 +5,13 @@ import os
 import AppSettings
 import ConnectionTypes
 import CredentialsManager
+import ErrorReason
+import NymVPNLib
 import TunnelMixnet
-import Tunnels
 import TunnelStatus
-#if os(macOS)
+#if os(iOS)
+import Tunnels
+#elseif os(macOS)
 import GRPCManager
 #endif
 
@@ -23,21 +26,13 @@ import GRPCManager
     let appSettings: AppSettings
     let connectionStorage: ConnectionStorage
     let credentialsManager: CredentialsManager
-    let tunnelsManager: TunnelsManager
-#if os(macOS)
+#if os(iOS)
+    let tunnelManager: TunnelManager
+#elseif os(macOS)
     let grpcManager: GRPCManager
 #endif
 
     var cancellables = Set<AnyCancellable>()
-    var tunnelStatusUpdateCancellable: AnyCancellable?
-    var tunnelRetryAttemptCancellable: AnyCancellable?
-    var tunnelAfterRetryCancellable: AnyCancellable?
-    var tunnelLastErrorCancelable: AnyCancellable?
-    var tunnelConnectingStateCancellable: AnyCancellable?
-    var tunnelConnectionInfoDataCancellable: AnyCancellable?
-    var tunnelConnectedAtCancellable: AnyCancellable?
-
-    public var isDisconnecting = false
 
 #if os(iOS)
     public static let shared = ConnectionManager(
@@ -51,17 +46,14 @@ import GRPCManager
         appSettings: .shared,
         connectionStorage: .shared,
         credentialsManager: .shared,
-        tunnelsManager: .shared,
         grpcManager: .shared
     )
 #endif
 
     @Published public var connectionConfig: ConnectionConfig
     @Published public var connectedDate: Date?
-    @Published public var connectionRetryAttempt: Int?
-    @Published public var afterDisconnectAction: AfterDisconnectAction?
     @Published public var lastError: Error?
-    @Published public var tunnelConnectingState: TunnelConnectingState?
+    @Published public var tunnelConnectingState: EstablishConnectionState?
     @Published public var connectionInfoData: ConnectionInfoData?
 
     @Published public var connectionType: ConnectionType
@@ -82,14 +74,8 @@ import GRPCManager
         }
     }
 
-    @Published public var isTunnelManagerLoaded: Result<Void, Error>?
 #if os(iOS)
-    @Published public var activeTunnel: Tunnel? {
-        didSet {
-            guard let activeTunnel else { return }
-            configureTunnelStatusObserver(tunnel: activeTunnel)
-        }
-    }
+    @Published public var isTunnelManagerLoaded: Result<Void, Error>?
 #endif
     @Published public var currentTunnelStatus: TunnelStatus = .disconnected
     @Published public var entryGateway: EntryGateway
@@ -100,12 +86,12 @@ import GRPCManager
         appSettings: AppSettings,
         connectionStorage: ConnectionStorage,
         credentialsManager: CredentialsManager,
-        tunnelsManager: TunnelsManager
+        tunnelsManager: TunnelManager
     ) {
         self.appSettings = appSettings
         self.connectionStorage = connectionStorage
         self.credentialsManager = credentialsManager
-        self.tunnelsManager = tunnelsManager
+        self.tunnelManager = tunnelsManager
         self.entryGateway = connectionStorage.entryGateway
         self.exitRouter = connectionStorage.exitRouter
         self.connectionType = connectionStorage.connectionType
@@ -120,13 +106,11 @@ import GRPCManager
         appSettings: AppSettings,
         connectionStorage: ConnectionStorage,
         credentialsManager: CredentialsManager,
-        tunnelsManager: TunnelsManager,
         grpcManager: GRPCManager
     ) {
         self.appSettings = appSettings
         self.connectionStorage = connectionStorage
         self.credentialsManager = credentialsManager
-        self.tunnelsManager = tunnelsManager
         self.grpcManager = grpcManager
         self.entryGateway = connectionStorage.entryGateway
         self.exitRouter = connectionStorage.exitRouter
@@ -163,9 +147,8 @@ import GRPCManager
     func disconnectForLogout() async -> Bool {
         guard LogoutTeardownPolicy.needsDisconnectWait(for: currentTunnelStatus) else { return true }
 #if os(iOS)
-        if LogoutTeardownPolicy.shouldInitiateDisconnect(for: currentTunnelStatus) {
-            try? await disconnectActiveTunnel()
-        }
+        try? await disconnectActiveTunnel()
+
         let disconnectedInTime = await waitForTunnelStatus(
             with: .disconnected,
             timeout: LogoutTeardownPolicy.disconnectWaitCapSeconds
@@ -208,7 +191,6 @@ private extension ConnectionManager {
         setupGRPCManagerObservers()
 #endif
         setupConnectionChangeObserver()
-        setupConnectionErrorObserver()
 #if SANTA
         registerForEnvironmentChanges()
 #endif
@@ -228,18 +210,49 @@ private extension ConnectionManager {
 }
 
 // MARK: - Reset VPN profile -
+#if os(iOS)
 public extension ConnectionManager {
     func resetVpnProfile() {
-        tunnelsManager.resetVpnProfile()
-#if os(iOS)
-        MixnetConfigStorage.delete()
-#endif
+        Task { @MainActor in
+            await tunnelManager.removeAllTunnels()
+        }
+        // todo: handle errors
+        try? MixnetConfigStorage.delete()
     }
 }
+#endif
 
 // MARK: - Connection -
 
 extension ConnectionManager {
+    func applyTunnelStatus(_ status: TunnelStatus) {
+        if case let .error(reason) = status {
+            let errorReason = ErrorReason(with: reason)
+            if (lastError as? ErrorReason) != errorReason {
+                lastError = errorReason
+            }
+        }
+
+        if currentTunnelStatus != status {
+            currentTunnelStatus = status
+        }
+
+        let connectionData = status.connectionData
+        if connectionInfoData != connectionData {
+            connectionInfoData = connectionData
+        }
+
+        let establishConnectionState = status.establishConnectionState
+        if tunnelConnectingState != establishConnectionState {
+            tunnelConnectingState = establishConnectionState
+        }
+
+        let connectedAt = status.connectedAt
+        if connectedDate != connectedAt {
+            connectedDate = connectedAt
+        }
+    }
+
     @discardableResult
     func waitForTunnelStatus(with targetStatus: TunnelStatus, timeout: TimeInterval? = nil) async -> Bool {
         if currentTunnelStatus == targetStatus {
@@ -297,24 +310,6 @@ private extension ConnectionManager {
             self?.connectionStorage.connectionConfig = newConnectionConfig
         }
         .store(in: &cancellables)
-    }
-
-    func setupConnectionErrorObserver() {
-#if os(iOS)
-        tunnelsManager.$lastError
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] newError in
-                self?.lastError = newError
-            }
-            .store(in: &cancellables)
-#elseif os(macOS)
-        grpcManager.$errorReason
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] newError in
-                self?.lastError = newError
-            }
-            .store(in: &cancellables)
-#endif
     }
 
     func updateCountries() {

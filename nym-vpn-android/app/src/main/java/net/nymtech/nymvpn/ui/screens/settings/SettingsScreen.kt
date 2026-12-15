@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -74,11 +75,14 @@ import net.nymtech.nymvpn.util.extensions.scaledWidth
 import net.nymtech.qrscanner.isQrCameraAvailable
 import kotlin.Boolean
 
-// Hidden until search also reaches subpage settings (#7186)
-private const val SETTINGS_SEARCH_ENABLED = false
-
 @Composable
-fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSettings: Boolean = false, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+	appUiState: AppUiState,
+	appViewModel: AppViewModel,
+	showVpnSettings: Boolean = false,
+	highlight: SettingsHighlight = SettingsHighlight.NONE,
+	viewModel: SettingsViewModel = hiltViewModel(),
+) {
 	val context = LocalContext.current
 	val navController = LocalNavController.current
 
@@ -166,6 +170,7 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 			appDeviceStartupEnabled = false,
 			appVersion = BuildConfig.VERSION_NAME,
 			subscription = appUiState.subscription,
+			highlight = highlight,
 		),
 		SettingsActions(
 			onGetStartedClick = {
@@ -263,7 +268,8 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 				.fillMaxSize()
 				.padding(top = 24.dp)
 				.padding(horizontal = 16.dp.scaledWidth())
-				.navigationBarsPadding(),
+				.navigationBarsPadding()
+				.imePadding(),
 		) {
 			var query by rememberSaveable { mutableStateOf("") }
 			val entries = accountEntries(
@@ -273,7 +279,7 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 				onAccountClick = actions.onAccountClick,
 				onPassphraseClick = actions.onPassphraseClick,
 				onRedeemCodeClick = actions.onRedeemCodeClick,
-			) + protectionEntries(values, actions) + connectionEntries(values, actions) + routingEntries(actions) + appEntries(values, actions) +
+			) + protectionEntries(values, actions) + connectionEntries(values, actions) + routingEntries(values, actions) + appEntries(values, actions) +
 				helpDataEntries(onSupportClick = actions.onSupportClick, onPrivacyClick = actions.onPrivacyClick, onLegalClick = actions.onLegalClick) +
 				footerEntries(
 					isMnemonicStored = values.isMnemonicStored,
@@ -283,35 +289,33 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 					onAppVersionClick = actions.onAppVersionClick,
 				)
 			val sectionTitles = SettingsSection.entries.associateWith { section -> section.title?.let { stringResource(it) } }
-			if (SETTINGS_SEARCH_ENABLED) {
-				CustomTextField(
-					value = query,
-					onValueChange = { query = it },
-					modifier = Modifier.fillMaxWidth(),
-					placeholder = {
-						Text(
-							stringResource(R.string.settings_search_placeholder),
-							color = MaterialTheme.colorScheme.onBackground,
-						)
-					},
-					singleLine = true,
-					leading = {
-						Icon(
-							Icons.Rounded.Search,
-							contentDescription = stringResource(R.string.search),
-							modifier = Modifier.size(iconSize),
-						)
-					},
-					label = {},
-					showClearIcon = true,
-					textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),
-					containerColor = MaterialTheme.colorScheme.background,
-				)
-			}
+			CustomTextField(
+				value = query,
+				onValueChange = { query = it },
+				modifier = Modifier.fillMaxWidth(),
+				placeholder = {
+					Text(
+						stringResource(R.string.settings_search_placeholder),
+						color = MaterialTheme.colorScheme.onBackground,
+					)
+				},
+				singleLine = true,
+				leading = {
+					Icon(
+						Icons.Rounded.Search,
+						contentDescription = stringResource(R.string.search),
+						modifier = Modifier.size(iconSize),
+					)
+				},
+				label = {},
+				showClearIcon = true,
+				textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),
+				containerColor = MaterialTheme.colorScheme.background,
+			)
 			val visibleSections = filterSettingsEntries(entries, query) { sectionTitles.getValue(it) }
 			visibleSections.forEach { (section, sectionEntries) ->
 				sectionTitles.getValue(section)?.let { GroupLabel(it) }
-				SettingsEntryList(entries = sectionEntries)
+				SettingsEntryList(entries = sectionEntries, query = query)
 			}
 			if (visibleSections.isEmpty()) {
 				Text(

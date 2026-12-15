@@ -1,4 +1,4 @@
-# Every row of the settings screen is present, in section order.
+# Every row of the settings screen is present, in section order, and search filters by title and by subpage setting.
 appId: net.nymtech.nymvpn.mock.debug
 tags:
   - ui-validation
@@ -30,12 +30,12 @@ tags:
 
 - scrollUntilVisible:
     element:
-      text: "Kill switch"
+      text: "Mixnet tuning"
     direction: DOWN
 
 - scrollUntilVisible:
     element:
-      text: "Mixnet tuning"
+      text: "Kill switch"
     direction: DOWN
 
 - scrollUntilVisible:
@@ -121,4 +121,18 @@ tags:
 - assertVisible:
     text: "App version:.*"
 
-# Search is hidden until it also reaches subpage settings (#7186); restore its steps with it.
+- scrollUntilVisible:
+    element:
+      text: "Search settings"
+    direction: UP
+- tapOn: "Search settings"
+- inputText: "dns"
+- assertVisible: "Customize DNS"
+- assertNotVisible: "Kill switch"
+
+# "Disguise your traffic" is always shown on Anti-censorship, so search finds it whatever the bridge mode
+- eraseText
+- inputText: "disguise"
+- assertVisible: "Anti-censorship"
+- assertVisible: "Includes Disguise your traffic"
+- assertNotVisible: "Customize DNS"
