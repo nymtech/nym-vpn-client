@@ -1,6 +1,7 @@
 // Copyright 2025 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
+use crate::{Error, Result};
 use nym_validator_client::{
     DirectSigningHttpRpcNyxdClient,
     nyxd::{Coin, Config, TendermintRpcClientExt, cosmwasm_client::types::Account},
@@ -8,8 +9,6 @@ use nym_validator_client::{
 use nym_vpn_lib_types::Mnemonic;
 use nym_vpn_network_config::Network;
 use std::{str::FromStr, sync::Arc};
-
-use crate::Error;
 
 pub struct NyxdClient {
     network: Network,
@@ -26,7 +25,7 @@ impl NyxdClient {
         }
     }
 
-    pub(crate) fn ensure_connected(&mut self, mnemonic: &str) -> Result<(), Error> {
+    pub(crate) fn ensure_connected(&mut self, mnemonic: &str) -> Result<()> {
         if self.client.is_some() {
             return Ok(());
         }
@@ -51,10 +50,7 @@ impl NyxdClient {
         self.client = None;
     }
 
-    pub(crate) async fn get_account_details(
-        &mut self,
-        mnemonic: &str,
-    ) -> Result<Option<Account>, Error> {
+    pub(crate) async fn get_account_details(&mut self, mnemonic: &str) -> Result<Option<Account>> {
         self.ensure_connected(mnemonic)?;
         // SAFETY: we just connected
         #[allow(clippy::unwrap_used)]
@@ -66,7 +62,7 @@ impl NyxdClient {
             .map_err(|err| Error::NyxdQueryFailure(err.into()))
     }
 
-    pub(crate) async fn account_balance(&mut self, mnemonic: &str) -> Result<Vec<Coin>, Error> {
+    pub(crate) async fn account_balance(&mut self, mnemonic: &str) -> Result<Vec<Coin>> {
         self.ensure_connected(mnemonic)?;
         // SAFETY: we just connected
         #[allow(clippy::unwrap_used)]
@@ -81,7 +77,7 @@ impl NyxdClient {
     pub(crate) fn inner_client(
         &mut self,
         mnemonic: &str,
-    ) -> Result<Arc<DirectSigningHttpRpcNyxdClient>, Error> {
+    ) -> Result<Arc<DirectSigningHttpRpcNyxdClient>> {
         self.ensure_connected(mnemonic)?;
         // SAFETY: we just connected
         #[allow(clippy::unwrap_used)]

@@ -69,6 +69,9 @@ pub enum VpnError {
     #[error("shared secret could not be derived for pairing process: {details}")]
     PairingDerivingSharedSecret { details: String },
 
+    #[error("failed to create ecash keypair: {details}")]
+    CreateEcashKeyPair { details: String },
+
     #[error("failed to remove device from nym vpn api: {details}")]
     UnregisterDevice { details: String },
 
@@ -187,6 +190,9 @@ impl From<AccountControllerError> for VpnError {
             AccountControllerError::RecurringSubscriptionActive => {
                 Self::RecurringSubscriptionActive
             }
+            AccountControllerError::CreateEcashKeyPair(details) => {
+                Self::CreateEcashKeyPair { details }
+            }
             error @ AccountControllerError::ErrorState(_) => Self::Storage {
                 details: error.to_string(),
             },
@@ -211,8 +217,53 @@ impl From<nym_vpn_store::keys::device::OnDiskKeysError> for VpnError {
     }
 }
 
-impl From<nym_vpn_store::account::on_disk::OnDiskMnemonicStorageError> for VpnError {
-    fn from(value: nym_vpn_store::account::on_disk::OnDiskMnemonicStorageError) -> Self {
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+impl From<nym_vpn_store::keys::device::KeychainKeysError> for VpnError {
+    fn from(value: nym_vpn_store::keys::device::KeychainKeysError) -> Self {
+        Self::Storage {
+            details: value.to_string(),
+        }
+    }
+}
+
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+impl From<nym_vpn_store::account::keychain::KeychainAccountStorageError> for VpnError {
+    fn from(value: nym_vpn_store::account::keychain::KeychainAccountStorageError) -> Self {
+        Self::Storage {
+            details: value.to_string(),
+        }
+    }
+}
+
+impl From<nym_vpn_store::account_summary::on_disk::OnDiskAccountSummaryStorageError> for VpnError {
+    fn from(
+        value: nym_vpn_store::account_summary::on_disk::OnDiskAccountSummaryStorageError,
+    ) -> Self {
+        Self::Storage {
+            details: value.to_string(),
+        }
+    }
+}
+
+impl From<nym_vpn_store::account::on_disk::OnDiskAccountStorageError> for VpnError {
+    fn from(value: nym_vpn_store::account::on_disk::OnDiskAccountStorageError) -> Self {
+        Self::Storage {
+            details: value.to_string(),
+        }
+    }
+}
+
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+impl From<nym_vpn_store::mnemonic::keychain::KeychainMnemonicStorageError> for VpnError {
+    fn from(value: nym_vpn_store::mnemonic::keychain::KeychainMnemonicStorageError) -> Self {
+        Self::Storage {
+            details: value.to_string(),
+        }
+    }
+}
+
+impl From<nym_vpn_store::mnemonic::on_disk::OnDiskMnemonicStorageError> for VpnError {
+    fn from(value: nym_vpn_store::mnemonic::on_disk::OnDiskMnemonicStorageError) -> Self {
         Self::Storage {
             details: value.to_string(),
         }
