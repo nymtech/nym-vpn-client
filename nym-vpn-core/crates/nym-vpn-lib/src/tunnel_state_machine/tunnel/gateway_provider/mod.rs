@@ -289,11 +289,15 @@ impl<C: GatewayCache> GatewayProvider<C> {
                 "Blacklisted gateway {gateway_identifier} ({reason})"
             );
             // Re-create gateway selections to reflect the addition to the blacklist.
-            let _ = self.algo_handler.reset().await.inspect_err(|err| {
-                tracing::warn!(
-                    "Could not reset gateway selections after blacklisting a gateway: {err:?}"
-                )
-            });
+            let _ = self
+                .algo_handler
+                .restrict(gateway_identifier)
+                .await
+                .inspect_err(|err| {
+                    tracing::warn!(
+                        "Could not reset gateway selections after blacklisting a gateway: {err:?}"
+                    )
+                });
         }
     }
 

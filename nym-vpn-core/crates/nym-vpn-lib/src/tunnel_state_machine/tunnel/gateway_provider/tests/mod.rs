@@ -487,7 +487,7 @@ async fn tentative_gateways_reports_selection_errors() {
     handle.await.unwrap();
 }
 
-/// Blacklisting a gateway discards the selections that were computed before,
+/// Blacklisting a gateway discards the selections using it that were computed before,
 /// so the blacklisted gateway isn't selected anymore.
 #[tokio::test]
 async fn blacklisted_gateway_is_no_longer_selected() {

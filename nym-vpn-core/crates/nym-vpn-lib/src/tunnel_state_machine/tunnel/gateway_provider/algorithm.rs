@@ -3,7 +3,7 @@
 
 use std::collections::VecDeque;
 
-use nym_gateway_directory::{BlacklistedGateways, Location};
+use nym_gateway_directory::{BlacklistedGateways, Location, NodeIdentity};
 use nym_vpn_lib_types::TentativeGateways;
 use nym_vpn_store::keys::wireguard::WireguardKeysDb;
 use tokio::sync::{mpsc, oneshot};
@@ -36,7 +36,8 @@ pub enum AlgorithmRequest {
         event_sender: GatewayProviderEventSender,
         response: oneshot::Sender<()>,
     },
-    Reset {
+    Restricted {
+        identity: NodeIdentity,
         response: oneshot::Sender<()>,
     },
 }
@@ -99,10 +100,10 @@ impl AlgorithmHandler {
             .map_err(|_| GatewayProviderError::AlgorithmInternal)
     }
 
-    pub async fn reset(&self) -> Result<(), GatewayProviderError> {
+    pub async fn restrict(&self, identity: NodeIdentity) -> Result<(), GatewayProviderError> {
         let (response, rx) = oneshot::channel();
         self.req_tx
-            .send(AlgorithmRequest::Reset { response })
+            .send(AlgorithmRequest::Restricted { identity, response })
             .map_err(|_| GatewayProviderError::AlgorithmShutDown)?;
         rx.await
             .map_err(|_| GatewayProviderError::AlgorithmInternal)
@@ -167,6 +168,38 @@ impl<Cache> SelectionCache<Cache> {
         self.rx = rx;
         self.peeked_head = None;
         self.oks_in_cache = 0;
+    }
+
+    fn remove_any<F>(&mut self, reason: F)
+    where
+        F: Fn(&SelectionResult) -> bool,
+    {
+        self.clear_head_of_errors();
+        let mut buff = Vec::with_capacity(self.rx.len() + 1);
+        while let Ok(val) = self.try_recv() {
+            if !reason(&val) {
+                // values we still keep
+                buff.push(val);
+            } else {
+                //values we remove
+                if val.is_ok() {
+                    // update the counter, in case we remove an Ok value
+                    self.oks_in_cache = self.oks_in_cache.saturating_sub(1);
+                }
+            }
+        }
+        // if only errors are left, we reset the entire buffer and hope for a better
+        // (non-error) result next
+        if self.oks_in_cache == 0 {
+            // only outdated errors are left
+            return;
+        }
+        let mut buff = buff.into_iter();
+        // the head doesn't take a slot of the channel, so everything fits back
+        self.peeked_head = buff.next();
+        for val in buff {
+            let _ = self.tx.try_send(val);
+        }
     }
 
     fn try_recv(&mut self) -> Result<SelectionResult, mpsc::error::TryRecvError> {
@@ -337,8 +370,15 @@ impl<C: GatewayCache> SelectionAlgorithm<C> {
                 self.gateway_provider_event_sender = Some(event_sender);
                 let _ = response.send(());
             }
-            AlgorithmRequest::Reset { response } => {
-                self.selection_cache.reset();
+            AlgorithmRequest::Restricted { identity, response } => {
+                self.selection_cache.remove_any(|res| {
+                    res.as_ref()
+                        .map(|selection| {
+                            selection.entry_gateway().identity() == identity
+                                || selection.exit_gateway().identity() == identity
+                        })
+                        .unwrap_or_default()
+                });
                 let _ = response.send(());
             }
         }
@@ -489,11 +529,20 @@ mod tests {
             }
         }
 
+        /// Discards everything in the cache, errors included. Setting the settings is the only
+        /// request that does that; `restrict` only drops the selections using a given gateway.
+        async fn reset(&self) {
+            self.handler
+                .set_new_settings(default_tunnel_settings(), false)
+                .await
+                .unwrap();
+        }
+
         /// Replaces the available gateways and resets the algorithm, so that selections
         /// pre-computed with the previous gateways are discarded.
         async fn set_gateways(&self, gateways: Vec<Gateway>) {
             *self.gateways.write().await = Some(gateways);
-            self.handler.reset().await.unwrap();
+            self.reset().await;
         }
 
         async fn next(&self) -> SelectionResult {
@@ -520,6 +569,60 @@ mod tests {
             self.shutdown_token.cancel();
             self.handle.await.unwrap();
         }
+    }
+
+    fn selection(entry: &str, exit: &str) -> SelectedGateways {
+        let with_keys = |id| {
+            Box::new(GatewayWithKeys {
+                gateway: gateway_id_to_gateway(id),
+                keys: Arc::new(KeyPair::new(&mut rand::rng())),
+            })
+        };
+        SelectedGateways {
+            entry: with_keys(entry),
+            exit: with_keys(exit),
+        }
+    }
+
+    /// An algorithm that isn't running, so that the content of its cache is fully controlled by
+    /// the test.
+    fn idle_algo() -> SelectionAlgorithm<MockGatewayCache> {
+        let (_req_tx, req_rx) = mpsc::unbounded_channel();
+        let (_location_tx, location_rx) = watch::channel(None);
+        SelectionAlgorithm::new(
+            SelectionAlgorithmConfig {
+                blacklisted_gateways: BlacklistedGateways::new(),
+                wg_keys_db: WireguardKeysDb::Ephemeral(Default::default()),
+                settings: default_tunnel_settings(),
+            },
+            req_rx,
+            MockGatewayCache::new(Arc::new(RwLock::new(None))),
+            GeoIpProvider::new(location_rx),
+            CancellationToken::new(),
+        )
+    }
+
+    /// Handles a restrict request for the gateway with the given id.
+    fn restrict(algo: &mut SelectionAlgorithm<MockGatewayCache>, id: &str) {
+        let (response, mut rx) = oneshot::channel();
+        algo.handle(AlgorithmRequest::Restricted {
+            identity: gateway_id_to_gateway(id).identity(),
+            response,
+        });
+        rx.try_recv().expect("restrict request was not answered");
+    }
+
+    /// Empties the cache, returning the ids of the cached selections, or `None` for the errors.
+    fn drain(
+        selection_cache: &mut SelectionCache<MockGatewayCache>,
+    ) -> Vec<Option<(String, String)>> {
+        std::iter::from_fn(|| selection_cache.try_recv().ok())
+            .map(|res| res.ok().map(|selected| selected_ids(&selected)))
+            .collect()
+    }
+
+    fn ids(entry: &str, exit: &str) -> Option<(String, String)> {
+        Some((entry.to_string(), exit.to_string()))
     }
 
     async fn peek(selection_cache: &mut SelectionCache<MockGatewayCache>) -> TentativeGateways {
@@ -554,18 +657,8 @@ mod tests {
         );
         assert!(next(&mut selection_cache).await.is_err());
 
-        let mut gateways = GATEWAY_IDS.map(gateway_id_to_gateway).to_vec();
         selection_cache
-            .push_val(Ok(SelectedGateways {
-                entry: Box::new(GatewayWithKeys {
-                    gateway: gateways.pop().unwrap(),
-                    keys: Arc::new(KeyPair::new(&mut rand::rng())),
-                }),
-                exit: Box::new(GatewayWithKeys {
-                    gateway: gateways.pop().unwrap(),
-                    keys: Arc::new(KeyPair::new(&mut rand::rng())),
-                }),
-            }))
+            .push_val(Ok(selection(GATEWAY_IDS[0], GATEWAY_IDS[1])))
             .await;
         assert_matches!(
             peek(&mut selection_cache).await,
@@ -669,7 +762,7 @@ mod tests {
 
         // a request on an empty cache is queued and answered by the next background selection
         for _ in 0..3 {
-            algo.handler.reset().await.unwrap();
+            algo.reset().await;
             algo.next().await.unwrap();
         }
 
@@ -680,7 +773,7 @@ mod tests {
     async fn queued_next_selections_are_all_served() {
         let possible_gateways = GATEWAY_IDS.map(gateway_id_to_gateway);
         let algo = TestAlgo::spawn_with_lookup_delay(Some(possible_gateways.to_vec()), SLOW_LOOKUP);
-        algo.handler.reset().await.unwrap();
+        algo.reset().await;
 
         let (first, second, third) = tokio::join!(algo.next(), algo.next(), algo.next());
         first.unwrap();
@@ -697,7 +790,7 @@ mod tests {
             Some(possible_gateways.to_vec()),
             Duration::from_millis(300),
         );
-        algo.handler.reset().await.unwrap();
+        algo.reset().await;
 
         let handler = algo.handler.clone();
         let waiting = tokio::spawn(async move { handler.get_algorithm_next_selection().await });
@@ -769,7 +862,7 @@ mod tests {
     async fn peek_waits_for_selection_after_reset() {
         let possible_gateways = GATEWAY_IDS.map(gateway_id_to_gateway);
         let algo = TestAlgo::spawn_with_lookup_delay(Some(possible_gateways.to_vec()), SLOW_LOOKUP);
-        algo.handler.reset().await.unwrap();
+        algo.reset().await;
 
         // the cache is empty: the peek is queued and answered by the next background selection
         let peeked = tentative_ids(&algo.peek().await);
@@ -783,7 +876,7 @@ mod tests {
     async fn waiting_peek_and_next_get_same_selection() {
         let possible_gateways = GATEWAY_IDS.map(gateway_id_to_gateway);
         let algo = TestAlgo::spawn_with_lookup_delay(Some(possible_gateways.to_vec()), SLOW_LOOKUP);
-        algo.handler.reset().await.unwrap();
+        algo.reset().await;
 
         let (peeked, selected) = tokio::join!(algo.peek(), algo.next());
         assert_eq!(tentative_ids(&peeked), selected_ids(&selected.unwrap()));
@@ -824,7 +917,7 @@ mod tests {
         let algo = TestAlgo::spawn_with_lookup_delay(Some(possible_gateways.to_vec()), SLOW_LOOKUP);
 
         for _ in 0..3 {
-            algo.handler.reset().await.unwrap();
+            algo.reset().await;
             // the cache is empty, so all the peeks are queued
             let (first, second, third) = tokio::join!(algo.peek(), algo.peek(), algo.peek());
             let peeked = tentative_ids(&first);
@@ -844,7 +937,7 @@ mod tests {
         let algo = TestAlgo::spawn_with_lookup_delay(Some(possible_gateways.to_vec()), SLOW_LOOKUP);
 
         for _ in 0..3 {
-            algo.handler.reset().await.unwrap();
+            algo.reset().await;
             // the cache is empty, so this peek is queued, then abandoned
             assert!(
                 tokio::time::timeout(
@@ -874,6 +967,154 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn restrict_only_removes_selections_using_the_gateway() {
+        let [a, b, c, d, _] = MANY_GATEWAY_IDS;
+        let mut algo = idle_algo();
+        for (entry, exit) in [(a, b), (b, c), (c, d), (d, b), (d, a)] {
+            algo.selection_cache
+                .push_val(Ok(selection(entry, exit)))
+                .await;
+        }
+
+        // `b` is used both as an entry and as an exit
+        restrict(&mut algo, b);
+
+        assert_eq!(algo.selection_cache.oks_in_cache, 2);
+        // the others are kept, in the same order
+        assert_eq!(drain(&mut algo.selection_cache), [ids(c, d), ids(d, a)]);
+    }
+
+    #[tokio::test]
+    async fn restrict_unused_gateway_keeps_all_selections() {
+        let [a, b, c, d, unused] = MANY_GATEWAY_IDS;
+        let mut algo = idle_algo();
+        for (entry, exit) in [(a, b), (c, d)] {
+            algo.selection_cache
+                .push_val(Ok(selection(entry, exit)))
+                .await;
+        }
+
+        restrict(&mut algo, unused);
+
+        assert_eq!(algo.selection_cache.oks_in_cache, 2);
+        assert_eq!(drain(&mut algo.selection_cache), [ids(a, b), ids(c, d)]);
+    }
+
+    #[tokio::test]
+    async fn restrict_keeps_peeked_selection_not_using_the_gateway() {
+        let [a, b, c, d, _] = MANY_GATEWAY_IDS;
+        let mut algo = idle_algo();
+        for (entry, exit) in [(a, b), (c, d)] {
+            algo.selection_cache
+                .push_val(Ok(selection(entry, exit)))
+                .await;
+        }
+        let peeked = tentative_ids(&peek(&mut algo.selection_cache).await);
+
+        restrict(&mut algo, c);
+
+        assert_eq!(
+            tentative_ids(&peek(&mut algo.selection_cache).await),
+            peeked
+        );
+        assert_eq!(
+            selected_ids(&next(&mut algo.selection_cache).await.unwrap()),
+            peeked
+        );
+        assert_eq!(algo.selection_cache.oks_in_cache, 0);
+    }
+
+    #[tokio::test]
+    async fn restrict_removes_peeked_selection_using_the_gateway() {
+        let [a, b, c, d, _] = MANY_GATEWAY_IDS;
+        let mut algo = idle_algo();
+        for (entry, exit) in [(a, b), (c, d)] {
+            algo.selection_cache
+                .push_val(Ok(selection(entry, exit)))
+                .await;
+        }
+        assert_eq!(
+            Some(tentative_ids(&peek(&mut algo.selection_cache).await)),
+            ids(a, b)
+        );
+
+        restrict(&mut algo, a);
+
+        assert_eq!(
+            Some(tentative_ids(&peek(&mut algo.selection_cache).await)),
+            ids(c, d)
+        );
+        assert_eq!(algo.selection_cache.oks_in_cache, 1);
+    }
+
+    /// Peeking moves the head out of the channel, so one more value than the channel can hold
+    /// may be cached.
+    #[tokio::test]
+    async fn restrict_keeps_ok_counter_in_sync_on_full_cache() {
+        let [a, b, c, d, unused] = MANY_GATEWAY_IDS;
+        let mut algo = idle_algo();
+        for _ in 0..CACHE_SIZE {
+            algo.selection_cache.push_val(Ok(selection(a, b))).await;
+        }
+        peek(&mut algo.selection_cache).await;
+        algo.selection_cache.push_val(Ok(selection(c, d))).await;
+
+        restrict(&mut algo, unused);
+
+        let oks_in_cache = algo.selection_cache.oks_in_cache;
+        assert_eq!(
+            drain(&mut algo.selection_cache).len(),
+            oks_in_cache,
+            "the counter must match the number of cached selections"
+        );
+    }
+
+    /// Once the last successful selection is removed, the errors left behind it are outdated: the
+    /// next selection has to be a new one.
+    #[tokio::test]
+    async fn restrict_does_not_expose_stale_errors() {
+        let [a, b, ..] = MANY_GATEWAY_IDS;
+        let mut algo = idle_algo();
+        algo.selection_cache.push_val(Ok(selection(a, b))).await;
+        algo.selection_cache
+            .push_val(Err(GatewayProviderError::AlgorithmInternal))
+            .await;
+
+        restrict(&mut algo, b);
+
+        assert_eq!(
+            drain(&mut algo.selection_cache),
+            [],
+            "stale errors must not be served after the last selection is removed"
+        );
+    }
+
+    #[tokio::test]
+    async fn waiting_next_selection_is_served_after_restrict() {
+        let possible_gateways = MANY_GATEWAY_IDS.map(gateway_id_to_gateway);
+        let algo = TestAlgo::spawn_with_lookup_delay(Some(possible_gateways.to_vec()), SLOW_LOOKUP);
+
+        let handler = algo.handler.clone();
+        let waiting = tokio::spawn(async move { handler.get_algorithm_next_selection().await });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+
+        // restricting interrupts the selection in progress, but keeps the waiting request
+        algo.handler
+            .restrict(possible_gateways[0].identity())
+            .await
+            .unwrap();
+
+        tokio::time::timeout(Duration::from_secs(5), waiting)
+            .await
+            .expect("waiting request was never answered")
+            .unwrap()
+            .expect("selection algorithm is down")
+            .unwrap();
+
+        algo.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn set_event_sender() {
         let algo = TestAlgo::spawn(None);
 
@@ -895,16 +1136,18 @@ mod tests {
             handler
                 .set_new_settings(default_tunnel_settings(), false)
                 .await,
-            Err(GatewayProviderError::AlgorithmInternal)
+            Err(GatewayProviderError::AlgorithmShutDown)
         ));
         let (event_tx, _event_rx) = mpsc::unbounded_channel();
         assert!(matches!(
             handler.set_new_event_sender(event_tx).await,
-            Err(GatewayProviderError::AlgorithmInternal)
+            Err(GatewayProviderError::AlgorithmShutDown)
         ));
         assert!(matches!(
-            handler.reset().await,
-            Err(GatewayProviderError::AlgorithmInternal)
+            handler
+                .restrict(gateway_id_to_gateway(GATEWAY_IDS[0]).identity())
+                .await,
+            Err(GatewayProviderError::AlgorithmShutDown)
         ));
     }
 }
