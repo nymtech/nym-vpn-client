@@ -1,4 +1,5 @@
 import Foundation
+import NymVPNLib
 import SwiftUI
 import Theme
 
