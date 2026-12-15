@@ -10,7 +10,8 @@
 # Otherwise it installs vpnd raw binary and app's AppImage.
 # To force raw install run `INSTALL_TYPE=raw ./install`.
 #
-# By default, the script installs the latest stable build.
+# By default, the script installs the latest stable build. The copy attached
+# to a beta release installs that beta.
 # To install latest nightly/dev builds, run
 # `BUILD_CHANNEL=dev ./install`
 #
@@ -94,8 +95,9 @@ icon_url="https://raw.githubusercontent.com/nymtech/nym-vpn-client/fb526935/nym-
 vpnd_tag=nym-vpn-v2026.17.0
 # ⚠ there are inconsistencies in the package version naming…
 vpnd_version=2026.17.0
-vpnd_deb_ver=$vpnd_version
-vpnd_deb_ver_url=$vpnd_version
+# for 1.2.3-beta.1 the deb is named 1.2.3~beta.1, but GitHub serves it as 1.2.3.beta.1
+vpnd_deb_ver=${vpnd_version/-/\~}
+vpnd_deb_ver_url=${vpnd_version/-/.}
 vpnd_raw_url="https://github.com/nymtech/nym-vpn-client/releases/download/$vpnd_tag/nym-vpn-core-v${vpnd_version}_linux_${arch}.tar.gz"
 vpnd_deb_url="https://github.com/nymtech/nym-vpn-client/releases/download/$vpnd_tag/nym-vpnd_${vpnd_deb_ver_url}_${deb_arch}.deb"
 unit_url="https://raw.githubusercontent.com/nymtech/nym-vpn-client/fb526935/nym-vpn-core/crates/nym-vpnd/.pkg/aur/nym-vpnd.service"

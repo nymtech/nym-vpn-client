@@ -40,7 +40,7 @@ dpkg-deb -R "$deb_file" "$tmpdir"
 # Update the control file
 control_file="$tmpdir/DEBIAN/control"
 sed -i "s|^Package:.*|Package: $pkgname|" "$control_file"
-sed -i "s|^Version:.*|Version: $version|" "$control_file"
+sed -i "s|^Version:.*|Version: ${version/-/\~}|" "$control_file"
 cat "$control_file"
 
 # Repack the .deb package with the updated control file
