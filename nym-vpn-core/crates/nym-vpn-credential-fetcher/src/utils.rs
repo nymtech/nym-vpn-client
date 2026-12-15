@@ -42,9 +42,11 @@ where
             // A dedicated arm rather than a member of `is_retryable()`: the pacing is the point,
             // and a bool cannot carry it. Folding this into the backoff arm would put it on the
             // 5s-doubling schedule, which drains the api's per-device rate bucket mid-ceremony.
-            Err(err @ VpnApiFetcherError::UpstreamUnavailable) => {
+            Err(
+                err @ (VpnApiFetcherError::UpstreamUnavailable | VpnApiFetcherError::RateLimited),
+            ) => {
                 tracing::info!(
-                    "Issuance is briefly unavailable, retrying in {}s: {err}",
+                    "Retrying the credential request in {}s: {err}",
                     UPSTREAM_UNAVAILABLE_RETRY_DELAY.as_secs()
                 );
                 tokio::time::sleep(UPSTREAM_UNAVAILABLE_RETRY_DELAY).await;

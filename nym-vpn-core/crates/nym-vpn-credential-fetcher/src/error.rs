@@ -81,6 +81,9 @@ pub enum VpnApiFetcherError {
     #[error("issuance is briefly unavailable upstream")]
     UpstreamUnavailable,
 
+    #[error("the api is limiting credential requests for this device")]
+    RateLimited,
+
     // Cryptographic errors
     #[error("failed to create ecash keypair: {0}")]
     CreateEcashKeyPair(String),
@@ -114,6 +117,9 @@ impl VpnApiFetcherError {
     }
 
     pub(crate) fn from_vpn_api_error(endpoint: &str, err: VpnApiClientError) -> Self {
+        if err.is_rate_limited() {
+            return Self::RateLimited;
+        }
         match VpnApiError::from(&err) {
             VpnApiError::Response(source) => {
                 if source.code_reference_id.as_deref() == Some(FAIR_USAGE_DEPLETED_CODE_ID) {
@@ -152,6 +158,7 @@ impl FetcherError for VpnApiFetcherError {
             | VpnApiFetcherError::ApiErrorResponse { .. }
             | VpnApiFetcherError::Transport { .. }
             | VpnApiFetcherError::UpstreamUnavailable
+            | VpnApiFetcherError::RateLimited
             | VpnApiFetcherError::IssuanceError => FetcherErrorKind::Api,
 
             VpnApiFetcherError::InconsistentResponse(_) => FetcherErrorKind::Unexpected,
