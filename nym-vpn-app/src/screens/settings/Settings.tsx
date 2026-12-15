@@ -269,7 +269,7 @@ function Settings() {
           trailing: chevron,
           keywords: [
             t('monitoring.label', { ns: 'welcome' }),
-            t('diagnostic.title'),
+            t('diagnostic.run'),
           ],
         },
         {
