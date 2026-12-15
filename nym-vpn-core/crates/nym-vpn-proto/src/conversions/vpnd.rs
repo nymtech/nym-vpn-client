@@ -12,9 +12,9 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use nym_vpn_lib_types::{
     AccountCommandResponse, ApiUrl, BridgeInformation, BridgeParameters, GatewayType,
     LewesProtocolDetails, LewesProtocolDetailsData, ListGatewaysOptions, LogPath,
-    NymNetworkDetails, NymVpnNetwork, Performance, QrPairingConfirmation, QrUrl, QuicClientOptions,
-    SshClientOptions, StoreAccountRequest, SystemMessage, TlsClientOptions, UserAgent,
-    VpnServiceInfo,
+    NymNetworkDetails, NymVpnNetwork, Performance, QrPairingConfirmation, QrUrl,
+    QuicBridgeParameters, SshBridgeParameters, StoreAccountRequest, SystemMessage,
+    TlsBridgeParameters, UserAgent, VpnServiceInfo,
 };
 
 use crate::{
@@ -497,8 +497,8 @@ impl TryFrom<proto::BridgeInformation> for BridgeInformation {
     }
 }
 
-impl From<QuicClientOptions> for proto::QuicClientOptions {
-    fn from(value: QuicClientOptions) -> Self {
+impl From<QuicBridgeParameters> for proto::QuicClientOptions {
+    fn from(value: QuicBridgeParameters) -> Self {
         Self {
             addresses: value
                 .addresses
@@ -511,7 +511,7 @@ impl From<QuicClientOptions> for proto::QuicClientOptions {
     }
 }
 
-impl TryFrom<proto::QuicClientOptions> for QuicClientOptions {
+impl TryFrom<proto::QuicClientOptions> for QuicBridgeParameters {
     type Error = ConversionError;
 
     fn try_from(value: proto::QuicClientOptions) -> Result<Self, Self::Error> {
@@ -528,8 +528,8 @@ impl TryFrom<proto::QuicClientOptions> for QuicClientOptions {
     }
 }
 
-impl From<TlsClientOptions> for proto::TlsClientOptions {
-    fn from(value: TlsClientOptions) -> Self {
+impl From<TlsBridgeParameters> for proto::TlsClientOptions {
+    fn from(value: TlsBridgeParameters) -> Self {
         Self {
             addresses: value
                 .addresses
@@ -542,7 +542,7 @@ impl From<TlsClientOptions> for proto::TlsClientOptions {
     }
 }
 
-impl TryFrom<proto::TlsClientOptions> for TlsClientOptions {
+impl TryFrom<proto::TlsClientOptions> for TlsBridgeParameters {
     type Error = ConversionError;
 
     fn try_from(value: proto::TlsClientOptions) -> Result<Self, Self::Error> {
@@ -559,8 +559,8 @@ impl TryFrom<proto::TlsClientOptions> for TlsClientOptions {
     }
 }
 
-impl From<SshClientOptions> for proto::SshClientOptions {
-    fn from(value: SshClientOptions) -> Self {
+impl From<SshBridgeParameters> for proto::SshClientOptions {
+    fn from(value: SshBridgeParameters) -> Self {
         Self {
             addresses: value
                 .addresses
@@ -575,7 +575,7 @@ impl From<SshClientOptions> for proto::SshClientOptions {
     }
 }
 
-impl TryFrom<proto::SshClientOptions> for SshClientOptions {
+impl TryFrom<proto::SshClientOptions> for SshBridgeParameters {
     type Error = ConversionError;
 
     fn try_from(value: proto::SshClientOptions) -> Result<Self, Self::Error> {
@@ -625,13 +625,13 @@ impl TryFrom<proto::BridgeParameters> for BridgeParameters {
             .ok_or(ConversionError::NoValueSet("BridgeParameters.state"))?;
         Ok(match state {
             proto::bridge_parameters::State::QuicPlain(options) => {
-                BridgeParameters::QuicPlain(QuicClientOptions::try_from(options)?)
+                BridgeParameters::QuicPlain(QuicBridgeParameters::try_from(options)?)
             }
             proto::bridge_parameters::State::TlsPlain(options) => {
-                BridgeParameters::TlsPlain(TlsClientOptions::try_from(options)?)
+                BridgeParameters::TlsPlain(TlsBridgeParameters::try_from(options)?)
             }
             proto::bridge_parameters::State::SshPlain(options) => {
-                BridgeParameters::SshPlain(SshClientOptions::try_from(options)?)
+                BridgeParameters::SshPlain(SshBridgeParameters::try_from(options)?)
             }
         })
     }

@@ -9,7 +9,7 @@ public struct GatewaySshPlainClientOptions: Hashable, Codable {
 }
 
 public extension GatewaySshPlainClientOptions {
-    init(with options: SshPlainClientOptions) {
+    init(with options: SshBridgeParameters) {
         self.init(
             addresses: options.addresses,
             idPubkey: options.idPubkey,

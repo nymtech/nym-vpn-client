@@ -613,14 +613,13 @@ pub struct BridgeInformation {
     serde(tag = "transport_type", content = "args", rename_all = "snake_case")
 )]
 pub enum BridgeParameters {
-    QuicPlain(QuicClientOptions),
-    TlsPlain(TlsClientOptions),
-    SshPlain(SshClientOptions),
+    QuicPlain(QuicBridgeParameters),
+    TlsPlain(TlsBridgeParameters),
+    SshPlain(SshBridgeParameters),
 }
 
 #[derive(Debug, PartialEq, Clone)]
 #[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Record))]
-#[cfg_attr(feature = "uniffi-bindings", uniffi(name = "QuicPlainClientOptions"))]
 #[cfg_attr(
     feature = "typescript-bindings",
     derive(TS),
@@ -629,7 +628,7 @@ pub enum BridgeParameters {
 )]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
-pub struct QuicClientOptions {
+pub struct QuicBridgeParameters {
     /// Addresses of a single bridge, e.g. one IPv4 and one IPv6.
     pub addresses: Vec<SocketAddr>,
 
@@ -642,7 +641,6 @@ pub struct QuicClientOptions {
 
 #[derive(Debug, PartialEq, Clone)]
 #[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Record))]
-#[cfg_attr(feature = "uniffi-bindings", uniffi(name = "TlsPlainClientOptions"))]
 #[cfg_attr(
     feature = "typescript-bindings",
     derive(TS),
@@ -651,7 +649,7 @@ pub struct QuicClientOptions {
 )]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
-pub struct TlsClientOptions {
+pub struct TlsBridgeParameters {
     /// Addresses of a single bridge, e.g. one IPv4 and one IPv6.
     pub addresses: Vec<SocketAddr>,
 
@@ -664,7 +662,6 @@ pub struct TlsClientOptions {
 
 #[derive(Debug, PartialEq, Clone)]
 #[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Record))]
-#[cfg_attr(feature = "uniffi-bindings", uniffi(name = "SshPlainClientOptions"))]
 #[cfg_attr(
     feature = "typescript-bindings",
     derive(TS),
@@ -673,7 +670,7 @@ pub struct TlsClientOptions {
 )]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
-pub struct SshClientOptions {
+pub struct SshBridgeParameters {
     /// Addresses of a single bridge, e.g. one IPv4 and one IPv6.
     pub addresses: Vec<SocketAddr>,
 
@@ -713,15 +710,15 @@ impl From<nym_vpn_api_client::response::BridgeParameters> for BridgeParameters {
         use nym_vpn_api_client::response::BridgeParameters as Params;
 
         match value {
-            Params::QuicPlain(o) => Self::QuicPlain(QuicClientOptions::from(o)),
-            Params::TlsPlain(o) => Self::TlsPlain(TlsClientOptions::from(o)),
-            Params::SshPlain(o) => Self::SshPlain(SshClientOptions::from(o)),
+            Params::QuicPlain(o) => Self::QuicPlain(QuicBridgeParameters::from(o)),
+            Params::TlsPlain(o) => Self::TlsPlain(TlsBridgeParameters::from(o)),
+            Params::SshPlain(o) => Self::SshPlain(SshBridgeParameters::from(o)),
         }
     }
 }
 
 #[cfg(feature = "nym-type-conversions")]
-impl From<nym_vpn_api_client::response::QuicClientOptions> for QuicClientOptions {
+impl From<nym_vpn_api_client::response::QuicClientOptions> for QuicBridgeParameters {
     fn from(value: nym_vpn_api_client::response::QuicClientOptions) -> Self {
         Self {
             addresses: value.addresses,
@@ -732,7 +729,7 @@ impl From<nym_vpn_api_client::response::QuicClientOptions> for QuicClientOptions
 }
 
 #[cfg(feature = "nym-type-conversions")]
-impl From<nym_vpn_api_client::response::TlsClientOptions> for TlsClientOptions {
+impl From<nym_vpn_api_client::response::TlsClientOptions> for TlsBridgeParameters {
     fn from(value: nym_vpn_api_client::response::TlsClientOptions) -> Self {
         Self {
             addresses: value.addresses,
@@ -743,7 +740,7 @@ impl From<nym_vpn_api_client::response::TlsClientOptions> for TlsClientOptions {
 }
 
 #[cfg(feature = "nym-type-conversions")]
-impl From<nym_vpn_api_client::response::SshClientOptions> for SshClientOptions {
+impl From<nym_vpn_api_client::response::SshClientOptions> for SshBridgeParameters {
     fn from(value: nym_vpn_api_client::response::SshClientOptions) -> Self {
         Self {
             addresses: value.addresses,

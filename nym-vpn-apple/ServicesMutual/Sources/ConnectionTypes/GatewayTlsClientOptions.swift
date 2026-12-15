@@ -13,7 +13,7 @@ public struct GatewayTlsClientOptions: Codable, Hashable {
 }
 
 public extension GatewayTlsClientOptions {
-    init(with options: TlsPlainClientOptions) {
+    init(with options: TlsBridgeParameters) {
         self.init(addresses: options.addresses, host: options.host, idPubkey: options.idPubkey)
     }
 }

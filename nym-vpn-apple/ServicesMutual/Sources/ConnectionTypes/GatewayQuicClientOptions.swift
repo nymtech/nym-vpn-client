@@ -13,7 +13,7 @@ public struct GatewayQuicClientOptions: Codable, Hashable {
 }
 
 public extension GatewayQuicClientOptions {
-    init(with options: QuicPlainClientOptions) {
+    init(with options: QuicBridgeParameters) {
         self.init(addresses: options.addresses, host: options.host, idPubkey: options.idPubkey)
     }
 }
