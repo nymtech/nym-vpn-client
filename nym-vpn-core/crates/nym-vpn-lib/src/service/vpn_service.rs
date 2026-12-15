@@ -2793,14 +2793,21 @@ impl NymVpnService {
     fn handle_run_diagnostic(
         &self,
         params: DiagnosticRunParams,
-        completion_tx: oneshot::Sender<DiagnosticReport>,
+        mut completion_tx: oneshot::Sender<DiagnosticReport>,
     ) {
         let network = *self.network_tx.borrow().clone();
 
         // Spawned because a diagnostic can take minutes on a blocked network, and the command loop
         // must stay free to handle a disconnect meanwhile.
         tokio::spawn(async move {
-            let report = DiagnosticHandler::run(network, params).await;
+            let report = tokio::select! {
+                report = DiagnosticHandler::run(network, params) => report,
+                // The caller stopped waiting for the report
+                _ = completion_tx.closed() => {
+                    tracing::info!("Diagnostic cancelled");
+                    return;
+                }
+            };
             match serde_json::to_string_pretty(&report) {
                 Ok(report_log) => tracing::info!("{report_log}"),
                 Err(e) => tracing::error!("Error serializing report :{e}"),

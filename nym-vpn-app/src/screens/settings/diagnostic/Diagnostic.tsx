@@ -14,16 +14,21 @@ function Diagnostic() {
   // Every finished run leaves either a report or nothing, so failure is derived, not stored
   const diagnosticFailed = !diagnosticRunning && !diagnosticResult;
   const [shareLoading, setShareLoading] = useState(false);
-  const startedRef = useRef(false);
+  // The run this screen is waiting for; a cancelled run no longer matches it
+  const runIdRef = useRef<string | null>(null);
   // Re-run unmounts while a run is going, so focus goes back to it when a re-run ends
   const rerunRef = useRef<HTMLButtonElement>(null);
   const refocusRerunRef = useRef(false);
 
   const handleRunDiagnostic = useCallback(async () => {
+    const runId = crypto.randomUUID();
+    runIdRef.current = runId;
     setDiagnosticRunning(true);
     setDiagnosticResult(null);
+    let result: string | null = null;
     try {
       const report = await invoke('run_diagnostic', {
+        runId,
         params: {
           gateway: null,
           skipDns: false,
@@ -31,19 +36,24 @@ function Diagnostic() {
           skipHybridTransport: false,
         },
       });
-      setDiagnosticResult(JSON.stringify(report, null, 2));
+      result = JSON.stringify(report, null, 2);
     } catch (error) {
       console.error('failed to run diagnostic', error);
-    } finally {
-      setDiagnosticRunning(false);
     }
+    if (runIdRef.current !== runId) return;
+    runIdRef.current = null;
+    setDiagnosticResult(result);
+    setDiagnosticRunning(false);
   }, []);
 
-  // StrictMode runs effects twice in dev; the ref keeps it to one run per visit
+  // Leaving the page cancels the run, so it does not go on in the background
   useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
     handleRunDiagnostic();
+    return () => {
+      if (!runIdRef.current) return;
+      invoke('cancel_diagnostic', { runId: runIdRef.current });
+      runIdRef.current = null;
+    };
   }, [handleRunDiagnostic]);
 
   useEffect(() => {
