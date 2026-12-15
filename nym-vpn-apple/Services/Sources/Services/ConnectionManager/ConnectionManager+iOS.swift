@@ -86,7 +86,7 @@ extension ConnectionManager {
     }
 
     @MainActor func connect(with config: MixnetConfig) async throws {
-        credentialsManager.shutdownControllers()
+        await credentialsManager.shutdownAccountControllerAndWait()
 
         let options = TunnelConnectOptions(config: config, isAlwaysOnEnabled: true)
         tunnelManager.connect(options: options)

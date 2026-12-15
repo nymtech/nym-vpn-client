@@ -97,6 +97,9 @@ impl TryFrom<proto::AccountControllerError> for AccountControllerError {
             proto::account_controller_error::ErrorDetail::RecurringSubscriptionActive(_) => {
                 Self::RecurringSubscriptionActive
             }
+            proto::account_controller_error::ErrorDetail::CreateEcashKeyPair(err) => {
+                Self::CreateEcashKeyPair(err)
+            }
             proto::account_controller_error::ErrorDetail::ErrorState(reason) => {
                 Self::ErrorState(reason.into())
             }
@@ -222,6 +225,11 @@ impl From<AccountControllerError> for proto::AccountControllerError {
                     ),
                 }
             }
+            AccountControllerError::CreateEcashKeyPair(err) => proto::AccountControllerError {
+                error_detail: Some(
+                    proto::account_controller_error::ErrorDetail::CreateEcashKeyPair(err),
+                ),
+            },
             AccountControllerError::NyxdConnectionFailure(err) => proto::AccountControllerError {
                 error_detail: Some(
                     proto::account_controller_error::ErrorDetail::NyxdConnectionFailure(err),

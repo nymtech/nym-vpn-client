@@ -34,6 +34,7 @@ nym-vpn-network-config.workspace = true
 nym-vpn-store.workspace = true
 nym-common.workspace = true
 nym-favorites.workspace = true
+nym-secure-enclave.workspace = true
 
 # Dependencies specific to macOS rpc client usage
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -63,6 +64,8 @@ nym-diagnostic.workspace = true
 nym-vpn-lib.workspace = true
 nym-vpn-account-controller.workspace = true
 nym-vpn-store.workspace = true
+nym-vpn-account.workspace = true
+nym-vpn-api-client.workspace = true
 nym-platform-metadata = { workspace = true, features = ["user-agent-macro"] }
 
 

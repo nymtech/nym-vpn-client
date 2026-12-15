@@ -1,7 +1,7 @@
 // Copyright 2025 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use crate::{Error, shared_state::SharedAccountState};
+use crate::{Error, Result, shared_state::SharedAccountState};
 use nym_bandwidth_controller::AvailableTicketbooks;
 
 use nym_offline_monitor::ConnectivityMonitor;
@@ -10,7 +10,7 @@ use tracing::info;
 
 pub(crate) async fn handle_obtain_ticketbooks<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<(), Error> {
+) -> Result<()> {
     info!("attempting to obtain ticketbooks of each type");
 
     shared_state.use_decentralised_fetcher().await?;
@@ -29,11 +29,11 @@ pub(crate) async fn handle_obtain_ticketbooks<C: ConnectivityMonitor>(
 
 pub(crate) async fn handle_account_balance<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<Vec<Coin>, Error> {
+) -> Result<Vec<Coin>> {
     info!("retrieving account balance");
-    let Some(account) = shared_state.vpn_api_account.as_ref() else {
-        return Err(Error::NoAccountStored);
-    };
+
+    let account = shared_state.load_vpn_api_account().await?;
+
     shared_state
         .nyxd_client
         .account_balance(&account.get_mnemonic())
