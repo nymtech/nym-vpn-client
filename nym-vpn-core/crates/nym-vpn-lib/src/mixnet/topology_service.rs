@@ -84,12 +84,11 @@ impl VpnTopologyServiceHandle {
         VpnTopologyProvider::new(self.tx.clone())
     }
 
-    /// Clear the cached topology. This should be called when the network environment changes.
-    pub async fn clear_cache(&self) {
-        let (completion_tx, completion_rx) = oneshot::channel();
-        if self.tx.send(Command::ClearCache { completion_tx }).is_ok() {
-            completion_rx.await.ok();
-        }
+    /// Clear the cached topology when the network environment changes. Does not wait for an
+    /// in-flight fetch: the queue is ordered, so every later fetch sees the cleared cache.
+    pub fn clear_cache(&self) {
+        let (completion_tx, _) = oneshot::channel();
+        let _ = self.tx.send(Command::ClearCache { completion_tx });
     }
 }
 

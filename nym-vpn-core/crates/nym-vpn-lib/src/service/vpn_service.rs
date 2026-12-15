@@ -1182,7 +1182,7 @@ impl NymVpnService {
         self.topology_service
             .update_network(new_network.nym_network_details(), &self.user_agent)
             .await;
-        self.topology_service.clear_cache().await;
+        self.topology_service.clear_cache();
 
         // The tracker watches the clients that were just replaced
         self.api_route_task.abort();
