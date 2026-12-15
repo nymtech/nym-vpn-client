@@ -89,7 +89,6 @@ impl TryFrom<proto::VpnServiceConfig> for nym_vpn_lib_types::VpnServiceConfig {
                 .transport_preference
                 .and_then(|t| proto::BridgeTransport::try_from(t).ok())
                 .map(nym_vpn_lib_types::BridgeTransport::from),
-            netstack: value.netstack,
             min_gateway_vpn_performance: value.min_gateway_vpn_performance.map(|u| u as u8),
             residential_exit: value.residential_exit,
             custom_dns,
@@ -135,7 +134,6 @@ impl From<nym_vpn_lib_types::VpnServiceConfig> for proto::VpnServiceConfig {
             transport_preference: value
                 .transport_preference
                 .map(|t| proto::BridgeTransport::from(t) as i32),
-            netstack: value.netstack,
             min_gateway_vpn_performance: value.min_gateway_vpn_performance.map(|u| u as u32),
             residential_exit: value.residential_exit,
             custom_dns,

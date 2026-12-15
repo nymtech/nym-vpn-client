@@ -64,7 +64,6 @@ impl TryFrom<VpnServiceConfig> for nym_vpn_lib_types::VpnServiceConfig {
             disable_ipv6: value.disable_ipv6,
             enable_two_hop: value.enable_two_hop,
             bridge_mode: value.enable_bridges.into(),
-            netstack: value.netstack,
             min_gateway_vpn_performance: value.min_gateway_vpn_performance,
             residential_exit: value.residential_exit,
             custom_dns: super::custom_dns::from_legacy_ips(value.enable_custom_dns, custom_dns),

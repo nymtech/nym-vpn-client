@@ -65,6 +65,8 @@ use super::route_handler::{RouteHandler, RoutingConfig};
 use super::tun_ipv6;
 #[cfg(any(target_os = "ios", target_os = "android"))]
 use super::tun_name;
+#[cfg(any(target_os = "ios", target_os = "android"))]
+use super::tunnel::wireguard::connected_tunnel::NetstackTunnelOptions;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 use super::tunnel::wireguard::connected_tunnel::TunTunTunnelOptions;
 #[cfg(windows)]
@@ -73,7 +75,7 @@ use super::{
     Error, NymConfig, Result, TunnelInterface, TunnelMetadata, TunnelSettings,
     tunnel::{
         self, AnyTunnelHandle, SelectedGateways, Tombstone,
-        wireguard::connected_tunnel::{NetstackTunnelOptions, TunnelOptions},
+        wireguard::connected_tunnel::TunnelOptions,
     },
 };
 #[cfg(target_os = "android")]
@@ -85,7 +87,7 @@ use crate::{
     bandwidth_monitor::BandwidthMonitor,
     mixnet::VpnTopologyServiceHandle,
     tunnel_state_machine::{
-        TunnelConstants, WireguardMultihopMode, account, bridge_redial, ipv6_availability,
+        TunnelConstants, account, bridge_redial, ipv6_availability,
         tunnel::{
             gateway_provider::GatewayProvider,
             mixnet,
@@ -669,6 +671,10 @@ impl TunnelMonitor {
             tokio::sync::oneshot::channel::<MetadataEvent>();
         let (exit_metadata_tx, exit_metadata_rx) = tokio::sync::oneshot::channel::<MetadataEvent>();
 
+        #[cfg_attr(
+            not(any(target_os = "ios", target_os = "android")),
+            allow(unused_variables)
+        )]
         let (entry_metadata_addr_tx, entry_metadata_addr_rx) = tokio::sync::oneshot::channel();
         let (bridge_close_tx, mut bridge_close_rx) = mpsc::unbounded_channel();
 
@@ -739,24 +745,12 @@ impl TunnelMonitor {
                     connection_data,
                 );
 
-                let start_tunnel_result = match self
-                    .tunnel_parameters
-                    .tunnel_settings
-                    .wireguard_tunnel_options
-                    .multihop_mode
-                {
-                    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-                    WireguardMultihopMode::TunTun => {
-                        self.start_wireguard_tunnel(connected_tunnel).await?
-                    }
-                    WireguardMultihopMode::Netstack => {
-                        self.start_wireguard_netstack_tunnel(
-                            connected_tunnel,
-                            entry_metadata_addr_tx,
-                        )
-                        .await?
-                    }
-                };
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                let start_tunnel_result = self.start_wireguard_tunnel(connected_tunnel).await?;
+                #[cfg(any(target_os = "android", target_os = "ios"))]
+                let start_tunnel_result = self
+                    .start_wireguard_netstack_tunnel(connected_tunnel, entry_metadata_addr_tx)
+                    .await?;
 
                 (
                     start_tunnel_result,
@@ -1259,185 +1253,6 @@ impl TunnelMonitor {
         };
 
         Ok((connection_data, rt))
-    }
-
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    async fn start_wireguard_netstack_tunnel(
-        &mut self,
-        connected_tunnel: ConnectedTunnel,
-        entry_metadata_tx: tokio::sync::oneshot::Sender<SocketAddr>,
-    ) -> Result<StartTunnelResult> {
-        let conn_data = connected_tunnel.connection_data();
-        let use_bridges = self.tunnel_parameters.use_bridges;
-
-        // Prepare network environment for the wireguard connection to the entry gateway
-        let exit_tun_mtu = connected_tunnel.exit_mtu();
-        let exit_tun = Self::create_wireguard_device(
-            conn_data.exit.private_ipv4,
-            self.enable_ipv6().then_some(conn_data.exit.private_ipv6),
-            Some(conn_data.entry.private_ipv4.into()),
-            exit_tun_mtu,
-        )?;
-        let exit_tun_name = exit_tun
-            .deref()
-            .tun_name()
-            .map_err(Error::GetTunDeviceName)?;
-        tracing::info!("Created exit tun device: {}", exit_tun_name);
-
-        #[cfg(not(target_os = "linux"))]
-        let entry_endpoint = conn_data.effective_remote_entry_endpoint();
-
-        let routing_config = RoutingConfig::WireguardNetstack {
-            exit_tun_name: exit_tun_name.clone(),
-            exit_tun_mtu,
-            #[cfg(not(target_os = "linux"))]
-            entry_gateway_address: entry_endpoint.ip(),
-        };
-
-        self.set_routes(routing_config, self.enable_ipv6()).await?;
-
-        let tunnel_conn_data = TunnelConnectionData::Wireguard(WireguardConnectionData {
-            entry_bridge_addr: conn_data.entry_bridge_addr.clone(),
-            entry: WireguardNode::from(&conn_data.entry),
-            exit: WireguardNode::from(&conn_data.exit),
-        });
-
-        let tunnel_options = TunnelOptions::Netstack(NetstackTunnelOptions {
-            metadata_proxy_tx: entry_metadata_tx,
-            exit_tun,
-            dns: self.get_dns_addresses(),
-        });
-
-        let tunnel_metadata = TunnelMetadata {
-            interface: exit_tun_name,
-            ips: vec![
-                IpAddr::V4(conn_data.exit.private_ipv4),
-                IpAddr::V6(conn_data.exit.private_ipv6),
-            ],
-            ipv4_gateway: Some(conn_data.entry.private_ipv4),
-            ipv6_gateway: Some(conn_data.entry.private_ipv6),
-        };
-
-        let tunnel_handle = connected_tunnel
-            .run(
-                tunnel_options,
-                self.tunnel_parameters.tunnel_constants,
-                !use_bridges,
-            )
-            .await?;
-        let tunnel_handle = AnyTunnelHandle::from(tunnel_handle);
-
-        Ok(StartTunnelResult {
-            tunnel_interface: TunnelInterface::One(tunnel_metadata),
-            tunnel_conn_data,
-            tunnel_handle,
-        })
-    }
-
-    #[cfg(windows)]
-    async fn start_wireguard_netstack_tunnel(
-        &mut self,
-        connected_tunnel: ConnectedTunnel,
-        entry_metadata_tx: tokio::sync::oneshot::Sender<SocketAddr>,
-    ) -> Result<StartTunnelResult> {
-        let conn_data = connected_tunnel.connection_data();
-        let use_bridges = self.tunnel_parameters.use_bridges;
-
-        // Prepare network environment for the wireguard connection to the entry gateway
-        let exit_mtu = connected_tunnel.exit_mtu();
-
-        let exit_adapter_config = WintunAdapterConfig {
-            interface_ipv4: conn_data.exit.private_ipv4,
-            interface_ipv6: self
-                .tunnel_parameters
-                .tunnel_settings
-                .enable_ipv6
-                .then_some(conn_data.exit.private_ipv6),
-            gateway_ipv4: Some(conn_data.entry.private_ipv4),
-            gateway_ipv6: self
-                .tunnel_parameters
-                .tunnel_settings
-                .enable_ipv6
-                .then_some(conn_data.entry.private_ipv6),
-        };
-        let mut tunnel_metadata = TunnelMetadata {
-            interface: "".to_owned(),
-            ips: vec![
-                IpAddr::V4(conn_data.exit.private_ipv4),
-                IpAddr::V6(conn_data.exit.private_ipv6),
-            ],
-            ipv4_gateway: Some(conn_data.entry.private_ipv4),
-            ipv6_gateway: Some(conn_data.entry.private_ipv6),
-        };
-
-        let tunnel_conn_data = TunnelConnectionData::Wireguard(WireguardConnectionData {
-            entry_bridge_addr: conn_data.entry_bridge_addr.clone(),
-            entry: WireguardNode::from(&conn_data.entry),
-            exit: WireguardNode::from(&conn_data.exit),
-        });
-
-        #[cfg(not(target_os = "linux"))]
-        let entry_endpoint = conn_data.effective_remote_entry_endpoint();
-
-        let tunnel_options = TunnelOptions::Netstack(NetstackTunnelOptions {
-            metadata_proxy_tx: entry_metadata_tx,
-            exit_tun_name: WG_EXIT_WINTUN_NAME.to_owned(),
-            exit_tun_guid: WG_EXIT_WINTUN_GUID.to_owned(),
-            wintun_tunnel_type: WINTUN_TUNNEL_TYPE.to_owned(),
-            dns: self.get_dns_addresses(),
-        });
-
-        let mut tunnel_handle = connected_tunnel
-            .run(
-                #[cfg(windows)]
-                self.route_handler.clone(),
-                tunnel_options,
-                self.tunnel_parameters.tunnel_constants,
-                !use_bridges,
-            )
-            .await?;
-
-        let wintun_exit_interface = tunnel_handle
-            .exit_wintun_interface()
-            .expect("failed to obtain wintun exit interface");
-
-        tracing::info!("Created wintun device: {}", wintun_exit_interface.name);
-
-        wintun::setup_wintun_adapter(wintun_exit_interface.windows_luid(), exit_adapter_config)?;
-        wintun::wait_for_interfaces(
-            wintun_exit_interface.windows_luid(),
-            true,
-            self.enable_ipv6(),
-        )
-        .await?;
-        wintun::initialize_interfaces(
-            wintun_exit_interface.windows_luid(),
-            Some(exit_mtu),
-            self.enable_ipv6().then_some(exit_mtu),
-        )?;
-        wintun::wait_for_addresses(wintun_exit_interface.windows_luid()).await?;
-
-        let routing_config = RoutingConfig::WireguardNetstack {
-            exit_tun_name: wintun_exit_interface.name.clone(),
-            exit_tun_mtu: exit_mtu,
-            #[cfg(not(target_os = "linux"))]
-            entry_gateway_address: entry_endpoint.ip(),
-        };
-
-        if let Err(err) = self.set_routes(routing_config, self.enable_ipv6()).await {
-            tunnel_handle.cancel();
-            _ = tunnel_handle.wait().await;
-            return Err(err);
-        }
-
-        // Update interface name in tunnel metadata
-        tunnel_metadata.interface = wintun_exit_interface.name.clone();
-
-        Ok(StartTunnelResult {
-            tunnel_interface: TunnelInterface::One(tunnel_metadata),
-            tunnel_handle: AnyTunnelHandle::from(tunnel_handle),
-            tunnel_conn_data,
-        })
     }
 
     #[cfg(any(target_os = "linux", target_os = "macos"))]

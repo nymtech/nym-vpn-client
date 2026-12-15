@@ -257,17 +257,6 @@ impl NymVpnService for CommandInterface {
         Ok(tonic::Response::new(()))
     }
 
-    async fn set_netstack(&self, request: tonic::Request<bool>) -> Result<tonic::Response<()>> {
-        let netstack = request.into_inner();
-
-        let _ = self
-            .send_and_wait(VpnServiceCommand::SetNetstack, netstack)
-            .await
-            .map_err(|e| tonic::Status::internal(format!("Failed to set netstack config: {e}")))?;
-
-        Ok(tonic::Response::new(()))
-    }
-
     async fn set_allow_lan(&self, request: tonic::Request<bool>) -> Result<tonic::Response<()>> {
         let allow_lan = request.into_inner();
 

@@ -152,9 +152,6 @@ impl VPNConfig {
             fronting_mode: self.fronting_mode,
             transport_preference: self.transport_preference,
 
-            // Always true on mobile platforms
-            netstack: true,
-
             residential_exit: self.residential_exit,
             custom_dns: self.custom_dns.clone(),
             min_gateway_vpn_performance: None,
