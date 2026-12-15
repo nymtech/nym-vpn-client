@@ -395,7 +395,12 @@ impl NetworkCache {
         network_details: &mut NymNetworkDetails,
         discovery: &Discovery,
     ) {
-        if network_details.nym_vpn_api_urls().is_empty() {
+        // Signed networks take API addresses and DNS pins from verified discovery only.
+        if !signed_discovery::root_keys(&discovery.network_name).is_empty() {
+            network_details.networking.nym_api_urls = discovery.nym_api_urls();
+            network_details.networking.nym_vpn_api_urls = discovery.nym_vpn_api_urls();
+            network_details.networking.dns_fallbacks = discovery.networking.dns_fallbacks.clone();
+        } else if network_details.nym_vpn_api_urls().is_empty() {
             tracing::debug!(
                 "Patching up network details from discovery due to missing network details!"
             );
