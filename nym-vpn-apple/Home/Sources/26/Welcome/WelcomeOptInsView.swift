@@ -5,6 +5,9 @@ import Constants
 import GRPCManager
 #endif
 import ImpactGenerator
+#if os(iOS)
+import Settings
+#endif
 import Theme
 import UIComponents
 
@@ -105,6 +108,9 @@ private extension WelcomeOptInsView {
                 isOn: $isErrorReportingOn,
                 onInfo: { infoContent = monitoringInfo() }
             )
+#if os(iOS)
+            DiagnosticsOptInCard(onInfo: { infoContent = $0 })
+#endif
         }
     }
 
