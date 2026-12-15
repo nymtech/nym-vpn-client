@@ -14,6 +14,7 @@ pub mod network_stats;
 pub mod profile;
 pub mod prost;
 pub mod recents;
+pub mod selectors;
 pub mod service;
 pub mod socket_addr;
 pub mod socks5;

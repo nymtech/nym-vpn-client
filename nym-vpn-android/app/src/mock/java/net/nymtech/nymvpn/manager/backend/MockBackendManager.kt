@@ -30,6 +30,7 @@ import nym_vpn_lib_types.NymVpnSubscriptionStatus
 import nym_vpn_lib_types.ParsedAccountLinks
 import nym_vpn_lib_types.NoHandle
 import nym_vpn_lib_types.Score
+import nym_vpn_lib_types.Selector
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.Subscription
 import nym_vpn_lib_types.SystemMessage
@@ -282,6 +283,19 @@ class MockBackendManager @Inject constructor(@ApplicationScope private val appli
 
 	// No mock connection history — return an empty (not null) recents list.
 	override suspend fun getRecentGateways(tunnelType: TunnelType): RecentGateways? = RecentGateways(entry = emptyList(), exit = emptyList())
+
+	// Exclusions only live in memory, and do not affect the mock connection.
+	private val excludedSelectors = MutableStateFlow<List<Selector>>(emptyList())
+
+	override suspend fun getExcludedSelectors(): List<Selector>? = excludedSelectors.value
+
+	override suspend fun addExcludedSelector(selector: Selector) {
+		excludedSelectors.update { if (selector in it) it else it + selector }
+	}
+
+	override suspend fun removeExcludedSelector(selector: Selector) {
+		excludedSelectors.update { it - selector }
+	}
 
 	override suspend fun setGatewayIndependenceEnabled(enabled: Boolean) {
 		isGatewayIndependenceEnabled = enabled

@@ -1,7 +1,12 @@
 // Copyright 2026 Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::{collections::VecDeque, path::PathBuf, str::FromStr, sync::Arc};
+use std::{
+    collections::VecDeque,
+    path::{Path, PathBuf},
+    str::FromStr,
+    sync::Arc,
+};
 
 use itertools::Itertools;
 use nym_gateway_directory::{GatewayList, GatewayType, NodeIdentity};
@@ -10,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
 use super::io::{parse_from_file, save_to_file};
-use crate::{error::FavoritesError, gateway_cache::RecentGatewayCache};
+use crate::{error::SelectorsError, gateway_cache::RecentGatewayCache};
 
 const MAX_RECENTS: usize = 20;
 const RECENTS_FILE_NAME: &str = "recents.json";
@@ -63,7 +68,7 @@ pub struct RecentsManager<C: RecentGatewayCache> {
 }
 
 impl<C: RecentGatewayCache> RecentsManager<C> {
-    pub async fn new(dir_path: PathBuf, gateway_cache: C) -> Self {
+    pub async fn new(dir_path: &Path, gateway_cache: C) -> Self {
         let file_path = dir_path.join(RECENTS_FILE_NAME);
         let cache = match parse_from_file::<Recents>(&file_path).await {
             Some(mut cache) => {
@@ -153,10 +158,10 @@ impl<C: RecentGatewayCache> RecentsManager<C> {
     pub async fn get_recent(
         &self,
         tunnel_type: TunnelType,
-    ) -> Result<RecentGateways, FavoritesError> {
+    ) -> Result<RecentGateways, SelectorsError> {
         self.inner_get_recent(tunnel_type)
             .await
-            .map_err(|source| FavoritesError::GetGateways {
+            .map_err(|source| SelectorsError::GetGateways {
                 tunnel_type,
                 source: Box::new(source),
             })

@@ -9,7 +9,7 @@ import net.nymtech.nymvpn.util.extensions.toLocale
 import net.nymtech.vpn.backend.Tunnel
 import net.nymtech.vpn.model.NymGateway
 import net.nymtech.vpn.util.extensions.toDisplayCountry
-import nym_vpn_lib_types.FavoriteSelector
+import nym_vpn_lib_types.Selector
 import java.text.Collator
 import java.util.Locale
 
@@ -18,7 +18,7 @@ internal data class ServerListInput(
 	val query: String,
 	val gateways: List<NymGateway>,
 	val recentGateways: List<NymGateway>,
-	val selectors: List<FavoriteSelector>,
+	val selectors: List<Selector>,
 	val isQuicOnly: Boolean,
 	val tunnelMode: Tunnel.Mode,
 )
@@ -113,8 +113,8 @@ private fun buildFavorites(input: ServerListInput, index: GatewayIndex): ServerL
 	val selectors = input.selectors
 
 	val favoriteGatewayIds = favoriteGatewayIds(selectors)
-	val favoriteRegions = selectors.filterIsInstance<FavoriteSelector.Region>().map { it.region.lowercase() }.toSet()
-	val favoriteCountries = selectors.filterIsInstance<FavoriteSelector.Country>().map { it.twoLetterIsoCountryCode.lowercase() }.toSet()
+	val favoriteRegions = selectors.filterIsInstance<Selector.Region>().map { it.region.lowercase() }.toSet()
+	val favoriteCountries = selectors.filterIsInstance<Selector.Country>().map { it.twoLetterIsoCountryCode.lowercase() }.toSet()
 
 	val relevantCountryCodes = favoriteCountries + index.countriesByCode.filterValues { country ->
 		country.gateways.any { it.identity in favoriteGatewayIds || (it.region != null && it.region!!.lowercase() in favoriteRegions) }
@@ -188,7 +188,7 @@ private fun buildRecent(input: ServerListInput): ServerListResult {
 
 private fun NymGateway.matchesGatewayQuery(lowercaseQuery: String): Boolean = identity.lowercase().contains(lowercaseQuery) || name.lowercase().contains(lowercaseQuery)
 
-private fun createCountryItem(locale: Locale, gateways: List<NymGateway>, selectors: List<FavoriteSelector>): ItemType.CountryItem {
+private fun createCountryItem(locale: Locale, gateways: List<NymGateway>, selectors: List<Selector>): ItemType.CountryItem {
 	val countryCode = locale.country
 	val regions = if (countryCode.lowercase() in countryCodesForRegionSupport) {
 		gateways.filter { it.region != null }
@@ -225,11 +225,11 @@ private fun pruneToFavorites(item: ItemType.CountryItem, isCountryFavorite: Bool
 	return item.copy(gateways = gateways, regions = regions, isFavorite = isCountryFavorite)
 }
 
-private fun isCountryFavorite(twoLetterCountryISO: String, selectors: List<FavoriteSelector>): Boolean =
-	selectors.any { it is FavoriteSelector.Country && it.twoLetterIsoCountryCode.equals(twoLetterCountryISO, true) }
+private fun isCountryFavorite(twoLetterCountryISO: String, selectors: List<Selector>): Boolean =
+	selectors.any { it is Selector.Country && it.twoLetterIsoCountryCode.equals(twoLetterCountryISO, true) }
 
-private fun isRegionFavorite(region: String, selectors: List<FavoriteSelector>): Boolean = selectors.any { it is FavoriteSelector.Region && it.region.equals(region, true) }
+private fun isRegionFavorite(region: String, selectors: List<Selector>): Boolean = selectors.any { it is Selector.Region && it.region.equals(region, true) }
 
-private fun isGatewayFavorite(identity: String, selectors: List<FavoriteSelector>): Boolean = selectors.any { it is FavoriteSelector.Gateway && it.identity == identity }
+private fun isGatewayFavorite(identity: String, selectors: List<Selector>): Boolean = selectors.any { it is Selector.Gateway && it.identity == identity }
 
-private fun favoriteGatewayIds(selectors: List<FavoriteSelector>): Set<String> = selectors.filterIsInstance<FavoriteSelector.Gateway>().map { it.identity }.toSet()
+private fun favoriteGatewayIds(selectors: List<Selector>): Set<String> = selectors.filterIsInstance<Selector.Gateway>().map { it.identity }.toSet()

@@ -75,7 +75,7 @@ nym-wg-go = { workspace = true, features = ["amnezia"] }
 nym-wg-metadata-client.workspace = true
 nym-wireguard-private-metadata-shared.workspace = true
 nym-file-updater.workspace = true
-nym-favorites.workspace = true
+nym-selectors.workspace = true
 opentelemetry.workspace = true
 opentelemetry_sdk.workspace = true
 rand.workspace = true

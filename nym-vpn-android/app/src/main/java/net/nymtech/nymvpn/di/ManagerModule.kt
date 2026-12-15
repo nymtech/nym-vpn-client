@@ -10,6 +10,8 @@ import net.nymtech.nymvpn.manager.deviceauth.DeviceAuthManager
 import net.nymtech.nymvpn.manager.deviceauth.NymDeviceAuthManager
 import net.nymtech.nymvpn.manager.environment.EnvironmentManager
 import net.nymtech.nymvpn.manager.environment.NymEnvironmentManager
+import net.nymtech.nymvpn.manager.excluded.ExcludedManager
+import net.nymtech.nymvpn.manager.excluded.NymExcludedManager
 import net.nymtech.nymvpn.manager.favorites.FavoritesManager
 import net.nymtech.nymvpn.manager.favorites.NymFavoritesManager
 import net.nymtech.nymvpn.manager.freepass.FreepassManager
@@ -34,6 +36,10 @@ abstract class ManagerModule {
 	@Binds
 	@Singleton
 	abstract fun bindNymFavoritesManager(favoritesManager: NymFavoritesManager): FavoritesManager
+
+	@Binds
+	@Singleton
+	abstract fun bindNymExcludedManager(excludedManager: NymExcludedManager): ExcludedManager
 
 	@Binds
 	@Singleton

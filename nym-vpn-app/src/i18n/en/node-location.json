@@ -93,6 +93,9 @@
       "unavailable-description": "Your favorites aren't in this mode's server list. Switch mode or pick another server."
     }
   },
+  "excluded": {
+    "error": "Failed to update excluded servers"
+  },
   "recents": {
     "empty": {
       "title": "No recent servers yet",

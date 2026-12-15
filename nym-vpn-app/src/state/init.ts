@@ -12,6 +12,7 @@ import {
   Favorites,
   FeatureFlags,
   NetworkCompat,
+  Selector,
   TAccountMode,
   TAccountState,
   TAccountSummary,
@@ -20,6 +21,7 @@ import {
   UiTheme,
 } from '../types';
 import { dispatch } from '../store';
+import { useExcludedStore } from '../store/excludedState';
 import { useFavoritesStore } from '../store/favoritesState';
 import { updateAccountState, updateTunnel } from './update';
 import { TauriReq, fireRequests } from './helper';
@@ -48,15 +50,15 @@ export async function initFirstBatch() {
   };
 
   const getAccountStateRq: TauriReq<() => Promise<TAccountState | undefined>> =
-    {
-      name: 'getAccountStateRq',
-      request: () => invoke<TAccountState>('get_account_state'),
-      onFulfilled: (state) => {
-        if (state) {
-          updateAccountState(state);
-        }
-      },
-    };
+  {
+    name: 'getAccountStateRq',
+    request: () => invoke<TAccountState>('get_account_state'),
+    onFulfilled: (state) => {
+      if (state) {
+        updateAccountState(state);
+      }
+    },
+  };
 
   const getAccountModeRq: TauriReq<() => Promise<TAccountMode | undefined>> = {
     name: 'getAccountModeRq',
@@ -236,13 +238,13 @@ export async function initSecondBatch() {
   };
 
   const getNetworkCompatRq: TauriReq<() => Promise<NetworkCompat | undefined>> =
-    {
-      name: 'getNetworkCompatRq',
-      request: () => invoke<NetworkCompat>('network_compat'),
-      onFulfilled: (compat) => {
-        dispatch({ type: 'set-network-compat', compat: compat || null });
-      },
-    };
+  {
+    name: 'getNetworkCompatRq',
+    request: () => invoke<NetworkCompat>('network_compat'),
+    onFulfilled: (compat) => {
+      dispatch({ type: 'set-network-compat', compat: compat || null });
+    },
+  };
 
   const getDefaultDnsRq: TauriReq<() => Promise<string[] | undefined>> = {
     name: 'getDefaultDnsRq',
@@ -260,11 +262,20 @@ export async function initSecondBatch() {
     },
   };
 
+  const getExcludedRq: TauriReq<() => Promise<Selector[]>> = {
+    name: 'getExcludedRq',
+    request: () => invoke<Selector[]>('get_excluded'),
+    onFulfilled: (excluded) => {
+      useExcludedStore.getState().hydrate(excluded);
+    },
+  };
+
   await fireRequests([
     getAutostart,
     getDefaultDnsRq,
     getAccountLinksRq,
     getNetworkCompatRq,
     getFavoritesRq,
+    getExcludedRq,
   ]);
 }

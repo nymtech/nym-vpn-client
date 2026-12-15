@@ -13,6 +13,7 @@ import nym_vpn_lib_types.DeeplinkKind
 import nym_vpn_lib_types.FeatureFlags
 import nym_vpn_lib_types.GatewayType
 import nym_vpn_lib_types.ParsedAccountLinks
+import nym_vpn_lib_types.Selector
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.SystemMessage
 import nym_vpn_lib_types.TentativeGateways
@@ -35,6 +36,11 @@ interface BackendManager {
 	suspend fun getSystemMessages(): List<SystemMessage>
 	suspend fun getGateways(gatewayType: GatewayType): List<NymGateway>
 	suspend fun getRecentGateways(tunnelType: TunnelType): RecentGateways?
+
+	// Gateways, countries and regions the core never selects; null when they could not be read.
+	suspend fun getExcludedSelectors(): List<Selector>?
+	suspend fun addExcludedSelector(selector: Selector)
+	suspend fun removeExcludedSelector(selector: Selector)
 
 	// With a free pass, a rejected code leaves no account.
 	suspend fun createAccount(freepass: String? = null): CreateAccountResult

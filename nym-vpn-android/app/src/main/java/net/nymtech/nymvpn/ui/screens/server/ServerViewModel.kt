@@ -26,10 +26,10 @@ import net.nymtech.vpn.config.CoreVpnConfigUpdate
 import net.nymtech.vpn.model.NymGateway
 import net.nymtech.vpn.util.extensions.asEntryPoint
 import net.nymtech.vpn.util.extensions.asExitPoint
-import net.nymtech.vpn.util.extensions.asFavoriteSelector
+import net.nymtech.vpn.util.extensions.asSelector
 import nym_vpn_lib_types.EntryPoint
 import nym_vpn_lib_types.ExitPoint
-import nym_vpn_lib_types.FavoriteSelector
+import nym_vpn_lib_types.Selector
 import nym_vpn_lib_types.FavoriteSelectors
 import nym_vpn_lib_types.GatewayType
 import timber.log.Timber
@@ -148,7 +148,7 @@ class ServerViewModel @Inject constructor(
 	}
 
 	fun onToggleFavorite(id: String, isFavorite: Boolean) = viewModelScope.launch {
-		val selector = id.asFavoriteSelector()
+		val selector = id.asSelector()
 		runCatching {
 			when {
 				isExitScreen && isFavorite -> favoritesManager.removeFavoriteExit(selector)
@@ -201,7 +201,7 @@ class ServerViewModel @Inject constructor(
 		return if (relevant.isNotEmpty()) ServerListFilter.FAVORITES else ServerListFilter.ALL_SERVERS
 	}
 
-	private fun currentFavoriteSelectors(): List<FavoriteSelector> = if (isExitScreen) favorites.exit else favorites.entry
+	private fun currentFavoriteSelectors(): List<Selector> = if (isExitScreen) favorites.exit else favorites.entry
 
 	private fun updateFilteredData(debounce: Boolean = false) {
 		buildJob?.cancel()

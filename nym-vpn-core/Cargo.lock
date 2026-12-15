@@ -6347,21 +6347,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nym-favorites"
-version = "2027.1.0-beta.1"
-dependencies = [
- "async-trait",
- "itertools 0.15.0",
- "nym-gateway-directory",
- "nym-vpn-lib-types",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
 name = "nym-file-updater"
 version = "2027.1.0-beta.1"
 dependencies = [
@@ -7246,6 +7231,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "nym-selectors"
+version = "2027.1.0-beta.1"
+dependencies = [
+ "async-trait",
+ "itertools 0.15.0",
+ "nym-gateway-directory",
+ "nym-vpn-lib-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "nym-serde-helpers"
 version = "3.0.1"
 source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
@@ -7985,7 +7986,6 @@ dependencies = [
  "nym-dbus",
  "nym-diagnostic",
  "nym-dns",
- "nym-favorites",
  "nym-file-updater",
  "nym-firewall",
  "nym-firewall-config",
@@ -8002,6 +8002,7 @@ dependencies = [
  "nym-registration-common",
  "nym-routing",
  "nym-sdk",
+ "nym-selectors",
  "nym-socks5-proxy",
  "nym-socks5-proxy-ipc",
  "nym-split-tunnel",
@@ -8108,7 +8109,6 @@ dependencies = [
  "nym-bandwidth-controller",
  "nym-common 2027.1.0-beta.1",
  "nym-diagnostic",
- "nym-favorites",
  "nym-firewall-config",
  "nym-gateway-directory",
  "nym-http-api-client",
@@ -8116,6 +8116,7 @@ dependencies = [
  "nym-offline-monitor",
  "nym-platform-metadata",
  "nym-sdk",
+ "nym-selectors",
  "nym-vpn-account-controller",
  "nym-vpn-api-client",
  "nym-vpn-lib",
@@ -8223,7 +8224,7 @@ dependencies = [
  "hickory-resolver",
  "nym-authorization-service",
  "nym-diagnostic",
- "nym-favorites",
+ "nym-selectors",
  "nym-vpn-lib-types",
  "nym-vpn-proto",
  "serde_json",
