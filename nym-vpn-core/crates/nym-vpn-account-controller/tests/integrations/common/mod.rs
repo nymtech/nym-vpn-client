@@ -8,7 +8,7 @@ use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberI
 use nym_offline_monitor::{Connectivity, ConnectivityMonitor};
 use nym_vpn_account_controller::{
     AccountCommandSender, AccountController, AccountControllerChannels, AccountControllerClients,
-    AccountControllerConfig, AccountStateReceiver, NyxdClient,
+    AccountControllerConfig, AccountControllerEvent, AccountStateReceiver, NyxdClient,
 };
 use nym_vpn_api_client::{VpnApiClient, types::VpnAccount};
 use nym_vpn_lib_types::{AccountControllerState, Mnemonic, StorableAccount, StoredAccountMode};
@@ -22,7 +22,11 @@ use wiremock::{Mock, MockServer};
 use crate::common::credential_proxy::MockCredentialProxy;
 use nym_vpn_api_client::api_urls_to_urls;
 use tokio::{
-    sync::{mpsc, watch},
+    sync::{
+        broadcast::error::RecvError,
+        mpsc::{self, error::TryRecvError},
+        watch,
+    },
     task::JoinHandle,
 };
 use tokio_util::sync::{CancellationToken, DropGuard};
@@ -201,6 +205,9 @@ pub struct TestBench {
     /// Channel to keep track of its state
     pub state_receiver: AccountStateReceiver,
 
+    /// Every state the controller has entered, in order, starting from the initial state
+    state_transitions: mpsc::UnboundedReceiver<AccountControllerState>,
+
     /// Connectivity monitor to mock offline/online switch
     pub connectivity: MockConnectivityHandle,
 
@@ -300,6 +307,27 @@ impl TestBench {
         let command_sender = account_controller.get_command_sender();
         let state_receiver = account_controller.get_state_receiver();
 
+        // Subscribe before run(): a watch keeps only the latest state and would drop transitions.
+        let mut events = account_controller.subscribe_to_events();
+        let (state_tx, state_transitions) = mpsc::unbounded_channel();
+        state_tx.send(state_receiver.get_state())?;
+        tokio::task::spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(AccountControllerEvent::NewState(state)) => {
+                        if state_tx.send(state).is_err() {
+                            break;
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(RecvError::Lagged(missed)) => {
+                        panic!("missed {missed} account state events")
+                    }
+                    Err(RecvError::Closed) => break,
+                }
+            }
+        });
+
         let _account_controller_handle = tokio::task::spawn(account_controller.run());
 
         Ok(TestBench {
@@ -307,6 +335,7 @@ impl TestBench {
             _tempdir: tempdir,
             command_sender,
             state_receiver,
+            state_transitions,
             connectivity,
             vpn_api_server,
             nyxd_server,
@@ -316,25 +345,40 @@ impl TestBench {
     }
 
     /// Assert that we are in a given state within 60 seconds. This is needed to avoid tokio::sleep
-    /// and yield_now everywhere.
+    /// and yield_now everywhere. Transitions are consumed in order, so a short-lived state still matches.
     ///
-    /// If after the 60sec delay, the expected state is not reached, the `assert_eq` call will fail,
-    /// with a normal failure
+    /// If after the 60sec delay, the expected state is not reached, the test fails.
     ///
     /// The delay allows tests that require exhausting syncing state retries to proceed through all
     /// delays to the expected error.
     pub async fn assert_state(&mut self, expected_state: AccountControllerState) {
-        // Make sure we're not running right away
-        tokio::task::yield_now().await;
+        let state_receiver = self.state_receiver.clone();
+        let transitions = &mut self.state_transitions;
 
-        let mut state_watcher = self.state_receiver.subscribe();
+        let wait_for_state = async {
+            loop {
+                match transitions.try_recv() {
+                    Ok(state) if state == expected_state => return true,
+                    Ok(_) => {}
+                    Err(TryRecvError::Empty) if state_receiver.get_state() == expected_state => {
+                        return true;
+                    }
+                    Err(TryRecvError::Empty) => match transitions.recv().await {
+                        Some(state) if state == expected_state => return true,
+                        Some(_) => {}
+                        None => return false,
+                    },
+                    Err(TryRecvError::Disconnected) => return false,
+                }
+            }
+        };
 
-        let wait_for_state_fut = state_watcher.wait_for(|state| *state == expected_state);
+        let reached = tokio::time::timeout(Duration::from_secs(60), wait_for_state).await;
 
-        let _ = tokio::time::timeout(Duration::from_secs(60), wait_for_state_fut).await;
-
-        // For the nice output in tests
-        assert_eq!(self.state_receiver.get_state(), expected_state);
+        assert!(
+            matches!(reached, Ok(true)),
+            "account controller did not enter {expected_state:?} within 60 seconds"
+        );
     }
 
     /// Tell the mock connectivity monitor to go offline
