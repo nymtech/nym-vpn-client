@@ -14,11 +14,9 @@ use crate::{
 };
 use futures::{FutureExt, future::Fuse};
 use nym_offline_monitor::ConnectivityMonitor;
+use nym_vpn_account::VpnAccount;
 use nym_vpn_api_client::{
-    VpnApiClient,
-    error::VpnApiClientError,
-    response::NymErrorResponse,
-    types::{Device, VpnAccount},
+    VpnApiClient, error::VpnApiClientError, response::NymErrorResponse, types::Device,
 };
 use nym_vpn_lib_types::{AccountControllerErrorStateReason, VpnAccountSummary};
 use tokio::sync::{mpsc, oneshot};
@@ -160,7 +158,7 @@ impl SyncingNetworkState {
         device: &Device,
     ) -> Result<VpnAccountSummary, SyncError> {
         let summary = vpn_api_client
-            .get_account_summary_with_device(vpn_api_account, device)
+            .get_account_summary_with_device(&vpn_api_account.id(), device)
             .await?;
 
         tracing::debug!("{summary:#?}");

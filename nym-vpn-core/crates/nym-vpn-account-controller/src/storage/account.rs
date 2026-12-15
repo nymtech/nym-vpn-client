@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use crate::{commands::ReturnSender, error::Error};
-use nym_vpn_api_client::types::{Device, VpnAccount};
+use nym_vpn_account::VpnAccount;
+use nym_vpn_api_client::types::Device;
 use nym_vpn_lib_types::{StorableAccount, VpnAccountSummary};
 use nym_vpn_store::VpnStorage;
 
