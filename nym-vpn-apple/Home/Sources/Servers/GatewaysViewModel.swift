@@ -89,7 +89,7 @@ extension GatewaysViewModel {
             $0.location?.twoLetterIsoCountryCode.caseInsensitiveCompare(countryCode) == .orderedSame
         }
         .sorted {
-            ($0.performance?.score.rawValue ?? .max) < ($1.performance?.score.rawValue ?? .max)
+            GatewayNodeScore(with: $0.performance?.score).rawValue < GatewayNodeScore(with: $1.performance?.score).rawValue
         }
     }
 }

@@ -27,10 +27,10 @@ extension GRPCManager {
             validUntilTimeInterval: innerSub?.validUntilUtc,
             trafficUsedGb: summary.trafficUsedGb,
             trafficLimitGb: summary.trafficLimitGb,
-            trafficResetTimeInterval: summary.trafficResetTime,
+            trafficResetDate: summary.trafficResetTime,
             accountAddress: summary.accountAddr,
             cannonicalAccountAddress: summary.canonicalAccountAddr,
-            accountAuthMethod: summary.authMethods.map { AccountAuthMethod(vpnAccountMethod: $0) },
+            accountAuthMethod: summary.authMethods,
             isLinked: summary.isLinked(),
             isActive: summary.isSubscriptionActive(),
             isAutoRenewEnabled: innerSub?.isRecurring ?? false,
@@ -45,7 +45,7 @@ extension GRPCManager {
 
     public func accountSummarySyncMark() async throws -> (stale: Bool, lastSyncedUnixSeconds: Int64)? {
         guard let raw = try await client.getAccountSummary() else { return nil }
-        return (raw.stale, raw.lastSyncedUtc)
+        return (raw.stale, Int64(raw.lastSyncedUtc.timeIntervalSince1970))
     }
 
     public func accountLinks(for locale: String) async throws -> (account: String?, signIn: String?, signUp: String?) {

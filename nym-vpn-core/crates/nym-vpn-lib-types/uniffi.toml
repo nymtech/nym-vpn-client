@@ -12,6 +12,7 @@ omit_checksums = true
 generate_codable_types = [
     "ActionAfterDisconnect",
     "ApiRoute",
+    "Asn",
     "AsnKind",
     "BackgroundCoverTrafficRate",
     "BridgeAddress",
@@ -25,19 +26,28 @@ generate_codable_types = [
     "EstablishConnectionState",
     "GatewayLightInfo",
     "GatewaySelectionAlgorithmConfig",
+    "Location",
     "MixnetConnectionData",
     "NymAddress",
     "NymVpnSubscription",
     "NymVpnSubscriptionKind",
     "NymVpnSubscriptionStatus",
+    "Performance",
     "QuicBridgeParameters",
+    "Score",
     "SelectorFallbackState",
     "SshBridgeParameters",
     "Subscription",
     "TlsBridgeParameters",
     "TunnelConnectionData",
     "TunnelType",
+    "VpnAccountAuthMethod",
     "VpnAccountStatus",
     "WireguardConnectionData",
     "WireguardNode",
 ]
+
+[bindings.swift.custom_types.OffsetDateTime]
+type_name = "Date"
+lift = "Date(timeIntervalSince1970: TimeInterval({}))"
+lower = "Int64({}.timeIntervalSince1970)"

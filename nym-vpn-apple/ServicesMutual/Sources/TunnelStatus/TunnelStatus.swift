@@ -70,12 +70,6 @@ public enum TunnelStatus: Equatable, Codable {
     }
 }
 
-extension ConnectionData {
-    public var connectedAtDate: Date {
-        Date(timeIntervalSince1970: TimeInterval(connectedAt))
-    }
-}
-
 extension ApiRoutes {
     /// One line is shown, for the more indirect of the two clients. Direct shows nothing.
     public var shown: ApiRoute? {

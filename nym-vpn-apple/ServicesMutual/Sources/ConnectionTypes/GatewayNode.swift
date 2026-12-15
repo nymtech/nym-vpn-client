@@ -2,8 +2,8 @@ import NymVPNLib
 
 public struct GatewayNode: Codable, Hashable {
     public let id: String
-    public let location: GatewayNodeLocation?
-    public let performance: GatewayNodePerformance?
+    public let location: Location?
+    public let performance: Performance?
     public let mixnetScore: GatewayNodeScore
     public let name: String?
     public let description: String?
@@ -29,13 +29,13 @@ public struct GatewayNode: Codable, Hashable {
 
     public var isResidentialAvailable: Bool {
         guard let location = location else { return false }
-        return location.asn?.type == .residential
+        return location.asn?.kind == .residential
     }
 
     public init(
         id: String,
-        location: GatewayNodeLocation?,
-        performance: GatewayNodePerformance?,
+        location: Location?,
+        performance: Performance?,
         mixnetScore: GatewayNodeScore,
         name: String?,
         description: String?,

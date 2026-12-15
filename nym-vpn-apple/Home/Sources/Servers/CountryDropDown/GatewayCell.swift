@@ -206,9 +206,9 @@ extension GatewayCell {
         let score: GatewayNodeScore?
         switch connectionManager.connectionType {
         case .mixnet5hop:
-            score = server.performance?.mixnetScore
+            score = GatewayNodeScore(with: server.performance?.mixnetScore)
         case .wireguard:
-            score = server.performance?.score
+            score = GatewayNodeScore(with: server.performance?.score)
         }
         guard let score else { return "scoreLow"}
         switch score {

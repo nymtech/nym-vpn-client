@@ -10,7 +10,7 @@ public struct AccountSummary: Codable {
     public var trafficResetDate: Date?
     public var accountAddress: String
     public var canonicalAccountAddress: String?
-    public var accountAuthMethod: [AccountAuthMethod]
+    public var accountAuthMethod: [VpnAccountAuthMethod]
     public var isLinked: Bool
     public var isActive: Bool
     public var isAutoRenewEnabled: Bool
@@ -24,7 +24,7 @@ public struct AccountSummary: Codable {
         trafficResetDate: Date?,
         accountAddress: String,
         cannonicalAccountAddress: String?,
-        accountAuthMethod: [AccountAuthMethod],
+        accountAuthMethod: [VpnAccountAuthMethod],
         isLinked: Bool,
         isActive: Bool,
         isAutoRenewEnabled: Bool,
@@ -49,10 +49,10 @@ public struct AccountSummary: Codable {
         validUntilTimeInterval: Int64?,
         trafficUsedGb: UInt64?,
         trafficLimitGb: UInt64?,
-        trafficResetTimeInterval: Int64?,
+        trafficResetDate: Date?,
         accountAddress: String,
         cannonicalAccountAddress: String?,
-        accountAuthMethod: [AccountAuthMethod],
+        accountAuthMethod: [VpnAccountAuthMethod],
         isLinked: Bool,
         isActive: Bool,
         isAutoRenewEnabled: Bool,
@@ -62,7 +62,7 @@ public struct AccountSummary: Codable {
         self.validUntilDate = validUntilTimeInterval.map { Date(timeIntervalSince1970: TimeInterval($0)) }
         self.trafficUsedGb = trafficUsedGb.flatMap(Int.init(exactly:))
         self.trafficLimitGb = trafficLimitGb.flatMap(Int.init(exactly:))
-        self.trafficResetDate = trafficResetTimeInterval.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+        self.trafficResetDate = trafficResetDate
         self.accountAddress = accountAddress
         self.canonicalAccountAddress = cannonicalAccountAddress
         self.accountAuthMethod = accountAuthMethod
