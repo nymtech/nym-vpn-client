@@ -97,7 +97,7 @@ where
         summary: VpnAccountSummary,
     ) -> Result<(), Error> {
         self.storage
-            .store_summary(summary)
+            .store_summary(&summary)
             .await
             .map_err(|err| Error::AccountSummaryStore(Box::new(err)))
     }
