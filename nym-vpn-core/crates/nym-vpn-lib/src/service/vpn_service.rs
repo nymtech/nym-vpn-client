@@ -19,6 +19,7 @@ use nym_bandwidth_controller::{
 };
 use nym_diagnostic::DiagnosticHandler;
 use nym_sdk::mixnet::StoragePaths;
+use nym_vpn_store::master_key::StorageKeys;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use tokio::{
     sync::{broadcast, mpsc, oneshot, watch},
@@ -90,6 +91,7 @@ use crate::{
     },
     logging::LogFileRemoverHandle,
     paths::{NymConfigPaths, Paths},
+    storage::{StorageConfig, VpnClientOnDiskStorage},
     tunnel_state_machine::{
         GatewayPerformanceOptions, NymConfig, TunnelCommand, TunnelConstants, TunnelStateMachine,
         TunnelStateMachineArguments, dns_servers_from_hickory_config,
@@ -228,6 +230,7 @@ pub enum VpnServiceCommand {
         oneshot::Sender<Result<(), AccountControllerError>>,
         ClientRequest<Option<Seed>>,
     ),
+    RegisterDevice(oneshot::Sender<Result<(), AccountControllerError>>, ()),
     GetDeviceIdentity(
         oneshot::Sender<Result<Option<String>, AccountControllerError>>,
         (),
@@ -297,6 +300,16 @@ pub enum VpnServiceCommand {
         DiagnosticRegisterParams,
     ),
     GetTentativeGateways(oneshot::Sender<TentativeGateways>, ()),
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    UnlockKeychain(
+        oneshot::Sender<Result<(), nym_secure_enclave::SecureEnclaveError>>,
+        String,
+    ),
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    LockKeychain(
+        oneshot::Sender<Result<(), nym_secure_enclave::SecureEnclaveError>>,
+        (),
+    ),
     GetRecentGateways(
         oneshot::Sender<Result<RecentGateways, ListGatewaysError>>,
         TunnelType,
@@ -358,6 +371,8 @@ pub struct NymVpnServiceParameters {
     #[cfg(target_os = "android")]
     pub tun_provider: Arc<dyn AndroidTunProvider>,
     #[cfg(target_os = "android")]
+    pub secure_enclave_provider: Arc<dyn nym_secure_enclave::AndroidSecureEnclaveProvider>,
+    #[cfg(target_os = "android")]
     pub connectivity_monitor: Box<dyn nym_offline_monitor::NativeConnectivityAdapter + 'static>,
     #[cfg(target_os = "macos")]
     pub full_disk_access_probe: Box<dyn FullDiskAccessProbe>,
@@ -366,6 +381,9 @@ pub struct NymVpnServiceParameters {
 pub struct NymVpnService {
     // Paths
     paths: NymConfigPaths,
+
+    // Keys encrypting the on-disk databases and private keys
+    storage_keys: StorageKeys,
 
     // The network environment
     network_tx: watch::Sender<Box<Network>>,
@@ -490,6 +508,10 @@ pub struct NymVpnService {
     #[cfg(target_os = "linux")]
     split_tunnel_pid_manager: nym_split_tunnel::PidManager,
 
+    // Secure enclave shared with storage
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    secure_enclave: Arc<nym_secure_enclave::SecureEnclave>,
+
     // Unlocked with the authorization token obtained in the user's session
     #[cfg(target_os = "macos")]
     authorization_service: AuthorizationService,
@@ -580,7 +602,32 @@ impl NymVpnService {
             .await
             .map_err(Error::PathsSetup)?;
 
-        let storage = crate::storage::VpnClientOnDiskStorage::new(paths.network_data_dir.clone());
+        #[cfg(any(target_os = "ios", target_os = "macos"))]
+        let local_auth = nym_secure_enclave::LocalAuthentication::default();
+        #[cfg(any(target_os = "ios", target_os = "macos"))]
+        let keychain = nym_secure_enclave::Keychain::new(
+            local_auth.clone(),
+            crate::storage::KEYCHAIN_ACCESS_GROUP,
+        );
+
+        #[cfg(any(target_os = "android", target_os = "windows", target_os = "linux"))]
+        let secure_enclave = crate::service::secure_enclave::create_secure_enclave(
+            #[cfg(windows)]
+            paths.network_data_dir.join(&network_name),
+        )?;
+
+        let storage_config = StorageConfig::builder().base_data_directory(&paths.network_data_dir);
+        #[cfg(any(target_os = "ios", target_os = "macos"))]
+        let storage_config = storage_config
+            .network_name(network_name.clone())
+            .keychain(keychain);
+        #[cfg(any(target_os = "android", target_os = "windows", target_os = "linux"))]
+        let storage_config = storage_config.secure_enclave(secure_enclave.clone());
+        let storage = VpnClientOnDiskStorage::new(storage_config.build())
+            .await
+            .map_err(Error::LoadMasterKey)?;
+        let storage_keys = storage.storage_keys().clone();
+        let database_key = &storage_keys.database_key;
 
         let state_machine_shutdown_token = CancellationToken::new();
         let services_shutdown_token = CancellationToken::new();
@@ -609,7 +656,8 @@ impl NymVpnService {
         .await;
 
         let storage_paths = StoragePaths::new_from_dir(paths.network_data_dir.clone())
-            .map_err(|e| Error::BandwidthControllerStorage(Box::new(e)))?;
+            .map_err(|e| Error::BandwidthControllerStorage(Box::new(e)))?
+            .with_database_key(Some(database_key.clone()));
 
         // Bandwidth control
         let credential_storage = storage_paths
@@ -627,6 +675,7 @@ impl NymVpnService {
             data_dir: paths.network_data_dir.clone(),
             storage_paths,
             network_env: *network_env.clone(),
+            database_key: database_key.clone(),
         };
 
         let network_details = network_env.nym_network_details();
@@ -708,6 +757,7 @@ impl NymVpnService {
             statistics_controller_config,
             stats_api_client,
             paths.network_data_dir.clone(),
+            database_key,
             services_shutdown_token.child_token(),
         )
         .await;
@@ -852,6 +902,7 @@ impl NymVpnService {
             event_sender,
             nym_config,
             default_dns_servers: default_dns_servers.clone(),
+            storage_keys: storage_keys.clone(),
             tunnel_settings,
             tunnel_constants,
             account_command_tx: account_command_tx.clone(),
@@ -887,6 +938,7 @@ impl NymVpnService {
 
         Ok(Self {
             paths,
+            storage_keys,
             network_tx,
             user_agent: parameters.user_agent,
             vpn_command_rx,
@@ -930,6 +982,8 @@ impl NymVpnService {
             recents_manager,
             #[cfg(target_os = "linux")]
             split_tunnel_pid_manager,
+            #[cfg(any(target_os = "ios", target_os = "android"))]
+            secure_enclave,
             #[cfg(target_os = "macos")]
             authorization_service: AuthorizationService::default(),
             #[cfg(target_os = "macos")]
@@ -1426,6 +1480,9 @@ impl NymVpnService {
                         .await,
                 );
             }
+            VpnServiceCommand::RegisterDevice(tx, ()) => {
+                let _ = tx.send(self.account_command_tx.register_device().await);
+            }
             VpnServiceCommand::GetDeviceIdentity(tx, ()) => {
                 let _ = tx.send(self.handle_get_device_identity().await);
             }
@@ -1535,6 +1592,14 @@ impl NymVpnService {
             }
             VpnServiceCommand::GetTentativeGateways(tx, _) => {
                 let _ = tx.send(self.handle_get_tentative_gateways().await);
+            }
+            #[cfg(any(target_os = "ios", target_os = "android"))]
+            VpnServiceCommand::UnlockKeychain(tx, reason) => {
+                self.handle_unlock_keychain(reason, tx);
+            }
+            #[cfg(any(target_os = "ios", target_os = "android"))]
+            VpnServiceCommand::LockKeychain(tx, ()) => {
+                let _ = tx.send(self.handle_lock_keychain().await);
             }
             #[cfg(target_os = "macos")]
             VpnServiceCommand::Authorize(tx, (token, client)) => {
@@ -2241,6 +2306,7 @@ impl NymVpnService {
                 topology_service: Some(self.topology_service.clone()),
                 vpn_exit_gateway_identity, // Exclude VPN exit gateway during random selection
                 bandwidth_command_tx: self.bandwidth_command_tx.clone(),
+                storage_keys: self.storage_keys.clone(),
             })
             .await?;
 
@@ -2397,10 +2463,9 @@ impl NymVpnService {
             ));
         }
 
-        let data_dir = self.paths.network_data_dir.clone();
         tracing::info!(
-            "REMOVING ALL ACCOUNT AND DEVICE DATA IN: {}",
-            data_dir.display()
+            "Removing all account and device data in: {}",
+            self.paths.network_data_dir.display()
         );
 
         let _ = self
@@ -2423,10 +2488,9 @@ impl NymVpnService {
             ));
         }
 
-        let data_dir = self.paths.network_data_dir.clone();
         tracing::info!(
-            "DELETING ACCOUNT AND REMOVING ALL ACCOUNT AND DEVICE DATA IN: {}",
-            data_dir.display()
+            "Deleting account and removing all account and device data in: {}",
+            self.paths.network_data_dir.display()
         );
 
         self.account_command_tx.delete_account().await?;
@@ -2661,7 +2725,7 @@ impl NymVpnService {
     }
 
     async fn handle_get_autologin_deeplink(
-        &self,
+        &mut self,
         params: GetDeeplinkParams,
         client: Option<Client>,
     ) -> Result<AutologinResponse, AccountControllerError> {
@@ -2732,7 +2796,7 @@ impl NymVpnService {
     }
 
     async fn handle_verified_pairing_pin(
-        &self,
+        &mut self,
         session_id: u32,
         client: Option<Client>,
     ) -> Result<(), AccountControllerError> {
@@ -2812,6 +2876,27 @@ impl NymVpnService {
         self.stats_control_commands_sender.get_seed().await
     }
 
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    fn handle_unlock_keychain(
+        &self,
+        reason: String,
+        completion_tx: oneshot::Sender<Result<(), nym_secure_enclave::SecureEnclaveError>>,
+    ) {
+        let secure_enclave = self.secure_enclave.clone();
+
+        // Spawned because the user may take a while to respond to the authentication prompt.
+        tokio::spawn(async move {
+            completion_tx
+                .send(secure_enclave.unlock(&reason).await)
+                .ok();
+        });
+    }
+
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    async fn handle_lock_keychain(&self) -> Result<(), nym_secure_enclave::SecureEnclaveError> {
+        self.secure_enclave.lock().await
+    }
+
     fn handle_run_diagnostic(
         &self,
         params: DiagnosticRunParams,
@@ -2853,7 +2938,12 @@ impl NymVpnService {
         if params.storage_path.is_none() {
             params.storage_path = Some(self.paths.network_data_dir.clone());
         }
-        let report = Box::pin(DiagnosticHandler::register(network, params)).await;
+        let report = Box::pin(DiagnosticHandler::register(
+            network,
+            params,
+            Some(self.storage_keys.database_key.clone()),
+        ))
+        .await;
         match serde_json::to_string_pretty(&report) {
             Ok(report_log) => tracing::info!("{report_log}"),
             Err(e) => tracing::error!("Error serializing report :{e}"),

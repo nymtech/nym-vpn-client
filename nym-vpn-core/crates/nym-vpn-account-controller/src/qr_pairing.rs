@@ -1,6 +1,7 @@
 // Copyright 2026 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
+use crate::{Error, Result};
 use std::{
     str::FromStr,
     sync::{
@@ -28,7 +29,7 @@ use tokio::sync::Mutex;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::{
-    AccountControllerEventSender, Error,
+    AccountControllerEventSender,
     event::{
         AccountControllerEvent, AccountControllerPairingEvent, AccountControllerPairingResult,
     },
@@ -151,7 +152,7 @@ impl<C: PairingApiClient + Send + Sync + 'static> QrPairingProcess<C> {
         &self,
         remote_public: &PublicKey,
         info: &str,
-    ) -> Result<SharedSymmetricKey, Error> {
+    ) -> Result<SharedSymmetricKey> {
         let dh_result = self.qr_keypair.private_key().diffie_hellman(remote_public);
         let key_size = SharedKeySizeUser::key_size();
 
@@ -637,7 +638,7 @@ impl<C: PairingApiClient + Send + Sync + 'static> QrPairingHandler<C> {
         account: &Arc<VpnAccount>,
         event_sender: AccountControllerEventSender,
         cancel_token: CancellationToken,
-    ) -> Result<QrUrl, Error> {
+    ) -> Result<QrUrl> {
         let qr_pairing_process = self.new_pairing_process(event_sender, cancel_token);
 
         let response = self
@@ -664,7 +665,7 @@ impl<C: PairingApiClient + Send + Sync + 'static> QrPairingHandler<C> {
         remote_qr_pub_key_str: &str,
         event_sender: AccountControllerEventSender,
         cancel_token: CancellationToken,
-    ) -> Result<QrPairingConfirmation, Error> {
+    ) -> Result<QrPairingConfirmation> {
         let qr_pairing_process = self.new_pairing_process(event_sender, cancel_token);
         let session_id = qr_pairing_process.session_id;
 
@@ -703,7 +704,7 @@ impl<C: PairingApiClient + Send + Sync + 'static> QrPairingHandler<C> {
         &self,
         account: &Arc<VpnAccount>,
         verified_session_id: u32,
-    ) -> Result<(), Error> {
+    ) -> Result<()> {
         let QrPairingProcessHandle::PairingCheck {
             ref shared_key,
             session_id,
@@ -745,7 +746,7 @@ impl<C: PairingApiClient + Send + Sync + 'static> QrPairingHandler<C> {
         &mut self,
         account: &Arc<VpnAccount>,
         session_id: u32,
-    ) -> Result<(), Error> {
+    ) -> Result<()> {
         let ret = self
             .verified_pairing_pin_can_fail(account, session_id)
             .await;
@@ -770,12 +771,15 @@ impl<C: PairingApiClient + Send + Sync + 'static> QrPairingHandler<C> {
 #[cfg(test)]
 #[allow(deprecated)]
 mod tests {
-    use std::{assert_matches, collections::HashMap};
+    use std::assert_matches;
+
+    use std::collections::HashMap;
 
     use nym_http_api_client::{HttpClientError, ResolveError, StatusCode, reqwest::Url};
     use nym_qr_pairing_requests::{
         NymVpnPairingFinalisedResponse, PairingConfirmPinRequestBody, SharePairSecretBody,
     };
+    use nym_vpn_api_client::types::VpnAccountMode;
     use tokio::time::Instant;
 
     use crate::event_sender::AccountControllerEventReceiver;
@@ -1230,7 +1234,7 @@ mod tests {
 
     fn new_account() -> Arc<VpnAccount> {
         let mnemonic = nym_vpn_account::generate_mnemonic().unwrap();
-        Arc::new(VpnAccount::new(mnemonic, nym_vpn_api_client::types::VpnAccountMode::Api).unwrap())
+        Arc::new(VpnAccount::new(mnemonic, VpnAccountMode::Api).unwrap())
     }
 
     fn pub_key_from_url(url: &QrUrl) -> &str {
