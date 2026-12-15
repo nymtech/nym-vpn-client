@@ -114,7 +114,7 @@ test.describe('Settings', () => {
     ['Light theme', 'Appearance', 'Display theme'],
     ['Language', 'Appearance'],
     ['Your app errors & crashes', 'Data, privacy'],
-    ['Diagnostic tool', 'Data, privacy'],
+    ['Run diagnostics', 'Data, privacy'],
   ];
   for (const [keyword, row, via] of keywordTargets) {
     test(`keyword "${keyword}" leads to the page that shows it`, async ({
