@@ -18,8 +18,8 @@ use tonic::{Request, Response, Status, transport::Server};
 use nym_vpn_lib_types::SplitApp;
 use nym_vpn_lib_types::{
     AccountControllerError, DnsServer, EnableSocks5Request, EntryPoint, ExitPoint,
-    GetDeeplinkParams, ListGatewaysOptions, LookupGatewayFilters, ProfileOptions, TargetState,
-    TunnelEvent,
+    GetDeeplinkParams, ListGatewaysOptions, LookupGatewayFilters, ProfileOptions, Selector,
+    TargetState, TunnelEvent,
 };
 
 use nym_vpn_proto::proto::{
@@ -1555,6 +1555,49 @@ impl NymVpnService for CommandInterface {
             .map_err(|e| tonic::Status::internal(format!("Failed to set profile: {e}")))?;
 
         Ok(tonic::Response::new(()))
+    }
+
+    async fn add_excluded_selector(
+        &self,
+        request: tonic::Request<proto::SelectorArgs>,
+    ) -> Result<tonic::Response<()>> {
+        let selector = Selector::try_from(request.into_inner())
+            .map_err(|e| tonic::Status::invalid_argument(format!("Invalid selector: {e}")))?;
+
+        self.send_and_wait(VpnServiceCommand::AddExcludedSelector, selector)
+            .await?
+            .map_err(|e| {
+                tonic::Status::internal(format!("Failed to add excluded selector: {e}"))
+            })?;
+
+        Ok(tonic::Response::new(()))
+    }
+
+    async fn remove_excluded_selector(
+        &self,
+        request: tonic::Request<proto::SelectorArgs>,
+    ) -> Result<tonic::Response<()>> {
+        let selector = Selector::try_from(request.into_inner())
+            .map_err(|e| tonic::Status::invalid_argument(format!("Invalid selector: {e}")))?;
+
+        self.send_and_wait(VpnServiceCommand::RemoveExcludedSelector, selector)
+            .await?
+            .map_err(|e| {
+                tonic::Status::internal(format!("Failed to remove excluded selector: {e}"))
+            })?;
+
+        Ok(tonic::Response::new(()))
+    }
+
+    async fn get_excluded_selectors(
+        &self,
+        _request: tonic::Request<()>,
+    ) -> Result<tonic::Response<proto::ExcludedSelectors>> {
+        let excluded_selectors = self
+            .send_and_wait(VpnServiceCommand::GetExcludedSelectors, ())
+            .await?;
+
+        Ok(tonic::Response::new(excluded_selectors.into()))
     }
 }
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Excluded selectors (https://github.com/nymtech/nym-vpn-client/pull/7575)
+
 ### Fixed
 
 - [Windows] A connection that fails while setting up its network adapters no longer leaves its tunnels and adapters behind, so later attempts no longer keep failing until reboot (https://github.com/nymtech/nym-vpn-client/pull/7509)

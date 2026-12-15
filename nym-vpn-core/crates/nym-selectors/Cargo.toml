@@ -1,5 +1,5 @@
 [package]
-name = "nym-favorites"
+name = "nym-selectors"
 version.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -25,3 +25,7 @@ nym-vpn-lib-types = { workspace = true, features = [
     "uniffi-bindings",
     "nym-type-conversions",
 ] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros"] }

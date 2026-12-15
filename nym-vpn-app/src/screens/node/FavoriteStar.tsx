@@ -2,11 +2,11 @@ import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@headlessui/react';
 import { MsIcon } from '../../ui';
-import { Favorite, NodeHop } from '../../types';
+import { Selector, NodeHop } from '../../types';
 import { useToggleFavorite } from '../../hooks';
 
 type Props = {
-  favorite: Favorite;
+  favorite: Selector;
   isFavorite: boolean;
   hop: NodeHop;
   className?: string;

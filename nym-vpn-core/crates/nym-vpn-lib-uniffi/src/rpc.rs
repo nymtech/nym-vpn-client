@@ -12,12 +12,12 @@ use tokio_util::sync::CancellationToken;
 use nym_common::ErrorExt;
 use nym_vpn_lib_types::{
     AccountControllerError, AccountControllerState, AppCompatibility, AutologinResponse,
-    BridgeMode, BridgeTransport, DnsServer, EntryPoint, ExitPoint, FeatureFlags, FrontingMode,
-    Gateway, GatewayType, GetDeeplinkParams, HttpRpcSettings, LogPath, MixnetTrafficConfig,
-    NymVpnDevice, NymVpnUsage, ParsedAccountLinks, PrivyDerivationMessage, Profile, QrUrl,
-    RecentGateways, Socks5Settings, Socks5Status, SplitApp, SplitTunnelExcludedProcessList,
-    StoreAccountRequest, StoredAccountMode, SystemMessage, TunnelEvent, TunnelState, TunnelType,
-    VpnAccountSummary, VpnServiceConfig, VpnServiceInfo,
+    BridgeMode, BridgeTransport, DnsServer, EntryPoint, ExcludedSelectors, ExitPoint, FeatureFlags,
+    FrontingMode, Gateway, GatewayType, GetDeeplinkParams, HttpRpcSettings, LogPath,
+    MixnetTrafficConfig, NymVpnDevice, NymVpnUsage, ParsedAccountLinks, PrivyDerivationMessage,
+    Profile, QrUrl, RecentGateways, Selector, Socks5Settings, Socks5Status, SplitApp,
+    SplitTunnelExcludedProcessList, StoreAccountRequest, StoredAccountMode, SystemMessage,
+    TunnelEvent, TunnelState, TunnelType, VpnAccountSummary, VpnServiceConfig, VpnServiceInfo,
 };
 
 use crate::authorization_token::AuthorizationToken;
@@ -555,6 +555,24 @@ impl RpcClient {
     pub async fn deauthorize(&self) -> Result<()> {
         self.inner.clone().deauthorize().await?;
         Ok(())
+    }
+
+    pub async fn add_excluded_selector(&self, selector: Selector) -> Result<()> {
+        self.inner.clone().add_excluded_selector(selector).await?;
+        Ok(())
+    }
+
+    pub async fn remove_excluded_selector(&self, selector: Selector) -> Result<()> {
+        self.inner
+            .clone()
+            .remove_excluded_selector(selector)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn get_excluded_selectors(&self) -> Result<ExcludedSelectors> {
+        let excluded_selectors = self.inner.clone().get_excluded_selectors().await?;
+        Ok(excluded_selectors)
     }
 }
 

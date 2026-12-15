@@ -13,7 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import net.nymtech.nymvpn.di.qualifiers.ApplicationScope
 import net.nymtech.nymvpn.di.qualifiers.IoDispatcher
 import nym_vpn_lib.FavoritesController
-import nym_vpn_lib_types.FavoriteSelector
+import nym_vpn_lib_types.Selector
 import nym_vpn_lib_types.FavoriteSelectors
 import timber.log.Timber
 import javax.inject.Inject
@@ -47,13 +47,13 @@ class NymFavoritesManager @Inject constructor(
 		}
 	}
 
-	override suspend fun addFavoriteEntry(selector: FavoriteSelector) = mutate { it.addFavoriteEntry(selector) }
+	override suspend fun addFavoriteEntry(selector: Selector) = mutate { it.addFavoriteEntry(selector) }
 
-	override suspend fun addFavoriteExit(selector: FavoriteSelector) = mutate { it.addFavoriteExit(selector) }
+	override suspend fun addFavoriteExit(selector: Selector) = mutate { it.addFavoriteExit(selector) }
 
-	override suspend fun removeFavoriteEntry(selector: FavoriteSelector) = mutate { it.removeFavoriteEntry(selector) }
+	override suspend fun removeFavoriteEntry(selector: Selector) = mutate { it.removeFavoriteEntry(selector) }
 
-	override suspend fun removeFavoriteExit(selector: FavoriteSelector) = mutate { it.removeFavoriteExit(selector) }
+	override suspend fun removeFavoriteExit(selector: Selector) = mutate { it.removeFavoriteExit(selector) }
 
 	private suspend fun refresh() {
 		runCatching { getController().getFavorites() }

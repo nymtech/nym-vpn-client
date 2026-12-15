@@ -4,10 +4,11 @@ use tracing::{debug, info, instrument};
 
 use crate::commands::gateway::Hop;
 use crate::error::BackendError;
-use crate::favorites::{Favorite, Favorites, FavoritesState};
+use crate::favorites::{Favorites, FavoritesState};
+use crate::selector::Selector;
 
-fn to_selector(favorite: Favorite) -> Result<lib::FavoriteSelector, BackendError> {
-    lib::FavoriteSelector::try_from(favorite)
+fn to_selector(favorite: Selector) -> Result<lib::Selector, BackendError> {
+    lib::Selector::try_from(favorite)
         .map_err(|e| BackendError::internal_with_detail("invalid favorite selector", e.to_string()))
 }
 
@@ -25,7 +26,7 @@ pub async fn get_favorites(
         info!("favorites store unavailable");
         return Ok(Favorites::default());
     };
-    let favorites = Favorites::from(manager.get_favorites());
+    let favorites = Favorites::from(manager.get_cache().clone());
     debug!(
         "favorites: entry #{} exit #{}",
         favorites.entry.len(),
@@ -38,7 +39,7 @@ pub async fn get_favorites(
 #[tauri::command]
 pub async fn add_favorite(
     hop: Hop,
-    favorite: Favorite,
+    favorite: Selector,
     favorites: State<'_, FavoritesState>,
 ) -> Result<(), BackendError> {
     info!("adding favorite {favorite} for {hop:?}");
@@ -57,7 +58,7 @@ pub async fn add_favorite(
 #[tauri::command]
 pub async fn remove_favorite(
     hop: Hop,
-    favorite: Favorite,
+    favorite: Selector,
     favorites: State<'_, FavoritesState>,
 ) -> Result<(), BackendError> {
     info!("removing favorite {favorite} for {hop:?}");

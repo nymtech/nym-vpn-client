@@ -1306,4 +1306,37 @@ impl VpndClient {
             })
             .await
     }
+
+    /// Get the gateways, countries and regions the user excluded from gateway selection
+    #[instrument(skip_all)]
+    pub async fn excluded_selectors(&self) -> Result<Vec<lib::Selector>, VpndError> {
+        let mut vpnd = self.vpnd().await?;
+
+        let excluded = vpnd
+            .get_excluded_selectors()
+            .or_else(async |e| self.handle_rpc_error("get_excluded_selectors", e).await)
+            .await?;
+
+        Ok(excluded.excluded)
+    }
+
+    /// Exclude a gateway, country or region from gateway selection
+    #[instrument(skip(self))]
+    pub async fn add_excluded_selector(&self, selector: lib::Selector) -> Result<(), VpndError> {
+        let mut vpnd = self.vpnd().await?;
+
+        vpnd.add_excluded_selector(selector)
+            .or_else(async |e| self.handle_rpc_error("add_excluded_selector", e).await)
+            .await
+    }
+
+    /// Allow an excluded gateway, country or region to be selected again
+    #[instrument(skip(self))]
+    pub async fn remove_excluded_selector(&self, selector: lib::Selector) -> Result<(), VpndError> {
+        let mut vpnd = self.vpnd().await?;
+
+        vpnd.remove_excluded_selector(selector)
+            .or_else(async |e| self.handle_rpc_error("remove_excluded_selector", e).await)
+            .await
+    }
 }

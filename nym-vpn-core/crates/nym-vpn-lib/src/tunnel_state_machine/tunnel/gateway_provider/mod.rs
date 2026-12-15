@@ -15,6 +15,7 @@ use std::{sync::Arc, time::Duration};
 use nym_gateway_directory::{
     BlacklistReason, BlacklistedGateways, GatewayClient, Location, NodeIdentity,
 };
+use nym_selectors::{SelectorsManager, exclusion::SharedExcludedSelectors};
 use nym_vpn_lib_types::{
     EntryPoint, ExitPoint, GatewayIndependence, GatewaySelectionAlgorithmConfig, TentativeGateways,
     TunnelType,
@@ -32,6 +33,7 @@ use crate::tunnel_state_machine::{
         algorithm::{AlgorithmHandler, SelectionAlgorithm, SelectionAlgorithmConfig},
         gateway_cache::GatewayCache,
         geo_ip::{FetcherCommand, GeoIpClient, GeoIpFetcher, GeoIpProvider, QueryControl},
+        selector::NonSelectors,
     },
 };
 
@@ -94,6 +96,7 @@ impl<C: GatewayCache> GatewayProvider<C> {
         geo_ip_client: impl GeoIpClient,
         settings: GatewayProviderSettings,
         wg_keys_db: WireguardKeysDb,
+        excluded_manager: SelectorsManager<SharedExcludedSelectors>,
         shutdown_token: CancellationToken,
     ) -> (Self, JoinHandle<()>) {
         let blacklisted_gateways = BlacklistedGateways::new();
@@ -115,7 +118,10 @@ impl<C: GatewayCache> GatewayProvider<C> {
 
         let (algo_req_tx, algo_req_rx) = mpsc::unbounded_channel();
         let config = SelectionAlgorithmConfig {
-            blacklisted_gateways: blacklisted_gateways.clone(),
+            non_selectors: NonSelectors {
+                blacklisted_gateways: blacklisted_gateways.clone(),
+                excluded_manager,
+            },
             wg_keys_db,
             settings,
         };
@@ -298,6 +304,14 @@ impl<C: GatewayCache> GatewayProvider<C> {
                         "Could not reset gateway selections after blacklisting a gateway: {err:?}"
                     )
                 });
+        }
+    }
+
+    /// Discard the pre-computed selections, so that the next ones honour the current
+    /// excluded selectors.
+    pub async fn reset_selections(&self) {
+        if let Err(err) = self.algo_handler.reset().await {
+            tracing::warn!("Could not reset gateway selections: {err:?}");
         }
     }
 

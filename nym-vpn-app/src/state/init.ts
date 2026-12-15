@@ -11,6 +11,7 @@ import {
   CodeDependency,
   Favorites,
   FeatureFlags,
+  Selector,
   NetworkCompat,
   TAccountMode,
   TAccountState,
@@ -20,6 +21,7 @@ import {
   UiTheme,
 } from '../types';
 import { dispatch } from '../store';
+import { useExcludedStore } from '../store/excludedState';
 import { useFavoritesStore } from '../store/favoritesState';
 import { updateAccountState, updateTunnel } from './update';
 import { TauriReq, fireRequests } from './helper';
@@ -260,11 +262,20 @@ export async function initSecondBatch() {
     },
   };
 
+  const getExcludedRq: TauriReq<() => Promise<Selector[]>> = {
+    name: 'getExcludedRq',
+    request: () => invoke<Selector[]>('get_excluded'),
+    onFulfilled: (excluded) => {
+      useExcludedStore.getState().hydrate(excluded);
+    },
+  };
+
   await fireRequests([
     getAutostart,
     getDefaultDnsRq,
     getAccountLinksRq,
     getNetworkCompatRq,
     getFavoritesRq,
+    getExcludedRq,
   ]);
 }

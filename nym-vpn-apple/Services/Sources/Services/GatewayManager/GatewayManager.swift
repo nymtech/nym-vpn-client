@@ -32,6 +32,8 @@ import GRPCManager
     @Published public var vpnCountries: [NymCountry]
     @Published public private(set) var entryFavorites: [ServerFavorite] = []
     @Published public private(set) var exitFavorites: [ServerFavorite] = []
+    /// Never selected as entry or exit. Per network: reloaded on environment change.
+    @Published public private(set) var exclusions: [ServerExclusion] = []
 
     public let countriesSupportingRegions = ["US"]
 
@@ -255,6 +257,29 @@ import GRPCManager
         }
     }
 
+    // MARK: - Exclusions -
+    /// Reload the gateways, countries and regions excluded from gateway selection.
+    public func updateExclusions() async {
+        do {
+            let exclusions = try await worker.fetchExclusions()
+            // Assign only on change, like favorites.
+            if self.exclusions != exclusions {
+                self.exclusions = exclusions
+            }
+        } catch {
+            logger.error("Failed to fetch exclusions: \(error.localizedDescription)")
+        }
+    }
+
+    public func setExcluded(_ exclusion: ServerExclusion, isExcluded: Bool) async {
+        do {
+            try await worker.setExcluded(exclusion, isExcluded: isExcluded)
+            await updateExclusions()
+        } catch {
+            logger.error("Failed to store exclusion: \(error.localizedDescription)")
+        }
+    }
+
     // MARK: - Country -
     public func shouldDisplayRegion(with countryCode: String) -> Bool {
         countriesSupportingRegions.contains(countryCode)
@@ -419,6 +444,7 @@ import GRPCManager
             self.entryCountries = []
             self.exitCountries = []
             self.vpnCountries = []
+            self.exclusions = []
             Task { @MainActor in
                 self.gatewayUpdateTask?.cancel()
                 self.isLoading = false
@@ -427,6 +453,7 @@ import GRPCManager
 #endif
                 self.isLoading = true
                 await self.fetchGateways()
+                await self.updateExclusions()
             }
         }
     }

@@ -13,7 +13,7 @@ use nym_vpn_api_client::{
     VpnApiClient, VpnApiClientProvider, api_urls_to_urls, response::NodeFamily,
 };
 use nym_vpn_lib_types::{
-    EntryPoint, ExitPoint, GatewayIndependence, TentativeGateways, TunnelType,
+    EntryPoint, ExitPoint, GatewayIndependence, Selector, TentativeGateways, TunnelType,
 };
 use nym_vpn_store::keys::wireguard::WireguardKeysDb;
 use serde::{Deserialize, Serialize};
@@ -23,7 +23,7 @@ use crate::tunnel_state_machine::tunnel::gateway_provider::{
     error::GatewayProviderError,
     gateway_cache::tests::MockGatewayCache,
     geo_ip::tests::{MockGeoIpClient, PendingGeoIpClient},
-    selector::select_gateways,
+    selector::{NonSelectors, select_gateways},
 };
 
 use super::*;
@@ -213,6 +213,23 @@ pub fn default_tunnel_settings() -> GatewayProviderSettings {
     }
 }
 
+/// What the selection must avoid: the given blacklist and excluded selectors.
+pub(crate) async fn non_selectors(
+    blacklisted_gateways: BlacklistedGateways,
+    excluded: impl IntoIterator<Item = Selector>,
+) -> NonSelectors {
+    // Only needed while adding; the selection reads the in-memory list.
+    let dir = tempfile::tempdir().unwrap();
+    let mut excluded_manager = SelectorsManager::new_excluded(dir.path()).await;
+    for selector in excluded {
+        excluded_manager.add_excluded(selector).await.unwrap();
+    }
+    NonSelectors {
+        blacklisted_gateways,
+        excluded_manager,
+    }
+}
+
 pub fn gateway_id_to_gateway(id: &str) -> Gateway {
     Gateway::builder()
         .identity(id.parse().unwrap())
@@ -239,6 +256,9 @@ async fn selection_error_without_gateways() {
         MockGeoIpClient::new(),
         tunnel_settings,
         WireguardKeysDb::Ephemeral(Default::default()),
+        non_selectors(BlacklistedGateways::new(), [])
+            .await
+            .excluded_manager,
         shutdown_token.child_token(),
     );
     // The selection is an error when there are no gateways to select from
@@ -266,6 +286,9 @@ async fn geo_location_disabled() {
         MockGeoIpClient::new(),
         tunnel_settings,
         WireguardKeysDb::Ephemeral(Default::default()),
+        non_selectors(BlacklistedGateways::new(), [])
+            .await
+            .excluded_manager,
         shutdown_token.child_token(),
     );
     // The selection is an error when there are no gateways to select from
@@ -298,6 +321,9 @@ async fn set_settings_and_select() {
         MockGeoIpClient::new(),
         tunnel_settings,
         WireguardKeysDb::Ephemeral(Default::default()),
+        non_selectors(BlacklistedGateways::new(), [])
+            .await
+            .excluded_manager,
         shutdown_token.child_token(),
     );
     gw_provider
@@ -318,6 +344,7 @@ async fn set_settings_and_select() {
 #[tokio::test]
 async fn settings_served_while_initial_location_pending() {
     let shutdown_token = CancellationToken::new();
+    let dir = tempfile::tempdir().unwrap();
     let gateways = Arc::new(RwLock::new(Some(
         [
             "2zHiExNRKiCXVKS35SNKtK4apGfZELMpA1jJ2gVevJoz",
@@ -332,6 +359,7 @@ async fn settings_served_while_initial_location_pending() {
         PendingGeoIpClient::default(),
         default_tunnel_settings(),
         WireguardKeysDb::Ephemeral(Default::default()),
+        SelectorsManager::new_excluded(dir.path()).await,
         shutdown_token.child_token(),
     );
     let mut geo_disabled = default_tunnel_settings();
@@ -384,6 +412,9 @@ async fn tentative_gateways_waits_for_fresh_selection_after_reset() {
         MockGeoIpClient::new(),
         tunnel_settings.clone(),
         WireguardKeysDb::Ephemeral(Default::default()),
+        non_selectors(BlacklistedGateways::new(), [])
+            .await
+            .excluded_manager,
         shutdown_token.child_token(),
     );
 
@@ -410,6 +441,7 @@ async fn tentative_gateways_waits_for_fresh_selection_after_reset() {
 #[tokio::test]
 async fn tentative_gateways_matches_next_selection() {
     let shutdown_token = CancellationToken::new();
+    let dir = tempfile::tempdir().unwrap();
     let possible_gateways = [
         "2zHiExNRKiCXVKS35SNKtK4apGfZELMpA1jJ2gVevJoz",
         "38zcSsvjXsAX7C28ko2H3Lt55X4TYxfZYkPADxKXZHUj",
@@ -423,6 +455,7 @@ async fn tentative_gateways_matches_next_selection() {
         MockGeoIpClient::new(),
         tunnel_settings.clone(),
         WireguardKeysDb::Ephemeral(Default::default()),
+        SelectorsManager::new_excluded(dir.path()).await,
         shutdown_token.child_token(),
     );
 
@@ -453,6 +486,7 @@ async fn tentative_gateways_matches_next_selection() {
 #[tokio::test]
 async fn tentative_gateways_reports_selection_errors() {
     let shutdown_token = CancellationToken::new();
+    let dir = tempfile::tempdir().unwrap();
     // every gateway in the same family, so no independent pair exists under the default criteria
     let gateways = Arc::new(RwLock::new(Some(vec![
         gw_full(GW_A, 1, "AS100", "10.0.0.0/24"),
@@ -466,6 +500,7 @@ async fn tentative_gateways_reports_selection_errors() {
         MockGeoIpClient::new(),
         tunnel_settings.clone(),
         WireguardKeysDb::Ephemeral(Default::default()),
+        SelectorsManager::new_excluded(dir.path()).await,
         shutdown_token.child_token(),
     );
 
@@ -502,6 +537,7 @@ async fn tentative_gateways_reports_selection_errors() {
 #[tokio::test]
 async fn blacklisted_gateway_is_no_longer_selected() {
     let shutdown_token = CancellationToken::new();
+    let dir = tempfile::tempdir().unwrap();
     let possible_gateways = [GW_A, GW_B, GW_C].map(gateway_id_to_gateway);
     let blacklisted = possible_gateways[2].clone();
     let gateways = Arc::new(RwLock::new(Some(possible_gateways.to_vec())));
@@ -511,6 +547,7 @@ async fn blacklisted_gateway_is_no_longer_selected() {
         MockGeoIpClient::new(),
         tunnel_settings.clone(),
         WireguardKeysDb::Ephemeral(Default::default()),
+        SelectorsManager::new_excluded(dir.path()).await,
         shutdown_token.child_token(),
     );
     gw_provider
@@ -746,7 +783,7 @@ async fn mainnet_syntethic_node_families() {
         async move {
             select_gateways(
                 cache,
-                &BlacklistedGateways::new(),
+                &non_selectors(BlacklistedGateways::new(), []).await,
                 &settings,
                 false,
                 None,
@@ -1031,7 +1068,7 @@ async fn all_gateways_same_family_blocks_selection() {
 
     let result = select_gateways(
         cache,
-        &BlacklistedGateways::new(),
+        &non_selectors(BlacklistedGateways::new(), []).await,
         &settings,
         false,
         None,
@@ -1082,7 +1119,7 @@ async fn single_valid_pair_is_always_chosen() {
 
     let selected = select_gateways(
         cache,
-        &BlacklistedGateways::new(),
+        &non_selectors(BlacklistedGateways::new(), []).await,
         &settings,
         false,
         None,
@@ -1110,7 +1147,7 @@ async fn empty_gateway_pool_returns_error() {
 
     let result = select_gateways(
         cache,
-        &BlacklistedGateways::new(),
+        &non_selectors(BlacklistedGateways::new(), []).await,
         &default_tunnel_settings(),
         false,
         None,

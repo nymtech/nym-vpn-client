@@ -14,8 +14,8 @@ import net.nymtech.vpn.config.CoreVpnConfigUpdate
 import net.nymtech.vpn.model.NymGateway
 import net.nymtech.vpn.util.extensions.asEntryPoint
 import net.nymtech.vpn.util.extensions.asExitPoint
-import net.nymtech.vpn.util.extensions.asFavoriteSelector
-import nym_vpn_lib_types.FavoriteSelector
+import net.nymtech.vpn.util.extensions.asSelector
+import nym_vpn_lib_types.Selector
 import nym_vpn_lib_types.FavoriteSelectors
 import timber.log.Timber
 import javax.inject.Inject
@@ -52,7 +52,7 @@ class DetailsViewModel @Inject constructor(private val vpnConfigRepository: VpnC
 	fun onToggleFavorite() = viewModelScope.launch {
 		val identity = _uiState.value.identity
 		if (identity.isBlank()) return@launch
-		val selector = identity.asFavoriteSelector()
+		val selector = identity.asSelector()
 		val isFavorite = _uiState.value.isFavorite
 		runCatching {
 			when {
@@ -72,7 +72,7 @@ class DetailsViewModel @Inject constructor(private val vpnConfigRepository: VpnC
 
 	private fun isGatewayFavorite(identity: String): Boolean {
 		val relevant = if (currentLocation == GatewayLocation.EXIT) favorites.exit else favorites.entry
-		return relevant.any { it is FavoriteSelector.Gateway && it.identity == identity }
+		return relevant.any { it is Selector.Gateway && it.identity == identity }
 	}
 
 	fun onSelected(id: String, gatewayLocation: GatewayLocation) = viewModelScope.launch {

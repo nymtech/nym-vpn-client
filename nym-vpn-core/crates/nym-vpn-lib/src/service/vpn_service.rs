@@ -32,8 +32,10 @@ use tokio_util::sync::CancellationToken;
 use nym_authorization_service::AuthorizationService;
 use nym_authorization_service::Client;
 use nym_common::trace_err_chain;
-use nym_favorites::RecentsManager;
 use nym_gateway_directory::{GatewayFilter, GatewayFilters, GatewayList};
+use nym_selectors::{
+    RecentsManager, SelectorsError, SelectorsManager, exclusion::SharedExcludedSelectors,
+};
 use nym_statistics::{
     StatisticsCommandsSender, StatisticsController, StatisticsControllerError, StatisticsSender,
 };
@@ -53,13 +55,13 @@ use nym_vpn_lib_types::SplitTunnelExcludedProcessList;
 use nym_vpn_lib_types::{
     AccountBalanceResponse, AccountControllerError, AccountControllerState, AppCompatibility,
     AutologinResponse, DeeplinkClient, DeeplinkKind, DiagnosticRegisterParams, DiagnosticReport,
-    DiagnosticRunParams, DnsServer, EnableSocks5Request, EntryPoint, ExitPoint, FeatureFlags,
-    Gateway, GetDeeplinkParams, ListGatewaysOptions, LogPath, LookupGatewayFilters,
+    DiagnosticRunParams, DnsServer, EnableSocks5Request, EntryPoint, ExcludedSelectors, ExitPoint,
+    FeatureFlags, Gateway, GetDeeplinkParams, ListGatewaysOptions, LogPath, LookupGatewayFilters,
     MixnetTrafficConfig, NetworkStatisticsIdentity, NymNetworkDetails, NymVpnDevice, NymVpnNetwork,
     NymVpnUsage, ParsedAccountLinks, Profile, QrPairingConfirmation, QrUrl, RecentGateways,
-    RegistrationReport, StorableAccount, StoreAccountRequest, StoredAccountMode, SystemMessage,
-    TargetState, TentativeGateways, TunnelEvent, TunnelState, TunnelType, VpnAccountSummary,
-    VpnServiceConfig, VpnServiceInfo,
+    RegistrationReport, Selector, StorableAccount, StoreAccountRequest, StoredAccountMode,
+    SystemMessage, TargetState, TentativeGateways, TunnelEvent, TunnelState, TunnelType,
+    VpnAccountSummary, VpnServiceConfig, VpnServiceInfo,
 };
 #[cfg(any(target_os = "android", target_os = "ios"))]
 use nym_vpn_lib_types::{RegisterAccountRequest, RegisterAccountResponse};
@@ -330,6 +332,9 @@ pub enum VpnServiceCommand {
     #[cfg(target_os = "macos")]
     NeedFullDiskPermissions(oneshot::Sender<bool>, ()),
     SetProfile(oneshot::Sender<()>, Profile),
+    AddExcludedSelector(oneshot::Sender<Result<(), SelectorsError>>, Selector),
+    RemoveExcludedSelector(oneshot::Sender<Result<(), SelectorsError>>, Selector),
+    GetExcludedSelectors(oneshot::Sender<ExcludedSelectors>, ()),
 }
 
 /// Type of service configuration storage used by the VPN service.
@@ -486,6 +491,9 @@ pub struct NymVpnService {
 
     // Manager of recent gateways
     recents_manager: RecentsManager<GatewayCacheHandle>,
+
+    // Manager of excluded selectors
+    excluded_manager: SelectorsManager<SharedExcludedSelectors>,
 
     #[cfg(target_os = "linux")]
     split_tunnel_pid_manager: nym_split_tunnel::PidManager,
@@ -828,19 +836,22 @@ impl NymVpnService {
             net_cls: split_tunnel_pid_manager.net_cls_classid(),
         };
 
+        let recents_manager = RecentsManager::new(
+            &nym_config.paths.network_data_dir,
+            gateway_cache_handle.clone(),
+        )
+        .await;
+        let excluded_manager =
+            SelectorsManager::new_excluded(&nym_config.paths.network_data_dir).await;
+
         let (gateway_provider, gateway_provider_handle) = GatewayProvider::new(
             gateway_cache_handle.clone(),
             nym_vpn_api_client,
             GatewayProviderSettings::from(&tunnel_settings),
             wireguard_keys_db,
+            excluded_manager.clone(),
             state_machine_shutdown_token.child_token(),
         );
-
-        let recents_manager = RecentsManager::new(
-            nym_config.paths.network_data_dir.clone(),
-            gateway_cache_handle.clone(),
-        )
-        .await;
 
         let (file_updater, file_updater_handle) =
             nym_file_updater::FileUpdater::new().map_err(Error::CreateFileUpdater)?;
@@ -928,6 +939,7 @@ impl NymVpnService {
             gateway_provider,
             gateway_provider_handle,
             recents_manager,
+            excluded_manager,
             #[cfg(target_os = "linux")]
             split_tunnel_pid_manager,
             #[cfg(target_os = "macos")]
@@ -1624,6 +1636,15 @@ impl NymVpnService {
                 self.handle_set_profile(profile).await;
                 let _ = tx.send(());
             }
+            VpnServiceCommand::AddExcludedSelector(tx, selector) => {
+                let _ = tx.send(self.handle_add_excluded_selector(selector).await);
+            }
+            VpnServiceCommand::RemoveExcludedSelector(tx, selector) => {
+                let _ = tx.send(self.handle_remove_excluded_selector(selector).await);
+            }
+            VpnServiceCommand::GetExcludedSelectors(tx, ()) => {
+                self.handle_get_excluded_selectors(tx);
+            }
         }
     }
 
@@ -1936,7 +1957,7 @@ impl NymVpnService {
         });
     }
 
-    fn socks5_lookup(
+    async fn socks5_lookup(
         &self,
         exit_gateways: &GatewayList,
         exit_point: gateway_directory::ExitPoint,
@@ -1944,11 +1965,12 @@ impl NymVpnService {
         // VPN not connected or gateway doesn't support SOCKS5 - do selection
         tracing::debug!("Selecting SOCKS5 exit node for exit point: {exit_point:?}",);
 
-        let exit_filters = if self.config_manager.config().residential_exit {
+        let mut exit_filters = if self.config_manager.config().residential_exit {
             GatewayFilters::from(&[GatewayFilter::Residential, GatewayFilter::Exit])
         } else {
             GatewayFilters::default()
         };
+        exit_filters = exit_filters.with(&self.excluded_manager.get_filters().await);
 
         let selected_gateway = exit_gateways
             .find_best_socks5_gateway(&exit_point, &exit_filters)
@@ -2125,11 +2147,12 @@ impl NymVpnService {
 
                 let exit_point = nym_gateway_directory::ExitPoint::Random;
 
-                let exit_filters = if self.config_manager.config().residential_exit {
+                let mut exit_filters = if self.config_manager.config().residential_exit {
                     GatewayFilters::from(&[GatewayFilter::Residential, GatewayFilter::Exit])
                 } else {
                     GatewayFilters::default()
                 };
+                exit_filters = exit_filters.with(&self.excluded_manager.get_filters().await);
 
                 let selected_gateway = exit_gateways
                     .find_best_socks5_gateway(&exit_point, &exit_filters)
@@ -2160,7 +2183,8 @@ impl NymVpnService {
                         nym_gateway_directory::ExitPoint::Country {
                             two_letter_iso_country_code: two_letter_iso_country_code.clone(),
                         },
-                    )?
+                    )
+                    .await?
                 }
             }
             ExitPoint::Region { region } => {
@@ -2172,7 +2196,8 @@ impl NymVpnService {
                         nym_gateway_directory::ExitPoint::Region {
                             region: region.clone(),
                         },
-                    )?
+                    )
+                    .await?
                 }
             }
         };
@@ -2241,6 +2266,7 @@ impl NymVpnService {
                 topology_service: Some(self.topology_service.clone()),
                 vpn_exit_gateway_identity, // Exclude VPN exit gateway during random selection
                 bandwidth_command_tx: self.bandwidth_command_tx.clone(),
+                excluded_manager: self.excluded_manager.clone(),
             })
             .await?;
 
@@ -2989,6 +3015,34 @@ impl NymVpnService {
                 .get_recent(tunnel_type)
                 .await
                 .map_err(ListGatewaysError::GetRecentGateways);
+            let _ = tx.send(res);
+        });
+    }
+
+    async fn handle_add_excluded_selector(
+        &mut self,
+        selector: Selector,
+    ) -> Result<(), SelectorsError> {
+        self.excluded_manager.add_excluded(selector).await?;
+        // Pre-computed selections may use what was just excluded.
+        self.gateway_provider.reset_selections().await;
+        Ok(())
+    }
+
+    async fn handle_remove_excluded_selector(
+        &mut self,
+        selector: Selector,
+    ) -> Result<(), SelectorsError> {
+        self.excluded_manager.remove_excluded(selector).await?;
+        // Let the next selections use what is allowed again.
+        self.gateway_provider.reset_selections().await;
+        Ok(())
+    }
+
+    fn handle_get_excluded_selectors(&self, tx: oneshot::Sender<ExcludedSelectors>) {
+        let excluded_manager = self.excluded_manager.clone();
+        tokio::spawn(async move {
+            let res = excluded_manager.get_cache().read().await.clone();
             let _ = tx.send(res);
         });
     }
