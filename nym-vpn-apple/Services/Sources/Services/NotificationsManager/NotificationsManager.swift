@@ -76,7 +76,7 @@ private extension NotificationsManager {
             .debounce(for: .seconds(0.3), scheduler: DispatchQueue.global(qos: .background))
             .removeDuplicates()
             .sink { [weak self] status in
-                guard status == .connected else { return }
+                guard status.isConnected else { return }
                 Task { @MainActor [weak self] in
                     await self?.askForPermissionIfNeeded()
                 }

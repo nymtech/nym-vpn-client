@@ -6,12 +6,13 @@ import Theme
 
 extension SettingsViewModel {
     func accountSection() -> AppSettingsSection {
-        var viewModels = [SettingsListItemViewModel]()
+        var viewModels = [SettingsListRow<AccountRow>]()
         if appSettings.isCredentialImported {
             viewModels.append(yourAccountItem())
 #if os(iOS)
             viewModels.append(
-                SettingsListItemViewModel(
+                SettingsListRow(
+                    id: AccountRow.passphrase,
                     accessory: .arrow,
                     title: "settings.passphrase".localizedString,
                     imageName: "key",
@@ -26,7 +27,8 @@ extension SettingsViewModel {
         }
         // Redeeming without an account creates one, so it shows either way.
         viewModels.append(
-            SettingsListItemViewModel(
+            SettingsListRow(
+                id: AccountRow.redeemCode,
                 accessory: .arrow,
                 title: "settings.redeemCode".localizedString,
                 systemImageName: "ticket",
@@ -38,7 +40,7 @@ extension SettingsViewModel {
                 }
             )
         )
-        return AppSettingsSection(kind: .account, viewModels: viewModels)
+        return AppSettingsSection(SettingsSection(viewModels: viewModels))
     }
 
     func handleCodeEntry(_ outcome: FreepassOrPairingOutcome) {
@@ -57,7 +59,7 @@ extension SettingsViewModel {
 }
 
 private extension SettingsViewModel {
-    func yourAccountItem() -> SettingsListItemViewModel {
+    func yourAccountItem() -> SettingsListRow<AccountRow> {
         let subtitle: AttributedString
         if let accountSummary = credentialsManager.accountSummary {
             if let planText = accountSummary.planValidUntilAttributedString {
@@ -86,7 +88,8 @@ private extension SettingsViewModel {
             subtitle = AttributedString("requestingZkNyms".localizedString)
         }
 
-        return SettingsListItemViewModel(
+        return SettingsListRow(
+            id: AccountRow.yourAccount,
             accessory: .arrow,
             title: "settings.yourAccount".localizedString,
             attributtedSubtitle: subtitle,
@@ -106,4 +109,12 @@ private extension SettingsViewModel {
         accountSummary.isAutoRenewEnabled
 #endif
     }
+}
+
+private enum AccountRow: SettingsRowKind {
+    static var sectionKind: AppSettingsSectionKind { .account }
+
+    case yourAccount
+    case passphrase
+    case redeemCode
 }

@@ -197,8 +197,6 @@
 	<string name="connection_status_no_internet">İnternet bağlantısı bulunamadı</string>
 	<string name="connection_status_fast_mode">dVPN koruması</string>
 	<string name="connection_status_anonymous">Mixnet koruması</string>
-	<string name="connection_status_bridge">%1$s köprüsü üzerinden bağlandı</string>
-	<string name="connection_status_direct">Doğrudan bağlı</string>
 	<!-- Server Screen -->
 	<string name="gateway_safest">Otomatik</string>
 	<string name="gateway_random">Rastgele sunucu</string>
@@ -599,9 +597,9 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ Zamanlama koruması şu anda devre dışıdır ve gizliliğinizi etkileyebilir.</string>
 	<string name="mixnet_tuning_delays_title">Paket karıştırma</string>
 	<string name="mixnet_tuning_delays_description">Paketlerinizin karışma düzeyini değiştirmek için zamanlama gecikmelerini ayarlayabilirsiniz.</string>
-	<string name="mixnet_tuning_delays_low">Düşük\n0 ms</string>
-	<string name="mixnet_tuning_delays_high">Yüksek\n200 ms</string>
-	<string name="mixnet_tuning_delays_default">Varsayılan\n15 ms</string>
+	<string name="mixnet_tuning_delays_min">Düşük\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_max">Yüksek\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">Varsayılan\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Mevcut\n%1$s</string>
 	<string name="mixnet_tuning_slider_faster_label">Daha Hızlı</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonimlik</string>

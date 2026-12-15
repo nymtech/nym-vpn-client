@@ -1080,6 +1080,17 @@
         }
       }
     },
+    "accessibility.tunnelStatus.reconnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reconnecting"
+          }
+        }
+      }
+    },
     "accountToken.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2587,6 +2598,17 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Not protected"
+          }
+        }
+      }
+    },
+    "arcProgress.reconnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reconnecting"
           }
         }
       }
@@ -4704,6 +4726,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在连接……"
+          }
+        }
+      }
+    },
+    "connectingRoute.front" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Main route unreachable, trying an alternative route"
+          }
+        }
+      }
+    },
+    "connectingRoute.landed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Connected to a new route"
+          }
+        }
+      }
+    },
+    "connectingRoute.relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reaching the network through a relay route"
           }
         }
       }
@@ -15687,6 +15742,162 @@
         }
       }
     },
+    "home.nodeUnavailableInDvpn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This node is not available in dVPN mode, choose another node or Fastest first"
+          }
+        }
+      }
+    },
+    "home.nodeUnavailableInMixnet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This node is not available in Mixnet mode, choose another node or Fastest first"
+          }
+        }
+      }
+    },
+    "homePill.apps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld app"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld apps"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "homePill.bridge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bridge"
+          }
+        }
+      }
+    },
+    "homePill.custom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
+          }
+        }
+      }
+    },
+    "homePill.dns" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DNS"
+          }
+        }
+      }
+    },
+    "homePill.excluded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded"
+          }
+        }
+      }
+    },
+    "homePill.exitIp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exit IP"
+          }
+        }
+      }
+    },
+    "homePill.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens this setting"
+          }
+        }
+      }
+    },
+    "homePill.regions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld region"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld regions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "homePill.splitTunnel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split tunnel"
+          }
+        }
+      }
+    },
+    "homePill.tuning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuning"
+          }
+        }
+      }
+    },
     "incl" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18612,13 +18823,13 @@
         }
       }
     },
-    "mixnetTuning.slower" : {
+    "mixnetTuning.lessData" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slower"
+            "value" : "Less data"
           }
         }
       }
@@ -18806,6 +19017,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Up to"
+          }
+        }
+      }
+    },
+    "mixnetTuning.upToInternetSpeed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to internet speed"
           }
         }
       }
@@ -20397,28 +20619,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Welcome to NymVPN"
-          }
-        }
-      }
-    },
-    "oneClick.bridge.direct" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connected directly"
-          }
-        }
-      }
-    },
-    "oneClick.bridge.connected" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connected via %@ bridge"
           }
         }
       }
@@ -23463,6 +23663,17 @@
         }
       }
     },
+    "qrScanner.connectWhenDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect when done"
+          }
+        }
+      }
+    },
     "qrScanner.hint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24085,6 +24296,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checking code…"
+          }
+        }
+      }
+    },
+    "redeemCode.connectAfter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect after redeeming"
           }
         }
       }
@@ -28482,6 +28704,18 @@
         }
       }
     },
+    "settings.search.includes" : {
+      "comment" : "Shown under a settings row found through a setting on the page it opens. %@ is that setting's name, for example Dark theme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includes %@"
+          }
+        }
+      }
+    },
     "settings.search.placeholder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29992,17 +30226,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "选择最佳服务器 (5/7)"
-          }
-        }
-      }
-    },
-    "tunnelConnectingState.unrecognized" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connecting"
           }
         }
       }

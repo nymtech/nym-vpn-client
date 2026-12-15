@@ -66,7 +66,7 @@ private extension GeoExclusionView {
         )
         return SettingsListItem(
             viewModel: SettingsListItemViewModel(
-                accessory: .toggle(isOn: binding, isDisabled: viewModel.isLoading),
+                accessory: .toggle(isOn: binding, isDisabled: viewModel.isLoading || viewModel.isApplying),
                 title: "geoExclusion.enable".localizedString,
                 position: SettingsListItemPosition(isFirst: true, isLast: true),
                 action: {}

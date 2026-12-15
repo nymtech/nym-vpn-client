@@ -12,9 +12,13 @@ public struct ArcProgressView: View {
     public let mode: ArcProgressMode
     public let connectedDate: Date?
     public let showsIndependenceWarning: Bool
+    public let connectingRouteKey: String?
     public let availableHeight: CGFloat?
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .caption2) private var routeBlockHeight: CGFloat = Constants.routeBlockHeight
+    @ScaledMetric(relativeTo: .caption2) private var routeGlyphSize: CGFloat = Constants.routeGlyphSize
     /// The mode the face keeps showing while a mode switch tears the old tunnel down.
     @State private var heldFaceMode: ArcProgressMode?
 
@@ -23,12 +27,14 @@ public struct ArcProgressView: View {
         mode: ArcProgressMode = .fast,
         connectedDate: Date? = nil,
         showsIndependenceWarning: Bool = false,
+        connectingRouteKey: String? = nil,
         availableHeight: CGFloat? = nil
     ) {
         self.state = state
         self.mode = mode
         self.connectedDate = connectedDate
         self.showsIndependenceWarning = showsIndependenceWarning
+        self.connectingRouteKey = connectingRouteKey
         self.availableHeight = availableHeight
     }
 
@@ -50,6 +56,9 @@ public struct ArcProgressView: View {
         .overlay(alignment: .bottom) {
             secondaryWarningOverlay
         }
+        .overlay(alignment: .top) {
+            routeOverlay
+        }
         .scaleEffect(contentScale, anchor: .center)
         .animation(.easeInOut(duration: 0.2), value: contentScale)
         .onChange(of: mode) { oldValue, _ in
@@ -62,6 +71,21 @@ public struct ArcProgressView: View {
                 heldFaceMode = nil
             }
         }
+    }
+}
+
+public extension ArcProgressView {
+    /// The scale the block takes to fit `availableHeight`.
+    static func contentScale(availableHeight: CGFloat?) -> CGFloat {
+        guard let availableHeight, availableHeight > 0 else { return 1 }
+        let required = Constants.requiredCenteredHeight
+        guard required > 0 else { return 1 }
+        return min(1, max(Constants.minContentScale, availableHeight / required))
+    }
+
+    /// From the block's centre down to the bottom of the timer, before scaling.
+    static var timerBottomFromCenter: CGFloat {
+        Constants.timerTopOffset + Constants.labelMinHeight - Constants.vstackHeight / 2
     }
 }
 
@@ -161,7 +185,7 @@ private extension ArcProgressView {
 
     @ViewBuilder
     var secondaryWarningOverlay: some View {
-        if let secondaryCaptionKey {
+        if let secondaryCaptionKey, secondaryCaptionKey != connectingRouteKey {
             Text(secondaryCaptionKey.localizedString)
                 .font(.system(size: Constants.warningFontSize))
                 .foregroundColor(Color.Nym.textTertiary)
@@ -174,9 +198,32 @@ private extension ArcProgressView {
         }
     }
 
+    /// Sits in the space below the status text, the ring and the status text do not move for it.
+    @ViewBuilder
+    var routeOverlay: some View {
+        Group {
+            if let key = routeCaptionKey {
+                VStack(spacing: Constants.routeGap) {
+                    RouteGlyph(landed: key == "connectingRoute.landed", color: fillColor, size: routeGlyphSize)
+                    Text(key.localizedString)
+                        .font(.caption2)
+                        .foregroundColor(Color.Nym.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(Constants.routeMinTextScale)
+                        .id(key)
+                        .transition(.opacity)
+                }
+                .frame(maxWidth: Constants.routeMaxWidth, minHeight: routeBlockHeight, maxHeight: routeBlockHeight, alignment: .top)
+                .offset(y: Constants.timerTopOffset)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: routeCaptionKey)
+    }
+
     @ViewBuilder
     var timerOverlay: some View {
-        if state == .connected, let connectedDate {
+        if state == .connected, routeCaptionKey == nil, let connectedDate {
             TimelineView(.periodic(from: connectedDate, by: 1.0)) { context in
                 Text(verbatim: fastHMS(from: connectedDate, to: context.date))
                     .font(.system(size: Constants.labelFontSize))
@@ -193,17 +240,19 @@ private extension ArcProgressView {
     }
 
     var isConnectingStep: Bool {
-        if case .step = state {
+        switch state {
+        case .step, .reconnecting:
             return true
+        case .disconnected, .offline, .blocked, .connected, .failed, .canceling, .awaitingGatewayConsent:
+            return false
         }
-        return false
     }
 
     /// A mode switch updates `mode` at once, but the tunnel stays up in the previous mode until it
     /// has disconnected. The face and label hold that mode until the new connection starts.
     var holdsFaceMode: Bool {
         switch state {
-        case .connected, .canceling:
+        case .connected, .canceling, .reconnecting:
             return true
         case .disconnected, .offline, .blocked, .step, .awaitingGatewayConsent, .failed:
             return false
@@ -218,7 +267,7 @@ private extension ArcProgressView {
         switch state {
         case .failed, .blocked:
             return Color.Nym.error
-        case .step, .awaitingGatewayConsent:
+        case .step, .reconnecting, .awaitingGatewayConsent:
             return colorScheme == .dark ? Constants.setupDark : Constants.setupLight
         case .disconnected, .offline, .connected, .canceling:
             return Constants.fastFill
@@ -236,7 +285,7 @@ private extension ArcProgressView {
             return Constants.stoppingFillOpacity
         case .failed, .blocked:
             return Constants.errorFillOpacity
-        case .step, .awaitingGatewayConsent, .connected:
+        case .step, .reconnecting, .awaitingGatewayConsent, .connected:
             return 1.0
         }
     }
@@ -247,7 +296,7 @@ private extension ArcProgressView {
             return 0.85
         case .canceling:
             return 0.7
-        case .step, .awaitingGatewayConsent, .connected, .blocked, .failed:
+        case .step, .reconnecting, .awaitingGatewayConsent, .connected, .blocked, .failed:
             return 1.0
         }
     }
@@ -282,6 +331,8 @@ private extension ArcProgressView {
             return "gatewayIndependence.warning.title".localizedString
         case .step(let step):
             return stepLabel(step)
+        case .reconnecting:
+            return "arcProgress.reconnecting".localizedString
         }
     }
 
@@ -293,8 +344,12 @@ private extension ArcProgressView {
         case .offline:
             return "arcProgress.noInternet"
         default:
-            return showsSecondaryWarning ? "gatewayIndependence.warning.title" : nil
+            return showsSecondaryWarning ? "gatewayIndependence.warning.title" : connectingRouteKey
         }
+    }
+
+    var routeCaptionKey: String? {
+        secondaryCaptionKey == connectingRouteKey ? connectingRouteKey : nil
     }
 
     var showsSecondaryWarning: Bool {
@@ -303,10 +358,12 @@ private extension ArcProgressView {
         }
         // Only while connecting: the connected state owns the timer overlay
         // that sits where this caption would render.
-        if case .step = state {
+        switch state {
+        case .step, .reconnecting:
             return true
+        case .disconnected, .offline, .blocked, .connected, .failed, .canceling, .awaitingGatewayConsent:
+            return false
         }
-        return false
     }
 
     var labelColor: Color {
@@ -315,7 +372,7 @@ private extension ArcProgressView {
             return Color.Nym.error
         case .connected, .awaitingGatewayConsent:
             return Color.Nym.primary
-        case .step:
+        case .step, .reconnecting:
             return Color.Nym.textSecondary
         case .blocked:
             return Color.Nym.textSecondary
@@ -336,7 +393,7 @@ private extension ArcProgressView {
             return ring == .outer ? 1.0 : 0.0
         case .awaitingGatewayConsent(let step):
             return progressForStep(step, ring: ring)
-        case .step(let step):
+        case .step(let step), .reconnecting(let step):
             return progressForStep(step, ring: ring)
         case .canceling(let step):
             return progressForStep(step, ring: ring)
@@ -403,10 +460,7 @@ private extension ArcProgressView {
     /// twice the below-VStack extent + the VStack height must clear the
     /// available height.
     var contentScale: CGFloat {
-        guard let availableHeight, availableHeight > 0 else { return 1 }
-        let required = Constants.requiredCenteredHeight
-        guard required > 0 else { return 1 }
-        return min(1, max(Constants.minContentScale, availableHeight / required))
+        Self.contentScale(availableHeight: availableHeight)
     }
 
     func fastHMS(from start: Date, to now: Date) -> String {
@@ -453,6 +507,11 @@ private extension ArcProgressView {
         static let warningFontSize: CGFloat = 10
         static let stepFontSize: CGFloat = 10
         static let warningTopOffset: CGFloat = 18
+        static let routeGlyphSize: CGFloat = 22
+        static let routeGap: CGFloat = 4
+        static let routeBlockHeight: CGFloat = routeGlyphSize + routeGap + 2 * 13
+        static let routeMaxWidth: CGFloat = 300
+        static let routeMinTextScale: CGFloat = 0.7
         static let labelTopSpacing: CGFloat = 14
         static let labelMinHeight: CGFloat = 14
         /// Vertical offset from ArcView's top edge to the timer baseline.
@@ -466,8 +525,9 @@ private extension ArcProgressView {
         /// extends past the VStack bottom by `timerTopOffset + timer
         /// height - vstackHeight`; doubling that overhang and adding
         /// the VStack itself yields the minimum centered envelope.
+        static let vstackHeight: CGFloat = canvasSize + labelTopSpacing + labelMinHeight
+
         static var requiredCenteredHeight: CGFloat {
-            let vstackHeight = canvasSize + labelTopSpacing + labelMinHeight
             let timerOverhang = max(0, timerTopOffset + labelMinHeight - vstackHeight)
             let safety: CGFloat = 36
             return vstackHeight + 2 * timerOverhang + 2 * safety

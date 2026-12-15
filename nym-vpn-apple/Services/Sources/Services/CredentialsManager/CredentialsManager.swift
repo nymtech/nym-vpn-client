@@ -11,6 +11,7 @@ import ErrorReason
 #if os(iOS)
 import ErrorHandler
 import NymVPNLib
+import NymVpnApiClientStore
 import Tunnels
 import AppVersionProvider
 #elseif os(macOS)

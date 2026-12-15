@@ -96,6 +96,11 @@ existing changelog already names the same feature/setting. Never invent ad-hoc p
 write an accurate entry — but be conservative: never claim more than the diff proves.
 - This is the technical/developer changelog (feeds GitHub release notes + TestFlight), NOT \
 app-store copy. Clear, precise, technical-but-readable — not marketing.
+- Platform tag: if the change applies to only some of the platforms this component ships on, start \
+the entry with a bracket tag naming them, e.g. `[iOS] ...`, `[macOS] ...`, `[Linux, macOS] ...`, \
+`[CLI] ...` (the `nym-vpnc` tool). Use only iOS, iPadOS, macOS, Android, Linux, Windows, CLI. No tag \
+when it applies everywhere the component ships. Never the `iOS: ...` prefix form. Tag from what the \
+diff touches, not the PR title (a macOS-only screen is `[macOS]`, even in the Apple changelog).
 - Classify into Added / Changed / Fixed / Security (Security = a fix with a security impact). Usually \
 ONE line total for a PR; split only if the PR genuinely makes two distinct user-facing changes to \
 this component.
@@ -214,6 +219,17 @@ class LLMUnavailable(Exception):
     fails an unrelated PR's CI. A changelog suggestion is a convenience, not a merge gate."""
 
 
+def api_error_detail(e):
+    """'HTTP 400 <type>: <message>' from an Anthropic API error response. urllib's own str(e) is only
+    'Bad Request', which hides the cause (e.g. an exhausted credit balance)."""
+    try:
+        err = json.loads(e.read().decode("utf-8", "replace")).get("error") or {}
+        detail = ": ".join(p for p in (err.get("type"), err.get("message")) if p)
+    except (ValueError, AttributeError, OSError):
+        detail = ""
+    return f"HTTP {e.code} {detail or e.reason}"[:300]
+
+
 def call_anthropic(system, user, max_tokens=1500):
     if not os.environ.get("ANTHROPIC_API_KEY"):
         raise LLMUnavailable("ANTHROPIC_API_KEY is not set")
@@ -229,6 +245,8 @@ def call_anthropic(system, user, max_tokens=1500):
     try:
         with urllib.request.urlopen(req, timeout=120) as resp:
             data = json.load(resp)
+    except urllib.error.HTTPError as e:     # before URLError (its parent), to keep the API's reason
+        raise LLMUnavailable(f"Anthropic API call failed: {api_error_detail(e)}") from e
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
         raise LLMUnavailable(f"Anthropic API call failed: {e}") from e
     return "".join(b.get("text", "") for b in data["content"]).strip()
@@ -357,11 +375,32 @@ def stub(title):
     return {"added": [], "changed": [title], "fixed": []}
 
 
+# Canonical spelling of each platform tag. Changelogs use a leading bracket tag (`[macOS] ...`,
+# `[Linux, macOS] ...`), never an `iOS: ...` prefix; author_store reads the tag to scope store copy.
+PLATFORM_NAMES = {n.lower(): n for n in
+                  ("iOS", "iPadOS", "macOS", "Android", "Linux", "Windows", "CLI", "tvOS", "watchOS")}
+_TAG_LIST = r"[A-Za-z]+(?:\s*,\s*[A-Za-z]+)*"
+
+
+def platform_tagged(text):
+    """Normalize a leading platform marker to the bracket form: `iOS: x` / `iOS, macOS: x` /
+    `[ios] x` -> `[iOS] x` / `[iOS, macOS] x`. Leaves a leading word that isn't a platform
+    (`Home screen: x`, `Note: x`) and untagged text unchanged."""
+    t = text.strip()
+    m = re.match(rf"\[({_TAG_LIST})\]\s*(.*)$", t, re.S) or re.match(rf"({_TAG_LIST}):\s+(.*)$", t, re.S)
+    if not m:
+        return t
+    names = [n.strip() for n in m.group(1).split(",")]
+    if any(n.lower() not in PLATFORM_NAMES for n in names):
+        return t
+    return f"[{', '.join(PLATFORM_NAMES[n.lower()] for n in names)}] {m.group(2).strip()}"
+
+
 def bullet(text, pr_url):
     """One changelog bullet in the house format: '- <text> ([#N](url))'. The parenthesised URL is
     also the dedup / already-applied key, so upsert and the suggestion must build it identically."""
     num = pr_url.rstrip("/").split("/")[-1]
-    return f"- {text.rstrip('.')} ([#{num}]({pr_url}))"
+    return f"- {platform_tagged(text).rstrip('.')} ([#{num}]({pr_url}))"
 
 
 # ----------------------------------------------------------------------------- suggest mode
@@ -537,6 +576,21 @@ def set_stranded_notice(number, files, dry):
     _set_issue_comment(number, f"{BOT_MARKER}:stranded", body, dry)
 
 
+def set_unavailable_notice(number, on, dry):
+    """The model couldn't be reached, so this PR got no drafted entry. The job still passes (a draft is
+    a convenience, not a merge gate), and a log warning on a green check goes unseen — so say it on the
+    PR. Removed by the next run that drafts, or when the PR stops qualifying."""
+    body = None
+    if on:
+        run_id = os.environ.get("GITHUB_RUN_ID")
+        server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+        log = f" ([run log]({server}/{REPO}/actions/runs/{run_id}))" if run_id else ""
+        body = (f"⚠️ The changelog bot couldn't draft an entry for this PR: the drafting service was "
+                f"unavailable{log}. If the change is user-facing, add its entry under `## [Unreleased]` "
+                "by hand, or re-run the job once the service is back.")
+    _set_issue_comment(number, f"{BOT_MARKER}:unavailable", body, dry)
+
+
 def retract_suggestions(number, dry):
     """Remove every suggestion / fallback comment we posted for this PR (used when it stops
     qualifying). Returns how many review comments were removed."""
@@ -545,6 +599,7 @@ def retract_suggestions(number, dry):
         n += len(_bot_review_comments(number, f"{BOT_MARKER}:{comp}"))
         _drop_review_comments(number, f"{BOT_MARKER}:{comp}", dry)
     _set_issue_comment(number, f"{BOT_MARKER}:fallback", None, dry)
+    set_unavailable_notice(number, False, dry)
     return n
 
 
@@ -699,6 +754,7 @@ def main():
                 print(f"  {component}: {why} — added to the paste-fallback comment")
         upsert_fallback(number, blocks, dry)
         set_stranded_notice(number, [], dry)   # qualifying again -> clear any prior stranded notice
+        set_unavailable_notice(number, False, dry)   # drafted this time -> clear any prior notice
         if from_diff:
             print(f"::warning::PR #{number} entry authored from a thin description — proofread closely")
         print(f"done: suggested/commented for {len(comps)} component(s)")
@@ -733,4 +789,11 @@ if __name__ == "__main__":
         # unrelated PR's CI — a changelog suggestion is a convenience, not a merge gate. Warn, exit 0.
         print(f"::warning::changelog drafting skipped — {e}. Non-blocking; add the entry manually "
               f"if the change is user-facing.")
+        pr_number = os.environ.get("PR_NUMBER", "").strip()
+        if "--suggest" in sys.argv and pr_number:
+            try:
+                set_unavailable_notice(pr_number, True, "--dry-run" in sys.argv)
+            except (subprocess.CalledProcessError, OSError, ValueError) as ce:
+                # best-effort: a failed notice must not turn the soft-fail into a red check
+                print(f"::warning::could not post the drafting-unavailable notice on the PR: {ce}")
         sys.exit(0)

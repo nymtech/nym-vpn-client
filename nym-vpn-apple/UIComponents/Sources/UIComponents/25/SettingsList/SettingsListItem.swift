@@ -3,16 +3,26 @@ import AppSettings
 import Theme
 
 public struct SettingsListItem: View {
+    /// Scroll target of the highlighted row.
+    public static let highlightID = "settings.highlightedRow"
+
     @ObservedObject private var viewModel: SettingsListItemViewModel
+    private let subtitleOverride: String?
 
     @State private var isHovered = false
     @State private var isToggleOn = false
 
-    public init(viewModel: SettingsListItemViewModel) {
+    /// `subtitleOverride` shows in place of the row's subtitle, for example a search hint.
+    public init(viewModel: SettingsListItemViewModel, subtitleOverride: String? = nil) {
         self.viewModel = viewModel
+        self.subtitleOverride = subtitleOverride
         if case let .toggle(isOn, _) = viewModel.accessory {
             _isToggleOn = State(initialValue: isOn.wrappedValue)
         }
+    }
+
+    private var subtitle: AttributedString? {
+        subtitleOverride.map { AttributedString($0) } ?? viewModel.subtitle
     }
 
     private var toggleValue: Bool {
@@ -59,6 +69,13 @@ public struct SettingsListItem: View {
                 topTrailingRadius: viewModel.topRadius
             )
             .fill(viewModel.type.backgroundColor.opacity(isHovered ? 0.7 : 1))
+            .overlay {
+                if viewModel.isHighlighted {
+                    // the scroll target lives only on the highlighted row, so other rows keep their identity
+                    Color.Nym.primary.opacity(0.1)
+                        .id(Self.highlightID)
+                }
+            }
         }
         .overlay {
             UnevenRoundedRectangle(
@@ -93,7 +110,7 @@ public struct SettingsListItem: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(viewModel.title) \(viewModel.subtitle ?? "")")
+        .accessibilityLabel("\(viewModel.title) \(subtitle ?? "")")
         .accessibilityValue(viewModel.accessory.accessibilityValue)
         .accessibilityHint(viewModel.accessory.accessibilityHint)
         .accessibilityAddTraits([.isButton])
@@ -134,7 +151,7 @@ private extension SettingsListItem {
                 .foregroundStyle(Color.Nym.textPrimary)
                 .nymTextStyle(.bodyDefault)
 
-            if let subtitle = viewModel.subtitle {
+            if let subtitle {
                 Text(subtitle)
                     .foregroundStyle(Color.Nym.textSecondary)
                     .nymTextStyle(.bodySmall)

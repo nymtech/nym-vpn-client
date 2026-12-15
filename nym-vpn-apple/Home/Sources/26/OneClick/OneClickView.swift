@@ -82,27 +82,12 @@ private extension OneClickView {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
-            if let bridgeStatus {
-                Text(bridgeStatus)
-                    .nymTextStyle(.bodySmall)
-                    .foregroundStyle(Color.Nym.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, NymSpacing.medium)
-            }
             connectDivider
             connectButton
         }
         .padding(.horizontal, NymSpacing.standard)
         .padding(.top, NymSpacing.medium)
         .padding(.bottom, NymSpacing.component)
-    }
-
-    var bridgeStatus: String? {
-        guard viewModel.connectState == .connected else { return nil }
-        if let bridgeTransport = viewModel.bridgeTransport {
-            return String(format: "oneClick.bridge.connected".localizedString, bridgeTransport)
-        }
-        return viewModel.appSettings.bridgeMode == .auto ? "oneClick.bridge.direct".localizedString : nil
     }
 
     var connectDivider: some View {
@@ -375,16 +360,14 @@ private extension OneClickView {
 
     var connectButtonLabel: String {
         switch viewModel.connectState {
-        case .disconnected:
+        case .disconnected, .disconnecting:
             "oneClick.connectButton.disconnected".localizedString
         case .connecting:
-            "oneClick.connectButton.connecting".localizedString
+            "cancel".localizedString
         case .stop:
             "stop".localizedString
         case .connected:
             "oneClick.connectButton.connected".localizedString
-        case .disconnecting:
-            "disconnecting".localizedString
         case .noInternet:
             "offline".localizedString
         case .blocked:
@@ -396,11 +379,11 @@ private extension OneClickView {
 
     var connectButtonStyle: NymButton.Style {
         switch viewModel.connectState {
-        case .disconnected, .noSubscription:
+        case .disconnected, .disconnecting, .noSubscription:
             .primary
-        case .connecting, .disconnecting, .noInternet:
+        case .noInternet:
             .connecting
-        case .stop:
+        case .connecting, .stop:
             .destructive
         case .connected, .blocked:
             .connected

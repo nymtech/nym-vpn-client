@@ -12,7 +12,9 @@ use nym_registration_common::WireguardConfiguration;
 use nym_sdk::mixnet::x25519;
 #[cfg(target_os = "ios")]
 use nym_wg_go::PeerEndpointUpdate;
-use nym_wg_go::{PeerConfig, amnezia::AmneziaConfig, netstack, wireguard_go};
+#[cfg(any(target_os = "ios", target_os = "android"))]
+use nym_wg_go::netstack;
+use nym_wg_go::{PeerConfig, amnezia::AmneziaConfig, wireguard_go};
 use nym_wireguard_types::PresharedKey;
 
 #[derive(Debug)]
@@ -107,6 +109,7 @@ impl fmt::Debug for WgPeer {
 }
 
 impl WgNodeConfig {
+    #[cfg(any(target_os = "ios", target_os = "android"))]
     pub fn into_netstack_config(self) -> netstack::Config {
         let allowed_ips = self.allowed_ips();
         netstack::Config {
@@ -120,8 +123,6 @@ impl WgNodeConfig {
                     .collect(),
                 dns_addrs: self.interface.dns,
                 mtu: self.interface.mtu,
-                #[cfg(target_os = "linux")]
-                fwmark: self.interface.fwmark,
                 azwg_config: self.interface.azwg_config,
             },
             peers: vec![PeerConfig {

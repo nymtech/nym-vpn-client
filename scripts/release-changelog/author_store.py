@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 
 ROOT = os.environ.get("GITHUB_WORKSPACE", os.getcwd())
@@ -73,6 +74,15 @@ to macOS or the desktop even when it isn't tagged; likewise never put another pl
 must survive ~60% translation expansion under the 500-char limit.
 - Apple (iOS App Store / TestFlight): more room (about 7 lines max), still concise.
 - Return ONLY JSON, no prose or code fences: {"android": ["line", ...], "apple": ["line", ...]}"""
+
+SHORTEN = """You shorten Google Play "What's new" lines for the NymVPN Android app so the list fits \
+the store's 500-character limit once translated.
+
+Rules:
+- Keep EVERY line, in the same order. Never drop a line, merge two lines or add anything new.
+- Shorten each line by cutting clauses and secondary detail; keep what the user gets.
+- Keep the plain, benefit-oriented voice and the product terms as they are.
+- Return ONLY JSON, no prose or code fences: {"android": ["line", ...]}"""
 
 
 def _section_body(text, header_regex):
@@ -132,9 +142,11 @@ def _platform_tag(bullet):
     m = re.match(r"\[([^\]]+)\]", b)
     if m:
         return {t.strip().lower() for t in m.group(1).split(",")} & PLATFORM_TOKENS
-    m = re.match(r"([A-Za-z]+):\s", b)
-    if m and m.group(1).lower() in PLATFORM_TOKENS:
-        return {m.group(1).lower()}
+    m = re.match(r"([A-Za-z]+(?:\s*,\s*[A-Za-z]+)*):\s", b)  # legacy `iOS:` / `iOS, macOS:` prefix
+    if m:
+        names = {t.strip().lower() for t in m.group(1).split(",")}
+        if names <= PLATFORM_TOKENS:
+            return names
     return set()
 
 
@@ -149,14 +161,26 @@ def gather(allow_fallback):
     return out
 
 
-def call_anthropic(sources):
+def api_error_detail(e):
+    """'HTTP 400 <type>: <message>' from an Anthropic API error response. urllib's own str(e) is only
+    'Bad Request', which hides the cause (e.g. an exhausted credit balance)."""
+    try:
+        err = json.loads(e.read().decode("utf-8", "replace")).get("error") or {}
+        detail = ": ".join(p for p in (err.get("type"), err.get("message")) if p)
+    except (ValueError, AttributeError, OSError):
+        detail = ""
+    return f"HTTP {e.code} {detail or e.reason}"[:300]
+
+
+def call_anthropic(sources, system=SYSTEM, user=None):
+    if user is None:
+        user = ("Changelog entries for this release:\n"
+                f"Android (android + core):\n- " + "\n- ".join(sources["android"]) +
+                "\n\nApple (apple + core):\n- " + "\n- ".join(sources["apple"]))
     body = {
         "model": MODEL, "max_tokens": 1500,
-        "system": SYSTEM + (f"\n\n{STYLE}" if STYLE else ""),
-        "messages": [{"role": "user", "content":
-            "Changelog entries for this release:\n"
-            f"Android (android + core):\n- " + "\n- ".join(sources["android"]) +
-            "\n\nApple (apple + core):\n- " + "\n- ".join(sources["apple"])}],
+        "system": system + (f"\n\n{STYLE}" if STYLE else ""),
+        "messages": [{"role": "user", "content": user}],
     }
     headers = {"x-api-key": os.environ["ANTHROPIC_API_KEY"],
                "anthropic-version": "2023-06-01", "content-type": "application/json"}
@@ -166,13 +190,32 @@ def call_anthropic(sources):
     req = urllib.request.Request(
         "https://api.anthropic.com/v1/messages",
         data=json.dumps(body).encode("utf-8"), headers=headers)
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        data = json.load(resp)
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            data = json.load(resp)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"Anthropic API call failed: {api_error_detail(e)}")
     text = "".join(b.get("text", "") for b in data["content"])
     s, e = text.find("{"), text.rfind("}")
     if s < 0 or e < 0:
         sys.exit(f"Could not parse JSON from model:\n{text}")
     return json.loads(text[s:e + 1])
+
+
+def shorten_android(lines, budget):
+    """The same Android lines, rewritten to total at most `budget` characters. Called by
+    translate.py's auto-fit when a translation runs over Play's limit."""
+    user = (f"Shorten these {len(lines)} lines to at most {budget} characters in total "
+            f"(now {sum(map(len, lines))}):\n- " + "\n- ".join(lines))
+    out = call_anthropic(None, system=SHORTEN, user=user).get("android")
+    # a string or dict would iterate into chars/keys and could pass translate.py's line-count check
+    if not isinstance(out, list) or not all(isinstance(l, str) for l in out):
+        raise ValueError(f'model reply "android" is not a list of lines: {out!r:.200}')
+    items = [l.strip() for l in out if l.strip()]
+    # a line break inside an item splits it in two in android.en.txt and the store note
+    if any("\n" in l or "\r" in l for l in items):
+        raise ValueError(f'model reply "android" has a line break inside a line: {items!r:.200}')
+    return items
 
 
 def main():

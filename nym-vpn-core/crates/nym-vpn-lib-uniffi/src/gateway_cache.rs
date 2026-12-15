@@ -10,9 +10,13 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 use nym_gateway_directory::{
     Error as GatewayDirectoryError, GatewayCache, GatewayCacheHandle, GatewayClient, GatewayList,
 };
+use nym_vpn_api_client::{api_urls_to_urls, fronted_http_client};
 use nym_vpn_lib_types::{Gateway, GatewayType, UserAgent};
 
-use crate::{environment::NymEnvironment, error::VpnError, offline_monitor::NymOfflineMonitor};
+use crate::{
+    environment::NymEnvironment, error::VpnError, offline_monitor::NymOfflineMonitor,
+    vpn_api_client::NymVpnApiClient,
+};
 
 #[derive(uniffi::Object)]
 pub struct NymGatewayCache {
@@ -38,6 +42,7 @@ impl NymGatewayCache {
     pub async fn spawn(
         user_agent: UserAgent,
         environment: Arc<NymEnvironment>,
+        vpn_api_client: Arc<NymVpnApiClient>,
         offline_monitor: Arc<NymOfflineMonitor>,
         data_dir: PathBuf,
     ) -> Result<Self, VpnError> {
@@ -57,8 +62,18 @@ impl NymGatewayCache {
         .map_err(|e| VpnError::InternalError {
             details: format!("Failed to create config: {e:#?}"),
         })?;
-        let gateway_client =
-            GatewayClient::new(directory_config, user_agent.into()).map_err(VpnError::internal)?;
+        let user_agent = nym_http_api_client::UserAgent::from(user_agent);
+        let api_client = fronted_http_client(
+            api_urls_to_urls(directory_config.nym_api_urls()).map_err(VpnError::internal)?,
+            Some(user_agent.clone()),
+            None,
+        )
+        .map_err(VpnError::internal)?;
+        let gateway_client = GatewayClient::with_vpn_api_client(
+            directory_config,
+            vpn_api_client.provider.clone(),
+            api_client,
+        );
         let (gateway_cache_handle, join_handle) = GatewayCache::spawn(
             gateway_client,
             offline_monitor.inner(),

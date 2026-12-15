@@ -5,6 +5,7 @@ import PathManager
 import TunnelStatus
 #if os(iOS)
 import NymVPNLib
+import NymVpnApiClientStore
 #elseif os(macOS)
 import GRPCManager
 #endif

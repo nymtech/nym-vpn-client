@@ -199,8 +199,6 @@
 	<string name="connection_status_no_internet">No se ha detectado ninguna conexión a Internet</string>
 	<string name="connection_status_fast_mode">Protección dVPN</string>
 	<string name="connection_status_anonymous">Protección de Mixnet</string>
-	<string name="connection_status_bridge">Conectado mediante el puente %1$s</string>
-	<string name="connection_status_direct">Conectado directamente</string>
 	<!-- Server Screen -->
 	<string name="gateway_safest">Auto</string>
 	<string name="gateway_random">Servidor aleatorio</string>
@@ -600,9 +598,9 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ La protección de temporización está desactivada y podría afectar a tu privacidad.</string>
 	<string name="mixnet_tuning_delays_title">Mezcla de paquetes</string>
 	<string name="mixnet_tuning_delays_description">Ajuste los retrasos de tiempo para cambiar lo bien que sus paquetes están mezclados.</string>
-	<string name="mixnet_tuning_delays_low">Bajo\n0 ms</string>
-	<string name="mixnet_tuning_delays_high">Alta\n200 ms</string>
-	<string name="mixnet_tuning_delays_default">Por defecto\n15 ms</string>
+	<string name="mixnet_tuning_delays_min">Bajo\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_max">Alta\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">Por defecto\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Actual\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Más rápido</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonimato</string>

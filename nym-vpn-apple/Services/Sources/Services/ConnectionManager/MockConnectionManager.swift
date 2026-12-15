@@ -27,15 +27,15 @@ public final class MockConnectionState: ObservableObject {
     private init() {}
 
     public func connect() {
-        tunnelStatus = .connecting
+        tunnelStatus = .connecting(nil)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_500_000_000)
-            tunnelStatus = .connected
+            tunnelStatus = .connected(nil)
         }
     }
 
     public func disconnect() {
-        tunnelStatus = .disconnecting
+        tunnelStatus = .disconnecting(.nothing)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 800_000_000)
             tunnelStatus = .disconnected

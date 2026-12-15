@@ -94,11 +94,12 @@ impl ConnectingState {
         selected_gateways: Option<SelectedGateways>,
         shared_state: &mut SharedState,
     ) -> (Box<dyn TunnelStateHandler>, PrivateTunnelState) {
-        let use_bridges = shared_state
-            .tunnel_settings
-            .wireguard_tunnel_options
-            .bridge_mode
-            == BridgeMode::On;
+        let use_bridges = shared_state.bridge_failover.use_bridges(
+            shared_state
+                .tunnel_settings
+                .wireguard_tunnel_options
+                .bridge_mode,
+        );
         Self::enter_with_bridges(retry_attempt, use_bridges, selected_gateways, shared_state).await
     }
 
@@ -121,10 +122,16 @@ impl ConnectingState {
             .unwrap_or(false);
 
         if selected_gateways.is_none() {
-            let tunnel_settings = shared_state.tunnel_settings.clone();
-            shared_state
+            let tunnel_settings = shared_state.effective_tunnel_settings();
+            if let Err(err) = shared_state
+                .gateway_provider
                 .set_tunnel_settings(tunnel_settings, use_bridges)
-                .await;
+                .await
+            {
+                tracing::error!(
+                    "Could not update gateway provider with new tunnel settings: {err:?}"
+                );
+            }
         }
 
         // Disallow networking until firewall exceptions and resolver overrides are configured
@@ -326,7 +333,10 @@ impl ConnectingState {
                     .wireguard_tunnel_options
                     .bridge_mode
                 {
-                    BridgeMode::Auto => !self.use_bridges,
+                    // Stay on a bridge while a transport is left to try after one carried no traffic.
+                    BridgeMode::Auto => {
+                        !self.use_bridges || shared_state.bridge_failover.next_transport().is_some()
+                    }
                     BridgeMode::On => true,
                     BridgeMode::Off => false,
                 };
@@ -511,7 +521,7 @@ impl ConnectingState {
 
         let tunnel_parameters = TunnelParameters {
             nym_config: shared_state.nym_config.clone(),
-            tunnel_settings: shared_state.tunnel_settings.clone(),
+            tunnel_settings: shared_state.effective_tunnel_settings(),
             tunnel_constants: shared_state.tunnel_constants,
             selected_gateways: self.selected_gateways.clone(),
             use_bridges: self.use_bridges,
@@ -871,7 +881,18 @@ impl TunnelStateHandler for ConnectingState {
                             }
                         }
                     }
-                    TunnelMonitorEvent::ConnectionFailed { entry_gateway_id, exit_gateway_id } => {
+                    TunnelMonitorEvent::ConnectionFailed { entry_gateway_id, exit_gateway_id, bridge_transport } => {
+                        // A bridge that connected but carried no traffic is the transport's fault, not the gateways'.
+                        if let Some(transport) = bridge_transport
+                            && self.bridge_fallback
+                            && shared_state.bridge_failover.record_failure(
+                                shared_state.tunnel_settings.wireguard_tunnel_options.transport_preference,
+                                transport,
+                            )
+                        {
+                            self.selected_gateways = None;
+                            return NextTunnelState::SameState(self);
+                        }
                         // Exit metadata unreachable or connectivity probe failed; blacklist the
                         // exit so a different one is selected.
                         shared_state.gateway_provider.add_blacklisted_gateway(

@@ -24,8 +24,18 @@ import GRPCManager
     public let snackbarManager: SnackbarManager
     public let connectionStatus: ConnectionStatusViewModel
     public let oneClick: OneClickViewModel
+    let homePills: HomePillsViewModel
+    private let impactGenerator: ImpactGenerator
 
-    public var path = NavigationPath()
+    public var path = NavigationPath() {
+        didSet {
+            if path.isEmpty {
+                settingsHighlight = nil
+            }
+        }
+    }
+    /// The Settings row a pill came through; cleared back on home.
+    private(set) var settingsHighlight: SettingsHighlight?
     public private(set) var navigationIntent: NavigationIntent?
     public private(set) var planPurchaseNavigationToken: UInt = 0
 
@@ -69,6 +79,8 @@ import GRPCManager
     @ObservationIgnored private var lastForegroundRefreshAt: Date?
     @ObservationIgnored private var pendingPostDisconnectAccountRefresh: Task<Void, Never>?
     @ObservationIgnored private var credentialImportCompletionTask: Task<Void, Never>?
+    /// Connects once OneClick shows; dropped if the flow ends elsewhere.
+    @ObservationIgnored private(set) var isConnectPending = false
     private static let foregroundRefreshMinInterval: TimeInterval = 300
     private static let postDisconnectAccountRefreshDelay: TimeInterval = 10
 
@@ -85,7 +97,9 @@ import GRPCManager
         self.appSettings = appSettings
         self.credentialsManager = credentialsManager
         self.snackbarManager = snackbarManager
+        self.impactGenerator = impactGenerator
         self.connectionStatus = ConnectionStatusViewModel(connectionManager: connectionManager, networkMonitor: networkMonitor)
+        self.homePills = HomePillsViewModel(appSettings: appSettings, connectionManager: connectionManager)
         self.oneClick = OneClickViewModel(
             appSettings: appSettings,
             connectionManager: connectionManager,
@@ -112,7 +126,9 @@ import GRPCManager
         self.appSettings = appSettings
         self.credentialsManager = credentialsManager
         self.snackbarManager = snackbarManager
+        self.impactGenerator = impactGenerator
         self.connectionStatus = ConnectionStatusViewModel(connectionManager: connectionManager, networkMonitor: networkMonitor)
+        self.homePills = HomePillsViewModel(appSettings: appSettings, connectionManager: connectionManager)
         self.oneClick = OneClickViewModel(
             appSettings: appSettings,
             connectionManager: connectionManager,
@@ -153,7 +169,10 @@ import GRPCManager
 
     func handleSessionEvent(_ event: SessionEvent) {
         switch event {
-        case .checkoutCompleted, .checkoutDismissed:
+        case .checkoutCompleted:
+            cancelPendingPlanPurchaseNavigation()
+        case .checkoutDismissed:
+            isConnectPending = false
             cancelPendingPlanPurchaseNavigation()
         case .processingFinished:
             processingDidFinish()
@@ -161,6 +180,11 @@ import GRPCManager
         case .processingFailed(let failure):
             processingDidFail(failure)
             return
+        case .connectWhenReady:
+            requestConnectWhenReady()
+            return
+        case .credentialRemoved, .authHandoffCancelled:
+            isConnectPending = false
         default:
             break
         }
@@ -226,6 +250,7 @@ import GRPCManager
         if drawerContent?.isProcessing == false {
             processingViewModel = nil
         }
+        connectIfPending()
     }
 
     /// Moves the drawer to a pre-auth state (`.welcome` / `.technicalOptIns`).
@@ -281,7 +306,7 @@ import GRPCManager
     func handleTunnelStatusChange(from oldStatus: TunnelStatus, to newStatus: TunnelStatus) {
         guard oldStatus != newStatus else { return }
 
-        if newStatus == .connecting || newStatus == .connected {
+        if newStatus.isConnecting || newStatus.isReconnecting || newStatus.isConnected {
             pendingPostDisconnectAccountRefresh?.cancel()
             pendingPostDisconnectAccountRefresh = nil
             return
@@ -360,6 +385,17 @@ import GRPCManager
     func dismissFamilyWarning() {
         oneClick.cancelGatewayIndependenceConsent()
         isFamilyWarningModalDisplayed = false
+    }
+
+    /// Settings goes under the pill's page, so back lands on Settings with the row highlighted.
+    func openPill(_ pill: HomePill) {
+        // from home only, so a double tap can't open it twice
+        guard path.isEmpty else { return }
+        impactGenerator.softImpact()
+        let destination = pill.destination
+        settingsHighlight = destination.highlight
+        path.append(HomeLink.settings)
+        path.append(destination.link)
     }
 
     func openNotificationSettingsFromFamilyWarning() {
@@ -593,6 +629,8 @@ private extension AppFeatureViewModel {
 
     func processingDidFail(_ failure: ProcessingFailure) {
         guard drawerContent?.isProcessing == true else { return }
+        // Only a login that succeeds connects.
+        isConnectPending = false
         presentProcessingFailure(failure)
         let processingKind = processingViewModel.map { viewModelProcessingKind($0.flow) }
         let result = AppSessionReducer.reduce(
@@ -744,6 +782,8 @@ private extension AppFeatureViewModel {
 
         switch result.navigationIntent {
         case .pushPlanPurchase:
+            // The account needs a plan, so there's nothing to connect with.
+            isConnectPending = false
             navigationIntent = .pushPlanPurchase
             if result.drawerCommand != .stageOneClickForCheckout {
                 planPurchaseNavigationToken &+= 1
@@ -751,6 +791,40 @@ private extension AppFeatureViewModel {
         default:
             break
         }
+
+        connectIfPending()
+    }
+
+    func requestConnectWhenReady() {
+        let routedToPurchase = sessionContext.isPurchaseFlowActive && !credentialsManager.isAccountActive()
+        guard !routedToPurchase, !isDrawerOnWelcome else {
+            isConnectPending = false
+            return
+        }
+        isConnectPending = true
+        connectIfPending()
+    }
+
+    /// Not `drawerTag`, which also reads a drawer hidden for checkout as welcome.
+    var isDrawerOnWelcome: Bool {
+        (pendingDrawerContent ?? drawerContent)?.isWelcome == true
+    }
+
+    /// Connects through the connect button's path, so its pre-flight checks still run.
+    func connectIfPending() {
+        guard isConnectPending else { return }
+        if isDrawerOnWelcome {
+            isConnectPending = false
+            return
+        }
+        // Processing, opt-ins or checkout are still on the way to OneClick.
+        guard drawerContent == .oneClick,
+              !sessionContext.isPurchaseFlowActive,
+              planPurchaseTransitionTask == nil
+        else { return }
+        isConnectPending = false
+        guard connectionStatus.connectionManager.currentTunnelStatus == .disconnected else { return }
+        oneClick.connectButtonTapped()
     }
 
     func beginCheckoutDrawerTransition(deferNavigationUntilDrawerHidden: Bool) {

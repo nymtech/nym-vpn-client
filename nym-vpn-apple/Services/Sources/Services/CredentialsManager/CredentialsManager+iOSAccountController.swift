@@ -3,6 +3,7 @@ import Foundation
 import Logging
 import ErrorHandler
 import NymVPNLib
+import NymVpnApiClientStore
 import Tunnels
 import PathManager
 import ConfigurationManager
@@ -30,7 +31,7 @@ extension CredentialsManager {
     }
 
     var isTunnelActive: Bool {
-        AccountTunnelPrefetchGate.isTunnelActive(status: TunnelsManager.shared.activeTunnel?.status)
+        AccountTunnelPrefetchGate.isTunnelActive(status: TunnelManager.shared.tunnelStatus)
     }
 
     func withController<T>(_ body: (NymAccountController) async throws -> T) async throws -> T {

@@ -6,7 +6,7 @@ import UIComponents
 import Theme
 
 @MainActor public struct SystemStatusView: View {
-    typealias SystemStatusSection = SettingsSection<SystemStatusSectionKind>
+    typealias SystemStatusSection = AnySettingsSection<SystemStatusSectionKind>
     @EnvironmentObject private var impactGenerator: ImpactGenerator
     @EnvironmentObject private var externalLinkManger: ExternalLinkManager
 
@@ -49,41 +49,46 @@ private extension SystemStatusView {
     func sections() -> [SystemStatusSection] {
         [
             SystemStatusSection(
-                kind: .network,
-                viewModels: [
-                    SettingsListItemViewModel(
-                        accessory: .externalLink,
-                        title: "settings.systemStatus.networkStatus".localizedString,
-                        imageName: "browse",
-                        action: {
-                            impactGenerator.softImpact()
-                            try? externalLinkManger.openExternalURL(urlString: Constants.networkAndApiStatus.rawValue)
-                        }
-                    )
-                ]
+                SettingsSection(
+                    viewModels: [
+                        SettingsListRow(
+                            id: SystemStatusNetworkRow.networkStatus,
+                            accessory: .externalLink,
+                            title: "settings.systemStatus.networkStatus".localizedString,
+                            imageName: "browse",
+                            action: {
+                                impactGenerator.softImpact()
+                                try? externalLinkManger.openExternalURL(urlString: Constants.networkAndApiStatus.rawValue)
+                            }
+                        )
+                    ]
+                )
             ),
             SystemStatusSection(
-                kind: .server,
-                viewModels: [
-                    SettingsListItemViewModel(
-                        accessory: .externalLink,
-                        title: "settings.systemStatus.serverExplorer".localizedString,
-                        imageName: "dns",
-                        action: {
-                            impactGenerator.softImpact()
-                            try? externalLinkManger.openExternalURL(urlString: Constants.serverExplorer.rawValue)
-                        }
-                    ),
-                    SettingsListItemViewModel(
-                        accessory: .externalLink,
-                        title: "settings.systemStatus.serverMonitoring".localizedString,
-                        imageName: "monitoring",
-                        action: {
-                            impactGenerator.softImpact()
-                            try? externalLinkManger.openExternalURL(urlString: Constants.serverMonitoring.rawValue)
-                        }
-                    )
-                ]
+                SettingsSection(
+                    viewModels: [
+                        SettingsListRow(
+                            id: SystemStatusServerRow.serverExplorer,
+                            accessory: .externalLink,
+                            title: "settings.systemStatus.serverExplorer".localizedString,
+                            imageName: "dns",
+                            action: {
+                                impactGenerator.softImpact()
+                                try? externalLinkManger.openExternalURL(urlString: Constants.serverExplorer.rawValue)
+                            }
+                        ),
+                        SettingsListRow(
+                            id: SystemStatusServerRow.serverMonitoring,
+                            accessory: .externalLink,
+                            title: "settings.systemStatus.serverMonitoring".localizedString,
+                            imageName: "monitoring",
+                            action: {
+                                impactGenerator.softImpact()
+                                try? externalLinkManger.openExternalURL(urlString: Constants.serverMonitoring.rawValue)
+                            }
+                        )
+                    ]
+                )
             )
         ]
     }
@@ -93,4 +98,17 @@ private extension SystemStatusView {
     func navigateBack() {
         if !path.isEmpty { path.removeLast() }
     }
+}
+
+private enum SystemStatusNetworkRow: SettingsRowKind {
+    static var sectionKind: SystemStatusSectionKind { .network }
+
+    case networkStatus
+}
+
+private enum SystemStatusServerRow: SettingsRowKind {
+    static var sectionKind: SystemStatusSectionKind { .server }
+
+    case serverExplorer
+    case serverMonitoring
 }

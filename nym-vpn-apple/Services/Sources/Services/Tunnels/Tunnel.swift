@@ -1,123 +1,82 @@
+import Combine
 import NetworkExtension
 import SwiftUI
 import Logging
 import TunnelStatus
 
-@MainActor public final class Tunnel: NSObject, ObservableObject {
-    public var name: String
-    public var tunnel: NETunnelProviderManager
+@MainActor public final class Tunnel {
+    let tunnelProviderManager: NETunnelProviderManager
 
-    @Published public var status: TunnelStatus
-    @Published public var retryAttempt: Int?
-    @Published public var afterDisconnectAction: AfterDisconnectAction?
-    @Published public var lastError: Error?
-    @Published public var tunnelConnectingState: TunnelConnectingState?
-    @Published public var connectionInfoData: ConnectionInfoData?
-    @Published public var connectedAt: Date?
+    private let logger = Logger(label: "Tunnel")
+    private var vpnStatusObserver: AnyCancellable?
 
-    private var logger: Logger
-    private var isPolling = false
-    private var pollingTask: Task<Void, Never>?
+    public let status: CurrentValueSubject<NEVPNStatus, Never>
 
     public var onDemandEnabled: Bool {
-        tunnel.isEnabled && tunnel.isOnDemandEnabled
+        tunnelProviderManager.isOnDemandEnabled
     }
 
-    public init(tunnel: NETunnelProviderManager) {
-        self.name = tunnel.localizedDescription ?? "Unnamed"
-        self.tunnel = tunnel
-        self.status = TunnelStatus(from: tunnel.connection.status)
-        self.logger = Logger(label: "Tunnel \(name)")
-        super.init()
+    public init(tunnelProviderManager: NETunnelProviderManager) {
+        self.tunnelProviderManager = tunnelProviderManager
+        self.status = .init(tunnelProviderManager.connection.status)
 
-        if status != .disconnected {
-            startPollingTunnelStatus()
-        }
+        observeVPNStatus()
     }
 
-    // MARK: - Actions
+    public convenience init() {
+        // swiftlint:disable:next force_unwrapping
+        let appId = Bundle.main.bundleIdentifier!
+        let protocolConfig = NETunnelProviderProtocol()
+        protocolConfig.providerBundleIdentifier = "\(appId).network-extension"
+        protocolConfig.serverAddress = ""
 
-    func connect(recursionCount: UInt = 0, lastError: Error? = nil) async throws {
-        self.lastError = nil
-        startPollingTunnelStatus()
+        let tunnelProviderManager = NETunnelProviderManager()
+        tunnelProviderManager.localizedDescription = "NymVPN"
+        tunnelProviderManager.protocolConfiguration = protocolConfig
 
-        if recursionCount >= 8 {
-            logger.log(level: .error, "Connecting failed after 8 attempts. Last error: \(String(describing: lastError))")
-            if let lastError {
-                throw lastError
-            } else {
-                return
-            }
-        }
+        self.init(tunnelProviderManager: tunnelProviderManager)
+    }
 
-        logger.log(level: .info, "Connecting tunnel \(name)")
-        status = .connecting
+    public func setEnabled(_ enabled: Bool) {
+        tunnelProviderManager.isEnabled = enabled
+    }
 
-        guard tunnel.isEnabled else {
-            logger.log(level: .info, "Connecting. Enabling tunnel.")
-            tunnel.isEnabled = true
+    public func setAlwaysOn(_ enable: Bool) {
+        let alwaysOnRule = NEOnDemandRuleConnect()
+        alwaysOnRule.interfaceTypeMatch = .any
 
-            do {
-                try await tunnel.saveToPreferences()
-            } catch {
-                self.logger.log(level: .error, "Connecting. Error saving tunnel after re-enabling: \(error)")
-                self.status = .disconnected
-                throw error
-            }
+        tunnelProviderManager.isOnDemandEnabled = enable
+        tunnelProviderManager.onDemandRules = [alwaysOnRule]
+    }
 
-            logger.log(level: .info, "Connecting Tunnel saved after re-enabling, invoking connect")
-            try? await connect(
-                recursionCount: recursionCount + 1,
-                lastError: NEVPNError(NEVPNError.configurationUnknown)
-            )
-            return
-        }
+    public func saveToPreferences() async throws {
+        try await tunnelProviderManager.saveToPreferences()
+
+        // Newly created tunnels must be reloaded to obtain the persistent reference to `NETunnelProviderManager`
+        // and start receiving VPN status events. This is harmless for existing tunnels.
+        try await tunnelProviderManager.loadFromPreferences()
+    }
+
+    func connect() async throws {
+        logger.log(level: .info, "Connect tunnel")
 
         do {
-            logger.log(level: .info, "Connecting starting tunnel...")
-            try tunnel.connection.startVPNTunnel()
-            logger.log(level: .info, "Connecting starting tunnel success")
-            status = TunnelStatus(from: tunnel.connection.status)
+            try tunnelProviderManager.connection.startVPNTunnel()
         } catch let error {
-            logger.log(level: .error, "Failed to start tunnel: \(error)")
-            status = .disconnected
+            logger.error("Failed to start tunnel: \(error)")
 
-            if let systemError = error as? NEVPNError,
-               systemError.code == .configurationInvalid || systemError.code == .configurationStale {
-                logger.log(level: .info, "Connecting - reloading tunnel")
-                do {
-                    try await tunnel.loadFromPreferences()
-                } catch {
-                    logger.log(level: .error, "Connecting. Error reloading tunnel: \(error)")
-                    status = .disconnected
-                }
-                logger.log(level: .info, "Connecting - reconnecting")
-                try await connect(recursionCount: recursionCount + 1, lastError: systemError)
-            } else {
-                throw error
-            }
+            throw error
         }
     }
 
     func disconnect() {
-        logger.log(level: .info, "Disconnecting Tunnel \(name)")
-        stopPollingTunnelStatus()
-        lastError = nil
-        tunnel.connection.stopVPNTunnel()
-    }
-
-    func updateStatus() {
-        status = TunnelStatus(from: tunnel.connection.status)
-        if status == .disconnected {
-            stopPollingTunnelStatus()
-        }
+        logger.log(level: .info, "Disconnect tunnel")
+        tunnelProviderManager.connection.stopVPNTunnel()
     }
 
     /// Send a message to the network extension.
     public func send(message: TunnelProviderMessage) async throws {
         do {
-            try assertCanSendMessage()
-
             let data = try message.encode()
             _ = try await sendProviderMessage(with: data)
         } catch {
@@ -129,8 +88,6 @@ import TunnelStatus
     /// Send a message to the network extension decoding response.
     public func sendWithResponse<T: Decodable>(message: TunnelProviderMessage) async throws -> T {
         do {
-            try assertCanSendMessage()
-
             if let res = try await sendProviderMessage(with: message.encode()) {
                 let decoder = JSONDecoder()
                 decoder.dateDecodingStrategy = .iso8601
@@ -146,7 +103,7 @@ import TunnelStatus
 
     /// Asserts if IPC will be able to pass the message to the network extension.
     private func assertCanSendMessage() throws {
-        let status = tunnel.connection.status
+        let status = tunnelProviderManager.connection.status
 
         switch status {
         case .connecting, .connected, .reasserting:
@@ -160,13 +117,32 @@ import TunnelStatus
         }
     }
 
-    private func sendProviderMessage(with messageData: Data) async throws -> Data? {
-        if let session = tunnel.connection as? NETunnelProviderSession {
+    /// Send raw message data to the network extension.
+    public func sendProviderMessage(with messageData: Data) async throws -> Data? {
+        try assertCanSendMessage()
+
+        if let session = tunnelProviderManager.connection as? NETunnelProviderSession {
             return try await session.sendProviderMessageAsync(messageData)
         } else {
             logger.warning("TunnelProvider session is nil")
             throw SendTunnelProviderMessageError.noActiveTunnel
         }
+    }
+
+    // MARK: - Observation
+
+    func observeVPNStatus() {
+        vpnStatusObserver = NotificationCenter.default.publisher(for: .NEVPNStatusDidChange, object: tunnelProviderManager.connection)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] note in
+                if let session = note.object as? NETunnelProviderSession {
+                    self?.status.send(session.status)
+                }
+            }
+    }
+
+    static func == (lhs: Tunnel, rhs: Tunnel) -> Bool {
+        lhs.tunnelProviderManager.isEqual(rhs.tunnelProviderManager)
     }
 }
 
@@ -193,58 +169,6 @@ enum SendTunnelProviderMessageError: LocalizedError {
             return "No active tunnel"
         case let .tunnelDown(status):
             return "Tunnel is down or about to go down: \(status)"
-        }
-    }
-}
-
-// MARK: - Manager helper
-extension Tunnel {
-    public func saveToPreferencesAndLoadTunnels() async throws {
-        try await tunnel.savePrefsAndReloadOnMainActor()
-    }
-}
-
-// MARK: - Polling
-private extension Tunnel {
-    func startPollingTunnelStatus() {
-        isPolling = true
-        pollingTask = Task { [weak self] in
-            guard let self else { return }
-            while self.isPolling {
-                await self.pollTunnelStatus()
-                try? await Task.sleep(for: .seconds(1))
-            }
-        }
-    }
-
-    func stopPollingTunnelStatus() {
-        isPolling = false
-        pollingTask?.cancel()
-        pollingTask = nil
-    }
-
-    func pollTunnelStatus() async {
-        do {
-            let state: TunnelStateResponse = try await sendWithResponse(message: .status)
-            guard self.isPolling, !Task.isCancelled else { return }
-
-            self.retryAttempt = state.retryAttempt
-            self.afterDisconnectAction = state.afterDisconnectAction
-            self.tunnelConnectingState = state.tunnelConnectingState
-            self.connectionInfoData = state.connectionInfoData
-            if self.connectedAt != state.connectedAt {
-                self.connectedAt = state.connectedAt
-            }
-
-            let newStatus = TunnelStatus(state)
-            if newStatus == .error, self.status != .error, case let .error(reason) = state {
-                self.lastError = reason
-            }
-            if self.status != newStatus {
-                self.status = newStatus
-            }
-        } catch {
-            logger.error("Failed to poll status: \(error)")
         }
     }
 }
