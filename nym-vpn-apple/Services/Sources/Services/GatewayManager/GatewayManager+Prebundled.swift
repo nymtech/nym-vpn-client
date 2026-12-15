@@ -2,6 +2,7 @@ import Foundation
 import AppSettings
 import Constants
 import ConnectionTypes
+import NymVPNLib
 
 extension GatewayManager {
     func loadGatewayStore() {
@@ -181,19 +182,19 @@ extension GatewayManager {
 }
 
 private extension GatewayManager {
-    func mapBridgeInfo(from bridges: Bridges?) -> GatewayBridgeInformation? {
+    func mapBridgeInfo(from bridges: Bridges?) -> BridgeInformation? {
         guard let newBridges = bridges
         else {
             return nil
         }
 
-        let transports: [GatewayBridgeParameters] = newBridges.transports.compactMap { transport in
+        let transports: [BridgeParameters] = newBridges.transports.compactMap { transport in
             switch transport.transportType {
             case .quicPlain:
                 let args = transport.args
                 let host: String? = args.host.isEmpty ? nil : args.host
                 return .quicPlain(
-                    GatewayQuicClientOptions(
+                    QuicBridgeParameters(
                         addresses: args.addresses,
                         host: host,
                         idPubkey: args.idPubkey
@@ -201,7 +202,7 @@ private extension GatewayManager {
                 )
             }
         }
-        return GatewayBridgeInformation(version: newBridges.version, transports: transports)
+        return BridgeInformation(version: newBridges.version, transports: transports)
     }
 }
 
@@ -225,7 +226,7 @@ private func mapScore(from load: Load?) -> GatewayNodeScore {
     }
 }
 
-private func mapASNType(from kind: Kind) -> GatewayNodeASNType {
+private func mapASNType(from kind: Kind) -> AsnKind {
     switch kind {
     case .residential:
         .residential

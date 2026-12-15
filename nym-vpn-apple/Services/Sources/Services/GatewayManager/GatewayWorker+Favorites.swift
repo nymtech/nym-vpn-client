@@ -6,27 +6,26 @@ import NymVPNLib
 // Favorites are a client-side file (`favorites.json` in the group data folder), not daemon
 // state — both platforms drive `FavoritesController` directly, through NymVPNLib
 extension GatewayWorker {
-    func fetchFavorites() async throws -> (entry: [ServerFavorite], exit: [ServerFavorite]) {
+    func fetchFavorites() async throws -> (entry: [FavoriteSelector], exit: [FavoriteSelector]) {
         let selectors = try await controller().getFavorites()
-        return (selectors.entry.map { ServerFavorite(selector: $0) },
-                selectors.exit.map { ServerFavorite(selector: $0) })
+        return (selectors.entry, selectors.exit)
     }
 
-    func setEntryFavorite(_ favorite: ServerFavorite, isFavorite: Bool) async throws {
+    func setEntryFavorite(_ favorite: FavoriteSelector, isFavorite: Bool) async throws {
         let controller = try await controller()
         if isFavorite {
-            try await controller.addFavoriteEntry(selector: favorite.selector)
+            try await controller.addFavoriteEntry(selector: favorite)
         } else {
-            try await controller.removeFavoriteEntry(selector: favorite.selector)
+            try await controller.removeFavoriteEntry(selector: favorite)
         }
     }
 
-    func setExitFavorite(_ favorite: ServerFavorite, isFavorite: Bool) async throws {
+    func setExitFavorite(_ favorite: FavoriteSelector, isFavorite: Bool) async throws {
         let controller = try await controller()
         if isFavorite {
-            try await controller.addFavoriteExit(selector: favorite.selector)
+            try await controller.addFavoriteExit(selector: favorite)
         } else {
-            try await controller.removeFavoriteExit(selector: favorite.selector)
+            try await controller.removeFavoriteExit(selector: favorite)
         }
     }
 
@@ -37,29 +36,5 @@ extension GatewayWorker {
     private func controller() async throws -> FavoritesController {
         let dataDir = try PathManager.dataFolderURL().path(percentEncoded: false)
         return await FavoritesController.open(dataDir: dataDir)
-    }
-}
-
-private extension ServerFavorite {
-    var selector: FavoriteSelector {
-        switch self {
-        case let .gateway(identity):
-            .gateway(identity: identity)
-        case let .country(countryCode):
-            .country(twoLetterIsoCountryCode: countryCode)
-        case let .region(region):
-            .region(region: region)
-        }
-    }
-
-    init(selector: FavoriteSelector) {
-        switch selector {
-        case let .gateway(identity):
-            self = .gateway(identity)
-        case let .country(twoLetterIsoCountryCode):
-            self = .country(twoLetterIsoCountryCode)
-        case let .region(region):
-            self = .region(region)
-        }
     }
 }

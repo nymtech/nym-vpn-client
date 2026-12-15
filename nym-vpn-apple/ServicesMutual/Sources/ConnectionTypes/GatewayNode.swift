@@ -1,3 +1,5 @@
+import NymVPNLib
+
 public struct GatewayNode: Codable, Hashable {
     public let id: String
     public let location: GatewayNodeLocation?
@@ -8,7 +10,7 @@ public struct GatewayNode: Codable, Hashable {
     public let buildVersion: String?
     public let ipv4s: [String]
     public let ipv6s: [String]
-    public let bridges: GatewayBridgeInformation?
+    public let bridges: BridgeInformation?
     public let operatorFamilyName: String?
 
     public var isQuicAvailable: Bool {
@@ -40,7 +42,7 @@ public struct GatewayNode: Codable, Hashable {
         buildVersion: String?,
         ipv4s: [String],
         ipv6s: [String],
-        bridges: GatewayBridgeInformation?,
+        bridges: BridgeInformation?,
         operatorFamilyName: String? = nil
     ) {
         self.id = id

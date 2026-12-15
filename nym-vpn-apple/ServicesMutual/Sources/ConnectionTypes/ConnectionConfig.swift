@@ -16,7 +16,7 @@ public struct ConnectionConfig: Codable {
     public var mixnetTuningConfig: MixnetTuningConfig
     public var splitTunnelConfig: SplitTunnelConfig
     public var geoExclusionConfig: GeoExclusionConfig
-    public var gatewaySelectionAlgorithmConfig: NymGatewaySelectionAlgorithmConfig
+    public var gatewaySelectionAlgorithmConfig: GatewaySelectionAlgorithmConfig
 
     public var entryPoint: EntryPoint {
         entryPoint(from: entry)
@@ -38,7 +38,7 @@ public struct ConnectionConfig: Codable {
         mixnetTuningConfig: MixnetTuningConfig,
         splitTunnelConfig: SplitTunnelConfig,
         geoExclusionConfig: GeoExclusionConfig = GeoExclusionConfig(),
-        gatewaySelectionAlgorithmConfig: NymGatewaySelectionAlgorithmConfig = NymGatewaySelectionAlgorithmConfig(enableGeoLocation: true),
+        gatewaySelectionAlgorithmConfig: GatewaySelectionAlgorithmConfig = GatewaySelectionAlgorithmConfig(enableGeoLocation: true),
         stealthMode: Bool = false,
         transportPreference: TransportPreferenceSetting = .auto,
         customDns: CustomDnsConfig = CustomDnsConfig()
@@ -80,7 +80,7 @@ public struct ConnectionConfig: Codable {
         self.splitTunnelConfig = SplitTunnelConfig()
         self.geoExclusionConfig = GeoExclusionConfig()
 #endif
-        self.gatewaySelectionAlgorithmConfig = NymGatewaySelectionAlgorithmConfig(
+        self.gatewaySelectionAlgorithmConfig = GatewaySelectionAlgorithmConfig(
             enableGeoLocation: true
         )
     }
@@ -270,9 +270,9 @@ extension ConnectionConfig {
             forKey: .geoExclusionConfig
         ) ?? GeoExclusionConfig()
         self.gatewaySelectionAlgorithmConfig = try container.decodeIfPresent(
-            NymGatewaySelectionAlgorithmConfig.self,
+            GatewaySelectionAlgorithmConfig.self,
             forKey: .gatewaySelectionAlgorithmConfig
-        ) ?? NymGatewaySelectionAlgorithmConfig(enableGeoLocation: true)
+        ) ?? GatewaySelectionAlgorithmConfig(enableGeoLocation: true)
     }
 }
 

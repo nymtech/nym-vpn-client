@@ -1,4 +1,5 @@
 import Foundation
+import NymVPNLib
 import Testing
 @testable import ConnectionTypes
 
@@ -13,7 +14,7 @@ struct AccountReportTests {
     struct Scenario {
         let planLabel: String
         let daysRemaining: Int?
-        let kind: VpnSubscriptionKind
+        let kind: NymVpnSubscriptionKind
     }
 
     // Mirrors SantasViewModel.yearlyPresets + monthlyPresets.

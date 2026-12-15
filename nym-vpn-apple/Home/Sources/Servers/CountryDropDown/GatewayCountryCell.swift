@@ -187,8 +187,8 @@ private extension GatewayCountryCell {
             countryLabel()
 
             FavoriteStarButton(
-                isFavorite: favoritesState.isFavorite(.country(country.code)),
-                action: { favoritesState.toggleFavorite(.country(country.code)) }
+                isFavorite: favoritesState.isFavorite(.country(twoLetterIsoCountryCode: country.code)),
+                action: { favoritesState.toggleFavorite(.country(twoLetterIsoCountryCode: country.code)) }
             )
             .padding(.trailing, NymSpacing.small)
 

@@ -22,7 +22,7 @@ public struct GatewaysView: View {
         switch favoritesState.filter {
         case .favorites:
             viewModel.countries.filter {
-                favoritesState.isFavorite(.country($0.code)) || !servers(in: $0).isEmpty
+                favoritesState.isFavorite(.country(twoLetterIsoCountryCode: $0.code)) || !servers(in: $0).isEmpty
             }
         case .recent:
             // Recents are a flat, core-ordered node list — see recentGatewaysList().
@@ -38,7 +38,7 @@ public struct GatewaysView: View {
     private func servers(in country: NymCountry) -> [GatewayNode] {
         let servers = viewModel.gatewaysInCountry(with: country.code)
         guard favoritesState.filter == .favorites else { return servers }
-        return servers.filter { favoritesState.isFavorite(.gateway($0.id)) }
+        return servers.filter { favoritesState.isFavorite(.gateway(identity: $0.id)) }
     }
 
     private var entryGatewayBinding: Binding<EntryGateway> {

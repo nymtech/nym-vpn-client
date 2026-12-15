@@ -3,6 +3,7 @@ import SwiftUI
 import AppSettings
 import ConnectionManager
 import ConnectionTypes
+import NymVPNLib
 import FeatureFlagsManager
 import GatewayManager
 import TunnelStatus
@@ -179,7 +180,7 @@ extension GatewaysViewModel {
     /// Recents come from core as raw gateway lists; keep only nodes still selectable for this
     /// hop (same filtering as `gateways`), in the recency order core returned them in.
     func updateRecents() async {
-        let tunnelType: ConnectionTunnelType
+        let tunnelType: TunnelType
         switch connectionManager.connectionType {
         case .mixnet5hop:
             tunnelType = .mixnet
@@ -208,7 +209,7 @@ extension GatewaysViewModel {
     private var searchableGateways: [GatewayNode] {
         switch favoritesState.filter {
         case .favorites:
-            gateways.filter { favoritesState.isFavorite(.gateway($0.id)) }
+            gateways.filter { favoritesState.isFavorite(.gateway(identity: $0.id)) }
         case .recent:
             recentGateways
         case .allServers:
@@ -221,9 +222,9 @@ extension GatewaysViewModel {
         switch favoritesState.filter {
         case .favorites:
             countries.filter { country in
-                favoritesState.isFavorite(.country(country.code))
+                favoritesState.isFavorite(.country(twoLetterIsoCountryCode: country.code))
                 || gatewaysInCountry(with: country.code).contains {
-                    favoritesState.isFavorite(.gateway($0.id))
+                    favoritesState.isFavorite(.gateway(identity: $0.id))
                 }
             }
         case .recent:

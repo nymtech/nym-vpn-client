@@ -8,7 +8,7 @@ public struct VpnSubscription: Codable {
     public let validUntilDate: Date
     public let validFromDate: Date
     public let status: String
-    public let kind: VpnSubscriptionKind
+    public let kind: NymVpnSubscriptionKind
     public let isRecurring: Bool
 
     public init(
@@ -18,7 +18,7 @@ public struct VpnSubscription: Codable {
         validUntilDate: Date,
         validFromDate: Date,
         status: String,
-        kind: VpnSubscriptionKind,
+        kind: NymVpnSubscriptionKind,
         isRecurring: Bool
     ) {
         self.createdOnUtc = createdOnUtc
@@ -38,7 +38,7 @@ public struct VpnSubscription: Codable {
         self.validUntilDate = Date(timeIntervalSince1970: TimeInterval(subscription.validUntilUtc))
         self.validFromDate = Date(timeIntervalSince1970: TimeInterval(subscription.validFromUtc))
         self.status = subscription.status
-        self.kind = VpnSubscriptionKind(from: subscription.kind)
+        self.kind = subscription.kind
         self.isRecurring = subscription.isRecurring
     }
 }

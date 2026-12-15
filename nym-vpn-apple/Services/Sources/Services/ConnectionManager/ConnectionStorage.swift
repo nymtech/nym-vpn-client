@@ -2,6 +2,7 @@ import AppSettings
 import ConfigurationManager
 import ConnectionTypes
 import GatewayManager
+import NymVPNLib
 
 @MainActor public final class ConnectionStorage {
     public static let shared = ConnectionStorage(
@@ -88,7 +89,7 @@ extension ConnectionStorage {
             residentialExit: false,
             mixnetTuningConfig: .defaults,
             splitTunnelConfig: SplitTunnelConfig(),
-            gatewaySelectionAlgorithmConfig: NymGatewaySelectionAlgorithmConfig(
+            gatewaySelectionAlgorithmConfig: GatewaySelectionAlgorithmConfig(
                 enableGeoLocation: true
             )
         )

@@ -1,4 +1,5 @@
 import Foundation
+import NymVPNLib
 
 public extension AccountSummary {
     /// Builds a canned account summary for a "time-left" scenario.
@@ -6,7 +7,7 @@ public extension AccountSummary {
     /// so QA presets and tests share one factory.
     static func makeFake(
         daysRemaining: Int?,
-        kind: VpnSubscriptionKind,
+        kind: NymVpnSubscriptionKind,
         isAutoRenew: Bool,
         baseAddress: String,
         now: Date = Date()

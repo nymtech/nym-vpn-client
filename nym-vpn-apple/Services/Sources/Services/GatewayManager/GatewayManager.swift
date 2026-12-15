@@ -3,11 +3,10 @@ import Foundation
 import AppSettings
 import ConfigurationManager
 import ConnectionTypes
+import NymVPNLib
 import Logging
 import TunnelStatus
-#if os(iOS)
-import NymVPNLib
-#elseif os(macOS)
+#if os(macOS)
 import GRPCManager
 #endif
 
@@ -33,8 +32,8 @@ import GRPCManager
     @Published public var entryCountries: [NymCountry]
     @Published public var exitCountries: [NymCountry]
     @Published public var vpnCountries: [NymCountry]
-    @Published public private(set) var entryFavorites: [ServerFavorite] = []
-    @Published public private(set) var exitFavorites: [ServerFavorite] = []
+    @Published public private(set) var entryFavorites: [FavoriteSelector] = []
+    @Published public private(set) var exitFavorites: [FavoriteSelector] = []
 
     public let countriesSupportingRegions = ["US"]
 
@@ -227,7 +226,7 @@ extension GatewayManager {
     /// Gateways recently connected through, most recent first, for the given tunnel type.
     /// Entry and exit are tracked separately by core.
     public func recentGateways(
-        for tunnelType: ConnectionTunnelType
+        for tunnelType: TunnelType
     ) async -> (entry: [GatewayNode], exit: [GatewayNode]) {
         do {
             return try await worker.fetchRecents(for: tunnelType)
@@ -256,7 +255,7 @@ extension GatewayManager {
         }
     }
 
-    public func setEntryFavorite(_ favorite: ServerFavorite, isFavorite: Bool) async {
+    public func setEntryFavorite(_ favorite: FavoriteSelector, isFavorite: Bool) async {
         do {
             try await worker.setEntryFavorite(favorite, isFavorite: isFavorite)
             await updateFavorites()
@@ -265,7 +264,7 @@ extension GatewayManager {
         }
     }
 
-    public func setExitFavorite(_ favorite: ServerFavorite, isFavorite: Bool) async {
+    public func setExitFavorite(_ favorite: FavoriteSelector, isFavorite: Bool) async {
         do {
             try await worker.setExitFavorite(favorite, isFavorite: isFavorite)
             await updateFavorites()

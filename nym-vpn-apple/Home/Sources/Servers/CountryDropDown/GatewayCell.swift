@@ -73,8 +73,8 @@ public struct GatewayCell: View {
             }
 
             FavoriteStarButton(
-                isFavorite: favoritesState.isFavorite(.gateway(server.id)),
-                action: { favoritesState.toggleFavorite(.gateway(server.id)) }
+                isFavorite: favoritesState.isFavorite(.gateway(identity: server.id)),
+                action: { favoritesState.toggleFavorite(.gateway(identity: server.id)) }
             )
             .padding(.trailing, NymSpacing.small)
 

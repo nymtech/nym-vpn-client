@@ -5,12 +5,12 @@ import Foundation
 import AppSettings
 import AppVersionProvider
 import ConnectionTypes
+import NymVPNLib
 import ConfigurationManager
 import Constants
 import ErrorReason
 #if os(iOS)
 import ErrorHandler
-import NymVPNLib
 import NymVpnApiClientStore
 import Tunnels
 import AppVersionProvider
@@ -404,7 +404,7 @@ import PathManager
         accountSummary = nil
     }
 
-    public func privyLogin(kind: NymDeeplinkKind) async throws -> String? {
+    public func privyLogin(kind: DeeplinkKind) async throws -> String? {
         didReceiveAccountLinkCallback = false
         let locale = Locale.current.language.languageCode?.identifier.lowercased() ?? "en"
         let name = "default"
@@ -416,7 +416,7 @@ import PathManager
             params: .init(
                 client: .mobile,
                 locale: locale,
-                kind: kind.deeplinkKind,
+                kind: kind,
                 name: name
             )
         )
@@ -461,12 +461,11 @@ import PathManager
 #endif
     }
 
-    public func autologin(kind: NymDeeplinkKind) async throws -> (url: String, pinCode: String)? {
+    public func autologin(kind: DeeplinkKind) async throws -> (url: String, pinCode: String)? {
         let locale = Locale.current.language.languageCode?.identifier.lowercased() ?? "en"
         let name = "default"
 #if os(iOS)
         guard let networkEnv = configurationManager.networkEnv else { return nil }
-        let deeplinkKind = kind.deeplinkKind
         let result = try await Task {
             let dataDir = try PathManager.dataFolderURL().path()
             return try await NymVpnAccountStorage(
@@ -476,7 +475,7 @@ import PathManager
                 params: .init(
                     client: .mobile,
                     locale: locale,
-                    kind: deeplinkKind,
+                    kind: kind,
                     name: "name"
                 )
             )

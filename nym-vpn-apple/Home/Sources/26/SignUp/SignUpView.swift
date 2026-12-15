@@ -1,6 +1,7 @@
 import AuthenticationServices
 import SwiftUI
 import ConnectionTypes
+import NymVPNLib
 import CredentialsManager
 import ExternalLinkManager
 import ImpactGenerator
@@ -121,7 +122,7 @@ public struct SignUpView: View {
         privyTask = Task { @MainActor in
             defer { privyLoadingTarget = nil }
             do {
-                let kind: NymDeeplinkKind = (target == .anonymous) ? .createAccount : .privy
+                let kind: DeeplinkKind = (target == .anonymous) ? .createAccount : .privy
                 let url = try await credentialsManager.privyLogin(kind: kind)
                 try await ExternalLinkManager.shared.presentPrivyAuthSession(urlString: url)
             } catch is CancellationError {
