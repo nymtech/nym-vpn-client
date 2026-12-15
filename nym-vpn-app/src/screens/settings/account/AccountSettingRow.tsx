@@ -5,16 +5,15 @@ import { useEffect } from 'react';
 import { dispatch, useMainState } from '../../../store';
 import { Button, MsIcon } from '../../../ui';
 import { routes } from '../../../router';
+import SettingAnchor from '../SettingAnchor';
 import SettingsGroup from '../SettingsGroup';
 import { AccountDescription } from './AccountDescription';
 
 function AccountSettingRow() {
-  const { daemonStatus, account, accountState, accountSyncing } =
-    useMainState();
+  const { daemonStatus, accountSyncing } = useMainState();
 
   const navigate = useNavigate();
   const { t } = useTranslation('settings');
-  const needAPlan = account && accountState === 'no-subscription';
 
   useEffect(() => {
     const checkAccount = async () => {
@@ -29,20 +28,17 @@ function AccountSettingRow() {
     }
   }, [daemonStatus]);
 
-  if (!account) {
-    return (
-      <Button
-        onClick={() => navigate(routes.onboarding)}
-        disabled={daemonStatus === 'down'}
-      >
-        {t('account.get-started')}
-      </Button>
-    );
-  }
-
   return (
     <>
-      {needAPlan && (
+      <SettingAnchor id="account.get-started">
+        <Button
+          onClick={() => navigate(routes.onboarding)}
+          disabled={daemonStatus === 'down'}
+        >
+          {t('account.get-started')}
+        </Button>
+      </SettingAnchor>
+      <SettingAnchor id="account.choose-plan">
         <Button
           onClick={() => navigate(routes.selectPlan)}
           disabled={daemonStatus === 'down' || accountSyncing}
@@ -50,7 +46,7 @@ function AccountSettingRow() {
         >
           {t('account.choose-plan')}
         </Button>
-      )}
+      </SettingAnchor>
       <SettingsGroup
         settings={[
           {
@@ -61,6 +57,7 @@ function AccountSettingRow() {
             trailing: (
               <MsIcon icon="chevron_right" className="text-text-primary" />
             ),
+            'data-setting': 'account',
           },
         ]}
       />

@@ -28,13 +28,13 @@ function startsWord(text: string, at: number) {
 export const matchesText = (text: string, search: string) =>
   fold(text).includes(search);
 
-// `search` must already be folded: true when it starts a word in `keyword`,
+// `search` must already be folded: true when it starts a word in `label`,
 // so "ssh" finds "SSH" and "port" finds "SOCKS5 port", but "ock" finds nothing
-export function matchesKeyword(keyword: string, search: string) {
+export function matchesWordStart(label: string, search: string) {
   if (!search) {
     return false;
   }
-  const text = fold(keyword);
+  const text = fold(label);
   let at = text.indexOf(search);
   while (at >= 0) {
     if (startsWord(text, at)) {
@@ -43,27 +43,4 @@ export function matchesKeyword(keyword: string, search: string) {
     at = text.indexOf(search, at + 1);
   }
   return false;
-}
-
-export type SearchableRow = {
-  title: string;
-  desc?: unknown;
-  keywords?: string[];
-};
-
-// `search` must already be folded. Returns null when the row does not match,
-// `{ keyword: null }` when it matches on its own title or text description,
-// and the keyword that hit when it matches through a keyword alone
-export function rowMatch(
-  row: SearchableRow,
-  search: string,
-): { keyword: string | null } | null {
-  if (
-    matchesText(row.title, search) ||
-    (typeof row.desc === 'string' && matchesText(row.desc, search))
-  ) {
-    return { keyword: null };
-  }
-  const keyword = row.keywords?.find((k) => matchesKeyword(k, search));
-  return keyword ? { keyword } : null;
 }

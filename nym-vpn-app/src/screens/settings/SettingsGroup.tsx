@@ -1,6 +1,8 @@
 import clsx from 'clsx';
 import { ReactNode } from 'react';
 import { Description, Label, Radio, RadioGroup } from '@headlessui/react';
+import { anchor, useSearchTarget, useVisibleSettings } from './SettingAnchor';
+import { SettingId } from './settingsIndex';
 
 export type Setting = {
   title: string;
@@ -14,8 +16,8 @@ export type Setting = {
   disabled?: boolean;
   className?: string;
   'data-testid'?: string;
-  // subpage labels that settings search also matches on
-  keywords?: string[];
+  // the index entry this row shows; the index decides if the row is visible
+  'data-setting'?: SettingId;
 };
 function isSettingItem(item: Setting | undefined | boolean): item is Setting {
   return (
@@ -32,17 +34,28 @@ type Props = {
 };
 
 function SettingsGroup({ settings, className, ...rest }: Props) {
-  const items = settings.filter((v) => isSettingItem(v));
+  const visible = useVisibleSettings();
+  const target = useSearchTarget();
+  const items = settings
+    .filter((v) => isSettingItem(v))
+    .filter((s) => !s['data-setting'] || visible.includes(s['data-setting']));
+
+  if (items.length === 0) {
+    return null;
+  }
 
   return (
     <RadioGroup className={clsx([className])} {...rest}>
       {items.map((setting, index) => {
+        const id = setting['data-setting'];
         return (
           <Radio
-            key={setting.title}
+            // two search results can share a title, never an id
+            key={id ?? setting.title}
             value={setting.title}
             onClick={setting.onClick}
             data-testid={setting['data-testid']}
+            {...(id ? anchor(id, target) : undefined)}
             className={clsx([
               'group cursor-default',
               'relative flex min-h-16 px-5 py-2 focus:outline-hidden',

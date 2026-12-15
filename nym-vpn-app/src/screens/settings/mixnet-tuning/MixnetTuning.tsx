@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { dispatch } from '../../../store';
 import { Button, Link, PageAnim } from '../../../ui';
 import { MixnetParametersLearnMoreUrl } from '../../../constants';
+import SettingAnchor from '../SettingAnchor';
 import { MixnetTrafficConfigProvider, useMixnetTrafficConfig } from './context';
 import { ContinuousTrafficCard } from './ContinuousTrafficCard';
 import { BackgroundCoverCard } from './BackgroundCoverCard';
@@ -52,9 +53,21 @@ function MixnetTuning() {
         </p>
 
         <PerformanceCard />
-        <ContinuousTrafficCard />
-        <BackgroundCoverCard />
-        <MixingDelayCard />
+        <SettingAnchor
+          id="mixnet-tuning.continuous-traffic"
+          className="rounded-2xl"
+        >
+          <ContinuousTrafficCard />
+        </SettingAnchor>
+        <SettingAnchor
+          id="mixnet-tuning.background-cover"
+          className="rounded-2xl"
+        >
+          <BackgroundCoverCard />
+        </SettingAnchor>
+        <SettingAnchor id="mixnet-tuning.mixing-delay" className="rounded-2xl">
+          <MixingDelayCard />
+        </SettingAnchor>
 
         <Link
           className="w-fit text-sm"

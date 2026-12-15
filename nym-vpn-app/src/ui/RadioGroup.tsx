@@ -21,6 +21,9 @@ export type RadioGroupOption<K extends Key> = {
   tooltip?: string;
   descWrap?: boolean;
   'data-testid'?: string;
+  // extra attributes for the option's root element
+  attributes?: React.RefAttributes<HTMLElement> &
+    Record<`data-${string}`, unknown>;
 };
 
 export type RadioGroupProps<K extends Key> = {
@@ -127,6 +130,7 @@ function RadioGroup<K extends Key>({
                 disabled={option.disabled}
                 data-testid={optionTestId}
                 data-key={String(option.key)}
+                {...option.attributes}
               >
                 {({ checked }) => {
                   return (

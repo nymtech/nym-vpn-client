@@ -8,6 +8,7 @@ import {
   MsIcon,
   PageAnim,
 } from '../../../ui';
+import SettingAnchor from '../SettingAnchor';
 import SettingsGroup from '../SettingsGroup';
 import { useGeoExclusion } from './utils/useGeoExclusion';
 import { ExcludedRegions, Socks5PortCard } from './components';
@@ -24,13 +25,15 @@ function GeoExclusion() {
 
   return (
     <PageAnim className="flex h-full flex-col gap-4 select-none">
-      <CardNew>
-        <CardHeaderSwitch
-          checked={enabled}
-          onClick={handleToggle}
-          header={t('geo-exclusion.enable')}
-        />
-      </CardNew>
+      <SettingAnchor id="geo-exclusion.enable" className="rounded-2xl">
+        <CardNew>
+          <CardHeaderSwitch
+            checked={enabled}
+            onClick={handleToggle}
+            header={t('geo-exclusion.enable')}
+          />
+        </CardNew>
+      </SettingAnchor>
 
       {!enabled && (
         <div className="flex flex-col gap-2">
@@ -48,29 +51,34 @@ function GeoExclusion() {
       )}
 
       {enabled && (
-        <>
-          <InfoBanner
-            variant="warning"
-            icon="warning"
-            text={t('geo-exclusion.warning')}
-          />
-          <Socks5PortCard listenPort={listenPort} onCommitPort={setPort} />
-
-          <ExcludedRegions countries={excludedCountries} />
-
-          <SettingsGroup
-            settings={[
-              {
-                title: t('geo-exclusion.setup-instructions.title'),
-                onClick: () => navigate(routes.geoExclusionSetup),
-                trailing: (
-                  <MsIcon icon="chevron_right" className="text-text-primary" />
-                ),
-              },
-            ]}
-          />
-        </>
+        <InfoBanner
+          variant="warning"
+          icon="warning"
+          text={t('geo-exclusion.warning')}
+        />
       )}
+      <SettingAnchor id="geo-exclusion.port" className="rounded-2xl">
+        <Socks5PortCard listenPort={listenPort} onCommitPort={setPort} />
+      </SettingAnchor>
+      {/* -m-2 p-2: room for the search highlight around the title */}
+      <SettingAnchor
+        id="geo-exclusion.excluded-regions"
+        className="-m-2 rounded-2xl p-2"
+      >
+        <ExcludedRegions countries={excludedCountries} />
+      </SettingAnchor>
+      <SettingsGroup
+        settings={[
+          {
+            title: t('geo-exclusion.setup-instructions.title'),
+            onClick: () => navigate(routes.geoExclusionSetup),
+            trailing: (
+              <MsIcon icon="chevron_right" className="text-text-primary" />
+            ),
+            'data-setting': 'geo-exclusion.setup-instructions',
+          },
+        ]}
+      />
     </PageAnim>
   );
 }

@@ -45,6 +45,7 @@ function Notifications() {
                 onChange={toggleFamilyReminders}
               />
             ),
+            'data-setting': 'notifications.server-family-reminders',
           },
           {
             title: t('notifications.desktop-notifications.title'),
@@ -56,6 +57,7 @@ function Notifications() {
                 onChange={toggleDesktopNotifications}
               />
             ),
+            'data-setting': 'notifications.desktop',
           },
         ]}
       />

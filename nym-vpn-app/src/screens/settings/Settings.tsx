@@ -16,21 +16,25 @@ import {
 } from '../../ui';
 import { AccountSettingRow, LogoutButton } from './account';
 import { InfoData } from './info-data';
+import SettingAnchor, { useVisibleSettings } from './SettingAnchor';
 import SettingsGroup, { Setting } from './SettingsGroup';
-import { fold, matchesText, rowMatch } from './search';
+import { fold, matchesText, matchesWordStart } from './search';
+import {
+  Section,
+  SettingId,
+  labelNamespaces,
+  sections,
+  settings,
+  settingsRoute,
+} from './settingsIndex';
 
 function Settings() {
-  const {
-    ipv6Support,
-    allowLan,
-    enableAdBlocking,
-    enableConflictDetection,
-    account,
-    accountState,
-  } = useMainState();
+  const { ipv6Support, allowLan, enableAdBlocking, enableConflictDetection } =
+    useMainState();
+  const visible = useVisibleSettings();
 
   const navigate = useNavigate();
-  const { t } = useTranslation('settings');
+  const { t } = useTranslation(labelNamespaces);
   const { exit } = useExit();
   const { enabled: autostartEnabled, toggle: toggleAutostart } = useAutostart();
   const { add } = useToast();
@@ -97,228 +101,177 @@ function Settings() {
   };
   const chevron = <MsIcon icon="chevron_right" className="text-text-primary" />;
 
-  const sections: { key: string; title: string; settings: Setting[] }[] = [
-    {
-      key: 'protection',
-      title: t('sections.protection'),
-      settings: [
-        {
-          title: t('ad-block.title'),
-          desc: enableAdBlocking
-            ? t('ad-block.desc-on')
-            : t('ad-block.desc-off'),
-          leadingIcon: 'gpp_maybe',
-          onClick: handleAdBlock,
-          trailing: (
-            <Switch checked={enableAdBlocking} onChange={handleAdBlock} />
-          ),
-        },
-        {
-          title: t('killswitch.title'),
-          desc: t('killswitch.desc'),
-          leadingIcon: 'remove_moderator',
-        },
-        {
-          title: t('mixnet-tuning.title'),
-          desc: t('mixnet-tuning.desc'),
-          leadingIcon: 'visibility_off',
-          onClick: () => navigate(routes.mixnetTuning),
-          trailing: chevron,
-          keywords: [
-            t('mixnet-tuning.background-cover.title'),
-            t('mixnet-tuning.mixing-delay.title'),
-          ],
-        },
-      ],
+  // looks and actions only: label, section and order come from the index
+  const rows: Partial<Record<SettingId, Omit<Setting, 'title'>>> = {
+    'ad-block': {
+      desc: enableAdBlocking ? t('ad-block.desc-on') : t('ad-block.desc-off'),
+      leadingIcon: 'gpp_maybe',
+      onClick: handleAdBlock,
+      trailing: <Switch checked={enableAdBlocking} onChange={handleAdBlock} />,
     },
-    {
-      key: 'connection',
-      title: t('sections.connection'),
-      settings: [
-        {
-          title: t('ipv6-support.title'),
-          desc: t('ipv6-support.desc'),
-          leadingIcon: 'language',
-          onClick: handleIpv6Support,
-          trailing: (
-            <Switch checked={ipv6Support} onChange={handleIpv6Support} />
-          ),
-        },
-        {
-          title: t('allow-lan.title'),
-          desc: t('allow-lan.desc'),
-          leadingIcon: 'lan',
-          onClick: handleAllowLan,
-          trailing: <Switch checked={allowLan} onChange={handleAllowLan} />,
-        },
-        {
-          title: t('conflict-detection.title'),
-          desc: t('conflict-detection.desc'),
-          leadingIcon: 'troubleshoot',
-          onClick: handleConflictDetection,
-          trailing: (
-            <Switch
-              checked={enableConflictDetection}
-              onChange={handleConflictDetection}
-            />
-          ),
-        },
-        {
-          title: t('anti-censorship.title', { ns: 'settings' }),
-          leadingIcon: 'campaign',
-          onClick: () => navigate(routes.antiCensorship),
-          trailing: chevron,
-        },
-        {
-          title: t('profiles.title', { ns: 'common' }),
-          desc: t('profiles.menu-desc', { ns: 'common' }),
-          leadingIcon: 'local_fire_department',
-          onClick: () => navigate(routes.profiles),
-          trailing: chevron,
-        },
-        {
-          title: t('dns.title'),
-          leadingIcon: 'dns',
-          onClick: () => navigate(routes.dns),
-          trailing: chevron,
-        },
-      ],
+    killswitch: {
+      desc: t('killswitch.desc'),
+      leadingIcon: 'remove_moderator',
     },
-    {
-      key: 'routing',
-      title: t('sections.routing'),
-      settings: [
-        {
-          title: t('split-tunneling.title'),
-          leadingIcon: 'call_split',
-          onClick: () =>
-            navigate(routes.splitTunneling, {
-              state: { resetScroll: true },
-            }),
-          trailing: chevron,
-        },
-        {
-          title: t('geo-exclusion.title'),
-          titleTrailing: <BetaPill />,
-          desc: t('geo-exclusion.menu-desc'),
-          leadingIcon: 'public',
-          onClick: () => navigate(routes.geoExclusion),
-          trailing: chevron,
-        },
-        {
-          title: t('app-proxy.title'),
-          titleTrailing: <BetaPill />,
-          desc: t('app-proxy.menu-desc'),
-          leadingIcon: 'alt_route',
-          onClick: () => navigate(routes.socks5),
-          trailing: chevron,
-        },
-      ],
+    'mixnet-tuning': {
+      desc: t('mixnet-tuning.desc'),
+      leadingIcon: 'visibility_off',
+      onClick: () => navigate(routes.mixnetTuning),
+      trailing: chevron,
     },
-    {
-      key: 'app',
-      title: t('sections.app'),
-      settings: [
-        {
-          title: t('autostart.title'),
-          desc: t('autostart.desc'),
-          leadingIcon: 'rocket_launch',
-          onClick: handleAutostartChanged,
-          trailing: (
-            <Switch
-              checked={autostartEnabled}
-              onChange={handleAutostartChanged}
-            />
-          ),
-        },
-        {
-          title: t('appearance', { ns: 'common' }),
-          leadingIcon: 'view_comfy',
-          onClick: () => navigate(routes.appearance),
-          trailing: chevron,
-          keywords: [
-            t('display-theme'),
-            t('options.dark', { ns: 'display' }),
-            t('options.light', { ns: 'display' }),
-            t('language', { ns: 'common' }),
-          ],
-        },
-        {
-          title: t('notifications.title'),
-          leadingIcon: 'notifications',
-          onClick: () => navigate(routes.notifications),
-          trailing: chevron,
-        },
-      ],
+    'ipv6-support': {
+      desc: t('ipv6-support.desc'),
+      leadingIcon: 'language',
+      onClick: handleIpv6Support,
+      trailing: <Switch checked={ipv6Support} onChange={handleIpv6Support} />,
     },
-    {
-      key: 'help-data',
-      title: t('sections.help-data'),
-      settings: [
-        {
-          title: t('support.title'),
-          leadingIcon: 'chat_bubble',
-          onClick: () => navigate(routes.support),
-          trailing: chevron,
-        },
-        {
-          title: t('privacy.title', { ns: 'settings' }),
-          leadingIcon: 'privacy_tip',
-          onClick: () =>
-            navigate(routes.dataPrivacy, { state: { resetScroll: true } }),
-          trailing: chevron,
-          keywords: [
-            t('monitoring.label', { ns: 'welcome' }),
-            t('diagnostic.title'),
-          ],
-        },
-        {
-          title: t('legal.title'),
-          leadingIcon: 'gavel',
-          onClick: () => navigate(routes.legal),
-          trailing: chevron,
-        },
-      ],
+    'allow-lan': {
+      desc: t('allow-lan.desc'),
+      leadingIcon: 'lan',
+      onClick: handleAllowLan,
+      trailing: <Switch checked={allowLan} onChange={handleAllowLan} />,
     },
-  ];
+    'conflict-detection': {
+      desc: t('conflict-detection.desc'),
+      leadingIcon: 'troubleshoot',
+      onClick: handleConflictDetection,
+      trailing: (
+        <Switch
+          checked={enableConflictDetection}
+          onChange={handleConflictDetection}
+        />
+      ),
+    },
+    'anti-censorship': {
+      leadingIcon: 'campaign',
+      onClick: () => navigate(routes.antiCensorship),
+      trailing: chevron,
+    },
+    profiles: {
+      desc: t('profiles.menu-desc', { ns: 'common' }),
+      leadingIcon: 'local_fire_department',
+      onClick: () => navigate(routes.profiles),
+      trailing: chevron,
+    },
+    dns: {
+      leadingIcon: 'dns',
+      onClick: () => navigate(routes.dns),
+      trailing: chevron,
+    },
+    'split-tunneling': {
+      leadingIcon: 'call_split',
+      onClick: () =>
+        navigate(routes.splitTunneling, { state: { resetScroll: true } }),
+      trailing: chevron,
+    },
+    'geo-exclusion': {
+      titleTrailing: <BetaPill />,
+      desc: t('geo-exclusion.menu-desc'),
+      leadingIcon: 'public',
+      onClick: () => navigate(routes.geoExclusion),
+      trailing: chevron,
+    },
+    'app-proxy': {
+      titleTrailing: <BetaPill />,
+      desc: t('app-proxy.menu-desc'),
+      leadingIcon: 'alt_route',
+      onClick: () => navigate(routes.socks5),
+      trailing: chevron,
+    },
+    autostart: {
+      desc: t('autostart.desc'),
+      leadingIcon: 'rocket_launch',
+      onClick: handleAutostartChanged,
+      trailing: (
+        <Switch checked={autostartEnabled} onChange={handleAutostartChanged} />
+      ),
+    },
+    appearance: {
+      leadingIcon: 'view_comfy',
+      onClick: () => navigate(routes.appearance),
+      trailing: chevron,
+    },
+    notifications: {
+      leadingIcon: 'notifications',
+      onClick: () => navigate(routes.notifications),
+      trailing: chevron,
+    },
+    support: {
+      leadingIcon: 'chat_bubble',
+      onClick: () => navigate(routes.support),
+      trailing: chevron,
+    },
+    privacy: {
+      leadingIcon: 'privacy_tip',
+      onClick: () =>
+        navigate(routes.dataPrivacy, { state: { resetScroll: true } }),
+      trailing: chevron,
+    },
+    legal: {
+      leadingIcon: 'gavel',
+      onClick: () => navigate(routes.legal),
+      trailing: chevron,
+    },
+  };
 
   const search = fold(query.trim());
   const matches = (text: string) => matchesText(text, search);
-  // a keyword-only match shows that keyword in place of the description
-  const filterRows = (settings: Setting[], keepAll: boolean) =>
-    settings.flatMap((s) => {
-      if (!search) {
-        return [s];
-      }
-      const hit = rowMatch(s, search);
-      // a row kept by its section heading keeps its own description
-      if (hit?.keyword && !keepAll) {
-        return [{ ...s, desc: t('search.includes', { keyword: hit.keyword }) }];
-      }
-      return hit || keepAll ? [s] : [];
-    });
-  // while searching, keep only matching rows under their section header;
-  // a match on the header keeps the whole section
+  const shown = settings.filter((s) => visible.includes(s.id));
+  const onScreen = shown.filter((s) => s.route === settingsRoute);
+  // settings of this screen show their text, so they match anywhere in it
+  const found = onScreen
+    .filter((s) => !search || matches(t(s.label)))
+    .map((s) => s.id);
+
+  const ownRows = (section: Section, keepAll: boolean): Setting[] =>
+    onScreen
+      .filter((s) => s.section === section)
+      .map((s) => ({ ...rows[s.id], title: t(s.label), 'data-setting': s.id }))
+      .filter(
+        (row) =>
+          keepAll ||
+          found.includes(row['data-setting']) ||
+          (typeof row.desc === 'string' && matches(row.desc)),
+      );
+  // settings of other pages match at a word start: their text is not shown here
+  const results = (section: Section): Setting[] =>
+    shown
+      .filter(
+        (s) =>
+          s.section === section &&
+          s.route !== settingsRoute &&
+          matchesWordStart(t(s.label), search),
+      )
+      .map((s) => ({
+        title: t(s.label),
+        desc: s.path.map((label) => t(label)).join(' › '),
+        leadingIcon: 'tune',
+        onClick: () => navigate(s.route, { state: { setting: s.id } }),
+        trailing: chevron,
+        'data-setting': s.id,
+      }));
+
+  // a match on a section header keeps all the rows of that section
   const visibleSections = sections
-    .map((section) => ({
-      ...section,
-      settings: filterRows(section.settings, !search || matches(section.title)),
-    }))
-    .filter((section) => section.settings.length > 0);
-  // the account section matches on its heading and on the titles it shows
-  const accountTitles = account
-    ? [
-        t('account.your-account'),
-        ...(accountState === 'no-subscription'
-          ? [t('account.choose-plan')]
-          : []),
-      ]
-    : [t('account.get-started')];
-  const showAccount =
-    !search || [t('sections.account'), ...accountTitles].some(matches);
-  // Log out and Quit are searchable too, like any other item
-  const showLogout = !!account && (!search || matches(t('account.logout')));
-  const showQuit = !search || matches(t('quit'));
+    .map((section) => {
+      const title = t(`sections.${section}`);
+      return {
+        section,
+        title,
+        items: [
+          ...ownRows(section, !search || matches(title)),
+          ...results(section),
+        ],
+      };
+    })
+    .filter(({ items }) => items.length > 0);
+  const accountRow =
+    matches(t('sections.account')) ||
+    onScreen.some((s) => s.section === 'account' && found.includes(s.id));
+  const accountResults = results('account');
+  const showAccount = accountRow || accountResults.length > 0;
+  const showLogout = found.includes('logout');
+  const showQuit = found.includes('quit');
   const noResults =
     !showAccount && visibleSections.length === 0 && !showLogout && !showQuit;
 
@@ -334,12 +287,13 @@ function Settings() {
       />
       {showAccount && (
         <SettingsSection title={t('sections.account')}>
-          <AccountSettingRow />
+          {accountRow && <AccountSettingRow />}
+          <SettingsGroup settings={accountResults} />
         </SettingsSection>
       )}
-      {visibleSections.map((section) => (
-        <SettingsSection key={section.key} title={section.title}>
-          <SettingsGroup settings={section.settings} />
+      {visibleSections.map(({ section, title, items }) => (
+        <SettingsSection key={section} title={title}>
+          <SettingsGroup settings={items} />
         </SettingsSection>
       ))}
       {noResults && (
@@ -347,11 +301,17 @@ function Settings() {
           {t('no-results-found.title', { ns: 'node-location' })}
         </p>
       )}
-      {showLogout && <LogoutButton variant="grey" />}
+      {showLogout && (
+        <SettingAnchor id="logout">
+          <LogoutButton variant="grey" />
+        </SettingAnchor>
+      )}
       {showQuit && (
-        <Button variant="destructive" onClick={exit}>
-          {t('quit')}
-        </Button>
+        <SettingAnchor id="quit">
+          <Button variant="destructive" onClick={exit}>
+            {t('quit')}
+          </Button>
+        </SettingAnchor>
       )}
       <InfoData />
     </PageAnim>

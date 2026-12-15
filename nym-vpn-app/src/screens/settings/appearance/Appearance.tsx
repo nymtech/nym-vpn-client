@@ -17,12 +17,14 @@ function Appearance() {
             leadingIcon: 'translate',
             onClick: () => navigate(routes.lang),
             trailingIcon: 'arrow_right',
+            'data-setting': 'appearance.language',
           },
           {
             title: t('display-theme'),
             leadingIcon: 'contrast',
             onClick: () => navigate(routes.display),
             trailingIcon: 'arrow_right',
+            'data-setting': 'appearance.display-theme',
           },
         ]}
       />

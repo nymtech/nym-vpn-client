@@ -43,6 +43,7 @@ function Support() {
             },
             leadingIcon: 'help',
             trailingIcon: 'open_in_new',
+            'data-setting': 'support.faq',
           },
           {
             title: t('support.contact'),
@@ -51,6 +52,7 @@ function Support() {
             },
             leadingIcon: 'mail_outline',
             trailingIcon: 'open_in_new',
+            'data-setting': 'support.contact',
           },
         ]}
       />
@@ -65,6 +67,7 @@ function Support() {
               <GitHubIcon className="fill-text-tertiary h-6 w-6" />
             ),
             trailingIcon: 'open_in_new',
+            'data-setting': 'support.github',
           },
           {
             title: t('support.matrix'),
@@ -75,6 +78,7 @@ function Support() {
               <ElementIcon className="fill-text-tertiary h-6 w-6" />
             ),
             trailingIcon: 'open_in_new',
+            'data-setting': 'support.matrix',
           },
           {
             title: t('support.discord'),
@@ -85,6 +89,7 @@ function Support() {
               <DiscordIcon className="fill-text-tertiary h-6 w-6" />
             ),
             trailingIcon: 'open_in_new',
+            'data-setting': 'support.discord',
           },
           {
             title: t('support.telegram'),
@@ -95,6 +100,7 @@ function Support() {
               <TelegramIcon className="fill-text-tertiary h-6 w-6" />
             ),
             trailingIcon: 'open_in_new',
+            'data-setting': 'support.telegram',
           },
         ]}
       />
@@ -108,6 +114,7 @@ function Support() {
             onClick: () => {
               openUrl(TranslationHelpUrl);
             },
+            'data-setting': 'support.translation',
           },
         ]}
       />

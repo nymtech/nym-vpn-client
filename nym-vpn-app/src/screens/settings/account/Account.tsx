@@ -13,6 +13,7 @@ import {
   PageAnim,
   Spinner,
 } from '../../../ui';
+import SettingAnchor from '../SettingAnchor';
 import SettingsGroup from '../SettingsGroup';
 import { CCache } from '../../../cache';
 import { useAutologin } from '../../../contexts';
@@ -176,6 +177,7 @@ function Account() {
             trailingIcon: autologinLoading ? undefined : 'open_in_new',
             trailing: autologinLoading ? <Spinner /> : undefined,
             onClick: handleManageSubscription,
+            'data-setting': 'account.manage-subscription',
           },
         ]}
       />
@@ -203,24 +205,26 @@ function Account() {
         {isAccountLinking && <Spinner className="h-4! w-4! border-2!" />}
       </div>
 
-      <CardNew>
-        <CardNewHeader>
-          <div className="flex flex-row items-center gap-2">
-            <MsIcon icon="numbers" className="text-text-secondary" />
-            <p className="text-text-primary truncate text-left text-base select-none">
-              {t('account.account-id')}
-            </p>
-          </div>
-        </CardNewHeader>
-        <CardNewBody className="pb-5">
-          <CardNewCopyableRow
-            // Displaying canonical account address, as this is NYM's default account address
-            value={accountId ?? ''}
-            label={accountId ?? ''}
-            loading={!accountId}
-          />
-        </CardNewBody>
-      </CardNew>
+      <SettingAnchor id="account.account-id" className="rounded-2xl">
+        <CardNew>
+          <CardNewHeader>
+            <div className="flex flex-row items-center gap-2">
+              <MsIcon icon="numbers" className="text-text-secondary" />
+              <p className="text-text-primary truncate text-left text-base select-none">
+                {t('account.account-id')}
+              </p>
+            </div>
+          </CardNewHeader>
+          <CardNewBody className="pb-5">
+            <CardNewCopyableRow
+              // Displaying canonical account address, as this is NYM's default account address
+              value={accountId ?? ''}
+              label={accountId ?? ''}
+              loading={!accountId}
+            />
+          </CardNewBody>
+        </CardNew>
+      </SettingAnchor>
 
       <span className="text-text-secondary text-sm">
         <Trans
@@ -238,23 +242,25 @@ function Account() {
         />
       </span>
 
-      <CardNew>
-        <CardNewHeader>
-          <div className="flex flex-row items-center gap-2">
-            <MsIcon icon="monitor" className="text-text-secondary" />
-            <p className="text-text-primary truncate text-left text-base select-none">
-              {t('account.device-id')}
-            </p>
-          </div>
-        </CardNewHeader>
-        <CardNewBody className="pb-5">
-          <CardNewCopyableRow
-            value={deviceId ?? ''}
-            label={deviceId ?? ''}
-            loading={!deviceId}
-          />
-        </CardNewBody>
-      </CardNew>
+      <SettingAnchor id="account.device-id" className="rounded-2xl">
+        <CardNew>
+          <CardNewHeader>
+            <div className="flex flex-row items-center gap-2">
+              <MsIcon icon="monitor" className="text-text-secondary" />
+              <p className="text-text-primary truncate text-left text-base select-none">
+                {t('account.device-id')}
+              </p>
+            </div>
+          </CardNewHeader>
+          <CardNewBody className="pb-5">
+            <CardNewCopyableRow
+              value={deviceId ?? ''}
+              label={deviceId ?? ''}
+              loading={!deviceId}
+            />
+          </CardNewBody>
+        </CardNew>
+      </SettingAnchor>
 
       <div className="flex flex-col gap-2">
         <LogoutButton variant="destructive-outlined" />
