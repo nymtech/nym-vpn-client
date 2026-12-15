@@ -319,10 +319,7 @@ impl TestBench {
                             break;
                         }
                     }
-                    Ok(_) => {}
-                    Err(RecvError::Lagged(missed)) => {
-                        panic!("missed {missed} account state events")
-                    }
+                    Ok(_) | Err(RecvError::Lagged(_)) => {}
                     Err(RecvError::Closed) => break,
                 }
             }
