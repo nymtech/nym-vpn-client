@@ -25,8 +25,8 @@ const UPSTREAM_UNAVAILABLE_RETRY_DELAY: Duration = Duration::from_secs(300);
 /// Run `op` — a fresh fetch attempt each call — retrying indefinitely on
 /// [retryable](VpnApiFetcherError::is_retryable) errors with capped exponential backoff (from
 /// [`INITIAL_RETRY_DELAY`], doubling up to [`MAX_RETRY_DELAY`]). A terminal error or a success
-/// returns immediately. Issuance that is briefly unavailable upstream is also retried, but on the
-/// slower fixed schedule of [`UPSTREAM_UNAVAILABLE_RETRY_DELAY`].
+/// returns immediately. Issuance that is briefly unavailable upstream, and a device the api rate
+/// limits, are also retried, on the slower fixed schedule of [`UPSTREAM_UNAVAILABLE_RETRY_DELAY`].
 ///
 /// This helper does not itself watch for pause/cancellation; wrap it in
 /// [`run_while_active`](crate::fetcher::VpnApiCredentialFetcher::run_while_active) so a pause cancels
