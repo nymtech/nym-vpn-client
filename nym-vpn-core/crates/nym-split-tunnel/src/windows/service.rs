@@ -86,7 +86,7 @@ pub fn uninstall_driver_service() -> Result<(), Error> {
     if let Ok(service) = scm.open_service(SERVICE_NAME, ServiceAccess::DELETE) {
         tracing::info!("Uninstalling split tunnel service");
 
-        service.delete().map_err(Error::InstallService)?;
+        service.delete().map_err(Error::UninstallService)?;
     }
 
     Ok(())
@@ -172,6 +172,10 @@ pub enum Error {
     /// Failed to install the split tunnel service
     #[error("Failed to install split tunnel device driver service")]
     InstallService(#[source] windows_service::Error),
+
+    /// Failed to uninstall the split tunnel service
+    #[error("Failed to uninstall split tunnel device driver service")]
+    UninstallService(#[source] windows_service::Error),
 
     /// Failed to start split tunnel service
     #[error("Failed to start split tunnel device driver service")]
