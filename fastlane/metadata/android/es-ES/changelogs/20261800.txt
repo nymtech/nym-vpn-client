@@ -1,9 +1,7 @@
-Consulta tu IP de salida cuando estés conectado, además de consejos para configuraciones no predeterminadas.
+Consulta tu IP de salida mientras estás conectado, e indicadores de los ajustes que no están en su valor predeterminado.
 
-Configuración Mixnet rediseñada: guarda tus ajustes personalizados, controles deslizantes más claros, control deslizante de 0,7-2 Mbps.
+Ajuste Mixnet rediseñado: guarda tus ajustes personalizados, controles deslizantes más claros.
 
-La búsqueda en «Configuración» ahora incluye las subpáginas.
+Nueva función de búsqueda en los ajustes.
 
 Conexiones más rápidas y fiables gracias a unos reintentos de API más inteligentes.
-
-Si pulsas una notificación VPN, vuelves a la app que tenías abierta.

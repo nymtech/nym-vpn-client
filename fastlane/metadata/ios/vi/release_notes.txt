@@ -1,10 +1,10 @@
 Tự động kết nối sau khi đổi phiếu miễn phí hoặc sau khi đăng nhập bằng mã QR. Tính năng này được bật theo mặc định, nhưng bạn có thể tắt nó đi.
 
-Tìm kiếm trong phần Cài đặt của bạn, bao gồm cả các tùy chọn trong các trang con.
+Tính năng tìm kiếm mới trong phần Cài đặt.
 
 Xem địa chỉ IP xuất khi đang kết nối, cùng với các chỉ báo giúp phát hiện bất kỳ cài đặt nào khác với mặc định.
 
-Mixnet đã được điều chỉnh lại để phù hợp với các ứng dụng khác của chúng tôi, với thanh trượt lưu lượng liên tục từ 0,7 đến 2 Mbps.
+Màn hình Điều chỉnh mixnet được làm mới để đồng bộ với các ứng dụng khác của chúng tôi, với thanh trượt lưu lượng liên tục từ 0,7 đến 2 Mbps.
 
 Quá trình chuyển đổi trạng thái kết nối diễn ra mượt mà hơn.
 

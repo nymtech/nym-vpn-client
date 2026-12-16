@@ -1,9 +1,7 @@
-Consulte ton adresse IP de sortie une fois connecté, ainsi que des astuces pour les paramètres non par défaut.
+Consulte ton IP de sortie une fois connecté, avec des indicateurs sur les paramètres modifiés.
 
-Nouvelle conception du réglage Mixnet : enregistrement des paramètres personnalisés, curseurs plus épurés, curseur de 0,7 à 2 Mbps.
+Réglage du mixnet repensé : enregistrement des paramètres personnalisés, curseurs plus épurés.
 
-La recherche dans les paramètres s'étend désormais aux sous-pages.
+Nouvelle fonction de recherche dans les paramètres.
 
 Des connexions plus rapides et plus fiables grâce à des tentatives de reconnexion API plus intelligentes.
-
-Si tu appuies sur une notification VPN, tu reviens à l'appli ouverte.

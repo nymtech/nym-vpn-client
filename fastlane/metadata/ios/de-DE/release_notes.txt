@@ -1,13 +1,13 @@
 Stelle automatisch eine Verbindung her, nachdem du einen Gratis-Pass eingelöst hast oder dich mit einem QR-Code angemeldet hast. Diese Funktion ist standardmäßig aktiviert, du kannst sie aber deaktivieren.
 
-Durchsuche deine Einstellungen, einschließlich der Optionen auf den Unterseiten.
+Neue Suchfunktion für die Einstellungen.
 
-Sieh dir deine Ausgangs-IP an, während du verbunden bist, und bekomm Hinweise, wenn eine Einstellung vom Standard abweicht.
+Sieh dir deine Austritts-IP an, während du verbunden bist, und bekomm Hinweise, wenn eine Einstellung vom Standard abweicht.
 
-Mixnet Die Einstellungen wurden angepasst, damit sie zu unseren anderen Apps passen – mit einem Schieberegler für den Datenverkehr von 0,7 bis 2 Mbit/s.
+Die Mixnet-Optimierung wurde an unsere anderen Apps angeglichen – mit einem stufenlosen Schieberegler für den Datenverkehr von 0,7 bis 2 Mbit/s.
 
 Reibungslosere Übergänge zwischen den Verbindungszuständen.
 
-Ein Absturz beim Umschalten zwischen „Werbung und Tracker blockieren“ wurde behoben.
+Ein Absturz beim Umschalten von „Werbung und Tracker blockieren“ wurde behoben.
 
 Schnellere, zuverlässigere Verbindungen mit intelligenteren Wiederholungsversuchen über verschiedene API-Adressen hinweg.

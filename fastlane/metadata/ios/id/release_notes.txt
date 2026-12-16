@@ -1,10 +1,10 @@
 Terhubung secara otomatis setelah menukarkan tiket gratis, atau setelah masuk menggunakan kode QR. Fitur ini aktif secara default, dan Anda dapat menonaktifkannya.
 
-Cari di bagian Pengaturan Anda, termasuk opsi-opsi di dalam subhalaman.
+Fitur pencarian baru untuk pengaturan.
 
 Lihat alamat IP keluar Anda saat terhubung, serta indikator yang menandai setiap pengaturan yang menyimpang dari pengaturan default.
 
-Mixnet Pengaturan telah diperbarui agar selaras dengan aplikasi kami yang lain, dengan penggeser kecepatan koneksi berkelanjutan dari 0,7 hingga 2 Mbps.
+Penyesuaian Mixnet diperbarui agar selaras dengan aplikasi kami yang lain, dengan penggeser lalu lintas berkelanjutan dari 0,7 hingga 2 Mbps.
 
 Transisi status koneksi yang lebih lancar.
 

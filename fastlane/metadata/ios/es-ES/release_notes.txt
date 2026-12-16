@@ -1,10 +1,10 @@
 Te conectas automáticamente después de canjear un pase gratuito o de iniciar sesión con un código QR. Está activada por defecto, pero puedes desactivarla.
 
-Busca en tus ajustes, incluidas las opciones de las subpáginas.
+Nueva función de búsqueda en los ajustes.
 
 Consulta tu IP de salida mientras estás conectado, además de indicaciones que te avisan de cualquier configuración que se desvíe de la predeterminada.
 
-Mixnet Se ha actualizado la configuración para que coincida con el resto de nuestras apps, con un control deslizante de tráfico continuo de 0,7 a 2 Mbps.
+Ajuste Mixnet se ha actualizado para coincidir con el resto de nuestras apps, con un control deslizante de tráfico continuo de 0,7 a 2 Mbps.
 
 Transiciones más fluidas entre los estados de conexión.
 

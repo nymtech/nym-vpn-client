@@ -1,8 +1,8 @@
 Connect automatically after redeeming a free pass, or after signing in with a QR code. On by default, and you can turn it off.
 
-Search your Settings, including options inside subpages.
+New search feature for settings.
 
-See your exit IP while connected, plus pills that flag any setting away from its default.
+See your exit IP while connected, plus labels that flag any setting changed from its default.
 
 Mixnet tuning refreshed to match our other apps, with a continuous traffic slider from 0.7 to 2 Mbps.
 

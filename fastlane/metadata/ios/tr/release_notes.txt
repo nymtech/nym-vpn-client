@@ -1,6 +1,6 @@
-Ücretsiz geçiş hakkını kullandıktan sonra veya bir QR kodu ile oturum açtıktan sonra otomatik olarak bağlan. Varsayılan olarak açıktır; isterseniz kapatabilirsiniz.
+Ücretsiz geçiş hakkını kullandıktan sonra veya bir QR kodu ile oturum açtıktan sonra otomatik olarak bağlanın. Varsayılan olarak açıktır; isterseniz kapatabilirsiniz.
 
-Ayarlarınızı, alt sayfalardaki seçenekler de dahil olmak üzere arayın.
+Ayarlar için yeni arama özelliği.
 
 Bağlıyken çıkış IP'nizi görüntüleyin; ayrıca varsayılan ayarlardan sapma olan her ayarı işaretleyen uyarılar da alabilirsiniz.
 

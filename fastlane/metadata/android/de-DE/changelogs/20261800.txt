@@ -1,9 +1,7 @@
-Hier siehst du deine Ausgangs-IP, sobald du verbunden bist, sowie Tipps für Abweichungen von den Standardeinstellungen.
+Deine Austritts-IP bei aktiver Verbindung, plus Hinweise auf Einstellungen abseits des Standards.
 
-Überarbeitete Mixnet-Einstellung: Benutzerdefinierte Einstellungen speichern, übersichtlichere Schieberegler, Schieberegler für 0,7–2 Mbit/s.
+Überarbeitete Mixnet-Optimierung: Benutzerdefinierte Einstellungen speichern, übersichtlichere Schieberegler.
 
-Die Suche in den Einstellungen umfasst nun auch Unterseiten.
+Neue Suchfunktion für die Einstellungen.
 
 Schnellere, zuverlässigere Verbindungen durch intelligentere API-Wiederholungsversuche.
-
-Wenn du auf eine VPN-Benachrichtigung tippst, kehrst du zur geöffneten App zurück.

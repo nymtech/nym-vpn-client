@@ -1,6 +1,6 @@
 Se connecter automatiquement après avoir utilisé un pass gratuit ou après s'être connecté avec un code QR. Cette option est activée par défaut, mais tu peux la désactiver.
 
-Fais une recherche dans tes paramètres, y compris dans les options des sous-pages.
+Nouvelle fonction de recherche dans les paramètres.
 
 Consulte ton adresse IP de sortie quand tu es connecté, et découvre des indicateurs qui signalent tout paramètre différent de la valeur par défaut.
 

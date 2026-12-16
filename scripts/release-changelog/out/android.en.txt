@@ -1,5 +1,7 @@
-See your exit IP when connected, plus pills for non-default settings.
-Redesigned Mixnet tuning: save custom settings, cleaner sliders, 0.7-2 Mbps slider.
-Settings search now covers subpages.
+See your exit IP while connected, and labels that flag settings changed from their default.
+
+Redesigned Mixnet tuning: save custom settings, cleaner sliders.
+
+New search feature for settings.
+
 Faster, more reliable connections via smarter API retries.
-Tapping a VPN notification returns to the open app.

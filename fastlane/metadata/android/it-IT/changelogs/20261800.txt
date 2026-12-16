@@ -1,9 +1,7 @@
-Scopri il tuo IP di uscita quando sei connesso, oltre a qualche consiglio per le impostazioni non predefinite.
+Visualizza il tuo IP di uscita quando sei connesso, con indicatori per le impostazioni diverse da quelle predefinite.
 
-Ottimizzazione Mixnet riprogettata: salva le impostazioni personalizzate, cursori più chiari, cursore da 0,7 a 2 Mbps.
+Regolazione di Mixnet riprogettata: salva le impostazioni personalizzate, cursori più chiari.
 
-La ricerca nelle impostazioni ora include anche le sottopagine.
+Nuova funzione di ricerca nelle impostazioni.
 
-Connessioni più veloci e affidabili grazie a tentativi di riconnnessione API più intelligenti.
-
-Toccando una notifica VPN torni all'app aperta.
+Connessioni più veloci e affidabili grazie a tentativi di riconnessione API più intelligenti.

@@ -1,13 +1,13 @@
 Ti connetti automaticamente dopo aver riscattato un pass gratuito o dopo aver effettuato l'accesso con un codice QR. È attivo di default, ma puoi disattivarlo.
 
-Cerca nelle tue Impostazioni, comprese le opzioni presenti nelle sottopagine.
+Nuova funzione di ricerca nelle impostazioni.
 
 Visualizza il tuo IP di uscita mentre sei connesso, oltre a delle icone che segnalano qualsiasi impostazione diversa da quella predefinita.
 
-Mixnet Le impostazioni sono state aggiornate per allinearle alle nostre altre app, con un cursore per la regolazione continua della velocità da 0,7 a 2 Mbps.
+La Regolazione di Mixnet è stata aggiornata per allinearla alle nostre altre app, con un cursore per il traffico continuo da 0,7 a 2 Mbps.
 
 Transizioni più fluide tra gli stati di connessione.
 
 Abbiamo risolto un crash che si verificava quando si attivava o disattivava l'opzione "Blocca pubblicità e tracker".
 
-Connessioni più veloci e affidabili, con tentativi di riconnnessione più intelligenti tra i vari indirizzi API.
+Connessioni più veloci e affidabili, con tentativi di riconnessione più intelligenti tra i vari indirizzi API.

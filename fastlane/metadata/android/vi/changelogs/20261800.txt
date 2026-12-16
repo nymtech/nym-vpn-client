@@ -1,9 +1,7 @@
-Xem địa chỉ IP đầu ra khi kết nối, cùng với các tùy chọn cho các thiết lập không mặc định.
+Xem IP thoát khi đang kết nối, cùng các nhãn đánh dấu những cài đặt khác với mặc định.
 
-Thiết kế lại chức năng điều chỉnh Mixnet: lưu cài đặt tùy chỉnh, thanh trượt gọn gàng hơn, thanh trượt 0,7–2 Mbps.
+Thiết kế lại chức năng điều chỉnh Mixnet: lưu cài đặt tùy chỉnh, thanh trượt gọn gàng hơn.
 
-Tính năng tìm kiếm trong phần Cài đặt hiện đã bao gồm cả các trang con.
+Tính năng tìm kiếm mới trong phần Cài đặt.
 
 Kết nối nhanh hơn, đáng tin cậy hơn nhờ cơ chế thử lại API thông minh hơn.
-
-Nhấn vào thông báo VPN để quay lại ứng dụng đang mở.
