@@ -186,6 +186,9 @@ pub fn has_full_disk_access() -> bool {
                     Err(Error::CreateEsClient(err))
                 }
             })
+            .inspect_err(|err| {
+                tracing::warn!("ES client initialization failed: {err}");
+            })
             .unwrap_or_default()
     })
 }
