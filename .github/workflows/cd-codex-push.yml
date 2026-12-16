@@ -1,9 +1,10 @@
 name: cd-codex-push
 
-# On each merge to develop that changes the OpenSpec specifications, push them to
-# codex (openspec/README.md, "Push to codex"). `retrieval-openspec push` writes
-# openspec/nym-vpn-client/specs/, records/nym-vpn-client/ and
-# snippets/nym-vpn-client/manifest.json into a codex checkout.
+# On each merge to develop that changes the OpenSpec specifications or docs/specs/,
+# push them to codex (openspec/README.md, "Push to codex"). `retrieval-openspec push`
+# writes openspec/nym-vpn-client/specs/, records/nym-vpn-client/,
+# specifications/nym-vpn-client/ (a copy of docs/specs/, checked against the codex
+# taxonomy first) and snippets/nym-vpn-client/manifest.json into a codex checkout.
 # `retrieval-openspec publish` then stops when this repository is not on the
 # codex public list or when codex holds a newer commit of it, pushes the branch
 # push/nym-vpn-client/<commit>, waits for the codex checks, and fast-forwards
@@ -17,6 +18,7 @@ on:
     branches: [develop]
     paths:
       - "openspec/specs/**"
+      - "docs/specs/**"
       - ".nym-codex/manifest.json"
       - ".github/indexer/package.json"
       - ".github/indexer/pnpm-lock.yaml"

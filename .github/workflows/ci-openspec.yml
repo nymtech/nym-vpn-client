@@ -2,11 +2,15 @@ name: ci-openspec
 
 # The OpenSpec checks on each PR that changes the specifications: unique and
 # well-formed ids below the lock (check_ids.py), spec folder names
-# (check_names.py), and an INDEX.md that matches the specs (gen_index.py).
+# (check_names.py), and an INDEX.md that matches the specs (gen_index.py). Also
+# docs/specs/ against the codex taxonomy (retrieval-openspec specs check).
 on:
   pull_request:
     paths:
       - "openspec/**"
+      - "docs/specs/**"
+      - ".github/indexer/package.json"
+      - ".github/indexer/pnpm-lock.yaml"
       - ".github/workflows/ci-openspec.yml"
 
 permissions:
@@ -29,3 +33,13 @@ jobs:
         run: python3 openspec/scripts/check_names.py check
       - name: Index
         run: python3 openspec/scripts/gen_index.py check
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # The pnpm version comes from packageManager in .github/indexer/package.json.
+      - name: Specifications tree
+        working-directory: .github/indexer
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm exec retrieval-openspec specs check --repo nym-vpn-client --root ../..

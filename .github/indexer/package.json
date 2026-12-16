@@ -14,7 +14,7 @@
     "codex-push": "retrieval-openspec push --root ../.. --manifest .nym-codex/manifest.json --target"
   },
   "dependencies": {
-    "@nymproject/retrieval-indexer": "github:nymtech/retrieval-indexer#v0.8.0",
+    "@nymproject/retrieval-indexer": "github:nymtech/retrieval-indexer#v0.9.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {
