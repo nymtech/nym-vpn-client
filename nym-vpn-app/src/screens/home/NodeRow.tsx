@@ -311,10 +311,7 @@ export function NodeRow({ type }: NodeRowProps) {
     if (userSelectedNode === 'random') return 'random';
     if (isAuto(userSelectedNode)) {
       if (isRestricted) return 'restricted';
-      return autoSelectionLabelKey(userSelectedNode, type, false) ===
-        'safest-server-selection'
-        ? 'safest'
-        : 'fastest';
+      return isSafestAuto(userSelectedNode, type) ? 'safest' : 'fastest';
     }
     return null;
   }, [gateway, isRestricted, type, userSelectedNode]);
