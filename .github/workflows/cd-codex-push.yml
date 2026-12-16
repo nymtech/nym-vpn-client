@@ -1,0 +1,71 @@
+name: cd-codex-push
+
+# On each merge to develop that changes the OpenSpec specifications, push them to
+# codex (openspec/README.md, "Push to codex"). `retrieval-openspec push` writes
+# openspec/nym-vpn-client/specs/, records/nym-vpn-client/ and
+# snippets/nym-vpn-client/manifest.json into a codex checkout.
+# `retrieval-openspec publish` then stops when this repository is not on the
+# codex public list or when codex holds a newer commit of it, pushes the branch
+# push/nym-vpn-client/<commit>, waits for the codex checks, and fast-forwards
+# codex main. It opens no pull request and deletes the branch.
+#
+# CODEX_PUSH_TOKEN can push to codex and read its check runs, and cannot write
+# check runs, commit statuses or workflow files. Only the Publish step gets it as
+# GH_TOKEN. GITHUB_TOKEN cannot write to another repository.
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "openspec/specs/**"
+      - ".nym-codex/manifest.json"
+      - ".github/indexer/package.json"
+      - ".github/indexer/pnpm-lock.yaml"
+      - ".github/workflows/cd-codex-push.yml"
+  workflow_dispatch:
+
+# One push of this repository at a time. A newer pending run replaces an older
+# pending one, which is safe: the newer commit holds its content. A push of
+# another producer can still move codex main: publish then retries.
+concurrency:
+  group: codex-push
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    if: github.repository == 'nymtech/nym-vpn-client' && github.ref == 'refs/heads/develop' && !github.event.repository.private
+    runs-on: arc-linux-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: .github/indexer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # The pnpm version comes from packageManager in package.json.
+      - name: Enable pnpm
+        run: corepack enable
+      - name: Install the indexer
+        run: pnpm install --frozen-lockfile
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nymtech/codex
+          token: ${{ secrets.CODEX_PUSH_TOKEN }}
+          path: codex
+          # The token stays off disk. publish gives it to its own git pushes.
+          persist-credentials: false
+      - name: Write the push into codex
+        run: pnpm run codex-push "$GITHUB_WORKSPACE/codex"
+      - name: Publish to codex
+        env:
+          GH_TOKEN: ${{ secrets.CODEX_PUSH_TOKEN }}
+        run: |
+          git -C "$GITHUB_WORKSPACE/codex" config user.name "github-actions[bot]"
+          git -C "$GITHUB_WORKSPACE/codex" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          pnpm exec retrieval-openspec publish --target "$GITHUB_WORKSPACE/codex" --repo nym-vpn-client
