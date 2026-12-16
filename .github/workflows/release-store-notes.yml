@@ -69,9 +69,20 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}  # only for org-scoped keys
           ANTHROPIC_MODEL: claude-opus-4-8
-        # --final: this is the final release (post-stamp), so an empty [Unreleased] may fall back to
-        # the just-stamped section. Betas must never pass --final (they'd grab the previous release).
-        run: python scripts/release-changelog/author_store.py --final
+        # --final lets an empty [Unreleased] fall back to the newest stamped section. That is only
+        # this release's section after the final bump; before it (a cut or beta: VERSION_NAME has a
+        # -beta suffix) it would be the PREVIOUS release's, so --final is passed only after the bump.
+        run: |
+          set -euo pipefail
+          name=$(sed -nE 's/.*VERSION_NAME *= *"([^"]+)".*/\1/p' nym-vpn-android/buildSrc/src/main/kotlin/Constants.kt)
+          if [ -z "$name" ]; then
+            echo "::error::VERSION_NAME not found in Constants.kt"; exit 1
+          fi
+          case "$name" in
+            *-*) echo "::notice::$name is pre-release: no fallback to a stamped section"
+                 python scripts/release-changelog/author_store.py ;;
+            *)   python scripts/release-changelog/author_store.py --final ;;
+          esac
 
       - name: Translate + auto-fit the store copy
         env:
