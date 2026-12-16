@@ -262,7 +262,10 @@ async fn ready_state_command() -> anyhow::Result<()> {
     // A force refresh re-syncs with the VPN API, going through the syncing state.
     assert_eq!(
         test_bench
-            .assert_state_changes(test_bench.command_sender.refresh_account_state(true))
+            .assert_transition(
+                AccountControllerState::Syncing,
+                test_bench.command_sender.refresh_account_state(true)
+            )
             .await,
         Ok(())
     );
@@ -301,7 +304,10 @@ async fn ready_state_command() -> anyhow::Result<()> {
 
     assert_eq!(
         test_bench
-            .assert_state_changes(test_bench.command_sender.reset_device_identity(None))
+            .assert_transition(
+                AccountControllerState::Syncing,
+                test_bench.command_sender.reset_device_identity(None)
+            )
             .await,
         Ok(())
     );
@@ -372,7 +378,10 @@ async fn error_state_command() -> anyhow::Result<()> {
     // A force refresh re-syncs with the VPN API, going through the syncing state.
     assert_eq!(
         test_bench
-            .assert_state_changes(test_bench.command_sender.refresh_account_state(true))
+            .assert_transition(
+                AccountControllerState::Syncing,
+                test_bench.command_sender.refresh_account_state(true)
+            )
             .await,
         Ok(())
     );
@@ -413,7 +422,10 @@ async fn error_state_command() -> anyhow::Result<()> {
 
     assert_eq!(
         test_bench
-            .assert_state_changes(test_bench.command_sender.reset_device_identity(None))
+            .assert_transition(
+                AccountControllerState::Syncing,
+                test_bench.command_sender.reset_device_identity(None)
+            )
             .await,
         Ok(())
     );
@@ -468,7 +480,10 @@ async fn error_state_firewall_down_triggers_sync_test() -> anyhow::Result<()> {
     // Any error reason + firewall down triggers optimistic sync (parity with local_state.rs).
     // SyncingLocalState escalates to mandatory if the cache is stale after reset.
     test_bench
-        .assert_state_changes(test_bench.command_sender.set_vpn_api_firewall_down())
+        .assert_transition(
+            AccountControllerState::Syncing,
+            test_bench.command_sender.set_vpn_api_firewall_down(),
+        )
         .await?;
 
     Ok(())
@@ -493,7 +508,10 @@ async fn non_bandwidth_error_state_firewall_down_triggers_sync_test() -> anyhow:
 
     test_bench.command_sender.set_vpn_api_firewall_up().await?;
     test_bench
-        .assert_state_changes(test_bench.command_sender.set_vpn_api_firewall_down())
+        .assert_transition(
+            AccountControllerState::Syncing,
+            test_bench.command_sender.set_vpn_api_firewall_down(),
+        )
         .await?;
 
     Ok(())
