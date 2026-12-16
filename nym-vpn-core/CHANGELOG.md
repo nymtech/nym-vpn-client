@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- [Android] Fast mode connects again on phones that refuse to bind a socket to the VPN interface after recent Android updates. The exit check now tries the bind first and falls back to the tunnel address only
+- [Android] The exit check in Fast mode no longer fails on phones that refuse to bind a socket to the VPN interface after recent Android updates. It now tries the bind first and uses the tunnel address only when the bind is refused
 - A new connection now uses the refreshed VPN API addresses for its gateway lookup instead of the ones the service started with
 - The VPN API client no longer sends the nym HTTP client internal host marker header on the wire (https://github.com/nymtech/nym-vpn-client/pull/7419)
 - Changing the bridge mode no longer disconnects and reconnects the tunnel in Mixnet mode, where bridges are not used
