@@ -56,6 +56,10 @@ on:
         description: "Reuse build artifacts from this workflow run ID instead of building (for testing)"
         type: string
         default: ""
+      skip_release_checks:
+        description: "Ship even if store notes or Android translations aren't merged (emergency only)"
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       gh_release:
@@ -287,9 +291,13 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   check-release-exists:
-    name: Check release exists
+    name: Check release can ship
     runs-on: arc-linux-latest
     needs: [resolve]
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
     steps:
       - name: Check if release exists
         id: check_release
@@ -305,6 +313,65 @@ jobs:
 
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent ; then
             echo "::error:: Tag $TAG already exists. Aborting"
+            exit 1
+          fi
+
+      # Store notes and Android translations are produced by PRs that a person has to merge.
+      # Ship fails until they are; a beta only warns, so the gap shows while there is time.
+      - name: Check store notes and Android translations are merged
+        if: needs.resolve.outputs.channel == 'ship' || needs.resolve.outputs.channel == 'beta'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ needs.resolve.outputs.channel }}
+          ANDROID: ${{ needs.resolve.outputs.android }}
+          FDROID: ${{ needs.resolve.outputs.fdroid }}
+          IOS: ${{ needs.resolve.outputs.ios }}
+          SKIP: ${{ inputs.skip_release_checks }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$CHANNEL" = ship ] && [ "$SKIP" != true ]; then LEVEL=error; else LEVEL=warning; fi
+          problems=0
+          problem() { echo "::$LEVEL:: $1"; problems=$((problems + 1)); }
+          repo="$GITHUB_REPOSITORY"
+
+          if [ "$ANDROID" = true ] || [ "$IOS" = true ]; then
+            # Both stores' notes come from one release-store-notes PR, named by the Android versionCode.
+            code=$(gh api "repos/$repo/contents/nym-vpn-android/buildSrc/src/main/kotlin/Constants.kt?ref=$SHA" \
+              --jq .content | base64 -d | sed -nE 's/.*VERSION_CODE *= *([0-9]+).*/\1/p')
+            notes="fastlane/metadata/android/en-US/changelogs/${code}.txt"
+            if ! gh api "repos/$repo/contents/$notes?ref=$SHA" --silent 2>/dev/null; then
+              problem "No store notes for this release ($notes). Run release-store-notes on $BRANCH, proofread and merge its PR, then start a new release run."
+            fi
+            open=$(gh pr list -R "$repo" --base "$BRANCH" --head "l10n/store-notes-${BRANCH//\//-}" \
+              --state open --json url --jq '.[].url')
+            if [ -n "$open" ]; then
+              problem "The store-notes PR isn't merged: $open. Proofread and merge it, then start a new release run."
+            fi
+          fi
+
+          if [ "$ANDROID" = true ] || [ "$FDROID" = true ]; then
+            # Android builds ship the translations committed to the branch, not a live Crowdin pull.
+            # Pulled = a merged translations PR, or a successful download run (which opens no PR
+            # when Crowdin has nothing new).
+            l10n_head="l10n_crowdin_android_${BRANCH}"
+            merged=$(gh pr list -R "$repo" --base "$BRANCH" --head "$l10n_head" \
+              --state merged --json number --jq 'length')
+            ran=$(gh api "repos/$repo/actions/workflows/crowdin-android-download.yml/runs?branch=$BRANCH&status=success&per_page=1" \
+              --jq .total_count)
+            if [ "$merged" -eq 0 ] && [ "$ran" -eq 0 ]; then
+              problem "Android translations were never pulled into $BRANCH. Run crowdin-android-download on $BRANCH and merge its PR."
+            fi
+            open=$(gh pr list -R "$repo" --base "$BRANCH" --head "$l10n_head" \
+              --state open --json url --jq '.[].url')
+            if [ -n "$open" ]; then
+              problem "The Android translations PR isn't merged: $open"
+            fi
+          fi
+
+          if [ "$problems" -gt 0 ] && [ "$LEVEL" = error ]; then
+            echo "::error:: Release blocked by the problem(s) above. To ship anyway, start the run with skip_release_checks."
             exit 1
           fi
 
