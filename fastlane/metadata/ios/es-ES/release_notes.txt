@@ -1,7 +1,13 @@
-Sigue conectado donde los VPN están bloqueados: los nuevos modos de puente Off / Auto / On te mantienen conectado cuando tu red intenta bloquear la conexión, cambiando de método de conexión automáticamente para lograr pasar.
+Te conectas automáticamente después de canjear un pase gratuito o de iniciar sesión con un código QR. Está activada por defecto, pero puedes desactivarla.
 
-También en esta versión:
-• Consume menos batería
-• Estado de conexión más preciso
-• Cambio del bloqueador de anuncios más fluido
-• Recordatorios de renovación más claros y redacción más coherente en toda la app
+Busca en tus ajustes, incluidas las opciones de las subpáginas.
+
+Consulta tu IP de salida mientras estás conectado, además de indicaciones que te avisan de cualquier configuración que se desvíe de la predeterminada.
+
+Mixnet Se ha actualizado la configuración para que coincida con el resto de nuestras apps, con un control deslizante de tráfico continuo de 0,7 a 2 Mbps.
+
+Transiciones más fluidas entre los estados de conexión.
+
+Se ha solucionado un fallo que provocaba que la aplicación se colgara al activar o desactivar la opción «Bloquear anuncios y rastreadores».
+
+Conexiones más rápidas y fiables con reintentos más inteligentes en todas las direcciones de la API.

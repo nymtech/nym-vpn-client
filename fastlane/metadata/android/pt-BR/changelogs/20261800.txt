@@ -1,0 +1,9 @@
+Veja seu IP de saída quando estiver conectado, além de dicas para configurações não padrão.
+
+Ajuste Mixnet redesenhado: salva configurações personalizadas, controles deslizantes mais simples, controle deslizante de 0,7 a 2 Mbps.
+
+A busca nas configurações agora inclui as subpáginas.
+
+Conexões mais rápidas e confiáveis por meio de novas tentativas de API mais inteligentes.
+
+Ao tocar em uma notificação VPN, você volta para o app aberto.

@@ -1,0 +1,9 @@
+Lihat alamat IP keluar Anda saat terhubung, serta panduan untuk pengaturan non-standar.
+
+Penyesuaian Mixnet yang didesain ulang: simpan pengaturan khusus, bilah geser yang lebih rapi, bilah geser 0,7–2 Mbps.
+
+Pencarian pengaturan kini mencakup subhalaman.
+
+Koneksi yang lebih cepat dan lebih andal berkat upaya ulang API yang lebih cerdas.
+
+Mengetuk notifikasi VPN akan mengembalikan Anda ke aplikasi yang sedang terbuka.

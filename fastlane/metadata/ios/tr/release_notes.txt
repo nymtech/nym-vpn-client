@@ -1,7 +1,13 @@
-VPN'lerin engellendiği yerlerde bağlantıda kalın: yeni Off / Auto / On köprü modları, ağınız bağlantıyı engellemeye çalıştığında bağlantı yöntemini otomatik olarak değiştirerek çevrimiçi kalmanızı sağlar.
+Ücretsiz geçiş hakkını kullandıktan sonra veya bir QR kodu ile oturum açtıktan sonra otomatik olarak bağlan. Varsayılan olarak açıktır; isterseniz kapatabilirsiniz.
 
-Bu sürümde ayrıca:
-• Bağlıyken daha az pil tüketir
-• Daha doğru bağlantı durumu
-• Reklam engelleyici geçişi daha akıcı
-• Daha anlaşılır yenileme hatırlatmaları ve uygulama genelinde daha tutarlı ifadeler
+Ayarlarınızı, alt sayfalardaki seçenekler de dahil olmak üzere arayın.
+
+Bağlıyken çıkış IP'nizi görüntüleyin; ayrıca varsayılan ayarlardan sapma olan her ayarı işaretleyen uyarılar da alabilirsiniz.
+
+Mixnet ayarları, diğer uygulamalarımızla uyumlu olacak şekilde güncellendi; 0,7 ile 2 Mbps arasında kesintisiz bir trafik kaydırma çubuğu eklendi.
+
+Bağlantı durumundaki geçişlerin daha akıcı hale getirilmesi.
+
+"Reklamları ve izleyicileri engelle" seçeneğinin etkinleştirilmesi veya devre dışı bırakılması sırasında meydana gelen çökme sorunu giderildi.
+
+API adresleri genelinde daha akıllı yeniden deneme işlemleriyle daha hızlı ve daha güvenilir bağlantılar.

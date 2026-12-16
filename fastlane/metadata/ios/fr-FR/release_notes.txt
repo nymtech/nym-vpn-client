@@ -1,7 +1,13 @@
-Restez connecté là où les VPN sont bloqués : les nouveaux modes de pont Off / Auto / On vous maintiennent en ligne lorsque votre réseau tente de bloquer la connexion, en changeant automatiquement de canal de connexion pour passer.
+Se connecter automatiquement après avoir utilisé un pass gratuit ou après s'être connecté avec un code QR. Cette option est activée par défaut, mais tu peux la désactiver.
 
-Également dans cette version :
-• Consomme moins de batterie
-• État de connexion plus précis
-• Changement du bloqueur de publicités plus fluide
-• Rappels de renouvellement plus clairs et formulation plus cohérente dans toute l'application
+Fais une recherche dans tes paramètres, y compris dans les options des sous-pages.
+
+Consulte ton adresse IP de sortie quand tu es connecté, et découvre des indicateurs qui signalent tout paramètre différent de la valeur par défaut.
+
+Mixnet : les paramètres ont été mis à jour pour s'aligner sur nos autres applications, avec un curseur de débit continu allant de 0,7 à 2 Mbps.
+
+Des transitions plus fluides entre les états de connexion.
+
+On a corrigé un plantage qui se produisait quand on activait ou désactivait l'option « Bloquer les publicités et les traceurs ».
+
+Des connexions plus rapides et plus fiables grâce à des tentatives de reconnexion plus intelligentes sur l'ensemble des adresses API.

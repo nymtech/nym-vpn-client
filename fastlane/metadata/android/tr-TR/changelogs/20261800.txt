@@ -1,0 +1,9 @@
+Bağlandığınızda çıkış IP adresinizi görün; ayrıca varsayılan olmayan ayarlar için ipuçları.
+
+Yeniden tasarlanan Mixnet ayarı: özel ayarları kaydetme, daha sade kaydırma çubukları, 0,7–2 Mbps aralığında kaydırma çubuğu.
+
+Ayarlar araması artık alt sayfaları da kapsıyor.
+
+Daha akıllı API yeniden deneme işlemleri sayesinde daha hızlı ve daha güvenilir bağlantılar.
+
+VPN bildirimine dokunduğunuzda açık olan uygulamaya geri dönersiniz.
