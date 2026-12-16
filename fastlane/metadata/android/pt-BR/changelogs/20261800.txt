@@ -1,0 +1,7 @@
+Veja seu IP de saída quando estiver conectado, além de indicadores para configurações diferentes do padrão.
+
+Configuração da Mixnet redesenhada: salva configurações personalizadas, controles deslizantes mais simples.
+
+Novo recurso de busca nas configurações.
+
+Conexões mais rápidas e confiáveis por meio de novas tentativas de API mais inteligentes.

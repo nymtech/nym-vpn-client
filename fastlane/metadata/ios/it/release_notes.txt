@@ -1,7 +1,13 @@
-Resta connesso anche dove le VPN sono bloccate: le nuove modalità bridge Off / Auto / On ti mantengono online quando la tua rete tenta di bloccare la connessione, cambiando automaticamente metodo di connessione per aggirare il blocco.
+Ti connetti automaticamente dopo aver riscattato un pass gratuito o dopo aver effettuato l'accesso con un codice QR. È attivo di default, ma puoi disattivarlo.
 
-Anche in questa versione:
-• Consuma meno batteria durante la connessione
-• Stato della connessione più preciso
-• Attivazione del blocco pubblicità più fluida
-• Promemoria di rinnovo più chiari e terminologia più coerente in tutta l'app
+Nuova funzione di ricerca nelle impostazioni.
+
+Visualizza il tuo IP di uscita mentre sei connesso, oltre a delle icone che segnalano qualsiasi impostazione diversa da quella predefinita.
+
+La Regolazione di Mixnet è stata aggiornata per allinearla alle nostre altre app, con un cursore per il traffico continuo da 0,7 a 2 Mbps.
+
+Transizioni più fluide tra gli stati di connessione.
+
+Abbiamo risolto un crash che si verificava quando si attivava o disattivava l'opzione "Blocca pubblicità e tracker".
+
+Connessioni più veloci e affidabili, con tentativi di riconnessione più intelligenti tra i vari indirizzi API.

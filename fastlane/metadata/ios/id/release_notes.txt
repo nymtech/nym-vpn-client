@@ -1,7 +1,13 @@
-Tetap terhubung di tempat VPN diblokir: mode bridge baru Off / Auto / On membuat Anda tetap online saat jaringan Anda mencoba memblokir koneksi, dengan otomatis berganti metode koneksi agar tetap tembus.
+Terhubung secara otomatis setelah menukarkan tiket gratis, atau setelah masuk menggunakan kode QR. Fitur ini aktif secara default, dan Anda dapat menonaktifkannya.
 
-Juga di versi ini:
-• Lebih hemat baterai saat terhubung
-• Status koneksi lebih akurat
-• Peralihan pemblokir iklan lebih mulus
-• Pengingat perpanjangan lebih jelas dan istilah lebih konsisten di seluruh aplikasi
+Fitur pencarian baru untuk pengaturan.
+
+Lihat alamat IP keluar Anda saat terhubung, serta indikator yang menandai setiap pengaturan yang menyimpang dari pengaturan default.
+
+Penyesuaian Mixnet diperbarui agar selaras dengan aplikasi kami yang lain, dengan penggeser lalu lintas berkelanjutan dari 0,7 hingga 2 Mbps.
+
+Transisi status koneksi yang lebih lancar.
+
+Telah diperbaiki masalah crash saat mengaktifkan atau menonaktifkan opsi "Blokir iklan dan pelacak".
+
+Koneksi yang lebih cepat dan lebih andal dengan upaya ulang yang lebih cerdas di seluruh alamat API.

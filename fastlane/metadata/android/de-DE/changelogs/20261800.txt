@@ -1,0 +1,7 @@
+Deine Austritts-IP bei aktiver Verbindung, plus Hinweise auf Einstellungen abseits des Standards.
+
+Überarbeitete Mixnet-Optimierung: Benutzerdefinierte Einstellungen speichern, übersichtlichere Schieberegler.
+
+Neue Suchfunktion für die Einstellungen.
+
+Schnellere, zuverlässigere Verbindungen durch intelligentere API-Wiederholungsversuche.

@@ -1,0 +1,7 @@
+Bağlıyken çıkış IP'nizi görün; ayrıca varsayılandan farklı ayarlar için göstergeler.
+
+Yeniden tasarlanan Mixnet ayarı: özel ayarları kaydetme, daha sade kaydırma çubukları.
+
+Ayarlar için yeni arama özelliği.
+
+Daha akıllı API yeniden deneme işlemleri sayesinde daha hızlı ve daha güvenilir bağlantılar.

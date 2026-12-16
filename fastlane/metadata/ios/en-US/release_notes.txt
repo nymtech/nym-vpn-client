@@ -1,7 +1,13 @@
-Stay connected where VPNs are blocked: the new Off / Auto / On bridge modes keep you online when your network tries to block the connection, automatically switching transports to get through.
+Connect automatically after redeeming a free pass, or after signing in with a QR code. On by default, and you can turn it off.
 
-Also in this release:
-• Uses less battery while connected
-• More accurate connection status
-• Smoother ad-block switching
-• Clearer renewal reminders and more consistent wording throughout the app
+New search feature for settings.
+
+See your exit IP while connected, plus labels that flag any setting changed from its default.
+
+Mixnet tuning refreshed to match our other apps, with a continuous traffic slider from 0.7 to 2 Mbps.
+
+Smoother connection state transitions.
+
+Fixed a crash when toggling Block ads and trackers.
+
+Faster, more reliable connections with smarter retries across API addresses.

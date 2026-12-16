@@ -1,0 +1,7 @@
+Consulta tu IP de salida mientras estás conectado, e indicadores de los ajustes que no están en su valor predeterminado.
+
+Ajuste Mixnet rediseñado: guarda tus ajustes personalizados, controles deslizantes más claros.
+
+Nueva función de búsqueda en los ajustes.
+
+Conexiones más rápidas y fiables gracias a unos reintentos de API más inteligentes.

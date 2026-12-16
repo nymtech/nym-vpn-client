@@ -1,0 +1,7 @@
+Consulte ton IP de sortie une fois connecté, avec des indicateurs sur les paramètres modifiés.
+
+Réglage du mixnet repensé : enregistrement des paramètres personnalisés, curseurs plus épurés.
+
+Nouvelle fonction de recherche dans les paramètres.
+
+Des connexions plus rapides et plus fiables grâce à des tentatives de reconnexion API plus intelligentes.

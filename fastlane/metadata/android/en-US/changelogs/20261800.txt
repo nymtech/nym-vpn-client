@@ -1,0 +1,7 @@
+See your exit IP while connected, and labels that flag settings changed from their default.
+
+Redesigned Mixnet tuning: save custom settings, cleaner sliders.
+
+New search feature for settings.
+
+Faster, more reliable connections via smarter API retries.

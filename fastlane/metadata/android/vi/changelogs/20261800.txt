@@ -1,0 +1,7 @@
+Xem IP thoát khi đang kết nối, cùng các nhãn đánh dấu những cài đặt khác với mặc định.
+
+Thiết kế lại chức năng điều chỉnh Mixnet: lưu cài đặt tùy chỉnh, thanh trượt gọn gàng hơn.
+
+Tính năng tìm kiếm mới trong phần Cài đặt.
+
+Kết nối nhanh hơn, đáng tin cậy hơn nhờ cơ chế thử lại API thông minh hơn.

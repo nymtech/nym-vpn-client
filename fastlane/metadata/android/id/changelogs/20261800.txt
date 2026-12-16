@@ -1,0 +1,7 @@
+Lihat IP keluar Anda saat terhubung, serta indikator untuk pengaturan yang berbeda dari default.
+
+Penyesuaian Mixnet yang didesain ulang: simpan pengaturan khusus, bilah geser yang lebih rapi.
+
+Fitur pencarian baru untuk pengaturan.
+
+Koneksi yang lebih cepat dan lebih andal berkat upaya ulang API yang lebih cerdas.
