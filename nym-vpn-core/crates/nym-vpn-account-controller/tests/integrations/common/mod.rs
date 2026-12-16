@@ -178,9 +178,9 @@ impl nym_vpn_store::account_summary::AccountSummaryStorage for MockEphemeralStor
 
     async fn store_summary(
         &self,
-        account: nym_vpn_lib_types::VpnAccountSummary,
+        summary: &nym_vpn_lib_types::VpnAccountSummary,
     ) -> Result<(), Self::StorageError> {
-        self.summary_storage.store_summary(account).await
+        self.summary_storage.store_summary(summary).await
     }
 
     async fn remove_summary(&self) -> Result<(), Self::StorageError> {
