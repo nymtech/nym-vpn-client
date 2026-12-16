@@ -49,12 +49,14 @@ async fn main() -> anyhow::Result<()> {
         }
         #[cfg(windows)]
         Command::UninstallService => {
-            let driver_result = uninstall_split_tunnel_driver_service()
-                .context("Failed to uninstall split tunnel driver service");
-            let service_result = uninstall_service()
-                .await
-                .context("Failed to uninstall Windows service");
-            driver_result.and(service_result)
+            uninstall_split_tunnel_driver_service()
+                .context("Failed to uninstall split tunnel driver service")
+                .and(
+                    uninstall_service()
+                        .await
+                        .context("Failed to uninstall Windows service"),
+                )?;
+            Ok(())
         }
         #[cfg(windows)]
         Command::StartService => {
