@@ -19,7 +19,7 @@ on:
 env:
   HOMEBREW_NO_ANALYTICS: 1
   GIT_USER: NYM CI
-  GIT_EMAIL: ci@nymtech.net
+  GIT_EMAIL: nymbot@lists.nymtech.net
 
 jobs:
   macos-updater:
