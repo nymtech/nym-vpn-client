@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - [Desktop] Remove the netstack two-hop mode: the `netstack` setting and `nym-vpnc tunnel set --netstack` are gone, and two-hop always uses two tunnel interfaces (https://github.com/nymtech/nym-vpn-client/pull/7505)
 
+### Fixed
+
+- [Windows] `nym-vpnd uninstall-service` now fails when either the service or the split tunnel driver can't be uninstalled, instead of reporting success unless both fail (https://github.com/nymtech/nym-vpn-client/pull/7532)
+
 
 ## [2026.18.0] - TBD
 
