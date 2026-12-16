@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- [Windows] A connection that fails while setting up its network adapters no longer leaves its tunnels and adapters behind, so later attempts no longer keep failing until reboot (https://github.com/nymtech/nym-vpn-client/pull/7509)
+
 ### Removed
 
 - [Desktop] Remove the netstack two-hop mode: the `netstack` setting and `nym-vpnc tunnel set --netstack` are gone, and two-hop always uses two tunnel interfaces (https://github.com/nymtech/nym-vpn-client/pull/7505)
