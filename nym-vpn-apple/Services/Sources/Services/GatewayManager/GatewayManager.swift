@@ -335,6 +335,10 @@ import GRPCManager
 
     func fetchGateways() async {
         defer { isLoading = false }
+#if os(macOS)
+        // setupDaemonObserver() fetches once the daemon is connected.
+        guard grpcManager.isServing else { return }
+#endif
         do {
             let result = try await worker.fetchGateways()
             logger.info(
