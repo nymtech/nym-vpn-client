@@ -1,6 +1,5 @@
 import Combine
 import Foundation
-import AppSettings
 import ConfigurationManager
 import ConnectionTypes
 import Logging
@@ -12,7 +11,6 @@ import GRPCManager
 #endif
 
 @MainActor public final class GatewayManager: ObservableObject {
-    let appSettings: AppSettings
     let configurationManager: ConfigurationManager
 #if os(macOS)
     let grpcManager: GRPCManager
@@ -44,9 +42,8 @@ import GRPCManager
     }()
 
 #if os(iOS)
-    public static let shared = GatewayManager(appSettings: .shared, configurationManager: .shared)
-    public init(appSettings: AppSettings, configurationManager: ConfigurationManager) {
-        self.appSettings = appSettings
+    public static let shared = GatewayManager(configurationManager: .shared)
+    public init(configurationManager: ConfigurationManager) {
         self.configurationManager = configurationManager
         self.entry = []
         self.exit = []
@@ -54,23 +51,17 @@ import GRPCManager
         self.entryCountries = []
         self.exitCountries = []
         self.vpnCountries = []
-        self.worker = GatewayWorker(
-            appSettings: appSettings,
-            configurationManager: configurationManager
-        )
+        self.worker = GatewayWorker(configurationManager: configurationManager)
     }
 #elseif os(macOS)
     public static let shared = GatewayManager(
-        appSettings: .shared,
         configurationManager: .shared,
         grpcManager: .shared
     )
     public init(
-        appSettings: AppSettings,
         configurationManager: ConfigurationManager,
         grpcManager: GRPCManager
     ) {
-        self.appSettings = appSettings
         self.configurationManager = configurationManager
         self.grpcManager = grpcManager
         self.entry = []
@@ -80,7 +71,6 @@ import GRPCManager
         self.exitCountries = []
         self.vpnCountries = []
         self.worker = GatewayWorker(
-            appSettings: appSettings,
             configurationManager: configurationManager,
             grpcManager: grpcManager
         )
@@ -215,10 +205,8 @@ import GRPCManager
             vpn.contains { $0.id == identifier && $0.isResidentialAvailable }
         }
     }
-}
 
-// MARK: - Recents -
-extension GatewayManager {
+    // MARK: - Recents -
     /// Gateways recently connected through, most recent first, for the given tunnel type.
     /// Entry and exit are tracked separately by core.
     public func recentGateways(
@@ -231,10 +219,8 @@ extension GatewayManager {
             return ([], [])
         }
     }
-}
 
-// MARK: - Favorites -
-extension GatewayManager {
+    // MARK: - Favorites -
     /// Reload favorites from core. Cheap — reads one small JSON file.
     public func updateFavorites() async {
         do {
@@ -268,10 +254,8 @@ extension GatewayManager {
             logger.error("Failed to store exit favorite: \(error.localizedDescription)")
         }
     }
-}
 
-// MARK: - Country -
-extension GatewayManager {
+    // MARK: - Country -
     public func shouldDisplayRegion(with countryCode: String) -> Bool {
         countriesSupportingRegions.contains(countryCode)
     }
@@ -285,10 +269,8 @@ extension GatewayManager {
         }
         return NymCountry(name: countryName, code: countryCode, regions: [])
     }
-}
 
-// MARK: - Gateway -
-extension GatewayManager {
+    // MARK: - Gateway -
     public func gateway(with gatewayId: String?, gatewayType: NodeType) -> GatewayNode? {
         switch gatewayType {
         case .entry:
@@ -340,24 +322,7 @@ extension GatewayManager {
         bestScored(in: gateways(matching: gateway, gatewayType: gatewayType))
     }
 
-    private func pool(for nodeType: NodeType) -> [GatewayNode] {
-        switch nodeType {
-        case .entry:
-            return entry
-        case .exit:
-            return exit
-        case .vpn:
-            return vpn
-        }
-    }
-
-    private func bestScored(in nodes: [GatewayNode]) -> GatewayNode? {
-        nodes.min { $0.mixnetScore.rawValue < $1.mixnetScore.rawValue }
-    }
-}
-
-// MARK: - Updating countries -
-extension GatewayManager {
+    // MARK: - Updating countries -
     func updateGateways() {
         guard !isLoading else { return }
         isLoading = true
@@ -413,11 +378,24 @@ extension GatewayManager {
             }
         }
     }
-}
 
-// MARK: - Private helpers (MainActor)
-private extension GatewayManager {
-    func setupAutoUpdates() {
+    // MARK: - Private helpers -
+    private func pool(for nodeType: NodeType) -> [GatewayNode] {
+        switch nodeType {
+        case .entry:
+            return entry
+        case .exit:
+            return exit
+        case .vpn:
+            return vpn
+        }
+    }
+
+    private func bestScored(in nodes: [GatewayNode]) -> GatewayNode? {
+        nodes.min { $0.mixnetScore.rawValue < $1.mixnetScore.rawValue }
+    }
+
+    private func setupAutoUpdates() {
         autoUpdateTask?.cancel()
         autoUpdateTask = Task { [weak self] in
             guard let self else { return }
@@ -428,7 +406,7 @@ private extension GatewayManager {
         }
     }
 
-    func configureEnvironmentChange() {
+    private func configureEnvironmentChange() {
         configurationManager.addEnvironmentDidChangeObserver { [weak self] in
             guard let self else { return }
             self.entry = []
@@ -449,7 +427,22 @@ private extension GatewayManager {
         }
     }
 
-    func localizeAndSortCountries(_ countries: [NymCountry]) -> [NymCountry] {
+#if os(macOS)
+    private func setupDaemonObserver() {
+        grpcManager.$isServing
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isServing in
+                guard isServing else { return }
+                Task {
+                    self?.updateGateways()
+                }
+            }
+            .store(in: &cancellables)
+    }
+#endif
+
+    private func localizeAndSortCountries(_ countries: [NymCountry]) -> [NymCountry] {
         var localized = countries.compactMap { country -> NymCountry? in
             guard var localizedCountry = localizedCountry(with: country.code) else { return nil }
             localizedCountry.regions = country.regions
