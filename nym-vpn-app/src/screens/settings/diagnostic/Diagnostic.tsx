@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Button, ButtonIconNew, PageAnim, Spinner } from '../../../ui';
 import { useClipboard } from '../../../hooks';
 
+// Ids only go up, even after a page reload: the backend takes a cancel as covering earlier runs too
+let lastRunId = 0;
+
 function Diagnostic() {
   const { t } = useTranslation('settings');
   const { copy } = useClipboard();
@@ -15,13 +18,13 @@ function Diagnostic() {
   const diagnosticFailed = !diagnosticRunning && !diagnosticResult;
   const [shareLoading, setShareLoading] = useState(false);
   // The run this screen is waiting for; a cancelled run no longer matches it
-  const runIdRef = useRef<string | null>(null);
+  const runIdRef = useRef<number | null>(null);
   // Re-run unmounts while a run is going, so focus goes back to it when a re-run ends
   const rerunRef = useRef<HTMLButtonElement>(null);
   const refocusRerunRef = useRef(false);
 
   const handleRunDiagnostic = useCallback(async () => {
-    const runId = crypto.randomUUID();
+    const runId = (lastRunId = Math.max(Date.now(), lastRunId + 1));
     runIdRef.current = runId;
     setDiagnosticRunning(true);
     setDiagnosticResult(null);
