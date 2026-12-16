@@ -1,0 +1,7 @@
+Connect automatically after redeeming a free pass, or after signing in with a QR code. On by default, and you can turn it off.
+Search in Settings now finds settings inside subpages too — for example, "dark" finds Appearance.
+See your exit IP while connected, plus quick pills showing any settings that are off their default.
+A new connection marker animation and smoother connection state transitions.
+Picking TLS or SSH now chooses entry gateways that actually carry that bridge, with better fallback when a bridge connects but carries no traffic.
+Fixed a crash when toggling Block ads and trackers.
+Mixnet tuning now matches our other apps, and the continuous traffic slider runs from Less data to + Anonymity.
