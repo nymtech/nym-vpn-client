@@ -41,8 +41,7 @@ struct LazyMetadataClient {
 }
 
 #[cfg(target_os = "android")]
-// Kernels before 5.7 and some Android 16+ builds refuse SO_BINDTODEVICE without root (EPERM),
-// so try it on a throwaway socket instead of guessing from the kernel version
+// Some kernels and Android 16+ builds refuse SO_BINDTODEVICE (EPERM), so test it instead of guessing from uname
 fn interface_binding_permitted(interface: &str) -> bool {
     use nix::sys::socket::{AddressFamily, SockFlag, SockType, setsockopt, socket, sockopt};
 
