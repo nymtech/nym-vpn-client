@@ -85,6 +85,9 @@ pub struct ProcessMonitorHandle {
 impl ProcessMonitor {
     pub async fn spawn() -> Result<ProcessMonitorHandle, Error> {
         check_os_version_support()?;
+        if !has_full_disk_access() {
+            return Err(Error::NeedFullDiskPermissions);
+        }
         init_endpoint_sec();
 
         let states = ProcessStates::new()?;
