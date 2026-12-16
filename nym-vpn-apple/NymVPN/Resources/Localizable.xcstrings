@@ -5464,6 +5464,39 @@
         }
       }
     },
+    "daemonUnreachable.openSettings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open daemon settings"
+          }
+        }
+      }
+    },
+    "daemonUnreachable.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app can't reach the NymVPN background service. Trying to reconnect…"
+          }
+        }
+      }
+    },
+    "daemonUnreachable.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnected from NymVPN service"
+          }
+        }
+      }
+    },
     "darkThemeTitle" : {
       "extractionState" : "manual",
       "localizations" : {

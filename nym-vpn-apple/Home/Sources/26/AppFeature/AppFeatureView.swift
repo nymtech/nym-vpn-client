@@ -66,6 +66,12 @@ public struct AppFeatureView: View {
         @Bindable var viewModel = viewModel
         decoratedRoot(viewModel: viewModel)
     }
+
+#if os(macOS)
+    private var isDaemonUnreachable: Bool {
+        !grpcManager.isServing && !connectionManager.isMockModeEnabled
+    }
+#endif
 }
 
 #if DEBUG
@@ -186,6 +192,16 @@ private extension AppFeatureView {
                     }
                 }
             }
+#if os(macOS)
+            .overlay {
+                // Home screen only, so the button can still reach Settings.
+                if isDaemonUnreachable, viewModel.path.isEmpty {
+                    DaemonUnreachableView { viewModel.oneClick.onRequestDaemonEnable?() }
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut, value: isDaemonUnreachable)
+#endif
             .overlay {
                 if !onboardingDidDisplay, !isCredentialImported {
                     OnboardingView {
