@@ -564,8 +564,9 @@ impl NymVpnServiceCommandSender {
     }
 
     pub async fn set_profile(&self, profile: Profile) -> Result<()> {
-        self.send_and_wait(VpnServiceCommand::SetProfile, profile)
-            .await?;
-        Ok(())
+        Ok(self
+            .send_and_wait(VpnServiceCommand::SetProfile, profile)
+            .await?
+            .map_err(NymVpnServiceCommandInnerError::SetTransportPreference)?)
     }
 }

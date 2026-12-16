@@ -1559,10 +1559,10 @@ impl NymVpnService for CommandInterface {
         let profile_options = ProfileOptions::try_from(request.into_inner())
             .map_err(|e| tonic::Status::invalid_argument(format!("Invalid profile: {e}")))?;
 
-        let _ = self
-            .send_and_wait(VpnServiceCommand::SetProfile, profile_options.profile)
+        self.send_and_wait(VpnServiceCommand::SetProfile, profile_options.profile)
             .await
-            .map_err(|e| tonic::Status::internal(format!("Failed to set profile: {e}")))?;
+            .map_err(|e| tonic::Status::internal(format!("Failed to set profile: {e}")))?
+            .map_err(|e| tonic::Status::failed_precondition(e.to_string()))?;
 
         Ok(tonic::Response::new(()))
     }

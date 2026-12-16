@@ -67,7 +67,7 @@ use nym_vpn_network_config::{DiscoveryRefresher, Network, NetworkCache};
 
 use super::{
     Socks5Error, Socks5Service, Socks5Status,
-    config::{NetworkEnvironments, VpnServiceConfigManager},
+    config::{NetworkEnvironments, ProfileSpecifics, VpnServiceConfigManager},
     error::{
         AccountLinksError, Error, GeoExclusionConfigError, GlobalConfigError, ListGatewaysError,
         Result, SetCustomDnsError, SetNetworkError, SetTransportPreferenceError,
@@ -330,7 +330,7 @@ pub enum VpnServiceCommand {
     ClearSplitTunnelProcesses(oneshot::Sender<()>, ()),
     #[cfg(target_os = "macos")]
     NeedFullDiskPermissions(oneshot::Sender<bool>, ()),
-    SetProfile(oneshot::Sender<()>, Profile),
+    SetProfile(oneshot::Sender<Result<(), SetTransportPreferenceError>>, Profile),
 }
 
 /// Type of service configuration storage used by the VPN service.
@@ -1565,8 +1565,7 @@ impl NymVpnService {
                 self.handle_get_recent_gateways(tx, gateway_type);
             }
             VpnServiceCommand::SetProfile(tx, profile) => {
-                self.handle_set_profile(profile).await;
-                let _ = tx.send(());
+                let _ = tx.send(self.handle_set_profile(profile).await);
             }
         }
     }
@@ -2909,18 +2908,23 @@ impl NymVpnService {
         });
     }
 
-    async fn handle_set_profile(&mut self, profile: Profile) {
+    async fn handle_set_profile(
+        &mut self,
+        profile: Profile,
+    ) -> Result<(), SetTransportPreferenceError> {
         let fallback_enabled = self
             .network_tx
             .borrow()
             .bridge_transports_enabled()
             .unwrap_or(false);
-        if matches!(profile, Profile::Restricted) && !fallback_enabled {
-            tracing::warn!("The Restricted profile needs the TLS transport, which is disabled");
-            return;
-        }
+        validate_transport_preference(
+            ProfileSpecifics::from(profile).transport_preference,
+            fallback_enabled,
+        )?;
+
         self.config_manager.set_profile(profile).await;
         self.update_tunnel_settings_with_throttle();
+        Ok(())
     }
 }
 
