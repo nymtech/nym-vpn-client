@@ -84,11 +84,11 @@ impl VpnTopologyServiceHandle {
         VpnTopologyProvider::new(self.tx.clone())
     }
 
-    /// Clear the cached topology when the network environment changes. Does not wait for an
-    /// in-flight fetch: the queue is ordered, so every later fetch sees the cleared cache.
+    /// Clear the cached topology when the network changes. Does not wait for an in-flight fetch.
     pub fn clear_cache(&self) {
-        let (completion_tx, _) = oneshot::channel();
-        let _ = self.tx.send(Command::ClearCache { completion_tx });
+        if let Err(err) = self.tx.send(Command::ClearCache) {
+            tracing::warn!("Failed to send the ClearCache command: {err}");
+        }
     }
 }
 
@@ -156,10 +156,9 @@ impl VpnTopologyService {
                         }
                         completion_tx.send(()).ok();
                     }
-                    Command::ClearCache { completion_tx } => {
+                    Command::ClearCache => {
                         tracing::info!("Clearing topology cache");
                         self.latest_topology = None;
-                        completion_tx.send(()).ok();
                     }
                 },
                 _ = self.shutdown_token.cancelled() => break,
@@ -237,9 +236,7 @@ enum Command {
         min_gateway_performance: u8,
         completion_tx: Sender<()>,
     },
-    ClearCache {
-        completion_tx: Sender<()>,
-    },
+    ClearCache,
 }
 
 #[derive(Debug)]
