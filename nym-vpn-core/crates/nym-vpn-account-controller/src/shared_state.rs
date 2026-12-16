@@ -4,10 +4,8 @@
 use nym_bandwidth_controller::{AvailableTicketbooks, requests::BandwidthControllerRequestSender};
 use nym_bandwidth_fetcher::NyxdCredentialFetcher;
 use nym_offline_monitor::ConnectivityMonitor;
-use nym_vpn_api_client::{
-    VpnApiClient,
-    types::{Device, VpnAccount},
-};
+use nym_vpn_account::VpnAccount;
+use nym_vpn_api_client::{VpnApiClient, types::Device};
 use nym_vpn_lib_types::VpnAccountSummary;
 use std::sync::Arc;
 
@@ -145,9 +143,15 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
             return Err(Error::NoAccountStored);
         };
 
+        let mnemonic =
+            bip39::Mnemonic::parse(account.get_mnemonic().as_str()).map_err(Error::internal)?;
+        let ecash_keypair =
+            nym_vpn_account::derive_ecash_keypair(mnemonic).map_err(Error::internal)?;
+
         let fetcher = match VpnApiCredentialFetcher::new(
             self.vpn_api_client.clone(),
-            account,
+            account.id(),
+            ecash_keypair,
             device,
             self.config.data_dir.clone(),
             self.cancel_token.child_token(),
@@ -197,18 +201,19 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
             return Err(Error::NoAccountStored);
         };
 
-        let ecash_seed = account
-            .ecash_keypair_seed()
-            .map_err(|err| Error::internal(format!("ecash seed derivation failure: {err}")))?;
+        let mnemonic =
+            bip39::Mnemonic::parse(account.get_mnemonic().as_str()).map_err(Error::internal)?;
+        let ecash_keypair = nym_vpn_account::derive_ecash_keypair(mnemonic)
+            .map_err(|err| Error::internal(format!("ecash keypair derivation failure: {err}")))?;
 
         let client = self.nyxd_client.inner_client(&account.get_mnemonic())?;
 
         let fetcher = Arc::new(
-            NyxdCredentialFetcher::new(
+            NyxdCredentialFetcher::new_with_keypair(
                 client,
                 &self.config.storage_paths.credential_requests_database_path,
                 None,
-                ecash_seed,
+                ecash_keypair,
             )
             .await
             .map_err(|err| {

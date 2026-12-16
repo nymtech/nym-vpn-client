@@ -95,14 +95,14 @@ pub(crate) fn handle_get_account_identity<C: ConnectivityMonitor>(
 ) -> Result<Option<String>, Error> {
     Ok(shared_state
         .vpn_api_account
-        .as_ref()
+        .as_deref()
         .map(|account| account.id()))
 }
 
 pub(crate) async fn handle_get_canonical_account_identity<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
 ) -> Result<Option<String>, Error> {
-    let Some(account) = shared_state.vpn_api_account.as_ref() else {
+    let Some(account) = shared_state.vpn_api_account.as_deref() else {
         return Err(Error::NoAccountStored);
     };
 
@@ -124,7 +124,7 @@ pub(crate) fn handle_get_account_mode<C: ConnectivityMonitor>(
 ) -> Result<Option<StoredAccountMode>, Error> {
     Ok(shared_state
         .vpn_api_account
-        .as_ref()
+        .as_deref()
         .map(|account| account.mode().into()))
 }
 
@@ -133,7 +133,7 @@ async fn handle_get_usage<C: ConnectivityMonitor>(
 ) -> Result<Vec<NymVpnUsage>, Error> {
     let account = shared_state
         .vpn_api_account
-        .as_ref()
+        .as_deref()
         .ok_or(Error::NoAccountStored)?;
 
     let usage = shared_state.vpn_api_client.get_usage(account).await?;
@@ -161,7 +161,7 @@ async fn handle_get_devices<C: ConnectivityMonitor>(
 
     let account = shared_state
         .vpn_api_account
-        .as_ref()
+        .as_deref()
         .ok_or(Error::NoAccountStored)?;
 
     let devices = shared_state.vpn_api_client.get_devices(account).await?;
@@ -181,7 +181,7 @@ async fn handle_get_active_devices<C: ConnectivityMonitor>(
 
     let account = shared_state
         .vpn_api_account
-        .as_ref()
+        .as_deref()
         .ok_or(Error::NoAccountStored)?;
 
     let devices = shared_state
@@ -208,7 +208,7 @@ async fn handle_is_trial_eligible<C: ConnectivityMonitor>(
 ) -> Result<bool, Error> {
     let account = shared_state
         .vpn_api_account
-        .as_ref()
+        .as_deref()
         .ok_or(Error::NoAccountStored)?;
 
     let eligible = shared_state
@@ -240,7 +240,7 @@ async fn handle_apply_freepass<C: ConnectivityMonitor>(
 ) -> Result<(), Error> {
     let account = shared_state
         .vpn_api_account
-        .as_ref()
+        .as_deref()
         .ok_or(Error::NoAccountStored)?;
 
     match shared_state
@@ -270,7 +270,7 @@ async fn handle_check_apple_intro_offer_eligibility<C: ConnectivityMonitor>(
 ) -> Result<Option<String>, Error> {
     let account = shared_state
         .vpn_api_account
-        .as_ref()
+        .as_deref()
         .ok_or(Error::NoAccountStored)?;
 
     let compact_jws = shared_state
@@ -308,7 +308,7 @@ pub(crate) async fn handle_get_deeplink<C: ConnectivityMonitor>(
     if params.kind == DeeplinkKind::PrivyLink
         && shared_state
             .vpn_api_account
-            .as_ref()
+            .as_deref()
             .map(|vpn_account| !vpn_account.mode().is_api())
             .unwrap_or(true)
     {
@@ -338,7 +338,7 @@ pub(crate) async fn handle_get_autologin_deeplink<C: ConnectivityMonitor>(
 ) -> Result<AutologinResponse, Error> {
     let account = shared_state
         .vpn_api_account
-        .as_ref()
+        .as_deref()
         .ok_or(Error::NoAccountStored)?;
     let mnemonic = account.get_mnemonic();
 
