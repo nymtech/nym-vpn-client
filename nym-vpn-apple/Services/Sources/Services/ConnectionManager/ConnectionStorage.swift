@@ -85,7 +85,6 @@ extension ConnectionStorage {
             enableTwoHop: true,
             bridgeMode: .off,
             enableAdBlocking: false,
-            netstack: false,
             residentialExit: false,
             mixnetTuningConfig: .defaults,
             splitTunnelConfig: SplitTunnelConfig(),

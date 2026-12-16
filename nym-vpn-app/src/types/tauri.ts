@@ -611,7 +611,6 @@ export type VpndConfig = {
   disableIpv6: boolean;
   vpnMode: VpnMode;
   bridgeMode: BridgeMode;
-  netstack: boolean;
   frontingMode: FrontingMode;
   transportPreference: BridgeTransport | null;
   minGatewayVpnPerformance: number | null;

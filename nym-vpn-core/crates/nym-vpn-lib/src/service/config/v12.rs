@@ -91,7 +91,6 @@ impl TryFrom<VpnServiceConfig> for nym_vpn_lib_types::VpnServiceConfig {
             bridge_mode: value.enable_bridges.into(),
             enable_ad_blocking: value.enable_ad_blocking,
             fronting_mode,
-            netstack: value.netstack,
             min_gateway_vpn_performance: value.min_gateway_vpn_performance,
             residential_exit: value.residential_exit,
             mixnet_traffic,

@@ -127,7 +127,6 @@ pub enum VpnServiceCommand {
     SetExitPoint(oneshot::Sender<()>, ExitPoint),
     SetDisableIPv6(oneshot::Sender<()>, bool),
     SetEnableTwoHop(oneshot::Sender<()>, bool),
-    SetNetstack(oneshot::Sender<()>, bool),
     SetAllowLan(oneshot::Sender<()>, bool),
     SetBridgeMode(oneshot::Sender<()>, nym_vpn_lib_types::BridgeMode),
     SetEnableAdBlocking(oneshot::Sender<()>, bool),
@@ -1262,10 +1261,6 @@ impl NymVpnService {
                         .await,
                 );
             }
-            VpnServiceCommand::SetNetstack(tx, netstack) => {
-                self.handle_set_netstack(netstack).await;
-                let _ = tx.send(());
-            }
             VpnServiceCommand::SetAllowLan(tx, allow_lan) => {
                 self.handle_set_allow_lan(allow_lan).await;
                 let _ = tx.send(());
@@ -1646,11 +1641,6 @@ impl NymVpnService {
 
     async fn handle_set_enable_two_hop(&mut self, enable_two_hop: bool) {
         self.config_manager.set_enable_two_hop(enable_two_hop).await;
-        self.update_tunnel_settings_with_throttle();
-    }
-
-    async fn handle_set_netstack(&mut self, netstack: bool) {
-        self.config_manager.set_netstack(netstack).await;
         self.update_tunnel_settings_with_throttle();
     }
 

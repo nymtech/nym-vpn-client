@@ -262,7 +262,6 @@ impl TryFrom<&nym_vpn_lib_types::VpnServiceConfig> for VpnServiceConfigExt {
             enable_conflict_detection: value.enable_conflict_detection,
             fronting_mode,
             transport_preference: value.transport_preference.map(Into::into),
-            netstack: value.netstack,
             min_gateway_vpn_performance: value.min_gateway_vpn_performance,
             residential_exit: value.residential_exit,
             custom_dns,

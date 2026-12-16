@@ -42,12 +42,6 @@ pub enum RoutingConfig {
         /// Public exit gateway IP
         exit_gateway_address: IpAddr,
     },
-    WireguardNetstack {
-        exit_tun_name: String,
-        exit_tun_mtu: u16,
-        #[cfg(not(target_os = "linux"))]
-        entry_gateway_address: IpAddr,
-    },
 }
 
 #[cfg(target_os = "linux")]
@@ -140,9 +134,6 @@ impl RouteHandler {
                 exit_tun_name,
                 ..
             } => vec![entry_tun_name.clone(), exit_tun_name.clone()],
-            RoutingConfig::WireguardNetstack { exit_tun_name, .. } => {
-                vec![exit_tun_name.clone()]
-            }
         }
     }
 
@@ -220,23 +211,6 @@ impl RouteHandler {
                     exit_gateway_address,
                     entry_tun_name,
                     entry_tun_mtu,
-                ));
-                routes.extend(Self::get_default_routes(
-                    exit_tun_name,
-                    exit_tun_mtu,
-                    enable_ipv6,
-                ));
-            }
-            RoutingConfig::WireguardNetstack {
-                exit_tun_name,
-                exit_tun_mtu,
-                #[cfg(not(target_os = "linux"))]
-                entry_gateway_address,
-            } => {
-                #[cfg(not(target_os = "linux"))]
-                routes.insert(RequiredRoute::new(
-                    IpNetwork::from(entry_gateway_address),
-                    NetNode::DefaultNode,
                 ));
                 routes.extend(Self::get_default_routes(
                     exit_tun_name,
