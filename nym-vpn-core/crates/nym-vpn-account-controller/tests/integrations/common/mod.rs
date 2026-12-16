@@ -356,7 +356,12 @@ impl TestBench {
             loop {
                 match events.recv().await {
                     Ok(AccountControllerEvent::NewState(state)) if state == expected => break,
-                    Ok(_) | Err(RecvError::Lagged(_)) => {}
+                    Ok(_) => {}
+                    Err(RecvError::Lagged(skipped)) => {
+                        tracing::warn!(
+                            "account controller event receiver lagged, skipped {skipped} events"
+                        );
+                    }
                     Err(RecvError::Closed) => panic!("account controller event channel closed"),
                 }
             }
