@@ -21,7 +21,6 @@ import GRPCManager
     let logger = Logger(label: "GatewayManager")
 
     var isLoading = false
-    var gatewayStore = GatewayNodeStore()
     var cancellables = Set<AnyCancellable>()
 
     private var autoUpdateTask: Task<Void, Never>?
@@ -59,8 +58,6 @@ import GRPCManager
             appSettings: appSettings,
             configurationManager: configurationManager
         )
-        loadGatewayStore()
-        loadPrebundledServersIfNecessary()
     }
 #elseif os(macOS)
     public static let shared = GatewayManager(
@@ -87,8 +84,6 @@ import GRPCManager
             configurationManager: configurationManager,
             grpcManager: grpcManager
         )
-        loadGatewayStore()
-        loadPrebundledServersIfNecessary()
         setupDaemonObserver()
     }
 #endif
@@ -364,13 +359,7 @@ extension GatewayManager {
 // MARK: - Updating countries -
 extension GatewayManager {
     func updateGateways() {
-        guard !isLoading, needsReload()
-        else {
-            if entry.isEmpty || exit.isEmpty || vpn.isEmpty {
-                loadGatewaysFromStore()
-            }
-            return
-        }
+        guard !isLoading else { return }
         isLoading = true
         gatewayUpdateTask?.cancel()
         gatewayUpdateTask = Task { [weak self] in
@@ -399,15 +388,6 @@ extension GatewayManager {
             exit = result.exit
             vpn = result.vpn
 
-            gatewayStore.entry = result.entry
-            gatewayStore.exit  = result.exit
-            gatewayStore.vpn = result.vpn
-            gatewayStore.lastFetchDate = Date()
-#if SANTA
-            gatewayStore.fetchedForEnv = configurationManager.currentEnvString
-#endif
-
-            storeGatewayStore()
             updateCountriesFromGateways()
         } catch is CancellationError {
             return
@@ -448,32 +428,15 @@ private extension GatewayManager {
         }
     }
 
-    func needsReload() -> Bool {
-#if SANTA
-        GatewayCacheReloadPolicy.needsReload(
-            store: gatewayStore,
-            currentEnv: configurationManager.currentEnvString
-        )
-#else
-        guard let lastFetchDate = gatewayStore.lastFetchDate else { return true }
-        return Date().timeIntervalSince(lastFetchDate) > 600
-#endif
-    }
-
-    func loadGatewaysFromStore() {
-        exit = gatewayStore.exit
-        entry = gatewayStore.entry
-        vpn = gatewayStore.vpn
-    }
-
     func configureEnvironmentChange() {
         configurationManager.addEnvironmentDidChangeObserver { [weak self] in
             guard let self else { return }
-#if SANTA
-            self.clearGatewayStoreForEnvironmentChange()
-#else
-            self.gatewayStore.lastFetchDate = nil
-#endif
+            self.entry = []
+            self.exit = []
+            self.vpn = []
+            self.entryCountries = []
+            self.exitCountries = []
+            self.vpnCountries = []
             Task { @MainActor in
                 self.gatewayUpdateTask?.cancel()
                 self.isLoading = false
