@@ -155,7 +155,7 @@ fun ServerScreen(
 	)
 
 	val tunnelMode = appUiState.vpnConfig.mode
-	val isQuicEnabled = appUiState.settings.bridgeMode == BridgeMode.ON
+	val isQuicEnabled = appUiState.vpnConfig.bridgeMode == BridgeMode.ON
 
 	val gatewayType = remember(selectedLocation, tunnelMode) {
 		when (tunnelMode) {

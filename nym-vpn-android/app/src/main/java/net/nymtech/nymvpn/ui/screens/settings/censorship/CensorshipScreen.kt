@@ -33,7 +33,7 @@ import nym_vpn_lib_types.BridgeTransport
 @Composable
 fun CensorshipScreen(appUiState: AppUiState, viewModel: CensorshipViewModel = hiltViewModel()) {
 	CensorshipScreen(
-		bridgeMode = appUiState.settings.bridgeMode,
+		bridgeMode = appUiState.vpnConfig.bridgeMode,
 		onBridgeModeSelected = { mode -> viewModel.onBridgeModeSelected(mode) },
 		stealthModeEnabled = appUiState.vpnConfig.stealthMode,
 		onStealthModeEnable = { enabled -> viewModel.onStealthModeEnabled(enabled) },

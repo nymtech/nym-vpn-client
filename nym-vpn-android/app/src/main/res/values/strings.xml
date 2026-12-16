@@ -703,6 +703,8 @@
 	<string name="profiles_safest_description">Best performing servers, never your own country</string>
 	<string name="profiles_random_title">Random</string>
 	<string name="profiles_random_description">Different servers for every connection</string>
+	<string name="profiles_restricted_title">Restricted</string>
+	<string name="profiles_restricted_description">For networks that block the usual addresses, dVPN mode only</string>
 	<string name="profiles_most_private_title">Anonymous</string>
 	<string name="profiles_most_private_description">Mixnet mode with closest servers to you</string>
 	<string name="profiles_fastest_title">Fastest</string>
