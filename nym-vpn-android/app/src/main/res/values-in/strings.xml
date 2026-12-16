@@ -103,6 +103,7 @@
 	<string name="app_update_available_body">Versi terbaru NymVPN sudah tersedia. Anda dapat terus menggunakan versi ini, atau memperbarui sekarang.</string>
 	<string name="app_update_not_now">Bukan sekarang</string>
 	<string name="update">Pembaruan</string>
+	<string name="log_out_failed">Tidak dapat keluar. Coba lagi.</string>
 	<string name="log_out_title">Mau keluar dari perangkat ini?</string>
 	<string name="log_out_body">Tindakan ini memutuskan koneksi VPN dan menghapus akun Anda dari perangkat ini. Tanpa frasa sandi, Anda tidak dapat masuk kembali.</string>
 	<string name="log_out_passphrase_confirm">Saya telah menyimpan frasa sandi saya</string>
@@ -183,6 +184,9 @@
 	<string name="connection_state_awaiting_credentials">Menyiapkan kredensial akses</string>
 	<string name="connection_state_refreshing_gateways">Memperbarui daftar server</string>
 	<string name="connection_state_selecting_gateways">Memilih server terbaik</string>
+	<string name="connection_route_front">Main route unreachable, trying an alternative route</string>
+	<string name="connection_route_relay">Reaching the network through a relay route</string>
+	<string name="connection_route_landed">Connected to a new route</string>
 	<string name="connection_state_connecting_mixnet_client">Mendaftar secara anonim di server</string>
 	<string name="connection_state_connecting_tunnel">Membangun koneksi server</string>
 	<!-- One-click mode -->
@@ -198,6 +202,20 @@
 	<string name="connection_status_no_internet">Koneksi internet tidak ditemukan</string>
 	<string name="connection_status_fast_mode">perlindungan dVPN</string>
 	<string name="connection_status_anonymous">Perlindungan Mixnet</string>
+	<string name="exit_ip">IP keluar</string>
+	<string name="home_pill_bridge">Bridge</string>
+	<string name="home_pill_tuning">Penyesuaian</string>
+	<string name="home_pill_split_tunnel">Split tunneling</string>
+	<string name="home_pill_excluded">Dikecualikan</string>
+	<string name="home_pill_dns">DNS</string>
+	<string name="home_pill_custom">Kustom</string>
+	<string name="home_pill_click_label">membuka pengaturan ini</string>
+	<plurals name="home_pill_apps">
+		<item quantity="other">%d aplikasi</item>
+	</plurals>
+	<plurals name="home_pill_regions">
+		<item quantity="other">%d wilayah</item>
+	</plurals>
 	<!-- Server Screen -->
 	<string name="gateway_safest">Auto</string>
 	<string name="gateway_random">Server acak</string>
@@ -266,6 +284,7 @@
 	<string name="settings_section_app">Aplikasi</string>
 	<string name="settings_section_help_data">Bantuan dan data</string>
 	<string name="settings_search_placeholder">Cari pengaturan</string>
+	<string name="settings_search_includes">Mencakup %1$s</string>
 	<string name="settings_legal_title">Hukum</string>
 	<string name="settings_geo_exclusion_title">Pengecualian geografis</string>
 	<string name="settings_geo_exclusion_description">Rentang IP tertentu terhubung secara langsung</string>
@@ -404,7 +423,7 @@
 	<string name="censorship_stealth_link">https://nym.com/features/stealth-api-connect</string>
 	<string name="censorship_transport_title">Protokol transport bridge</string>
 	<string name="censorship_transport_description">Pilih protokol yang digunakan oleh koneksi bridge.</string>
-	<string name="censorship_transport_auto_title">Standar</string>
+	<string name="censorship_transport_auto_title">Auto</string>
 	<string name="censorship_transport_auto_description">Mencoba QUIC terlebih dahulu, lalu beralih ke TLS atau SSH jika upaya tersebut gagal.</string>
 	<string name="censorship_transport_quic_title">QUIC</string>
 	<string name="censorship_transport_quic_description">Selalu gunakan QUIC.</string>
@@ -483,6 +502,7 @@
 	<!-- Account screen -->
 	<string name="account_info_manage_button">Kelola langganan Anda</string>
 	<string name="account_info_renew_auth_title">Perpanjang langganan Anda</string>
+	<string name="account_info_get_subscription_auth_title">Dapatkan langganan</string>
 	<string name="account_info_link_auth_subtitle">Konfirmasi bahwa ini Anda untuk menambahkan login melalui media sosial</string>
 	<string name="account_info_manage_auth_subtitle">Konfirmasi bahwa ini Anda untuk mendapatkan kode akses Anda</string>
 	<string name="account_info_id_title">ID Akun</string>
@@ -577,6 +597,9 @@
 	<string name="mixnet_tuning_current_speed">Laju paket</string>
 	<string name="mixnet_tuning_current_latency">Latensi</string>
 	<string name="mixnet_tuning_internet_speed">Sesuai dengan kecepatan internet</string>
+	<string name="mixnet_tuning_speed_up_to">Hingga %1$s Mbps</string>
+	<string name="mixnet_tuning_latency_at_least">Minimal %1$s ms</string>
+	<string name="mixnet_tuning_description">Sesuaikan pola lalu lintas mixnet Anda.</string>
 	<string name="mixnet_tuning_current_description">Latensi bolak-balik (RTT) yang diperkirakan pada jaringan standar</string>
 	<string name="mixnet_tuning_traffic_title">Mengirimkan lalu lintas secara terus-menerus</string>
 	<string name="mixnet_tuning_traffic_off_title">Latar belakang, cakupan, dan tingkat lalu lintas</string>
@@ -595,13 +618,16 @@
 	<string name="mixnet_tuning_delays_description">Sesuaikan penundaan waktu untuk mengubah seberapa baik paket-paket Anda dicampur.</string>
 	<string name="mixnet_tuning_delays_min">Rendah\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_max">Tinggi\n%1$s ms</string>
-	<string name="mixnet_tuning_delays_default_value">Default\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">Standar\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Saat ini\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Lebih cepat</string>
+	<string name="mixnet_tuning_slider_less_data_label">Lebih sedikit data</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonimitas</string>
 	<string name="mixnet_tuning_link_text">Pelajari lebih lanjut tentang penyetelan Mixnet</string>
 	<string name="mixnet_tuning_save_button">Simpan pengaturan khusus</string>
 	<string name="mixnet_tuning_restore_button">Kembalikan pengaturan default</string>
+	<string name="mixnet_tuning_saved">Pengaturan kustom penyesuaian mixnet telah disimpan. Pengaturan ini akan berlaku pada koneksi Anda berikutnya.</string>
+	<string name="mixnet_tuning_save_failed">Tidak dapat menyimpan pengaturan penyesuaian mixnet. Coba lagi.</string>
 	<!-- Diagnostic screen -->
 	<string name="diagnostic_run_button">Jalankan pemeriksaan diagnostik</string>
 	<string name="diagnostic_share_button">Bagikan laporan</string>
@@ -626,6 +652,8 @@
 	<string name="node_families_description_link">pengaturan notifikasi</string>
 	<string name="node_families_connect_button">Tetap terhubung</string>
 	<string name="node_families_error_message">Server masuk dan keluar ini tidak sepenuhnya independen. Pilih server yang berbeda, atau tetap terhubung.</string>
+	<string name="node_unavailable_in_mixnet">This node is not available in Mixnet mode, choose another node or Fastest first</string>
+	<string name="node_unavailable_in_dvpn">This node is not available in dVPN mode, choose another node or Fastest first</string>
 	<!-- Geo Exclusion -->
 	<string name="geo_exclusion_enable_title">Aktifkan pengecualian geografis</string>
 	<string name="geo_exclusion_description">Mengarahkan lalu lintas untuk wilayah tertentu agar melewati jalur di luar terowongan VPN, sehingga aplikasi domestik dapat berjalan dengan kecepatan penuh. Semua lalu lintas lainnya tetap terlindungi.</string>

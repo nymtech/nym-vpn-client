@@ -102,6 +102,7 @@
 	<string name="app_update_available_body">NymVPN-এর একটি নতুন সংস্করণ উপলব্ধ। আপনি এই সংস্করণটি ব্যবহার চালিয়ে যেতে পারেন, অথবা এখনই আপডেট করতে পারেন।</string>
 	<string name="app_update_not_now">এখন নয়</string>
 	<string name="update">আপডেট</string>
+	<string name="log_out_failed">লগ আউট করা যায়নি। আবার চেষ্টা করুন।</string>
 	<string name="log_out_title">এই ডিভাইস থেকে লগ আউট করবেন?</string>
 	<string name="log_out_body">এটি VPN বিচ্ছিন্ন করে এবং এই ডিভাইস থেকে আপনার অ্যাকাউন্ট মুছে ফেলে। আপনার পাসফ্রেজ ছাড়া আপনি আবার লগইন করতে পারবেন না।</string>
 	<string name="log_out_passphrase_confirm">আমি আমার পাসফ্রেজ সংরক্ষণ করেছি</string>
@@ -182,6 +183,9 @@
 	<string name="connection_state_awaiting_credentials">ক্রেডেনশিয়াল প্রস্তুত করা হচ্ছে</string>
 	<string name="connection_state_refreshing_gateways">সার্ভার তালিকা আপডেট করা হচ্ছে</string>
 	<string name="connection_state_selecting_gateways">সেরা সার্ভার নির্বাচন করা</string>
+	<string name="connection_route_front">Main route unreachable, trying an alternative route</string>
+	<string name="connection_route_relay">Reaching the network through a relay route</string>
+	<string name="connection_route_landed">Connected to a new route</string>
 	<string name="connection_state_connecting_mixnet_client">বেনামে সার্ভারগুলোর সাথে নিবন্ধন করা হচ্ছে</string>
 	<string name="connection_state_connecting_tunnel">সার্ভারের সাথে সংযোগ স্থাপন করা হচ্ছে</string>
 	<!-- One-click mode -->
@@ -197,6 +201,22 @@
 	<string name="connection_status_no_internet">কোনো ইন্টারনেট সংযোগ পাওয়া যায়নি</string>
 	<string name="connection_status_fast_mode">dVPN সুরক্ষা</string>
 	<string name="connection_status_anonymous">মিক্সনেট সুরক্ষা</string>
+	<string name="exit_ip">এক্সিট IP</string>
+	<string name="home_pill_bridge">ব্রিজ</string>
+	<string name="home_pill_tuning">টিউনিং</string>
+	<string name="home_pill_split_tunnel">স্প্লিট টানেলিং</string>
+	<string name="home_pill_excluded">বাদ দেওয়া</string>
+	<string name="home_pill_dns">DNS</string>
+	<string name="home_pill_custom">কাস্টম</string>
+	<string name="home_pill_click_label">এই সেটিং খোলা</string>
+	<plurals name="home_pill_apps">
+		<item quantity="one">%dটি অ্যাপ</item>
+		<item quantity="other">%dটি অ্যাপ</item>
+	</plurals>
+	<plurals name="home_pill_regions">
+		<item quantity="one">%dটি অঞ্চল</item>
+		<item quantity="other">%dটি অঞ্চল</item>
+	</plurals>
 	<!-- Server Screen -->
 	<string name="gateway_safest">স্বয়ংক্রিয়</string>
 	<string name="gateway_random">এলোমেলো সার্ভার</string>
@@ -267,6 +287,7 @@
 	<string name="settings_section_app">অ্যাপসমূহ</string>
 	<string name="settings_section_help_data">সহায়তা ও ডেটা</string>
 	<string name="settings_search_placeholder">সেটিংসে খুঁজুন</string>
+	<string name="settings_search_includes">%1$s অন্তর্ভুক্ত</string>
 	<string name="settings_legal_title">আইনি</string>
 	<string name="settings_geo_exclusion_title">জিও-এক্সক্লুশন</string>
 	<string name="settings_geo_exclusion_description">নির্দিষ্ট আইপি পরিসর সরাসরি সংযুক্ত করে</string>
@@ -407,7 +428,7 @@
 	<string name="censorship_stealth_link">https://nym.com/features/stealth-api-connect</string>
 	<string name="censorship_transport_title">ব্রিজ ট্রান্সপোর্ট</string>
 	<string name="censorship_transport_description">ব্রিজ সংযোগ কোন প্রটোকল ব্যবহার করবে তা বেছে নিন।</string>
-	<string name="censorship_transport_auto_title">ডিফল্ট</string>
+	<string name="censorship_transport_auto_title">স্বয়ংক্রিয়</string>
 	<string name="censorship_transport_auto_description">প্রথমে QUIC চেষ্টা করে, ব্যর্থ হলে TLS বা SSH-এ ফিরে যায়।</string>
 	<string name="censorship_transport_quic_title">QUIC</string>
 	<string name="censorship_transport_quic_description">সবসময় QUIC ব্যবহার করুন।</string>
@@ -486,6 +507,7 @@
 	<!-- Account screen -->
 	<string name="account_info_manage_button">আপনার সাবস্ক্রিপশন পরিচালনা করুন</string>
 	<string name="account_info_renew_auth_title">আপনার সাবস্ক্রিপশন নবায়ন করুন</string>
+	<string name="account_info_get_subscription_auth_title">সাবস্ক্রিপশন নিন</string>
 	<string name="account_info_link_auth_subtitle">সোশ্যাল লগইন যোগ করতে নিশ্চিত করুন যে এটি আপনি</string>
 	<string name="account_info_manage_auth_subtitle">আপনার অ্যাক্সেস কোড পেতে নিশ্চিত করুন যে এটি আপনিই</string>
 	<string name="account_info_id_title">অ্যাকাউন্ট ID</string>
@@ -580,6 +602,9 @@
 	<string name="mixnet_tuning_current_speed">প্যাকেট রেট</string>
 	<string name="mixnet_tuning_current_latency">লেটেন্সি</string>
 	<string name="mixnet_tuning_internet_speed">ইন্টারনেট গতি পর্যন্ত</string>
+	<string name="mixnet_tuning_speed_up_to">%1$s Mbps পর্যন্ত</string>
+	<string name="mixnet_tuning_latency_at_least">কমপক্ষে %1$s ms</string>
+	<string name="mixnet_tuning_description">আপনার মিক্সনেট ট্র্যাফিক প্যাটার্নগুলো কাস্টমাইজ করুন।</string>
 	<string name="mixnet_tuning_current_description">একটি স্ট্যান্ডার্ড নেটওয়ার্কে প্রত্যাশিত রাউন্ড-ট্রিপ লেটেন্সি (RTT)</string>
 	<string name="mixnet_tuning_traffic_title">অবিরত ট্র্যাফিক পাঠান</string>
 	<string name="mixnet_tuning_traffic_off_title">পটভূমি কভার ট্র্যাফিক রেট</string>
@@ -596,15 +621,18 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ টাইমিং সুরক্ষা এখন বন্ধ আছে, যা আপনার গোপনীয়তায় প্রভাব ফেলতে পারে।</string>
 	<string name="mixnet_tuning_delays_title">প্যাকেট মিক্সিং</string>
 	<string name="mixnet_tuning_delays_description">আপনার প্যাকেটগুলো কতটা ভালোভাবে মিশ্রিত হবে তা পরিবর্তন করতে টাইমিং ডিলে সমন্বয় করুন।</string>
-	<string name="mixnet_tuning_delays_min">নিম্ন\n%1$s ms</string>
-	<string name="mixnet_tuning_delays_max">উচ্চ\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_min">কম\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_max">বেশি\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_default_value">ডিফল্ট\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">বর্তমান\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">দ্রুততর</string>
+	<string name="mixnet_tuning_slider_less_data_label">কম ডেটা</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ অজ্ঞাতনামা</string>
 	<string name="mixnet_tuning_link_text">মিক্সনেট টিউনিং সম্পর্কে আরও জানুন</string>
 	<string name="mixnet_tuning_save_button">কাস্টম সেটিংস সংরক্ষণ করুন</string>
 	<string name="mixnet_tuning_restore_button">ডিফল্ট সেটিংস পুনরুদ্ধার করুন</string>
+	<string name="mixnet_tuning_saved">মিক্সনেট টিউনিংয়ের কাস্টম সেটিংস সংরক্ষিত হয়েছে। এগুলো আপনার পরবর্তী সংযোগে প্রয়োগ হবে।</string>
+	<string name="mixnet_tuning_save_failed">মিক্সনেট টিউনিং সেটিংস সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।</string>
 	<!-- Diagnostic screen -->
 	<string name="diagnostic_run_button">Run diagnostics</string>
 	<string name="diagnostic_share_button">রিপোর্ট শেয়ার করুন</string>
@@ -629,6 +657,8 @@
 	<string name="node_families_description_link">বিজ্ঞপ্তি সেটিংস</string>
 	<string name="node_families_connect_button">যেকোনো ভাবে সংযোগ স্থাপন করুন</string>
 	<string name="node_families_error_message">এই এন্ট্রি এবং এক্সিট সার্ভারগুলো সম্পূর্ণ স্বাধীন নয়। ভিন্ন সার্ভার নির্বাচন করুন, অথবা যাই হোক সংযোগ করুন।</string>
+	<string name="node_unavailable_in_mixnet">This node is not available in Mixnet mode, choose another node or Fastest first</string>
+	<string name="node_unavailable_in_dvpn">This node is not available in dVPN mode, choose another node or Fastest first</string>
 	<!-- Geo Exclusion -->
 	<string name="geo_exclusion_enable_title">জিও-এক্সক্লুশন চালু করুন</string>
 	<string name="geo_exclusion_description">নির্বাচিত অঞ্চলগুলোর ট্র্যাফিক VPN টানেলের বাইরে দিয়ে পাঠানো হয়, ফলে দেশীয় অ্যাপগুলো পূর্ণ গতিতে কাজ করে। বাকি সবকিছু সুরক্ষিত থাকে।</string>

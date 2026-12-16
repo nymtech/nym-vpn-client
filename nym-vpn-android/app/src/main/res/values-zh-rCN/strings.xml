@@ -104,6 +104,7 @@
 	<string name="app_update_available_body">NymVPN 已推出新版本。您可以继续使用此版本，或更新到最新版本。</string>
 	<string name="app_update_not_now">现在不要</string>
 	<string name="update">更新</string>
+	<string name="log_out_failed">无法退出登录。请重试。</string>
 	<string name="log_out_title">确定要退出登录吗？</string>
 	<string name="log_out_body">这将断开 VPN 连接，并从该设备中移除您的账号。不要忘记在退出登录之前保存好您的助记词，如果您丢失了助记词，您将无法登录。</string>
 	<string name="log_out_passphrase_confirm">我确认我已经保存好我的助记词</string>
@@ -184,6 +185,9 @@
 	<string name="connection_state_awaiting_credentials">正在准备匿名凭证</string>
 	<string name="connection_state_refreshing_gateways">正在更新服务器列表</string>
 	<string name="connection_state_selecting_gateways">选择最佳服务器</string>
+	<string name="connection_route_front">主线路无法连接，正在尝试备用线路</string>
+	<string name="connection_route_relay">正在通过中继线路连接网络</string>
+	<string name="connection_route_landed">已切换到新线路</string>
 	<string name="connection_state_connecting_mixnet_client">正在向服务器进行匿名注册</string>
 	<string name="connection_state_connecting_tunnel">正在与服务器建立连接</string>
 	<!-- One-click mode -->
@@ -199,6 +203,20 @@
 	<string name="connection_status_no_internet">未检测到互联网连接</string>
 	<string name="connection_status_fast_mode">dVPN 保护</string>
 	<string name="connection_status_anonymous">混合网络保护</string>
+	<string name="exit_ip">出口 IP</string>
+	<string name="home_pill_bridge">网桥</string>
+	<string name="home_pill_tuning">调优</string>
+	<string name="home_pill_split_tunnel">隧道分流</string>
+	<string name="home_pill_excluded">已排除</string>
+	<string name="home_pill_dns">DNS</string>
+	<string name="home_pill_custom">自定义</string>
+	<string name="home_pill_click_label">打开此设置</string>
+	<plurals name="home_pill_apps">
+		<item quantity="other">%d 个应用</item>
+	</plurals>
+	<plurals name="home_pill_regions">
+		<item quantity="other">%d 个地区</item>
+	</plurals>
 	<!-- Server Screen -->
 	<string name="gateway_safest">自动</string>
 	<string name="gateway_random">随机服务器</string>
@@ -267,6 +285,7 @@
 	<string name="settings_section_app">应用</string>
 	<string name="settings_section_help_data">帮助与数据</string>
 	<string name="settings_search_placeholder">搜索设置</string>
+	<string name="settings_search_includes">包含 %1$s</string>
 	<string name="settings_legal_title">法律</string>
 	<string name="settings_geo_exclusion_title">地理隧道分流</string>
 	<string name="settings_geo_exclusion_description">特定范围的 IP 地址会被排除在 VPN 连接之外</string>
@@ -405,7 +424,7 @@
 	<string name="censorship_stealth_link">https://nym.com/features/stealth-api-connect</string>
 	<string name="censorship_transport_title">网桥传输方式</string>
 	<string name="censorship_transport_description">选择网桥连接使用的协议。</string>
-	<string name="censorship_transport_auto_title">默认设置</string>
+	<string name="censorship_transport_auto_title">自动</string>
 	<string name="censorship_transport_auto_description">优先尝试 QUIC，如果失败则回退到 TLS 或 SSH。</string>
 	<string name="censorship_transport_quic_title">QUIC</string>
 	<string name="censorship_transport_quic_description">始终使用 QUIC。</string>
@@ -484,6 +503,7 @@
 	<!-- Account screen -->
 	<string name="account_info_manage_button">管理您的订阅</string>
 	<string name="account_info_renew_auth_title">续订您的订阅</string>
+	<string name="account_info_get_subscription_auth_title">获取订阅</string>
 	<string name="account_info_link_auth_subtitle">确认您的身份以添加社交登录</string>
 	<string name="account_info_manage_auth_subtitle">确认您的身份以获取访问码</string>
 	<string name="account_info_id_title">账号 ID</string>
@@ -578,6 +598,9 @@
 	<string name="mixnet_tuning_current_speed">数据包速率</string>
 	<string name="mixnet_tuning_current_latency">延迟</string>
 	<string name="mixnet_tuning_internet_speed">网络速度最高可达</string>
+	<string name="mixnet_tuning_speed_up_to">最高 %1$s Mbps</string>
+	<string name="mixnet_tuning_latency_at_least">至少 %1$s ms</string>
+	<string name="mixnet_tuning_description">自定义您的混网流量模式。</string>
 	<string name="mixnet_tuning_current_description">标准网络上的预期往返延迟（RTT）</string>
 	<string name="mixnet_tuning_traffic_title">发送连续流量</string>
 	<string name="mixnet_tuning_traffic_off_title">掩护流量传输速率</string>
@@ -594,15 +617,18 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ 时间延迟保护当前已关闭。这可能会使您的隐私处于风险之中。</string>
 	<string name="mixnet_tuning_delays_title">数据包混合</string>
 	<string name="mixnet_tuning_delays_description">调整时间延迟以改变您的数据包混合的程度。</string>
-	<string name="mixnet_tuning_delays_min">低\n%1$s 毫秒</string>
-	<string name="mixnet_tuning_delays_max">高\n%1$s 毫秒</string>
-	<string name="mixnet_tuning_delays_default_value">默认\n%1$s 毫秒</string>
+	<string name="mixnet_tuning_delays_min">低\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_max">高\n%1$s ms</string>
+	<string name="mixnet_tuning_delays_default_value">默认\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">当前\n%1$s 毫秒</string>
 	<string name="mixnet_tuning_slider_faster_label">更快</string>
+	<string name="mixnet_tuning_slider_less_data_label">更少流量</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ 匿名性</string>
 	<string name="mixnet_tuning_link_text">了解更多关于自定义混合网络参数的信息</string>
 	<string name="mixnet_tuning_save_button">保存自定义设置</string>
 	<string name="mixnet_tuning_restore_button">恢复默认设置</string>
+	<string name="mixnet_tuning_saved">已保存自定义 Mixnet 参数设置。该设置将在您下次连接时生效。</string>
+	<string name="mixnet_tuning_save_failed">无法保存自定义 Mixnet 参数设置。请重试。</string>
 	<!-- Diagnostic screen -->
 	<string name="diagnostic_run_button">运行诊断程序</string>
 	<string name="diagnostic_share_button">分享报告</string>
@@ -627,6 +653,8 @@
 	<string name="node_families_description_link">通知设置</string>
 	<string name="node_families_connect_button">仍要连接</string>
 	<string name="node_families_error_message">这些入口和出口服务器并非完全独立。请选择不同的服务器，或直接连接。</string>
+	<string name="node_unavailable_in_mixnet">当前节点在 Mixnet 模式下不可用，请选择其他节点或先选择“最快”</string>
+	<string name="node_unavailable_in_dvpn">当前节点在 dVPN 模式下不可用，请选择其他节点或先选择“最快”</string>
 	<!-- Geo Exclusion -->
 	<string name="geo_exclusion_enable_title">打开地理隧道分流功能</string>
 	<string name="geo_exclusion_description">将特定区域的流量排除在 VPN 隧道之外，从而使国内应用程序直连互联网，同时其他所有流量均保持安全。</string>
