@@ -15,7 +15,7 @@ use windows_service::{
     },
     service_manager::{ServiceManager, ServiceManagerAccess},
 };
-use windows_sys::Win32::Foundation::ERROR_SERVICE_ALREADY_RUNNING;
+use windows_sys::Win32::Foundation::{ERROR_SERVICE_ALREADY_RUNNING, ERROR_SERVICE_DOES_NOT_EXIST};
 
 const SERVICE_NAME: &str = "nymvpn-split-tunnel";
 const SERVICE_DISPLAY_NAME: &str = "NymVPN Split Tunnel Driver";
@@ -83,13 +83,19 @@ pub fn uninstall_driver_service() -> Result<(), Error> {
     )
     .map_err(Error::OpenServiceControlManager)?;
 
-    if let Ok(service) = scm.open_service(SERVICE_NAME, ServiceAccess::DELETE) {
-        tracing::info!("Uninstalling split tunnel service");
+    match scm.open_service(SERVICE_NAME, ServiceAccess::DELETE) {
+        Ok(service) => {
+            tracing::info!("Uninstalling split tunnel service");
 
-        service.delete().map_err(Error::UninstallService)?;
+            service.delete().map_err(Error::UninstallService)
+        }
+        Err(windows_service::Error::Winapi(error))
+            if error.raw_os_error() == Some(ERROR_SERVICE_DOES_NOT_EXIST as i32) =>
+        {
+            Ok(())
+        }
+        Err(error) => Err(Error::OpenServiceHandle(error)),
     }
-
-    Ok(())
 }
 
 /// Start the split tunnel driver service.
