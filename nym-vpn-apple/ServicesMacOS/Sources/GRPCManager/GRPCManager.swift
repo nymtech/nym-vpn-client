@@ -34,6 +34,7 @@ public enum GRPCManagerError: Error {
     @Published public var errorReason: Error?
     @Published public var networkName: String?
     @Published public var daemonVersion = "unknown"
+    public let configChanged = PassthroughSubject<VpnServiceConfig, Never>()
 
     var pairingSubscribers: [UUID: AsyncStream<PairingEvent>.Continuation] = [:]
 
@@ -107,8 +108,8 @@ private extension GRPCManager {
             }
         case .mixnetState:
             break
-        case .configChanged:
-            break
+        case let .configChanged(config):
+            configChanged.send(config)
         case .accountState:
             break
         case .diagnosticsSuggested:

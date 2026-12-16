@@ -3,6 +3,7 @@ import Foundation
 import ConfigurationManager
 import ConnectionTypes
 import NotificationMessages
+import NymVPNLib
 import TunnelMixnet
 import TunnelStatus
 
@@ -55,6 +56,18 @@ extension ConnectionManager {
         }
         .store(in: &cancellables)
 
+        grpcManager.configChanged.sink { [weak self] config in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                applyDaemonConfig(
+                    ConnectionConfig(from: config),
+                    transportPreferenceBeforeFetch: appSettings.transportPreference
+                )
+                appSettings.isStatisticsEnabled = config.networkStats.enabled
+            }
+        }
+        .store(in: &cancellables)
+
         grpcManager.$tunnelStatus.sink { [weak self] status in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -71,7 +84,24 @@ extension ConnectionManager {
     @MainActor func fetchDaemonConfig() async {
         let transportPreferenceBeforeFetch = appSettings.transportPreference
         guard let daemonConfig = await grpcManager.config() else { return }
+        applyDaemonConfig(daemonConfig, transportPreferenceBeforeFetch: transportPreferenceBeforeFetch)
 
+        if let isStatisticsEnabled = try? await grpcManager.isNetworkStatisticsEnabled() {
+            appSettings.isStatisticsEnabled = isStatisticsEnabled
+        }
+        // Every assignment restarts the app's Sentry SDK, so only assign a change.
+        if let isErrorReportingOn = try? await grpcManager.isErrorReportingEnabled(),
+           isErrorReportingOn != appSettings.isErrorReportingOn {
+            appSettings.isErrorReportingOn = isErrorReportingOn
+        }
+    }
+}
+
+private extension ConnectionManager {
+    @MainActor func applyDaemonConfig(
+        _ daemonConfig: ConnectionConfig,
+        transportPreferenceBeforeFetch: TransportPreferenceSetting
+    ) {
         let preservedCustomAppPaths = connectionConfig.splitTunnelConfig.customAppPaths
         connectionConfig = daemonConfig
         connectionConfig.splitTunnelConfig.customAppPaths = preservedCustomAppPaths
@@ -89,14 +119,6 @@ extension ConnectionManager {
         }
         appSettings.customDns = daemonConfig.customDns.dnsServers.map(\.address)
         appSettings.isCustomDnsEnabled = daemonConfig.customDns.isEnabled && !daemonConfig.customDns.dnsServers.isEmpty
-        if let isStatisticsEnabled = try? await grpcManager.isNetworkStatisticsEnabled() {
-            appSettings.isStatisticsEnabled = isStatisticsEnabled
-        }
-        // Every assignment restarts the app's Sentry SDK, so only assign a change.
-        if let isErrorReportingOn = try? await grpcManager.isErrorReportingEnabled(),
-           isErrorReportingOn != appSettings.isErrorReportingOn {
-            appSettings.isErrorReportingOn = isErrorReportingOn
-        }
     }
 }
 
