@@ -5,6 +5,8 @@ mod cli;
 mod command_interface;
 mod core_dumps;
 mod environment;
+#[cfg(target_os = "macos")]
+mod full_disk_access;
 mod shutdown_handler;
 #[cfg(windows)]
 mod windows_service;
@@ -63,6 +65,14 @@ async fn main() -> anyhow::Result<()> {
                 .await
                 .context("Failed to start Windows service")?;
             Ok(())
+        }
+        #[cfg(target_os = "macos")]
+        Command::CheckFullDiskAccess => {
+            if nym_vpn_lib::has_full_disk_access() {
+                Ok(())
+            } else {
+                anyhow::bail!("Full disk access is not granted")
+            }
         }
         Command::RunStandalone => run_vpn_service(cli_args, RunArgs::default()).await,
         Command::RunAsService(run_args) | Command::RunWithArgs(run_args) => {
@@ -220,6 +230,8 @@ async fn spawn_vpn_service(
         sentry_enabled: parameters.sentry_enabled,
         user_agent: parameters.user_agent,
         service_storage_type: ServiceConfigStorageType::Persistent,
+        #[cfg(target_os = "macos")]
+        full_disk_access_probe: Box::new(full_disk_access::SubcommandProbe),
     };
 
     let command_shutdown_token = CancellationToken::new();
