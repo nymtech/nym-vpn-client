@@ -55,6 +55,11 @@ fun CountryFlag(countryCode: String?, size: Dp = iconSize, selectionType: NodeSe
 				stringResource(Profile.RANDOM.titleRes),
 				ColorFilter.tint(tint),
 			)
+			NodeSelectionType.RESTRICTED -> Triple(
+				painterResource(Profile.RESTRICTED.icon),
+				stringResource(Profile.RESTRICTED.titleRes),
+				ColorFilter.tint(tint),
+			)
 			NodeSelectionType.NODE -> Triple(
 				painterResource(R.drawable.faq),
 				stringResource(R.string.unknown),

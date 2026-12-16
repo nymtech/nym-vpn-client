@@ -420,10 +420,11 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 private fun nodeSelectionType(isAuto: Boolean, isRandom: Boolean, currentProfile: Profile?): NodeSelectionType = when {
 	isRandom -> NodeSelectionType.RANDOM
 	isAuto -> when (currentProfile) {
-		Profile.SAFEST, Profile.RESTRICTED, null -> NodeSelectionType.SAFEST
+		Profile.SAFEST, null -> NodeSelectionType.SAFEST
 		Profile.MOST_PRIVATE -> NodeSelectionType.MOST_PRIVATE
 		Profile.FASTEST -> NodeSelectionType.FASTEST
 		Profile.RANDOM -> NodeSelectionType.RANDOM
+		Profile.RESTRICTED -> NodeSelectionType.RESTRICTED
 	}
 	else -> NodeSelectionType.NODE
 }
@@ -453,7 +454,7 @@ private fun MainScreenContent(
 	val bridgeTransport = wireguardTunnel?.v1?.entryBridgeAddr?.transport
 	val bridgeText = when {
 		bridgeTransport != null -> stringResource(R.string.connection_status_bridge, bridgeTransport.name)
-		wireguardTunnel != null && appUiState.vpnConfig.bridgeMode == BridgeMode.AUTO ->
+		wireguardTunnel != null && appUiState.settings.bridgeMode == BridgeMode.AUTO ->
 			stringResource(R.string.connection_status_direct)
 		else -> null
 	}

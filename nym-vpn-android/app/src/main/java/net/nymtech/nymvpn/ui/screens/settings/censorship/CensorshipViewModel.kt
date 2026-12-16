@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import net.nymtech.nymvpn.R
-import net.nymtech.nymvpn.data.SettingsRepository
 import net.nymtech.nymvpn.data.config.VpnConfigRepository
 import net.nymtech.nymvpn.ui.common.events.UiEvent
 import net.nymtech.nymvpn.ui.common.snackbar.SnackbarController
@@ -21,7 +20,7 @@ import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
-class CensorshipViewModel @Inject constructor(private val vpnConfigRepository: VpnConfigRepository, private val settingsRepository: SettingsRepository) : ViewModel() {
+class CensorshipViewModel @Inject constructor(private val vpnConfigRepository: VpnConfigRepository) : ViewModel() {
 
 	private val _events = MutableSharedFlow<UiEvent>(
 		extraBufferCapacity = 1,
@@ -31,7 +30,6 @@ class CensorshipViewModel @Inject constructor(private val vpnConfigRepository: V
 
 	fun onBridgeModeSelected(mode: BridgeMode) = viewModelScope.launch {
 		runCatching {
-			settingsRepository.setBridgeMode(mode)
 			vpnConfigRepository.apply(CoreVpnConfigUpdate.SetBridgeMode(mode))
 		}.onFailure {
 			Timber.e(it, "Failed to update bridge mode setting")

@@ -40,7 +40,6 @@ data class AppUiState(
 				!entry.excludeUserCountry &&
 				vpnConfig.mode == Tunnel.Mode.TWO_HOP_MIXNET &&
 				vpnConfig.bridgeMode == BridgeMode.ON &&
-				vpnConfig.stealthMode &&
 				vpnConfig.transportPreference == BridgeTransport.TLS -> Profile.RESTRICTED
 			entry is EntryPoint.Auto &&
 				exit is ExitPoint.Auto &&
