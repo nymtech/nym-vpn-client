@@ -341,6 +341,12 @@ pub enum ServiceConfigStorageType {
     Persistent,
 }
 
+/// Checks whether full-disk access is granted at the time of the call.
+#[cfg(target_os = "macos")]
+pub trait FullDiskAccessProbe: Send + Sync {
+    fn probe(&self) -> bool;
+}
+
 pub struct NymVpnServiceParameters {
     pub paths: Paths,
     pub network_cache: NetworkCache,
@@ -353,6 +359,8 @@ pub struct NymVpnServiceParameters {
     pub tun_provider: Arc<dyn AndroidTunProvider>,
     #[cfg(target_os = "android")]
     pub connectivity_monitor: Box<dyn nym_offline_monitor::NativeConnectivityAdapter + 'static>,
+    #[cfg(target_os = "macos")]
+    pub full_disk_access_probe: Box<dyn FullDiskAccessProbe>,
 }
 
 pub struct NymVpnService {
@@ -485,6 +493,9 @@ pub struct NymVpnService {
     // Unlocked with the authorization token obtained in the user's session
     #[cfg(target_os = "macos")]
     authorization_service: AuthorizationService,
+
+    #[cfg(target_os = "macos")]
+    full_disk_access_probe: Box<dyn FullDiskAccessProbe>,
 
     // List of default DNS servers that can be affected by user location or exit gateway
     default_dns_servers: DefaultDnsServers,
@@ -921,6 +932,8 @@ impl NymVpnService {
             split_tunnel_pid_manager,
             #[cfg(target_os = "macos")]
             authorization_service: AuthorizationService::default(),
+            #[cfg(target_os = "macos")]
+            full_disk_access_probe: parameters.full_disk_access_probe,
             default_dns_servers,
         })
     }
@@ -1580,7 +1593,16 @@ impl NymVpnService {
             #[cfg(target_os = "macos")]
             VpnServiceCommand::NeedFullDiskPermissions(tx, ()) => {
                 let has_fda = nym_split_tunnel::has_full_disk_access();
-                let _ = tx.send(!has_fda);
+
+                let granted = has_fda || self.full_disk_access_probe.probe();
+                let _ = tx.send(!granted);
+
+                // Restart, since ES clients may not get full access in a process started without it
+                if !has_fda && granted {
+                    tracing::info!("Full-disk access was granted, restarting the daemon");
+                    self.shutdown_token.cancel();
+                    // todo: lock firewall, reconnect on restart if tunnel was connected
+                }
             }
             VpnServiceCommand::SetGeoExclusionEnabled(tx, enabled) => {
                 self.handle_set_geo_exclusion_enabled(enabled).await;
