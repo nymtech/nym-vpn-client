@@ -12,6 +12,7 @@ impl From<proto::Profile> for Profile {
             proto::Profile::MostPrivate => Self::MostPrivate,
             proto::Profile::Fastest => Self::Fastest,
             proto::Profile::Random => Self::Random,
+            proto::Profile::Restricted => Self::Restricted,
         }
     }
 }
@@ -23,6 +24,7 @@ impl From<Profile> for proto::Profile {
             Profile::MostPrivate => Self::MostPrivate,
             Profile::Fastest => Self::Fastest,
             Profile::Random => Self::Random,
+            Profile::Restricted => Self::Restricted,
         }
     }
 }
