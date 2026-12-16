@@ -106,6 +106,8 @@ extension ConnectionManager {
     }
 
     public func setProfile(_ profile: ConnectionProfile) {
+        setBridgeMode(profile == .restricted ? .on : .off)
+        setTransportPreference(profile == .restricted ? .tls : .auto)
         entryGateway = profile.entry
         exitRouter = profile.exit
         connectionConfig.entry = profile.entry

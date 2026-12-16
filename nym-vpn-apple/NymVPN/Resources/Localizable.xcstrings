@@ -22742,6 +22742,28 @@
         }
       }
     },
+    "profiles.restricted.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For networks that block the usual addresses, dVPN mode only"
+          }
+        }
+      }
+    },
+    "profiles.restricted.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restricted"
+          }
+        }
+      }
+    },
     "profiles.subtitle" : {
       "extractionState" : "manual",
       "localizations" : {

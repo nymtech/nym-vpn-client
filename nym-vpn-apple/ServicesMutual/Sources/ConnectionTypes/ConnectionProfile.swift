@@ -8,12 +8,13 @@ public enum ConnectionProfile: String, Codable, CaseIterable, Equatable, Sendabl
     case mostPrivate
     case fastest
     case random
+    case restricted
 }
 
 extension ConnectionProfile {
     public var imageName: String {
         switch self {
-        case .safest:
+        case .safest, .restricted:
             "safest"
         case .mostPrivate:
             "private"
@@ -35,6 +36,8 @@ extension ConnectionProfile {
             "profiles.fastest.title"
         case .random:
             "profiles.random.title"
+        case .restricted:
+            "profiles.restricted.title"
         }
     }
 
@@ -49,6 +52,8 @@ extension ConnectionProfile {
             "profiles.fastest.description"
         case .random:
             "profiles.random.description"
+        case .restricted:
+            "profiles.restricted.description"
         }
     }
 }
@@ -59,7 +64,7 @@ extension ConnectionProfile {
         switch self {
         case .safest, .mostPrivate:
             .auto(excludeUserCountry: true)
-        case .fastest:
+        case .fastest, .restricted:
             .auto(excludeUserCountry: false)
         case .random:
             .random
@@ -75,7 +80,7 @@ extension ConnectionProfile {
     }
 
     public var stealthMode: Bool {
-        self == .safest
+        self == .safest || self == .restricted
     }
 }
 
@@ -90,6 +95,8 @@ extension ConnectionProfile {
             .fastest
         case .random:
             .random
+        case .restricted:
+            .restricted
         }
     }
 }

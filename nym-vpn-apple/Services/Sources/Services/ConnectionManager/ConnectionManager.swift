@@ -75,8 +75,8 @@ import GRPCManager
             return .random
         case (.auto(true), .auto):
             return connectionConfig.enableTwoHop ? .safest : .mostPrivate
-        case (.auto(false), .auto):
-            return connectionConfig.enableTwoHop ? .fastest : nil
+        case (.auto(false), .auto) where connectionConfig.enableTwoHop:
+            return appSettings.bridgeMode == .on && appSettings.transportPreference == .tls ? .restricted : .fastest
         default:
             return nil
         }
