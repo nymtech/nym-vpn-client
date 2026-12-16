@@ -2,7 +2,7 @@
 
 # this script is called by GH workflow `publish-nym-vpn-app.yml`
 # it updates the install script by bumping app and core versions
-# (stable versions only)
+# (on develop: stable versions only; beta builds pin their own copy)
 # it expects the following environment variables to be set:
 # - APP_TAG, eg. nym-vpn-app-v1.2.3 (or the unified tag nym-vpn-v1.2.3)
 # - CORE_TAG is the unified release tag (nym-vpn-v<version>) under unified-only core.

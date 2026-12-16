@@ -156,6 +156,14 @@ jobs:
         run: |
           ./.pkg/repack_deb.sh
 
+      - name: Pin install script to this beta
+        if: ${{ contains(inputs.version, '-beta.') }}
+        working-directory: .pkg/linux
+        env:
+          APP_TAG: nym-vpn-v${{ inputs.version }}
+          CORE_TAG: nym-vpn-v${{ inputs.version }}
+        run: ./bump.sh
+
       - name: Move things around to prepare for upload
         env:
           SRC_APPIMAGE: nym-vpn-app/src-tauri/target/release/bundle/appimage/NymVPN_${{ steps.package-version.outputs.metadata }}_${{ matrix.app_image_arch }}.AppImage
