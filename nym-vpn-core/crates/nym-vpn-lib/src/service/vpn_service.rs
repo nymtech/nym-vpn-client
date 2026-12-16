@@ -1201,8 +1201,8 @@ impl NymVpnService {
                     .generate_tunnel_settings()
                     .gateway_performance_options,
             ),
-            &self.user_agent,
             &self.vpn_api_client_provider,
+            self.topology_service.nym_api_client().await,
         )
         .await;
     }
