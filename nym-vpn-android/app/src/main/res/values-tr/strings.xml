@@ -102,6 +102,7 @@
 	<string name="app_update_available_body">NymVPN’in daha yeni bir sürümü mevcuttur. Bu sürümü kullanmaya devam edebilir veya şimdi güncelleyebilirsiniz.</string>
 	<string name="app_update_not_now">Henüz değil</string>
 	<string name="update">Güncelle</string>
+	<string name="log_out_failed">Çıkış yapılamadı. Tekrar deneyin.</string>
 	<string name="log_out_title">Bu cihazdan çıkış yapılsın mı?</string>
 	<string name="log_out_body">Bu işlem VPN bağlantısını keser ve hesabınızı bu cihazdan kaldırır. Şifreniz olmadan tekrar giriş yapamazsınız.</string>
 	<string name="log_out_passphrase_confirm">Şifremi kaydettim</string>
@@ -182,6 +183,9 @@
 	<string name="connection_state_awaiting_credentials">Erişim kimlik bilgileri hazırlanıyor</string>
 	<string name="connection_state_refreshing_gateways">Sunucu listesi güncelleniyor</string>
 	<string name="connection_state_selecting_gateways">En iyi sunucular seçiliyor</string>
+	<string name="connection_route_front">Main route unreachable, trying an alternative route</string>
+	<string name="connection_route_relay">Reaching the network through a relay route</string>
+	<string name="connection_route_landed">Connected to a new route</string>
 	<string name="connection_state_connecting_mixnet_client">Sunucularla anonim bağlantı kaydı yapılıyor</string>
 	<string name="connection_state_connecting_tunnel">Sunucu bağlantısı kuruluyor</string>
 	<!-- One-click mode -->
@@ -197,6 +201,22 @@
 	<string name="connection_status_no_internet">İnternet bağlantısı bulunamadı</string>
 	<string name="connection_status_fast_mode">dVPN koruması</string>
 	<string name="connection_status_anonymous">Mixnet koruması</string>
+	<string name="exit_ip">Çıkış IP\'si</string>
+	<string name="home_pill_bridge">Köprü</string>
+	<string name="home_pill_tuning">İnce ayar</string>
+	<string name="home_pill_split_tunnel">Bölünmüş tünelleme</string>
+	<string name="home_pill_excluded">Hariç tutulan</string>
+	<string name="home_pill_dns">DNS</string>
+	<string name="home_pill_custom">Özel</string>
+	<string name="home_pill_click_label">bu ayarı açmak</string>
+	<plurals name="home_pill_apps">
+		<item quantity="one">%d uygulama</item>
+		<item quantity="other">%d uygulama</item>
+	</plurals>
+	<plurals name="home_pill_regions">
+		<item quantity="one">%d bölge</item>
+		<item quantity="other">%d bölge</item>
+	</plurals>
 	<!-- Server Screen -->
 	<string name="gateway_safest">Otomatik</string>
 	<string name="gateway_random">Rastgele sunucu</string>
@@ -267,6 +287,7 @@
 	<string name="settings_section_app">Uygulama</string>
 	<string name="settings_section_help_data">Yardım ve veriler</string>
 	<string name="settings_search_placeholder">Ayarlarda ara</string>
+	<string name="settings_search_includes">İçerir: %1$s</string>
 	<string name="settings_legal_title">Yasal</string>
 	<string name="settings_geo_exclusion_title">Coğrafi kısıtlama</string>
 	<string name="settings_geo_exclusion_description">Belirli IP aralıkları doğrudan bağlanır</string>
@@ -407,7 +428,7 @@
 	<string name="censorship_stealth_link">https://nym.com/features/stealth-api-connect</string>
 	<string name="censorship_transport_title">Köprü taşıma protokolü</string>
 	<string name="censorship_transport_description">Köprü bağlantısının hangi protokolü kullanacağını seçin.</string>
-	<string name="censorship_transport_auto_title">Varsayılan</string>
+	<string name="censorship_transport_auto_title">Otomatik</string>
 	<string name="censorship_transport_auto_description">Önce QUIC\'i dener, başarısız olursa TLS veya SSH protokolüne geçer.</string>
 	<string name="censorship_transport_quic_title">QUIC</string>
 	<string name="censorship_transport_quic_description">Her zaman QUIC\'i kullanın.</string>
@@ -486,6 +507,7 @@
 	<!-- Account screen -->
 	<string name="account_info_manage_button">Aboneliğinizi yönetin</string>
 	<string name="account_info_renew_auth_title">Aboneliğinizi yenileyin</string>
+	<string name="account_info_get_subscription_auth_title">Abonelik alın</string>
 	<string name="account_info_link_auth_subtitle">Sosyal medya ile giriş yaparak kimliğinizi doğrulayın</string>
 	<string name="account_info_manage_auth_subtitle">Erişim kodunuzu almak için kimliğinizi doğrulayın</string>
 	<string name="account_info_id_title">Hesap Kimlik No (ID)</string>
@@ -581,6 +603,9 @@
 	<string name="mixnet_tuning_current_speed">Paket hızı</string>
 	<string name="mixnet_tuning_current_latency">Gecikme süresi</string>
 	<string name="mixnet_tuning_internet_speed">İnternet hızına bağlı olarak</string>
+	<string name="mixnet_tuning_speed_up_to">%1$s Mbps\'ye kadar</string>
+	<string name="mixnet_tuning_latency_at_least">En az %1$s ms</string>
+	<string name="mixnet_tuning_description">Mixnet trafik modellerinizi özelleştirin.</string>
 	<string name="mixnet_tuning_current_description">Standart bir ağda tahmini gidiş-dönüş gecikme süresi (RTT)</string>
 	<string name="mixnet_tuning_traffic_title">Sürekli trafik gönder</string>
 	<string name="mixnet_tuning_traffic_off_title">Arka planda gönderilen sahte trafik hızı</string>
@@ -602,10 +627,13 @@
 	<string name="mixnet_tuning_delays_default_value">Varsayılan\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Mevcut\n%1$s</string>
 	<string name="mixnet_tuning_slider_faster_label">Daha Hızlı</string>
+	<string name="mixnet_tuning_slider_less_data_label">Daha az veri</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonimlik</string>
 	<string name="mixnet_tuning_link_text">Mixnet parametreleri hakkında daha fazla bilgi edinin</string>
 	<string name="mixnet_tuning_save_button">Özel ayarları kaydedin</string>
 	<string name="mixnet_tuning_restore_button">Varsayılan ayarları geri yükle</string>
+	<string name="mixnet_tuning_saved">Özel mixnet ince ayarlarınız kaydedildi. Bir sonraki bağlantınızda geçerli olacak.</string>
+	<string name="mixnet_tuning_save_failed">Mixnet ince ayarları kaydedilemedi. Tekrar deneyin.</string>
 	<!-- Diagnostic screen -->
 	<string name="diagnostic_run_button">Tanılamayı başlat</string>
 	<string name="diagnostic_share_button">Raporu paylaş</string>
@@ -630,6 +658,8 @@
 	<string name="node_families_description_link">bildirim ayarları</string>
 	<string name="node_families_connect_button">Yine de bağlan</string>
 	<string name="node_families_error_message">Bu giriş ve çıkış sunucuları tamamen bağımsız değildir. Farklı sunucular seçin veya yine de bağlanın.</string>
+	<string name="node_unavailable_in_mixnet">This node is not available in Mixnet mode, choose another node or Fastest first</string>
+	<string name="node_unavailable_in_dvpn">This node is not available in dVPN mode, choose another node or Fastest first</string>
 	<!-- Geo Exclusion -->
 	<string name="geo_exclusion_enable_title">Coğrafi hariç tutmayı etkinleştir</string>
 	<string name="geo_exclusion_description">Seçilen bölgelerdeki trafiği VPN tüneli dışından yönlendirir, böylece yerel uygulamalar tam hızda çalışır. Diğer tüm trafik korunmaya devam eder.</string>

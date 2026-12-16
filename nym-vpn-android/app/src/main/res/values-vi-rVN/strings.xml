@@ -102,6 +102,7 @@
 	<string name="app_update_available_body">Có phiên bản mới hơn của NymVPN. Bạn có thể tiếp tục sử dụng phiên bản này hoặc cập nhật ngay bây giờ.</string>
 	<string name="app_update_not_now">Không bây giờ</string>
 	<string name="update">Cập nhật</string>
+	<string name="log_out_failed">Không thể đăng xuất. Hãy thử lại.</string>
 	<string name="log_out_title">Bạn muốn đăng xuất khỏi thiết bị này?</string>
 	<string name="log_out_body">Thao tác này sẽ ngắt kết nối VPN và xóa tài khoản của bạn khỏi thiết bị này. Nếu không có mật khẩu, bạn sẽ không thể đăng nhập lại.</string>
 	<string name="log_out_passphrase_confirm">Tôi đã lưu cụm mật khẩu của mình</string>
@@ -182,6 +183,9 @@
 	<string name="connection_state_awaiting_credentials">Đang chuẩn bị chứng chỉ ẩn danh</string>
 	<string name="connection_state_refreshing_gateways">Đang cập nhật danh sách máy chủ</string>
 	<string name="connection_state_selecting_gateways">Đang chọn máy chủ tốt nhất</string>
+	<string name="connection_route_front">Main route unreachable, trying an alternative route</string>
+	<string name="connection_route_relay">Reaching the network through a relay route</string>
+	<string name="connection_route_landed">Connected to a new route</string>
 	<string name="connection_state_connecting_mixnet_client">Đang đăng ký ẩn danh với các máy chủ</string>
 	<string name="connection_state_connecting_tunnel">Đang thiết lập kết nối máy chủ</string>
 	<!-- One-click mode -->
@@ -197,6 +201,20 @@
 	<string name="connection_status_no_internet">Không tìm thấy kết nối internet</string>
 	<string name="connection_status_fast_mode">Bảo vệ dVPN</string>
 	<string name="connection_status_anonymous">Bảo vệ từ mixnet</string>
+	<string name="exit_ip">IP máy chủ thoát</string>
+	<string name="home_pill_bridge">Cầu nối</string>
+	<string name="home_pill_tuning">Tinh chỉnh</string>
+	<string name="home_pill_split_tunnel">Split tunneling</string>
+	<string name="home_pill_excluded">Bị loại trừ</string>
+	<string name="home_pill_dns">DNS</string>
+	<string name="home_pill_custom">Tùy chỉnh</string>
+	<string name="home_pill_click_label">mở cài đặt này</string>
+	<plurals name="home_pill_apps">
+		<item quantity="other">%d ứng dụng</item>
+	</plurals>
+	<plurals name="home_pill_regions">
+		<item quantity="other">%d khu vực</item>
+	</plurals>
 	<!-- Server Screen -->
 	<string name="gateway_safest">Tự động</string>
 	<string name="gateway_random">Máy chủ ngẫu nhiên</string>
@@ -265,6 +283,7 @@
 	<string name="settings_section_app">Ứng dụng</string>
 	<string name="settings_section_help_data">Trợ giúp và dữ liệu</string>
 	<string name="settings_search_placeholder">Tìm kiếm cài đặt</string>
+	<string name="settings_search_includes">Bao gồm %1$s</string>
 	<string name="settings_legal_title">Pháp lý</string>
 	<string name="settings_geo_exclusion_title">Loại trừ khu vực</string>
 	<string name="settings_geo_exclusion_description">Các dải IP cụ thể kết nối trực tiếp</string>
@@ -403,7 +422,7 @@
 	<string name="censorship_stealth_link">https://nym.com/features/stealth-api-connect</string>
 	<string name="censorship_transport_title">Giao thức cầu nối</string>
 	<string name="censorship_transport_description">Chọn giao thức mà kết nối qua cầu nối sử dụng.</string>
-	<string name="censorship_transport_auto_title">Mặc định</string>
+	<string name="censorship_transport_auto_title">Tự động</string>
 	<string name="censorship_transport_auto_description">Sẽ thử QUIC trước, sau đó chuyển sang TLS hoặc SSH nếu không thành công.</string>
 	<string name="censorship_transport_quic_title">QUIC</string>
 	<string name="censorship_transport_quic_description">Luôn dùng QUIC.</string>
@@ -482,6 +501,7 @@
 	<!-- Account screen -->
 	<string name="account_info_manage_button">Quản lý gói đăng ký của bạn</string>
 	<string name="account_info_renew_auth_title">Gia hạn đăng ký</string>
+	<string name="account_info_get_subscription_auth_title">Mua gói đăng ký</string>
 	<string name="account_info_link_auth_subtitle">Xác nhận danh tính để thêm tính năng đăng nhập qua mạng xã hội</string>
 	<string name="account_info_manage_auth_subtitle">Xác nhận danh tính của bạn để nhận mã truy cập</string>
 	<string name="account_info_id_title">ID tài khoản</string>
@@ -576,6 +596,9 @@
 	<string name="mixnet_tuning_current_speed">Tốc độ gói tin</string>
 	<string name="mixnet_tuning_current_latency">Độ trễ</string>
 	<string name="mixnet_tuning_internet_speed">Lên đến tốc độ internet</string>
+	<string name="mixnet_tuning_speed_up_to">Lên đến %1$s Mbps</string>
+	<string name="mixnet_tuning_latency_at_least">Ít nhất %1$s ms</string>
+	<string name="mixnet_tuning_description">Tùy chỉnh các mẫu lưu lượng mạng Mixnet của bạn.</string>
 	<string name="mixnet_tuning_current_description">Độ trễ khứ hồi (RTT) dự kiến ​​trên mạng tiêu chuẩn</string>
 	<string name="mixnet_tuning_traffic_title">Gửi lưu lượng truy cập liên tục</string>
 	<string name="mixnet_tuning_traffic_off_title">Tỷ lệ lưu lượng nền</string>
@@ -597,10 +620,13 @@
 	<string name="mixnet_tuning_delays_default_value">Mặc định\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Hiện tại\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Nhanh hơn</string>
+	<string name="mixnet_tuning_slider_less_data_label">Ít dữ liệu hơn</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Tính ẩn danh</string>
 	<string name="mixnet_tuning_link_text">Tìm hiểu thêm về các thông số tinh chỉnh mixnet</string>
 	<string name="mixnet_tuning_save_button">Lưu cài đặt tùy chỉnh</string>
 	<string name="mixnet_tuning_restore_button">Khôi phục các cài đặt mặc định</string>
+	<string name="mixnet_tuning_saved">Đã lưu cài đặt tinh chỉnh mixnet tùy chỉnh. Cài đặt sẽ được áp dụng ở lần kết nối tiếp theo.</string>
+	<string name="mixnet_tuning_save_failed">Không thể lưu cài đặt tinh chỉnh mixnet. Hãy thử lại.</string>
 	<!-- Diagnostic screen -->
 	<string name="diagnostic_run_button">Chạy chẩn đoán</string>
 	<string name="diagnostic_share_button">Chia sẻ báo cáo</string>
@@ -625,6 +651,8 @@
 	<string name="node_families_description_link">cài đặt thông báo</string>
 	<string name="node_families_connect_button">Vẫn kết nối</string>
 	<string name="node_families_error_message">Các máy chủ vào và ra này không hoàn toàn độc lập. Chọn các máy chủ khác hoặc vẫn kết nối.</string>
+	<string name="node_unavailable_in_mixnet">This node is not available in Mixnet mode, choose another node or Fastest first</string>
+	<string name="node_unavailable_in_dvpn">This node is not available in dVPN mode, choose another node or Fastest first</string>
 	<!-- Geo Exclusion -->
 	<string name="geo_exclusion_enable_title">Bật “Loại trừ khu vực”</string>
 	<string name="geo_exclusion_description">VPN này định tuyến lưu lượng truy cập cho các khu vực được chọn ra ngoài VPN tunnel, đảm bảo các ứng dụng trong nước hoạt động với tốc độ tối đa. Mọi thứ khác vẫn được bảo vệ.</string>

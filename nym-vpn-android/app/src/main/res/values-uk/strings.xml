@@ -102,6 +102,7 @@
 	<string name="app_update_available_body">Доступна новіша версія NymVPN. Ви можете продовжувати користуватися цією версією або оновитися зараз.</string>
 	<string name="app_update_not_now">Не зараз</string>
 	<string name="update">Оновлення</string>
+	<string name="log_out_failed">Не вдалося вийти. Повторіть спробу.</string>
 	<string name="log_out_title">Вийти з цього пристрою?</string>
 	<string name="log_out_body">Це розриває з’єднання з VPN і видаляє ваш обліковий запис із цього пристрою. Без кодової фрази ви не зможете увійти знову.</string>
 	<string name="log_out_passphrase_confirm">Я зберіг свою кодову фразу.</string>
@@ -182,6 +183,9 @@
 	<string name="connection_state_awaiting_credentials">Підготовка анонімних токенів доступу</string>
 	<string name="connection_state_refreshing_gateways">Оновлення списку серверів</string>
 	<string name="connection_state_selecting_gateways">Вибір найкращих серверів</string>
+	<string name="connection_route_front">Main route unreachable, trying an alternative route</string>
+	<string name="connection_route_relay">Reaching the network through a relay route</string>
+	<string name="connection_route_landed">Connected to a new route</string>
 	<string name="connection_state_connecting_mixnet_client">Анонімна реєстрація на серверах</string>
 	<string name="connection_state_connecting_tunnel">Встановлення з’єднання з сервером</string>
 	<!-- One-click mode -->
@@ -197,6 +201,26 @@
 	<string name="connection_status_no_internet">Немає підключення до Інтернету</string>
 	<string name="connection_status_fast_mode">Захист dVPN</string>
 	<string name="connection_status_anonymous">Захист Mixnet</string>
+	<string name="exit_ip">Вихідна IP-адреса</string>
+	<string name="home_pill_bridge">Міст</string>
+	<string name="home_pill_tuning">Налаштування</string>
+	<string name="home_pill_split_tunnel">Роздільне тунелювання</string>
+	<string name="home_pill_excluded">Вилучений</string>
+	<string name="home_pill_dns">DNS</string>
+	<string name="home_pill_custom">Користувацький</string>
+	<string name="home_pill_click_label">відкрити це налаштування</string>
+	<plurals name="home_pill_apps">
+		<item quantity="one">%d додаток</item>
+		<item quantity="few">%d додатки</item>
+		<item quantity="many">%d додатків</item>
+		<item quantity="other">%d додатків</item>
+	</plurals>
+	<plurals name="home_pill_regions">
+		<item quantity="one">%d регіон</item>
+		<item quantity="few">%d регіони</item>
+		<item quantity="many">%d регіонів</item>
+		<item quantity="other">%d регіонів</item>
+	</plurals>
 	<!-- Server Screen -->
 	<string name="gateway_safest">Автоматично</string>
 	<string name="gateway_random">Випадковий сервер</string>
@@ -271,6 +295,7 @@
 	<string name="settings_section_app">Додаток</string>
 	<string name="settings_section_help_data">Довідка та дані</string>
 	<string name="settings_search_placeholder">Пошук у налаштуваннях</string>
+	<string name="settings_search_includes">Включає %1$s</string>
 	<string name="settings_legal_title">Правові</string>
 	<string name="settings_geo_exclusion_title">Геообмеження</string>
 	<string name="settings_geo_exclusion_description">Конкретні діапазони IP-адрес підключаються безпосередньо.</string>
@@ -415,7 +440,7 @@
 	<string name="censorship_stealth_link">https://nym.com/features/stealth-api-connect</string>
 	<string name="censorship_transport_title">Транспортування через міст</string>
 	<string name="censorship_transport_description">Виберіть, який протокол використовує мостове з’єднання.</string>
-	<string name="censorship_transport_auto_title">За замовчуванням</string>
+	<string name="censorship_transport_auto_title">Автоматично</string>
 	<string name="censorship_transport_auto_description">Спочатку намагається використовувати QUIC, а в разі невдачі — переходить на TLS або SSH.</string>
 	<string name="censorship_transport_quic_title">QUIC</string>
 	<string name="censorship_transport_quic_description">Завжди використовувати QUIC.</string>
@@ -494,6 +519,7 @@
 	<!-- Account screen -->
 	<string name="account_info_manage_button">Керуйте своєю підпискою</string>
 	<string name="account_info_renew_auth_title">Подовжити підписку</string>
+	<string name="account_info_get_subscription_auth_title">Отримайте підписку</string>
 	<string name="account_info_link_auth_subtitle">Підтвердьте, що це ви, щоб додати вхід через соціальні мережі</string>
 	<string name="account_info_manage_auth_subtitle">Підтвердьте, що це ви, щоб отримати код доступу</string>
 	<string name="account_info_id_title">ID облікового запису</string>
@@ -588,6 +614,9 @@
 	<string name="mixnet_tuning_current_speed">Швидкість передачі пакетів</string>
 	<string name="mixnet_tuning_current_latency">Затримка</string>
 	<string name="mixnet_tuning_internet_speed">До швидкості інтернету</string>
+	<string name="mixnet_tuning_speed_up_to">До %1$s Мбіт/с</string>
+	<string name="mixnet_tuning_latency_at_least">Принаймні %1$s мс</string>
+	<string name="mixnet_tuning_description">Налаштуйте свої схеми трафіку в Mixnet.</string>
 	<string name="mixnet_tuning_current_description">Очікувана затримка в обох напрямках (RTT) у стандартній мережі</string>
 	<string name="mixnet_tuning_traffic_title">Надсилати безперервний трафік</string>
 	<string name="mixnet_tuning_traffic_off_title">Швидкість трафіку фонового покриття</string>
@@ -604,15 +633,18 @@
 	<string name="mixnet_tuning_delays_warning">⚠️ Захист на основі часових характеристик наразі вимкнено; це може вплинути на вашу конфіденційність.</string>
 	<string name="mixnet_tuning_delays_title">Змішування пакетів</string>
 	<string name="mixnet_tuning_delays_description">Налаштуйте затримки синхронізації, щоб змінити якість змішування пакетів.</string>
-	<string name="mixnet_tuning_delays_min">Низький\n%1$s ms</string>
-	<string name="mixnet_tuning_delays_max">Високий\n%1$s мс</string>
+	<string name="mixnet_tuning_delays_min">Низький\n%1$s мс</string>
+	<string name="mixnet_tuning_delays_max">Високе\n%1$s мс</string>
 	<string name="mixnet_tuning_delays_default_value">За замовчуванням\n%1$s мс</string>
 	<string name="mixnet_tuning_delays_current">Поточний\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Швидше</string>
+	<string name="mixnet_tuning_slider_less_data_label">Менше даних</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Анонімність</string>
 	<string name="mixnet_tuning_link_text">Дізнайтеся більше про налаштування Mixnet</string>
 	<string name="mixnet_tuning_save_button">Зберегти власні налаштування</string>
 	<string name="mixnet_tuning_restore_button">Відновіть налаштування за замовчуванням</string>
+	<string name="mixnet_tuning_saved">Збережено спеціальні налаштування для Mixnet. Вони набудуть чинності під час наступного підключення.</string>
+	<string name="mixnet_tuning_save_failed">Не вдалося зберегти налаштування mixnet. Спробуйте ще раз.</string>
 	<!-- Diagnostic screen -->
 	<string name="diagnostic_run_button">Запустити діагностику</string>
 	<string name="diagnostic_share_button">Поділитися звітом</string>
@@ -637,6 +669,8 @@
 	<string name="node_families_description_link">параметри сповіщень</string>
 	<string name="node_families_connect_button">Під\'єднатися все одно</string>
 	<string name="node_families_error_message">Ці вхідні та вихідні сервери не є повністю незалежними. Виберіть інші сервери або підключіться попри це.</string>
+	<string name="node_unavailable_in_mixnet">This node is not available in Mixnet mode, choose another node or Fastest first</string>
+	<string name="node_unavailable_in_dvpn">This node is not available in dVPN mode, choose another node or Fastest first</string>
 	<!-- Geo Exclusion -->
 	<string name="geo_exclusion_enable_title">Увімкнути геообмеження</string>
 	<string name="geo_exclusion_description">Перенаправляє трафік для вибраних регіонів поза межами VPN-тунелю, завдяки чому місцеві додатки працюють на повній швидкості. Усе інше залишається захищеним.</string>

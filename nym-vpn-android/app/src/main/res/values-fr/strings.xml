@@ -102,6 +102,7 @@
 	<string name="app_update_available_body">Une version plus récente de NymVPN est disponible. Vous pouvez continuer à utiliser cette version ou effectuer la mise à jour dès maintenant.</string>
 	<string name="app_update_not_now">Pas maintenant</string>
 	<string name="update">Mettre à jour</string>
+	<string name="log_out_failed">Impossible de vous déconnecter de votre compte. Veuillez réessayer.</string>
 	<string name="log_out_title">Se déconnecter de cet appareil ?</string>
 	<string name="log_out_body">Cela déconnecte le VPN et supprime votre compte de cet appareil. Sans votre phrase de passe, vous ne pourrez pas vous reconnecter.</string>
 	<string name="log_out_passphrase_confirm">J\'ai enregistré ma phrase de passe</string>
@@ -182,6 +183,9 @@
 	<string name="connection_state_awaiting_credentials">Préparation des attestations d\'accès</string>
 	<string name="connection_state_refreshing_gateways">Mise à jour de la liste des serveurs</string>
 	<string name="connection_state_selecting_gateways">Sélection des meilleurs serveurs</string>
+	<string name="connection_route_front">Main route unreachable, trying an alternative route</string>
+	<string name="connection_route_relay">Reaching the network through a relay route</string>
+	<string name="connection_route_landed">Connected to a new route</string>
 	<string name="connection_state_connecting_mixnet_client">Enregistrement anonyme auprès des serveurs</string>
 	<string name="connection_state_connecting_tunnel">Établissement de la connexion au serveur</string>
 	<!-- One-click mode -->
@@ -197,6 +201,22 @@
 	<string name="connection_status_no_internet">Aucune connexion Internet détectée</string>
 	<string name="connection_status_fast_mode">Protection dVPN</string>
 	<string name="connection_status_anonymous">Protection du mixnet</string>
+	<string name="exit_ip">IP de sortie</string>
+	<string name="home_pill_bridge">Pont</string>
+	<string name="home_pill_tuning">Réglage fin</string>
+	<string name="home_pill_split_tunnel">Split tunneling</string>
+	<string name="home_pill_excluded">Exclu</string>
+	<string name="home_pill_dns">DNS</string>
+	<string name="home_pill_custom">Personnalisé</string>
+	<string name="home_pill_click_label">ouvrir ce paramètre</string>
+	<plurals name="home_pill_apps">
+		<item quantity="one">%d application</item>
+		<item quantity="other">%d applications</item>
+	</plurals>
+	<plurals name="home_pill_regions">
+		<item quantity="one">%d région</item>
+		<item quantity="other">%d régions</item>
+	</plurals>
 	<!-- Server Screen -->
 	<string name="gateway_safest">Auto</string>
 	<string name="gateway_random">Serveur aléatoire</string>
@@ -267,6 +287,7 @@
 	<string name="settings_section_app">Application</string>
 	<string name="settings_section_help_data">Aide et données</string>
 	<string name="settings_search_placeholder">Rechercher dans les paramètres</string>
+	<string name="settings_search_includes">Contient %1$s</string>
 	<string name="settings_legal_title">Mentions légales</string>
 	<string name="settings_geo_exclusion_title">Géo-exclusion</string>
 	<string name="settings_geo_exclusion_description">Certaines plages d\'adresses IP se connectent directement</string>
@@ -407,7 +428,7 @@
 	<string name="censorship_stealth_link">https://nym.com/features/stealth-api-connect</string>
 	<string name="censorship_transport_title">Protocole du pont</string>
 	<string name="censorship_transport_description">Choisissez le protocole utilisé par les connexions par pont.</string>
-	<string name="censorship_transport_auto_title">Par défaut</string>
+	<string name="censorship_transport_auto_title">Auto</string>
 	<string name="censorship_transport_auto_description">Essaie d\'abord QUIC, puis se rabat sur TLS ou SSH en cas d\'échec.</string>
 	<string name="censorship_transport_quic_title">QUIC</string>
 	<string name="censorship_transport_quic_description">Utilisez toujours QUIC.</string>
@@ -486,6 +507,7 @@
 	<!-- Account screen -->
 	<string name="account_info_manage_button">Gérer votre abonnement</string>
 	<string name="account_info_renew_auth_title">Renouvelez votre abonnement</string>
+	<string name="account_info_get_subscription_auth_title">Souscrire un abonnement</string>
 	<string name="account_info_link_auth_subtitle">Confirmez que c\'est bien vous pour ajouter une connexion via les réseaux sociaux</string>
 	<string name="account_info_manage_auth_subtitle">Confirmez que c\'est bien vous pour obtenir votre code d\'accès</string>
 	<string name="account_info_id_title">Identifiant du compte</string>
@@ -580,6 +602,9 @@
 	<string name="mixnet_tuning_current_speed">Débit de paquets</string>
 	<string name="mixnet_tuning_current_latency">Latence</string>
 	<string name="mixnet_tuning_internet_speed">Vitesse internet maximale</string>
+	<string name="mixnet_tuning_speed_up_to">Jusqu’à %1$s Mbit/s</string>
+	<string name="mixnet_tuning_latency_at_least">Au moins %1$s ms</string>
+	<string name="mixnet_tuning_description">Personnalise tes schémas de trafic Mixnet.</string>
 	<string name="mixnet_tuning_current_description">Latence aller-retour attendue (RTT) sur un réseau standard</string>
 	<string name="mixnet_tuning_traffic_title">Envoyer un trafic continu</string>
 	<string name="mixnet_tuning_traffic_off_title">Taux de trafic de couverture en arrière-plan</string>
@@ -601,10 +626,13 @@
 	<string name="mixnet_tuning_delays_default_value">Par défaut\n%1$s ms</string>
 	<string name="mixnet_tuning_delays_current">Actuel\n%1$s ms</string>
 	<string name="mixnet_tuning_slider_faster_label">Plus rapide</string>
+	<string name="mixnet_tuning_slider_less_data_label">Moins de données</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ Anonymat</string>
 	<string name="mixnet_tuning_link_text">En savoir plus sur le réglage de Mixnet</string>
 	<string name="mixnet_tuning_save_button">Enregistrer les paramètres personnalisés</string>
 	<string name="mixnet_tuning_restore_button">Restaurer les paramètres par défaut</string>
+	<string name="mixnet_tuning_saved">Paramètres personnalisés de réglage fin du mixnet enregistrés. Ils s’appliqueront à votre prochaine connexion.</string>
+	<string name="mixnet_tuning_save_failed">Impossible d’enregistrer les paramètres de réglage fin du mixnet. Veuillez réessayer.</string>
 	<!-- Diagnostic screen -->
 	<string name="diagnostic_run_button">Lancer les diagnostics</string>
 	<string name="diagnostic_share_button">Partager le rapport</string>
@@ -629,6 +657,8 @@
 	<string name="node_families_description_link">paramètres de notification</string>
 	<string name="node_families_connect_button">Se connecter quand même</string>
 	<string name="node_families_error_message">Ces serveurs d’entrée et de sortie ne sont pas totalement indépendants. Choisissez d’autres serveurs, ou connectez-vous quand même.</string>
+	<string name="node_unavailable_in_mixnet">This node is not available in Mixnet mode, choose another node or Fastest first</string>
+	<string name="node_unavailable_in_dvpn">This node is not available in dVPN mode, choose another node or Fastest first</string>
 	<!-- Geo Exclusion -->
 	<string name="geo_exclusion_enable_title">Activer la géo-exclusion</string>
 	<string name="geo_exclusion_description">Achemine le trafic vers les régions sélectionnées en dehors du tunnel VPN, afin que les applications nationales fonctionnent à pleine vitesse. Tout le reste reste protégé.</string>

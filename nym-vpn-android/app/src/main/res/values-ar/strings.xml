@@ -104,6 +104,7 @@
 	<string name="app_update_available_body">يتوفر إصدار أحدث من NymVPN. يمكنك الاستمرار في استخدام هذا الإصدار، أو التحديث الآن.</string>
 	<string name="app_update_not_now">ليس الآن</string>
 	<string name="update">تحديث</string>
+	<string name="log_out_failed">تعذّر تسجيل الخروج. حاول مرة أخرى.</string>
 	<string name="log_out_title">هل تريد تسجيل الخروج من هذا الجهاز؟</string>
 	<string name="log_out_body">يؤدي هذا إلى قطع اتصال VPN وإزالة حسابك من هذا الجهاز. وبدون عبارة المرور الخاصة بك، لن تتمكن من تسجيل الدخول مرة أخرى.</string>
 	<string name="log_out_passphrase_confirm">لقد قمت بحفظ عبارة المرور الخاصة بي</string>
@@ -184,6 +185,9 @@
 	<string name="connection_state_awaiting_credentials">جارٍ تجهيز شهادات الوصول المجهولة</string>
 	<string name="connection_state_refreshing_gateways">جارٍ تحديث قائمة الخوادم</string>
 	<string name="connection_state_selecting_gateways">جارٍ اختيار أفضل الخوادم</string>
+	<string name="connection_route_front">Main route unreachable, trying an alternative route</string>
+	<string name="connection_route_relay">Reaching the network through a relay route</string>
+	<string name="connection_route_landed">Connected to a new route</string>
 	<string name="connection_state_connecting_mixnet_client">جارٍ التسجيل لدى الخوادم بشكل مجهول</string>
 	<string name="connection_state_connecting_tunnel">جارٍ إنشاء الاتصال بالخادم</string>
 	<!-- One-click mode -->
@@ -199,6 +203,30 @@
 	<string name="connection_status_no_internet">لم يتم العثور على اتصال بالإنترنت</string>
 	<string name="connection_status_fast_mode">حماية dVPN</string>
 	<string name="connection_status_anonymous">حماية Mixnet</string>
+	<string name="exit_ip">عنوان IP للخروج</string>
+	<string name="home_pill_bridge">جسر</string>
+	<string name="home_pill_tuning">ضبط</string>
+	<string name="home_pill_split_tunnel">تقسيم النفق</string>
+	<string name="home_pill_excluded">مستبعد</string>
+	<string name="home_pill_dns">DNS</string>
+	<string name="home_pill_custom">مخصص</string>
+	<string name="home_pill_click_label">فتح هذا الإعداد</string>
+	<plurals name="home_pill_apps">
+		<item quantity="zero">%d تطبيق</item>
+		<item quantity="one">%d تطبيق</item>
+		<item quantity="two">%d تطبيقان</item>
+		<item quantity="few">%d تطبيقات</item>
+		<item quantity="many">%d تطبيقًا</item>
+		<item quantity="other">%d تطبيق</item>
+	</plurals>
+	<plurals name="home_pill_regions">
+		<item quantity="zero">%d منطقة</item>
+		<item quantity="one">%d منطقة</item>
+		<item quantity="two">%d منطقتان</item>
+		<item quantity="few">%d مناطق</item>
+		<item quantity="many">%d منطقةً</item>
+		<item quantity="other">%d منطقة</item>
+	</plurals>
 	<!-- Server Screen -->
 	<string name="gateway_safest">تلقائي</string>
 	<string name="gateway_random">خادم عشوائي</string>
@@ -277,6 +305,7 @@
 	<string name="settings_section_app">التطبيق</string>
 	<string name="settings_section_help_data">المساعدة والبيانات</string>
 	<string name="settings_search_placeholder">البحث في الإعدادات</string>
+	<string name="settings_search_includes">يتضمن %1$s</string>
 	<string name="settings_legal_title">قانوني</string>
 	<string name="settings_geo_exclusion_title">الاستبعاد الجغرافي</string>
 	<string name="settings_geo_exclusion_description">تتصل نطاقات IP محددة مباشرةً</string>
@@ -425,7 +454,7 @@
 	<string name="censorship_stealth_link">https://nym.com/features/stealth-api-connect</string>
 	<string name="censorship_transport_title">بروتوكول نقل الجسر</string>
 	<string name="censorship_transport_description">اختر البروتوكول الذي يستخدمه اتصال الجسر.</string>
-	<string name="censorship_transport_auto_title">الافتراضي</string>
+	<string name="censorship_transport_auto_title">تلقائي</string>
 	<string name="censorship_transport_auto_description">يجرّب QUIC أولًا، ثم يلجأ إلى TLS أو SSH إذا فشل.</string>
 	<string name="censorship_transport_quic_title">QUIC</string>
 	<string name="censorship_transport_quic_description">استخدام QUIC دائمًا.</string>
@@ -504,6 +533,7 @@
 	<!-- Account screen -->
 	<string name="account_info_manage_button">إدارة اشتراكك</string>
 	<string name="account_info_renew_auth_title">تجديد اشتراكك</string>
+	<string name="account_info_get_subscription_auth_title">احصل على اشتراك</string>
 	<string name="account_info_link_auth_subtitle">تأكيد هويتك لإضافة تسجيل الدخول عبر حسابات الشبكات الاجتماعية</string>
 	<string name="account_info_manage_auth_subtitle">تأكد من هويتك للحصول على رمز الوصول الخاص بك</string>
 	<string name="account_info_id_title">معرف الحساب</string>
@@ -598,6 +628,9 @@
 	<string name="mixnet_tuning_current_speed">معدل الحزم</string>
 	<string name="mixnet_tuning_current_latency">لاتفيا</string>
 	<string name="mixnet_tuning_internet_speed">حتى سرعة الإنترنت</string>
+	<string name="mixnet_tuning_speed_up_to">حتى %1$s ميجابت في الثانية</string>
+	<string name="mixnet_tuning_latency_at_least">%1$s مللي ثانية على الأقل</string>
+	<string name="mixnet_tuning_description">قم بتخصيص أنماط حركة مرور Mixnet الخاصة بك.</string>
 	<string name="mixnet_tuning_current_description">التأخير المتوقع للرحلة ذهابا وإيابا على شبكة قياسية</string>
 	<string name="mixnet_tuning_traffic_title">إرسال حركة مرور مستمرة</string>
 	<string name="mixnet_tuning_traffic_off_title">معدل حركة مرور غطاء الخلفية</string>
@@ -615,14 +648,17 @@
 	<string name="mixnet_tuning_delays_title">مزج الحزم</string>
 	<string name="mixnet_tuning_delays_description">ضبط تأخير التوقيت لتغيير مدى خلط الحزم الخاصة بك.</string>
 	<string name="mixnet_tuning_delays_min">منخفض\n%1$s مللي ثانية</string>
-	<string name="mixnet_tuning_delays_max">عالي\n%1$s مللي ثانية</string>
-	<string name="mixnet_tuning_delays_default_value">إفتراضي\n%1$s مللي ثانية</string>
+	<string name="mixnet_tuning_delays_max">مرتفع\n%1$s مللي ثانية</string>
+	<string name="mixnet_tuning_delays_default_value">افتراضي\n%1$s مللي ثانية</string>
 	<string name="mixnet_tuning_delays_current">الحالي\n%1$s مللي ثانية</string>
 	<string name="mixnet_tuning_slider_faster_label">أسرع</string>
+	<string name="mixnet_tuning_slider_less_data_label">بيانات أقل</string>
 	<string name="mixnet_tuning_slider_anonymity_label">+ إخفاء الهوية</string>
 	<string name="mixnet_tuning_link_text">تعرف على المزيد حول ضبط Mixnet</string>
 	<string name="mixnet_tuning_save_button">حفظ الإعدادات المخصصة</string>
 	<string name="mixnet_tuning_restore_button">استعادة الإعدادات الافتراضية</string>
+	<string name="mixnet_tuning_saved">تم حفظ الإعدادات المخصصة لضبط Mixnet. ستُطبَّق عند اتصالك التالي.</string>
+	<string name="mixnet_tuning_save_failed">تعذّر حفظ إعدادات ضبط Mixnet. حاول مرة أخرى.</string>
 	<!-- Diagnostic screen -->
 	<string name="diagnostic_run_button">تشغيل التشخيصات</string>
 	<string name="diagnostic_share_button">مشاركة التقرير</string>
@@ -647,6 +683,8 @@
 	<string name="node_families_description_link">إعدادات الإشعارات</string>
 	<string name="node_families_connect_button">الاتصال على أي حال</string>
 	<string name="node_families_error_message">خوادم الدخول والخروج هذه ليست مستقلة تمامًا. اختر خوادم مختلفة، أو اتصل على أي حال.</string>
+	<string name="node_unavailable_in_mixnet">This node is not available in Mixnet mode, choose another node or Fastest first</string>
+	<string name="node_unavailable_in_dvpn">This node is not available in dVPN mode, choose another node or Fastest first</string>
 	<!-- Geo Exclusion -->
 	<string name="geo_exclusion_enable_title">تفعيل الاستبعاد الجغرافي</string>
 	<string name="geo_exclusion_description">يوجه حركة المرور الخاصة بالمناطق المحددة خارج نفق الشبكة الافتراضية الخاصة (VPN)، بحيث تعمل التطبيقات المحلية بأقصى سرعة. ويظل كل شيء آخر محميًا.</string>
