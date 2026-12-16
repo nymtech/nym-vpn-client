@@ -249,7 +249,7 @@ async fn spawn_vpn_service(
         tunnel_event_tx,
         log_file_remover_handle,
         vpn_service_params,
-        shutdown_token.child_token(),
+        shutdown_token,
     );
 
     let join_handle = tokio::spawn(async move {
