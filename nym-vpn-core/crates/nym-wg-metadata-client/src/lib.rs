@@ -44,12 +44,25 @@ struct LazyMetadataClient {
 // Kernels before 5.7 and some Android 16+ builds refuse SO_BINDTODEVICE without root (EPERM),
 // so try it on a throwaway socket instead of guessing from the kernel version
 fn interface_binding_permitted(interface: &str) -> bool {
-    socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None)
-        .and_then(|socket| socket.bind_device(Some(interface.as_bytes())))
-        .inspect_err(|err| {
-            tracing::warn!("Binding to {interface} not permitted, using local address only: {err}")
-        })
-        .is_ok()
+    use nix::sys::socket::{AddressFamily, SockFlag, SockType, setsockopt, socket, sockopt};
+
+    socket(
+        AddressFamily::Inet,
+        SockType::Stream,
+        SockFlag::SOCK_CLOEXEC,
+        None,
+    )
+    .and_then(|fd| {
+        setsockopt(
+            &fd,
+            sockopt::BindToDevice,
+            &std::ffi::OsString::from(interface),
+        )
+    })
+    .inspect_err(|err| {
+        tracing::warn!("Binding to {interface} not permitted, using local address only: {err}")
+    })
+    .is_ok()
 }
 
 impl LazyMetadataClient {
