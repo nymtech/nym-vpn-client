@@ -10,6 +10,7 @@ const profileVpnMode: Record<Profile, VpnMode> = {
   mostPrivate: 'mixnet',
   fastest: 'wg',
   random: 'wg',
+  restricted: 'wg',
 };
 
 function useSetProfile() {

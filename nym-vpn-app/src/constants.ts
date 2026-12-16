@@ -63,4 +63,5 @@ export const PROFILES: Profile[] = [
   'mostPrivate',
   'fastest',
   'random',
+  'restricted',
 ];
