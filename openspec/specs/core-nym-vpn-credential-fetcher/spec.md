@@ -160,7 +160,7 @@ The system SHALL implement `FetcherError` for `VpnApiFetcherError`, mapping `Tim
 - **THEN** `kind()` reports `FetcherErrorKind::Other` even though `is_retryable()` is `true` and `with_retries` will retry it
 
 ### Requirement: NYM-VPN-REQ-00424 — Cleanup closes the request journal; reset deletes it
-The system SHALL, on `cleanup()` (used for ordinary teardown before the controller drops the fetcher), cancel the fetcher's `CancellationToken` and close the pending-request journal's connection pool without deleting its file; SHALL, on `reset()` (which consumes the fetcher), additionally delete the `pending_credential_requests.db` file from disk after closing the pool; and SHALL, in both cases, cause any call currently stalled or executing inside `run_while_active` to return `VpnApiFetcherError::Cancelled` rather than continue.
+The system SHALL, on `cleanup()` (used for ordinary teardown before the controller drops the fetcher), cancel the fetcher's `CancellationToken` and close the pending-request journal's connection pool without deleting its file; SHALL, on `reset()` (which consumes the fetcher), additionally delete the `pending_credential_requests.db` file from disk after closing the pool and then attempt to delete its SQLite `-wal` and `-shm` sidecar files, skipping any sidecar that does not exist and returning a `CredentialFetcherError` that wraps `VpnApiFetcherError::Storage(PendingCredentialRequestsStorageError::RemoveStorage)` if removing the database file or any existing sidecar fails; and SHALL, in both cases, cause any call currently stalled or executing inside `run_while_active` to return `VpnApiFetcherError::Cancelled` rather than continue.
 - **Implementation**: `VpnApiCredentialFetcher.cleanup::nym-vpn-core/crates/nym-vpn-credential-fetcher/src/fetcher.rs`
 - **Implementation**: `VpnApiCredentialFetcher.reset::nym-vpn-core/crates/nym-vpn-credential-fetcher/src/fetcher.rs`
 - **Implementation**: `PendingCredentialRequestsStorage.close::nym-vpn-core/crates/nym-vpn-credential-fetcher/src/storage/mod.rs`
@@ -172,7 +172,15 @@ The system SHALL, on `cleanup()` (used for ordinary teardown before the controll
 
 #### Scenario: NYM-VPN-SCE-01437 — Reset removes the journal entirely
 - **WHEN** `reset()` is called
-- **THEN** the connection pool is closed and the database file is deleted from disk
+- **THEN** the connection pool is closed and the database file and any existing `-wal` and `-shm` sidecar files are deleted from disk
+
+#### Scenario: NYM-VPN-SCE-01671 — Missing sidecar files do not fail reset
+- **WHEN** `reset()` is called and the `-wal` or `-shm` sidecar file does not exist
+- **THEN** the missing sidecar is skipped and reset succeeds if every other removal succeeds
+
+#### Scenario: NYM-VPN-SCE-01672 — Failure to remove a sidecar file is reported
+- **WHEN** `reset()` is called and removing an existing `-wal` or `-shm` sidecar file fails for a reason other than the file not existing
+- **THEN** reset still attempts the remaining sidecar and returns a `CredentialFetcherError` that wraps `PendingCredentialRequestsStorageError::RemoveStorage` carrying the first such error
 
 #### Scenario: NYM-VPN-SCE-01438 — A stalled call is torn down
 - **WHEN** a call is stalled inside `run_while_active` (paused or otherwise waiting) when `cleanup()` or `reset()` cancels the token

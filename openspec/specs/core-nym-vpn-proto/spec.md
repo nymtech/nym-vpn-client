@@ -19,6 +19,7 @@ The crate SHALL compile `proto/nym_vpn_service.proto` with `tonic_prost_build` i
 
 ### Requirement: NYM-VPN-REQ-00204 — RpcClient connects to the daemon over the platform IPC socket
 The system SHALL construct an `RpcClient` by connecting a tonic `Endpoint` through a custom connector that calls `nym_ipc::client::connect` with the platform socket path, which SHALL be `/var/run/nym-vpn.sock` on Unix and `\\.\pipe\nym-vpn` on Windows. The system SHALL also offer a serial-connector constructor that accepts any tower service producing a bidirectional byte stream and an optional request timeout, wrapping connection failures as `Error::Transport`.
+When the IPC connect fails, the system SHALL inspect the second-level `source()` of the tonic transport error as a `std::io::Error`. On Linux, if that error wraps a `nym_ipc::client::NoAuthenticationAgent`, the system SHALL return `Error::NoAuthenticationAgent`. Otherwise, if its kind is `PermissionDenied`, the system SHALL return `Error::AuthenticationRequired`. In all other cases the system SHALL return `Error::Transport`.
 - **Implementation**: `RpcClient::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
 - **Implementation**: `RpcClient.new::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
 - **Implementation**: `RpcClient.new_over_serial::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
@@ -29,16 +30,20 @@ The system SHALL construct an `RpcClient` by connecting a tonic `Endpoint` throu
 - **THEN** a cloneable `RpcClient` wrapping a `NymVpnServiceClient` over the established channel is returned
 
 #### Scenario: NYM-VPN-SCE-00707 — Socket access is denied
-- **WHEN** the IPC connect fails and the second-level `source()` of the tonic transport error downcasts to a `std::io::Error` of kind `PermissionDenied`
-- **THEN** `RpcClient::new` returns `Error::AuthenticationRequired`, whose message on Linux advises adding the user to the `nym-vpn` group
+- **WHEN** the IPC connect fails and the second-level `source()` of the tonic transport error downcasts to a `std::io::Error` of kind `PermissionDenied` that does not wrap a `NoAuthenticationAgent` (on Linux)
+- **THEN** `RpcClient::new` returns `Error::AuthenticationRequired`, whose message on Linux advises authenticating with a password when prompted or adding the user to the `nym-vpn` group to connect without a prompt
 
 #### Scenario: NYM-VPN-SCE-00708 — Other transport failure
-- **WHEN** the IPC connect fails for a reason other than permission denial
+- **WHEN** the IPC connect fails for a reason other than permission denial or, on Linux, a missing authentication agent
 - **THEN** `RpcClient::new` returns `Error::Transport` carrying the tonic transport error
 
 #### Scenario: NYM-VPN-SCE-00709 — Connecting over a serial connector with a timeout
 - **WHEN** `new_over_serial` is called with a connector and `Some(timeout)`
 - **THEN** the endpoint is configured with that timeout before connecting, and a connect failure is returned as `Error::Transport`
+
+#### Scenario: NYM-VPN-SCE-01673 — No polkit authentication agent on Linux
+- **WHEN** on Linux the IPC connect fails and the second-level `source()` of the tonic transport error downcasts to a `std::io::Error` whose inner error is a `nym_ipc::client::NoAuthenticationAgent`
+- **THEN** `RpcClient::new` returns `Error::NoAuthenticationAgent`, whose message advises starting a polkit agent or adding the user to the `nym-vpn` group
 
 ### Requirement: NYM-VPN-REQ-00205 — Service info and configuration are retrieved and decoded into domain types
 The system SHALL fetch daemon information with the `info` RPC and decode it into `VpnServiceInfo`, and SHALL fetch the daemon configuration with the `get_config` RPC and decode its `config` field into `VpnServiceConfig`.
@@ -96,40 +101,40 @@ The system SHALL expose one setter per boolean daemon setting (disable IPv6, two
 - **THEN** the call returns `Error::Rpc` carrying the status and no value is returned
 
 ### Requirement: NYM-VPN-REQ-00208 — Structured settings are converted to proto request messages
-The system SHALL convert a list of `IpAddr` into a `proto::IpAddrList` for `set_custom_dns`, SHALL send a network name string directly for `set_network`, and SHALL wrap a `FrontingMode` in a `proto::FrontingModeRequest` whose `mode` is the corresponding `proto::FrontingModes` value for `set_fronting_mode`.
+The system SHALL convert a list of `DnsServer` into a `proto::DnsServerList` via `proto::DnsServerList::from` for `set_custom_dns`, SHALL send a network name string directly for `set_network`, and SHALL wrap a `FrontingMode` in a `proto::FrontingModeRequest` whose `mode` is the corresponding `proto::FrontingModes` value for `set_fronting_mode`.
 - **Implementation**: `RpcClient.set_custom_dns::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
 - **Implementation**: `RpcClient.set_network::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
 - **Implementation**: `RpcClient.set_fronting_mode::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
 
 #### Scenario: NYM-VPN-SCE-00717 — Custom DNS servers are set
-- **WHEN** `set_custom_dns` is called with a `Vec<IpAddr>`
-- **THEN** each address is mapped through `proto::IpAddr::from` into the `ips` field of a `proto::IpAddrList` and sent with the `set_custom_dns` RPC
+- **WHEN** `set_custom_dns` is called with a `Vec<DnsServer>`
+- **THEN** the list is converted with `proto::DnsServerList::from` into a `proto::DnsServerList` and sent with the `set_custom_dns` RPC
 
 #### Scenario: NYM-VPN-SCE-00718 — Empty DNS list
 - **WHEN** `set_custom_dns` is called with an empty vector
-- **THEN** a `proto::IpAddrList` with an empty `ips` field is sent and the call returns `Ok(())` on acknowledgement
+- **THEN** the `proto::DnsServerList` converted from the empty vector is sent and the call returns `Ok(())` on acknowledgement
 
 #### Scenario: NYM-VPN-SCE-00719 — Fronting mode is set
 - **WHEN** `set_fronting_mode` is called with a `FrontingMode`
 - **THEN** the RPC request is a `proto::FrontingModeRequest` whose `mode` is the integer value of `proto::FrontingModes::from(fronting_mode)`
 
-### Requirement: NYM-VPN-REQ-00209 — Read-only daemon queries decode optional and list payloads
-The system SHALL decode `get_system_messages` into a `Vec<SystemMessage>`, SHALL decode `get_network_compatibility` into `Option<NetworkCompatibility>` preserving an absent payload as `None`, SHALL decode `get_feature_flags` into `FeatureFlags`, and SHALL decode `get_default_dns` into a `Vec<IpAddr>` reporting conversion failure as `Error::InvalidResponse`.
+### Requirement: NYM-VPN-REQ-00209 — Read-only daemon queries decode compatibility, flag and list payloads
+The system SHALL decode `get_system_messages` into a `Vec<SystemMessage>`, SHALL decode `get_app_compatibility` (backed by the daemon's `get_network_compatibility` RPC) into `AppCompatibility` via `AppCompatibility::from` applied to the whole response, SHALL decode `get_feature_flags` into `FeatureFlags`, and SHALL decode `get_default_dns` into a `Vec<DnsServer>` reporting conversion failure as `Error::InvalidResponse`.
 - **Implementation**: `RpcClient.get_system_messages::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
-- **Implementation**: `RpcClient.get_network_compatibility::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
+- **Implementation**: `RpcClient.get_app_compatibility::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
 - **Implementation**: `RpcClient.get_feature_flags::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
 - **Implementation**: `RpcClient.get_default_dns::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
 
-#### Scenario: NYM-VPN-SCE-00720 — No network compatibility information
-- **WHEN** `get_network_compatibility` receives a response whose `network_compatibility` field is `None`
-- **THEN** the call returns `Ok(None)`
+#### Scenario: NYM-VPN-SCE-01674 — App compatibility information is decoded
+- **WHEN** `get_app_compatibility` receives a response from the daemon's `get_network_compatibility` RPC
+- **THEN** the call returns `Ok` with the `AppCompatibility` value produced by `AppCompatibility::from` applied to the response
 
 #### Scenario: NYM-VPN-SCE-00721 — System messages are present
 - **WHEN** `get_system_messages` receives a response with N messages
 - **THEN** each is converted via `SystemMessage::from` and a vector of N `SystemMessage` values is returned
 
 #### Scenario: NYM-VPN-SCE-00722 — Default DNS response is malformed
-- **WHEN** `get_default_dns` receives a response that fails conversion into `Vec<IpAddr>`
+- **WHEN** `get_default_dns` receives a response that fails conversion into `Vec<DnsServer>`
 - **THEN** the call returns `Error::InvalidResponse` carrying the `ConversionError`
 
 ### Requirement: NYM-VPN-REQ-00210 — Tunnel lifecycle commands and state are proxied to the daemon
@@ -157,7 +162,7 @@ The system SHALL issue `connect_tunnel`, `reconnect_tunnel`, and `disconnect_tun
 - **THEN** that stream item is `Err(Error::Rpc)` carrying the status
 
 ### Requirement: NYM-VPN-REQ-00211 — Failures are normalised into a single Error enum
-The system SHALL report every `RpcClient` failure as one of `Error::Transport` (tonic transport failure), `Error::Rpc` (non-OK `tonic::Status`), `Error::InvalidRequest` (a domain type could not be converted into its proto request, as in `list_gateways` and `set_profile`), `Error::InvalidResponse` (a proto response could not be converted into its domain type), or `Error::AuthenticationRequired`, and SHALL export `Result<T>` defaulting to that `Error`.
+The system SHALL report every `RpcClient` failure as one of `Error::Transport` (tonic transport failure), `Error::Rpc` (non-OK `tonic::Status`), `Error::InvalidRequest` (a domain type could not be converted into its proto request, as in `list_gateways` and `set_profile`), `Error::InvalidResponse` (a proto response could not be converted into its domain type), `Error::AuthenticationRequired`, or, on Linux only, `Error::NoAuthenticationAgent` (the connection failed because no polkit authentication agent is running), and SHALL export `Result<T>` defaulting to that `Error`.
 - **Implementation**: `Error::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
 - **Implementation**: `Result::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
 
@@ -173,8 +178,12 @@ The system SHALL report every `RpcClient` failure as one of `Error::Transport` (
 - **WHEN** `get_tunnel_state` receives a `proto::TunnelState` whose `state` oneof is unset so that `TunnelState::try_from` fails
 - **THEN** the call returns `Error::InvalidResponse` whose display text begins "Failed to parse rpc response: " followed by the `ConversionError` text
 
+#### Scenario: NYM-VPN-SCE-01675 — No polkit authentication agent on Linux
+- **WHEN** on Linux, `RpcClient::new` fails to connect and the underlying `std::io::Error` wraps a `nym_ipc::client::NoAuthenticationAgent`
+- **THEN** the call returns `Error::NoAuthenticationAgent` rather than `Error::AuthenticationRequired`, even if the io error kind is `PermissionDenied`
+
 ### Requirement: NYM-VPN-REQ-00212 — Platform-specific RPCs are compiled only for their targets
-The system SHALL expose split-tunnel process RPCs (`add_split_tunnel_process`, `remove_split_tunnel_process`, `clear_split_tunnel_processes`) only on Linux, split-tunnel app RPCs (`set_enable_split_tunnel`, `add_split_tunnel_app`, `remove_split_tunnel_app`, `clear_split_tunnel_apps`) only on macOS and Windows, `get_split_tunnel_excluded_processes` only on Linux and macOS, `is_split_tunnel_supported` on Linux, macOS and Windows, and `need_full_disk_permissions` only on macOS.
+The system SHALL expose split-tunnel process RPCs (`add_split_tunnel_process`, `remove_split_tunnel_process`, `clear_split_tunnel_processes`) only on Linux, split-tunnel app RPCs (`set_enable_split_tunnel`, `add_split_tunnel_app`, `remove_split_tunnel_app`, `clear_split_tunnel_apps`) only on macOS and Windows, `get_split_tunnel_excluded_processes` only on Linux and macOS, `is_split_tunnel_supported` on every target except Android and iOS, and `need_full_disk_permissions` only on macOS.
 - **Implementation**: `RpcClient.is_split_tunnel_supported::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
 - **Implementation**: `RpcClient.set_enable_split_tunnel::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
 - **Implementation**: `RpcClient.add_split_tunnel_app::nym-vpn-core/crates/nym-vpn-proto/src/rpc_client.rs`
@@ -193,6 +202,10 @@ The system SHALL expose split-tunnel process RPCs (`add_split_tunnel_process`, `
 #### Scenario: NYM-VPN-SCE-00731 — Building for macOS
 - **WHEN** the crate is compiled with `target_os = "macos"`
 - **THEN** the app-based split-tunnel methods, `get_split_tunnel_excluded_processes`, and `need_full_disk_permissions` are present and the process-based split-tunnel methods are absent
+
+#### Scenario: NYM-VPN-SCE-01676 — Building for a mobile target
+- **WHEN** the crate is compiled with `target_os = "android"` or `target_os = "ios"`
+- **THEN** `is_split_tunnel_supported` is absent
 
 ### Requirement: NYM-VPN-REQ-00213 — Consumers reach RpcClient through Cargo features
 The crate SHALL be depended upon with the `rpc_client` feature by `nym-vpnc`, `nym-vpn-app/src-tauri`, `nym-vpn-lib-uniffi`, `test-manager` and `test-runner`, and with only the `conversions` feature by `nym-vpnd`, and SHALL depend on `nym-vpn-lib-types` for every domain type crossing the `RpcClient` API and on `nym-ipc` for the socket transport.

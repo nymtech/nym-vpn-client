@@ -34,7 +34,7 @@ The system SHALL construct a `VpnApiClient` from a non-empty list of `Url`s and 
 - **THEN** construction fails with `VpnApiClientError::CreateVpnApiClient` wrapping a generic request failure
 
 ### Requirement: NYM-VPN-REQ-00151 — Network API URL descriptors are converted to HTTP client URLs
-The system SHALL convert an `ApiUrl` (a URL string plus optional front host strings) into a `nym_http_api_client::Url`, SHALL prepend `https://` to any string that does not parse as an absolute URL, SHALL return `VpnApiClientError::InvalidUrl` naming the offending string when parsing still fails, and SHALL convert a slice of `ApiUrl`s by applying the same rule to each element and failing on the first error.
+The system SHALL convert an `ApiUrl` (a URL string plus optional front host strings) into a `nym_http_api_client::Url`, SHALL prepend `https://` to any string that does not parse as an absolute URL, SHALL return `VpnApiClientError::InvalidUrl` naming the offending string and carrying the text of the underlying parse or URL-construction error as its reason when parsing still fails, and SHALL convert a slice of `ApiUrl`s by applying the same rule to each element and failing on the first error.
 - **Implementation**: `api_url_to_url::nym-vpn-core/crates/nym-vpn-api-client/src/fronted_http_client.rs`
 - **Implementation**: `api_urls_to_urls::nym-vpn-core/crates/nym-vpn-api-client/src/fronted_http_client.rs`
 - **Implementation**: `api_url_to_url_and_domain::nym-vpn-core/crates/nym-vpn-api-client/src/fronted_http_client.rs`
@@ -49,7 +49,7 @@ The system SHALL convert an `ApiUrl` (a URL string plus optional front host stri
 
 #### Scenario: NYM-VPN-SCE-00521 — Unparseable URL
 - **WHEN** an `ApiUrl` whose url string cannot be parsed even after prepending `https://` is converted
-- **THEN** the call returns `VpnApiClientError::InvalidUrl { url }` carrying the original string
+- **THEN** the call returns `VpnApiClientError::InvalidUrl { url, reason }` carrying the original string and the text of the parse error
 
 ### Requirement: NYM-VPN-REQ-00152 — Authorised requests carry account and device JWTs and are retried once after time synchronisation
 The system SHALL send account-scoped requests with an `Authorization: Bearer <account JWT>` header, SHALL add an `x-device-authorization: Bearer <device JWT>` header when a `Device` is supplied, SHALL compute the JWT `iat` from the skew-corrected remote time when the cached skew is significant and from the device clock otherwise, and, when the response is an `EndpointFailure` whose error text contains `jwt` (case-insensitive), SHALL re-synchronise time and retry the identical request exactly once, returning the retry result only if it succeeds and the original error otherwise.
@@ -106,7 +106,7 @@ The system SHALL fetch gateway lists and country lists from `/public/v1/director
 
 #### Scenario: NYM-VPN-SCE-00527 — Gateways by type
 - **WHEN** `get_gateways_by_type` is called with `GatewayType::MixnetEntry`, `GatewayType::MixnetExit` or `GatewayType::Wg`
-- **THEN** the request goes to `/directory/gateways/entry`, `/directory/gateways/exit` or `/directory/gateways?show_vpn_only=true` respectively and the failure variant is `GetEntryGateways`, `GetExitGateways` or `GetVpnGateways`
+- **THEN** the request goes to `/directory/gateways/entry`, `/directory/gateways/exit` or `/directory/gateways?show_vpn_only=true` respectively and any failure is converted from the HTTP client error via `VpnApiClientError::from`
 
 #### Scenario: NYM-VPN-SCE-00528 — Health check
 - **WHEN** `get_health` is called and the server responds with `{"status": ..., "timestampUtc": <RFC 3339>}`
@@ -114,20 +114,21 @@ The system SHALL fetch gateway lists and country lists from `/public/v1/director
 
 #### Scenario: NYM-VPN-SCE-00529 — Registered networks
 - **WHEN** `get_wellknown_envs` is called
-- **THEN** the body of `/public/v1/.wellknown/envs.json` is decoded into a `HashSet<String>` of network names, with failures reported as `GetWellknownEnvs`
+- **THEN** the body of `/public/v1/.wellknown/envs.json` is decoded into a `HashSet<String>` of network names, with failures converted from the HTTP client error via `VpnApiClientError::from`
 
 #### Scenario: NYM-VPN-SCE-00530 — Ticketbook material for an epoch
 - **WHEN** `get_directory_zk_nyms_ticketbook_aggregated_expiration_date_signatures` is called with an epoch id and a `Date`
 - **THEN** the query carries `epoch-id=<id>` and `expiration-date=<YYYY-MM-DD>` and the response type comes from `nym_credential_proxy_requests`
 
 ### Requirement: NYM-VPN-REQ-00154 — Account registration and linking build platform-specific request bodies
-The system SHALL register an account by POSTing, without bearer tokens and with constant-back-off retry, to `/public/v1/account/apple` or `/public/v1/account/android` a body holding the account address, base58 public key, base64url self-signature over the account id and an `AccountKind` of `privy_secp256k1` when the account is in Privy mode and `user_generated_secp256k1` otherwise, SHALL include `purchase_token` only for Android and omit it from the serialised body when `None`, SHALL report registration failure as `VpnApiClientError::PostAccount`, and SHALL link a secondary account by hex-signing the JSON `{"canonical_account_addr":"<id>","public_key_base58":"<pubkey>"}` with the linked account's key and POSTing a `LinkAccountRequestBody` of kind `privy_secp256k1` with the caller's label to `/public/v1/account/<id>/auth-method` under the account JWT, reporting failure as `VpnApiClientError::LinkPrivyAccount`.
+The system SHALL register an account by POSTing, without bearer tokens and with constant-back-off retry, to `/public/v1/account/apple` or `/public/v1/account/android` a body holding the account address, base58 public key, base64url self-signature over the account id and an `AccountKind` of `privy_secp256k1` when the account is in Privy mode and `user_generated_secp256k1` otherwise, SHALL include `purchase_token` only for Android and omit it from the serialised body when `None`, SHALL report registration failure by converting the underlying HTTP client error into `VpnApiClientError` via `VpnApiClientError::from`, and SHALL link a secondary account by hex-signing the JSON `{"canonical_account_addr":"<id>","public_key_base58":"<pubkey>"}` with the linked account's key and POSTing a `LinkAccountRequestBody` of kind `privy_secp256k1` with the caller's label to `/public/v1/account/<id>/auth-method` under the account JWT, logging and reporting failure by converting the underlying HTTP client error into `VpnApiClientError` via `VpnApiClientError::from`.
 - **Implementation**: `AccountKind::nym-vpn-core/crates/nym-vpn-api-client/src/request.rs`
 - **Implementation**: `CreateAndroidAccountRequestBody::nym-vpn-core/crates/nym-vpn-api-client/src/request.rs`
 - **Implementation**: `CreateAppleAccountRequestBody::nym-vpn-core/crates/nym-vpn-api-client/src/request.rs`
 - **Implementation**: `LinkAccountRequestBody::nym-vpn-core/crates/nym-vpn-api-client/src/request.rs`
 - **Implementation**: `NymVpnRegisterAccountResponse::nym-vpn-core/crates/nym-vpn-api-client/src/response.rs`
 - **Implementation**: `VpnApiClient.register_account::nym-vpn-core/crates/nym-vpn-api-client/src/client.rs`
+- **Implementation**: `VpnApiClient.post_account::nym-vpn-core/crates/nym-vpn-api-client/src/client.rs`
 - **Implementation**: `VpnApiClient.link_account::nym-vpn-core/crates/nym-vpn-api-client/src/client.rs`
 
 #### Scenario: NYM-VPN-SCE-00531 — Android registration with purchase token
@@ -158,7 +159,7 @@ The system SHALL register a device by POSTing its base58 identity key and base64
 
 #### Scenario: NYM-VPN-SCE-00534 — Deleting a device
 - **WHEN** `delete_device` is called with an account and a device identity key string
-- **THEN** a PATCH with body `{"status":"delete_me"}` is sent to `/account/<id>/device/<key>` using only the account JWT, and a failure is reported as `VpnApiClientError::DeleteDevice`
+- **THEN** a PATCH with body `{"status":"delete_me"}` is sent to `/account/<id>/device/<key>` using only the account JWT, and a failure is reported as the HTTP client error converted via `VpnApiClientError::from`
 
 #### Scenario: NYM-VPN-SCE-00535 — Requesting a zk-nym
 - **WHEN** `request_zk_nym` is called with withdrawal request, ecash public key, expiration date and ticketbook type
@@ -226,26 +227,26 @@ The system SHALL produce a three-part base64url JWT whose header is `{"alg":"ES2
 - **WHEN** `new_secp256k1_synced` or `new_ecdsa_synced` is called with a `VpnApiTime`
 - **THEN** `iat` is the estimated remote Unix time rather than the device clock
 
-### Requirement: NYM-VPN-REQ-00158 — URLs are resolved to socket addresses with optional per-family limits
-The system SHALL resolve the host of a URL through `HickoryDnsResolver` and pair each returned IP with the URL's explicit or scheme-default port, SHALL return `VpnApiClientError::UrlError` when the URL has no host or no known port, SHALL return `VpnApiClientError::InvalidUrl` when a string does not parse as a URL, SHALL return `VpnApiClientError::DnsResolutionFailure` naming the hostname when resolution fails, SHALL prepend `https://` to a bare domain, and when a `(v4_limit, v6_limit)` pair is given SHALL keep at most that many IPv4 and IPv6 addresses respectively in resolver order.
+### Requirement: NYM-VPN-REQ-00158 — URLs are resolved to socket addresses limited to one IPv4 and one IPv6 address
+The system SHALL resolve the host of a URL through `HickoryDnsResolver` and pair the returned IPs with the URL's explicit or scheme-default port. It SHALL return `VpnApiClientError::InvalidUrl` with a reason of "missing port" or "missing hostname" when the URL has no known port or no host. It SHALL return `VpnApiClientError::InvalidUrl` with the parse error as reason when a string does not parse as a URL. It SHALL return `VpnApiClientError::DnsResolution` whose `failures` hold a `DnsResolutionFailure` naming the hostname when resolution fails. It SHALL prepend `https://` to a bare domain. It SHALL return at most the first IPv4 and the first IPv6 address in resolver order, IPv4 first.
 - **Implementation**: `url_to_socket_addr::nym-vpn-core/crates/nym-vpn-api-client/src/resolve_host.rs`
 - **Implementation**: `str_to_socket_addr::nym-vpn-core/crates/nym-vpn-api-client/src/resolve_host.rs`
 - **Implementation**: `domain_to_socket_addr::nym-vpn-core/crates/nym-vpn-api-client/src/resolve_host.rs`
 
 #### Scenario: NYM-VPN-SCE-00545 — Limited resolution
-- **WHEN** `str_to_socket_addr("https://microsoft.com", Some((1, 1)))` is called
+- **WHEN** `str_to_socket_addr("https://microsoft.com")` is called
 - **THEN** the result holds exactly one IPv4 and one IPv6 socket address, both on port 443
 
 #### Scenario: NYM-VPN-SCE-00546 — Bare domain
-- **WHEN** `domain_to_socket_addr("example.com", None)` is called
+- **WHEN** `domain_to_socket_addr("example.com")` is called
 - **THEN** the domain is treated as `https://example.com` and resolved on port 443
 
 #### Scenario: NYM-VPN-SCE-00547 — Resolution fails
 - **WHEN** the DNS resolver returns an error for the hostname
-- **THEN** the call returns `VpnApiClientError::DnsResolutionFailure { hostname, source }`
+- **THEN** the call returns `VpnApiClientError::DnsResolution { failures }` where `failures` holds one `DnsResolutionFailure { hostname, source }`
 
-### Requirement: NYM-VPN-REQ-00159 — Errors wrap the HTTP failure per endpoint and expose structured backend errors
-The system SHALL report every endpoint failure as a distinct `VpnApiClientError` variant (for example `GetAccount`, `RegisterDevice`, `RequestZkNym`, `GetHealth`) boxing the underlying `HttpClientError`, SHALL expose that inner error through `http_client_error()`, SHALL convert an `EndpointFailure` whose body is JSON of the form `{"message", "messageId", "codeReferenceId", "status"}` into a `NymErrorResponse` via `TryFrom<VpnApiClientError>`, returning the original error when no structured body is present, and SHALL publish the backend code identifiers `UNREGISTER_NON_EXISTENT_DEVICE_CODE_ID`, `FAIR_USAGE_DEPLETED_CODE_ID` and `UPSTREAM_UNAVAILABLE_CODE_ID` as constants for callers to match on.
+### Requirement: NYM-VPN-REQ-00159 — Errors wrap the HTTP failure and expose structured backend errors
+The system SHALL report every endpoint HTTP failure as the single `VpnApiClientError::HttpClient` variant, which boxes the underlying `HttpClientError` and is built from it by a `From<HttpClientError>` conversion. The system SHALL expose that inner error through `http_client_error()`. The system SHALL convert an `EndpointFailure` whose body is JSON of the form `{"message", "messageId", "codeReferenceId", "status"}` into a `NymErrorResponse` via `TryFrom<VpnApiClientError>`, returning the original error when no structured body is present. The system SHALL publish the backend code identifiers `UNREGISTER_NON_EXISTENT_DEVICE_CODE_ID`, `FAIR_USAGE_DEPLETED_CODE_ID` and `UPSTREAM_UNAVAILABLE_CODE_ID` as constants for callers to match on.
 - **Implementation**: `VpnApiClientError::nym-vpn-core/crates/nym-vpn-api-client/src/error.rs`
 - **Implementation**: `VpnApiClientError.http_client_error::nym-vpn-core/crates/nym-vpn-api-client/src/error.rs`
 - **Implementation**: `NymErrorResponse::nym-vpn-core/crates/nym-vpn-api-client/src/response.rs`
@@ -261,7 +262,7 @@ The system SHALL report every endpoint failure as a distinct `VpnApiClientError`
 
 #### Scenario: NYM-VPN-SCE-00550 — Fair usage depleted
 - **WHEN** a zk-nym request fails and the structured error's `code_reference_id` equals `FAIR_USAGE_DEPLETED_CODE_ID`
-- **THEN** callers can distinguish the depleted-allowance condition from other `RequestZkNym` failures by comparing against the exported constant
+- **THEN** callers can tell the depleted-allowance condition apart from other zk-nym request failures by comparing against the exported constant
 
 ### Requirement: NYM-VPN-REQ-00160 — Account summary and gateway response types derive client-facing state
 The system SHALL decode camelCase account summary JSON into `NymVpnAccountSummaryResponse` (with `fairUsage.usedGB`, `fairUsage.limitGB` and an optional `dataUnavailable` flag defaulting to false), SHALL flatten it with an optional `activeDevice` into `NymVpnAccountSummaryWithDeviceResponse` whose helpers report account activity, subscription activity, pending subscription, bandwidth limit, used bandwidth and remaining devices, SHALL decode unknown subscription kinds into `NymVpnSubscriptionKind::Other(String)`, and SHALL classify a directory gateway as fully operational only when its last probe is under 60 minutes old and the probe outcome shows connectivity and routing for the requested role.
@@ -345,7 +346,7 @@ The system SHALL represent a `Device` as a shared `ed25519::KeyPair` constructed
 - **THEN** the result serialises as `delete_me`
 
 ### Requirement: NYM-VPN-REQ-00163 — Resolver overrides pre-resolve API and front domains in parallel
-The system SHALL build `ResolverOverrides` from a slice of `Url`s by collecting each URL and its front URLs into a deduplicated set, skipping (with a warning) any URL without a domain, resolving every remaining URL concurrently via `url_to_socket_addr` with a `(1, 1)` per-family limit, and SHALL fail with `VpnApiClientError::HostnamesResolutionError { hostnames }` listing every domain that failed when at least one resolution fails, SHALL build from `ApiUrl`s by first converting them with `api_urls_to_urls`, and SHALL expose `extend`, `is_empty`, `domains`, `addresses`, `all_addresses` and `addr_map` over the resulting domain-to-socket-address map.
+The system SHALL build `ResolverOverrides` from a slice of `Url`s by collecting each URL and its front URLs into a deduplicated set, skipping (with a warning) any URL without a domain, resolving every remaining URL concurrently via `url_to_socket_addr`, SHALL return unchanged any resolution error other than `VpnApiClientError::DnsResolution`, SHALL fail with `VpnApiClientError::DnsResolution { failures }` carrying the per-domain failure records (each with a `hostname`) of every domain that failed when at least one resolution fails with `DnsResolution`, SHALL build from `ApiUrl`s by first converting them with `api_urls_to_urls`, and SHALL expose `extend`, `is_empty`, `domains`, `addresses`, `all_addresses` and `addr_map` over the resulting domain-to-socket-address map.
 - **Implementation**: `ResolverOverrides::nym-vpn-core/crates/nym-vpn-api-client/src/types/resolver_overrides.rs`
 - **Implementation**: `ResolverOverrides.from_urls::nym-vpn-core/crates/nym-vpn-api-client/src/types/resolver_overrides.rs`
 - **Implementation**: `ResolverOverrides.from_api_urls::nym-vpn-core/crates/nym-vpn-api-client/src/types/resolver_overrides.rs`
@@ -358,14 +359,15 @@ The system SHALL build `ResolverOverrides` from a slice of `Url`s by collecting 
 
 #### Scenario: NYM-VPN-SCE-00562 — One front fails to resolve
 - **WHEN** one of the URLs has a front host whose DNS lookup fails
-- **THEN** the call returns `HostnamesResolutionError` whose `hostnames` contains exactly the failing domain
+- **THEN** the call returns `DnsResolution` whose `failures` hostnames are exactly the failing domain
 
 #### Scenario: NYM-VPN-SCE-00563 — Empty input
 - **WHEN** `from_urls` is called with no URLs
 - **THEN** it returns `Ok` and `is_empty()` is true
 
-### Requirement: NYM-VPN-REQ-00164 — Remaining account, free-pass, subscription and zk-nym endpoints map to fixed paths and error variants
-The system SHALL serve the following account-JWT endpoints under `/public/v1/account/<id>`: GET `/summary` -> `NymVpnAccountSummaryResponse` (`GetAccountSummary`), GET `/canonical` -> `NymVpnCanonicalAccountIdentityResponse` (`GetCanonicalAccountIdentity`), GET `/device/<key>` -> `NymVpnDevice` without a device JWT (`GetDeviceById`), GET `/freepass` -> `NymVpnSubscriptionsResponse` (`GetFreePasses`), POST `/freepass` with `{"code": <code>}` -> `NymVpnSubscription` (`ApplyFreepass`), GET `/subscription/active` -> `NymVpnSubscriptionResponse` (`GetActiveSubscriptions`), and POST `/subscription` -> `NymVpnSubscription` (`CreateSubscription`) whose body is the placeholder `{"valid_from_utc":"todo","subscription_kind":"one_month"}`; and SHALL serve the device-JWT endpoints GET `/device/<key>/summary` -> `NymVpnAccountSummaryWithDeviceResponse` (`GetAccountSummaryWithDevice`), GET `/device/<key>/zknym/available` -> `NymVpnZkNymResponse` (`GetDeviceZkNyms`) and GET `/device/<key>/zknym/<id>` -> `NymVpnZkNym` (`GetZkNymById`).
+### Requirement: NYM-VPN-REQ-00164 — Remaining account, free-pass, subscription and zk-nym endpoints map to fixed paths and authorization
+The system SHALL serve the following account-JWT endpoints under `/public/v1/account/<id>`: GET `/summary` -> `NymVpnAccountSummaryResponse`, GET `/canonical` -> `NymVpnCanonicalAccountIdentityResponse`, GET `/device/<key>` -> `NymVpnDevice` without a device JWT, GET `/freepass` -> `NymVpnSubscriptionsResponse`, POST `/freepass` with `{"code": <code>}` -> `NymVpnSubscription`, GET `/subscription/active` -> `NymVpnSubscriptionResponse`, and POST `/subscription` -> `NymVpnSubscription` whose body is the placeholder `{"valid_from_utc":"todo","subscription_kind":"one_month"}`; and SHALL serve the device-JWT endpoints GET `/device/<key>/summary` -> `NymVpnAccountSummaryWithDeviceResponse`, GET `/device/<key>/zknym/available` -> `NymVpnZkNymResponse` and GET `/device/<key>/zknym/<id>` -> `NymVpnZkNym`.
+Failures of these endpoints SHALL be converted from the underlying `HttpClientError` with the generic `VpnApiClientError::from` conversion rather than mapped to a per-endpoint error variant.
 - **Implementation**: `VpnApiClient.get_account_summary::nym-vpn-core/crates/nym-vpn-api-client/src/client.rs`
 - **Implementation**: `VpnApiClient.get_account_summary_with_device::nym-vpn-core/crates/nym-vpn-api-client/src/client.rs`
 - **Implementation**: `VpnApiClient.get_canonical_account_identity::nym-vpn-core/crates/nym-vpn-api-client/src/client.rs`
@@ -376,17 +378,14 @@ The system SHALL serve the following account-JWT endpoints under `/public/v1/acc
 - **Implementation**: `VpnApiClient.apply_freepass::nym-vpn-core/crates/nym-vpn-api-client/src/client.rs`
 - **Implementation**: `VpnApiClient.get_subscriptions::nym-vpn-core/crates/nym-vpn-api-client/src/client.rs`
 - **Implementation**: `VpnApiClient.get_active_subscriptions::nym-vpn-core/crates/nym-vpn-api-client/src/client.rs`
+- **Implementation**: `VpnApiClient.create_subscription::nym-vpn-core/crates/nym-vpn-api-client/src/client.rs`
 - **Implementation**: `ApplyFreepassRequestBody::nym-vpn-core/crates/nym-vpn-api-client/src/request.rs`
 - **Implementation**: `CreateSubscriptionRequestBody::nym-vpn-core/crates/nym-vpn-api-client/src/request.rs`
 
 #### Scenario: NYM-VPN-SCE-00564 — Applying a free pass
 - **WHEN** `apply_freepass(account, "ABC123")` is called
-- **THEN** a POST with body `{"code":"ABC123"}` is sent to `/public/v1/account/<id>/freepass` under the account JWT and a failure is `VpnApiClientError::ApplyFreepass`
+- **THEN** a POST with body `{"code":"ABC123"}` is sent to `/public/v1/account/<id>/freepass` under the account JWT and a failure is converted from the `HttpClientError` via `VpnApiClientError::from`
 
 #### Scenario: NYM-VPN-SCE-00565 — Device lookup without device JWT
 - **WHEN** `get_device_by_id` is called with a `Device`
 - **THEN** the GET to `/public/v1/account/<id>/device/<key>` carries only the account bearer token, not `x-device-authorization`
-
-#### Scenario: NYM-VPN-SCE-00566 — Available zk-nyms share the device-zk-nym error variant
-- **WHEN** `get_zk_nyms_available_for_download` fails
-- **THEN** the error is `VpnApiClientError::GetDeviceZkNyms`, the same variant as `get_device_zk_nyms`
