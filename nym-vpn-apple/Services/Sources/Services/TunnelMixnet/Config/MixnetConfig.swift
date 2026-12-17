@@ -27,7 +27,7 @@ public struct MixnetConfig: Codable, Equatable {
     public let isStatisticsEnabled: Bool
     public let mixnetTuning: MixnetTuningConfig
 #if os(iOS)
-    public let gatewaySelectionAlgorithmConfig: NymGatewaySelectionAlgorithmConfig
+    public let gatewaySelectionAlgorithmConfig: GatewaySelectionAlgorithmConfig
     public let isServerFamilyRemindersEnabled: Bool
 #endif
 
@@ -48,7 +48,7 @@ public struct MixnetConfig: Codable, Equatable {
         transportPreference: TransportPreferenceSetting = .auto,
         isAdBlockingEnabled: Bool,
         isTwoHopEnabled: Bool = false,
-        gatewaySelectionAlgorithmConfig: NymGatewaySelectionAlgorithmConfig = NymGatewaySelectionAlgorithmConfig(),
+        gatewaySelectionAlgorithmConfig: GatewaySelectionAlgorithmConfig = GatewaySelectionAlgorithmConfig(enableGeoLocation: true),
         isServerFamilyRemindersEnabled: Bool = true,
         name: String = "NymVPN"
     ) {
@@ -113,7 +113,7 @@ public struct MixnetConfig: Codable, Equatable {
         logPath = try container.decode(String.self, forKey: .logPath)
         customDns = try container.decode([IpAddr].self, forKey: .customDns)
         gatewaySelectionAlgorithmConfig = try container.decode(
-            NymGatewaySelectionAlgorithmConfig.self,
+            GatewaySelectionAlgorithmConfig.self,
             forKey: .gatewaySelectionAlgorithmConfig
         )
         isServerFamilyRemindersEnabled = try container.decode(Bool.self, forKey: .isServerFamilyRemindersEnabled)
@@ -143,7 +143,7 @@ extension MixnetConfig {
             ),
             mixnetTraffic: mixnetTuning.mixnetTrafficConfig(),
             networkStats: NetworkStatisticsConfig(enabled: isStatisticsEnabled, allowDisconnected: false),
-            gatewaySelectionAlgorithmConfig: gatewaySelectionAlgorithmConfig.sdkValue,
+            gatewaySelectionAlgorithmConfig: gatewaySelectionAlgorithmConfig,
             gatewayIndependence: GatewayIndependence(
                 enableNotifications: isServerFamilyRemindersEnabled,
                 differentNodeFamily: true,

@@ -1,5 +1,6 @@
 import Foundation
 import ConnectionTypes
+import NymVPNLib
 import CredentialsManager
 
 @Observable
@@ -15,7 +16,7 @@ public final class AutologinState {
 
     public init() {}
 
-    public func start(kind: NymDeeplinkKind, using credentialsManager: CredentialsManager) {
+    public func start(kind: DeeplinkKind, using credentialsManager: CredentialsManager) {
         task?.cancel()
         isError = false
         isLoading = true
@@ -24,7 +25,7 @@ public final class AutologinState {
         }
     }
 
-    public func perform(kind: NymDeeplinkKind, using credentialsManager: CredentialsManager) async {
+    public func perform(kind: DeeplinkKind, using credentialsManager: CredentialsManager) async {
         do {
             guard let result = try await credentialsManager.autologin(kind: kind) else {
                 isLoading = false

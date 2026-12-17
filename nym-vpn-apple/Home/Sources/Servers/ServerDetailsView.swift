@@ -305,7 +305,7 @@ private extension ServerDetailsView {
         HStack(spacing: 0) {
             rowTitle(with: "gatewayInfo.streamingAndIp".localizedString)
             Spacer()
-            switch gateway.location?.asn?.type {
+            switch gateway.location?.asn?.kind {
             case .residential:
                 GenericImage(imageName: "smartDisplay")
                     .frame(width: 15, height: 15)
@@ -405,16 +405,15 @@ private extension ServerDetailsView {
         HStack(spacing: 0) {
             rowTitle(with: "gatewayInfo.overallPerformance".localizedString)
             Spacer()
-            GenericImage(imageName: gateway.performance?.score.imageName)
+            GenericImage(imageName: GatewayNodeScore(with: gateway.performance?.score).imageName)
                 .frame(width: 16, height: 16)
                 .padding(8)
             Text(
-                gateway.performance?.score.localizedKey.localizedString
-                ?? GatewayNodeScore.noScore.localizedKey.localizedString
+                GatewayNodeScore(with: gateway.performance?.score).localizedKey.localizedString
             )
             .foregroundStyle(
                 scoreOverallPerformanceImageColor(
-                    with: gateway.performance?.score ?? GatewayNodeScore.noScore
+                    with: GatewayNodeScore(with: gateway.performance?.score)
                 )
             )
             .nymTextStyle(.bodyDefault)
@@ -426,12 +425,11 @@ private extension ServerDetailsView {
             rowTitle(with: "gatewayInfo.serverLoad".localizedString)
             Spacer()
             Text(
-                gateway.performance?.load.localizedKey.localizedString
-                ?? GatewayNodeScore.noScore.localizedKey.localizedString
+                GatewayNodeScore(with: gateway.performance?.load).localizedKey.localizedString
             )
             .foregroundStyle(
                 scoreLoadImageColor(
-                    with: gateway.performance?.load ?? GatewayNodeScore.noScore
+                    with: GatewayNodeScore(with: gateway.performance?.load)
                 )
             )
             .nymTextStyle(.bodyDefault)
@@ -605,7 +603,7 @@ private extension ServerDetailsView {
             HStack(spacing: 0) {
                 rowTitle(with: "gatewayInfo.asnName".localizedString)
                 Spacer()
-                rowSubtite(with: asn.asnName)
+                rowSubtite(with: asn.name)
             }
         }
     }
@@ -712,7 +710,7 @@ private extension ServerDetailsView {
         formatter.numberStyle = .percent
         formatter.maximumFractionDigits = 0
         formatter.locale = .current
-        guard let uptime = gateway.performance?.uptime,
+        guard let uptime = gateway.performance?.uptimePercentageLast24Hours,
               let number = formatter.string(from: NSNumber(value: uptime))
         else {
             return "noScore".localizedString

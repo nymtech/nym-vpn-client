@@ -1,4 +1,5 @@
 import Foundation
+import NymVPNLib
 
 public extension AccountSummary {
     /// Builds a canned account summary for a "time-left" scenario.
@@ -6,7 +7,7 @@ public extension AccountSummary {
     /// so QA presets and tests share one factory.
     static func makeFake(
         daysRemaining: Int?,
-        kind: VpnSubscriptionKind,
+        kind: NymVpnSubscriptionKind,
         isAutoRenew: Bool,
         baseAddress: String,
         now: Date = Date()
@@ -15,12 +16,12 @@ public extension AccountSummary {
         let validUntil = daysRemaining.map { now.addingTimeInterval(TimeInterval($0) * 86_400) }
         let subscription = Subscription(
             status: .active,
-            subscription: VpnSubscription(
-                createdOnUtc: now,
-                lastUpdatedUtc: now,
+            subscription: NymVpnSubscription(
+                createdOnUtc: now.ISO8601Format(),
+                lastUpdatedUtc: now.ISO8601Format(),
                 id: "fake-subscription",
-                validUntilDate: validUntil ?? now,
-                validFromDate: now,
+                validUntilUtc: Int64((validUntil ?? now).timeIntervalSince1970),
+                validFromUtc: Int64(now.timeIntervalSince1970),
                 status: isActive ? "active" : "expired",
                 kind: kind,
                 isRecurring: isAutoRenew

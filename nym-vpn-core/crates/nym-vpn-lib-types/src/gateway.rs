@@ -4,7 +4,7 @@
 use std::{
     collections::HashMap,
     fmt,
-    net::{Ipv4Addr, Ipv6Addr},
+    net::{Ipv4Addr, Ipv6Addr, SocketAddr},
     str::FromStr,
 };
 
@@ -584,11 +584,173 @@ pub struct RecentGateways {
     pub exit: Vec<Gateway>,
 }
 
-pub use nym_bridges_types::{
-    ClientConfig as BridgeParameters, PersistedClientConfig as BridgeInformation,
-    quic::ClientOptions as QuicClientOptions, ssh::ClientOptions as SshClientOptions,
-    tls::ClientOptions as TlsClientOptions,
-};
+#[derive(Debug, PartialEq, Clone)]
+#[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "typescript-bindings",
+    derive(TS),
+    ts(export),
+    ts(export_to = "bindings.ts")
+)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+pub struct BridgeInformation {
+    pub version: String,
+    pub transports: Vec<BridgeParameters>,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+#[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Enum))]
+#[cfg_attr(
+    feature = "typescript-bindings",
+    derive(TS),
+    ts(export),
+    ts(export_to = "bindings.ts")
+)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(tag = "transport_type", content = "args", rename_all = "snake_case")
+)]
+pub enum BridgeParameters {
+    QuicPlain(QuicBridgeParameters),
+    TlsPlain(TlsBridgeParameters),
+    SshPlain(SshBridgeParameters),
+}
+
+#[derive(Debug, PartialEq, Clone)]
+#[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "typescript-bindings",
+    derive(TS),
+    ts(export),
+    ts(export_to = "bindings.ts")
+)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+pub struct QuicBridgeParameters {
+    /// Addresses of a single bridge, e.g. one IPv4 and one IPv6.
+    pub addresses: Vec<SocketAddr>,
+
+    /// Override hostname used for certificate verification
+    pub host: Option<String>,
+
+    /// Identity public key used to verify the server's self-signed certificate
+    pub id_pubkey: String,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+#[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "typescript-bindings",
+    derive(TS),
+    ts(export),
+    ts(export_to = "bindings.ts")
+)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+pub struct TlsBridgeParameters {
+    /// Addresses of a single bridge, e.g. one IPv4 and one IPv6.
+    pub addresses: Vec<SocketAddr>,
+
+    /// Override hostname used for certificate verification
+    pub host: Option<String>,
+
+    /// Base64-encoded identity public key used to verify the server's self-signed certificate
+    pub id_pubkey: String,
+}
+
+#[derive(Debug, PartialEq, Clone)]
+#[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "typescript-bindings",
+    derive(TS),
+    ts(export),
+    ts(export_to = "bindings.ts")
+)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+pub struct SshBridgeParameters {
+    /// Addresses of a single bridge, e.g. one IPv4 and one IPv6.
+    pub addresses: Vec<SocketAddr>,
+
+    /// Base64-encoded identity public key used to verify the server's ed25519 SSH host key
+    pub id_pubkey: String,
+
+    /// User identity sent as part of a basic auth on the client's behalf
+    pub username: Option<String>,
+
+    /// Base64-encoded ed25519 private key shared out-of-band with the server
+    pub client_auth_key: String,
+
+    /// SSH identification string presented during the handshake
+    pub client_banner: Option<String>,
+}
+
+#[cfg(feature = "nym-type-conversions")]
+impl From<nym_vpn_api_client::response::BridgeInformation> for BridgeInformation {
+    fn from(value: nym_vpn_api_client::response::BridgeInformation) -> Self {
+        let transports = value
+            .advertised()
+            .iter()
+            .cloned()
+            .map(BridgeParameters::from)
+            .collect();
+
+        Self {
+            version: value.version,
+            transports,
+        }
+    }
+}
+
+#[cfg(feature = "nym-type-conversions")]
+impl From<nym_vpn_api_client::response::BridgeParameters> for BridgeParameters {
+    fn from(value: nym_vpn_api_client::response::BridgeParameters) -> Self {
+        use nym_vpn_api_client::response::BridgeParameters as Params;
+
+        match value {
+            Params::QuicPlain(o) => Self::QuicPlain(QuicBridgeParameters::from(o)),
+            Params::TlsPlain(o) => Self::TlsPlain(TlsBridgeParameters::from(o)),
+            Params::SshPlain(o) => Self::SshPlain(SshBridgeParameters::from(o)),
+        }
+    }
+}
+
+#[cfg(feature = "nym-type-conversions")]
+impl From<nym_vpn_api_client::response::QuicClientOptions> for QuicBridgeParameters {
+    fn from(value: nym_vpn_api_client::response::QuicClientOptions) -> Self {
+        Self {
+            addresses: value.addresses,
+            host: value.host,
+            id_pubkey: value.id_pubkey,
+        }
+    }
+}
+
+#[cfg(feature = "nym-type-conversions")]
+impl From<nym_vpn_api_client::response::TlsClientOptions> for TlsBridgeParameters {
+    fn from(value: nym_vpn_api_client::response::TlsClientOptions) -> Self {
+        Self {
+            addresses: value.addresses,
+            host: value.host,
+            id_pubkey: value.id_pubkey,
+        }
+    }
+}
+
+#[cfg(feature = "nym-type-conversions")]
+impl From<nym_vpn_api_client::response::SshClientOptions> for SshBridgeParameters {
+    fn from(value: nym_vpn_api_client::response::SshClientOptions) -> Self {
+        Self {
+            addresses: value.addresses,
+            id_pubkey: value.id_pubkey,
+            username: value.username,
+            client_auth_key: value.client_auth_key,
+            client_banner: value.client_banner,
+        }
+    }
+}
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Record))]
@@ -1118,7 +1280,7 @@ impl From<nym_gateway_directory::Gateway> for Gateway {
             location: gateway.location.map(Location::from),
             last_probe: gateway.last_probe.map(Probe::from),
             mixnet_performance: gateway.mixnet_performance.map(|p| p.round_to_integer()),
-            bridge_params: gateway.bridge_params,
+            bridge_params: gateway.bridge_params.map(BridgeInformation::from),
             performance: gateway.performance.map(Performance::from),
             exit_ipv4s,
             exit_ipv6s,
@@ -1132,7 +1294,7 @@ impl From<nym_gateway_directory::Gateway> for Gateway {
 }
 
 #[cfg(test)]
-#[cfg(feature = "serde")]
+#[cfg(feature = "nym-type-conversions")]
 mod bridges_test {
     use super::{BridgeInformation, BridgeParameters};
     const RAW_V0_CLIENT_CONFIG: &str = r#"{"version":"0","transports":[{"transport_type":"quic_plain","args":{"addresses":["139.162.33.226:4443","[2400:8901::2000:faff:fea6:87f2]:4443"],"host":"netdna.bootstrapcdn.com","id_pubkey":"9JC91ZiszhIn3n4FG+MDYE/lYwhGdpHGWQTKUqGl+sE="}}]}"#;
@@ -1144,7 +1306,9 @@ mod bridges_test {
     #[test]
     fn ensure_bridge_v0_parsing_compatibility() -> Result<(), Box<dyn std::error::Error>> {
         // Parse the JSON to verify structure
-        let parsed: BridgeInformation = serde_json::from_str(RAW_V0_CLIENT_CONFIG)?;
+        let parsed = BridgeInformation::from(serde_json::from_str::<
+            nym_vpn_api_client::response::BridgeInformation,
+        >(RAW_V0_CLIENT_CONFIG)?);
 
         // Verify version
         assert_eq!(parsed.version, "0");

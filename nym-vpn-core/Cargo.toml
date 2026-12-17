@@ -339,6 +339,17 @@ nym-wireguard-types = { git = "https://github.com/nymtech/nym", branch = "vpn/re
 nym-bridges = { git = "https://github.com/nymtech/nym-bridges", rev = "b6c34b84b2d8e95864c21ab03ace554b5e675e72" }
 nym-bridges-types = { git = "https://github.com/nymtech/nym-bridges", rev = "b6c34b84b2d8e95864c21ab03ace554b5e675e72" }
 
+[patch.crates-io]
+uniffi = { path = "../../uniffi-rs-codable-0.32.2/uniffi" }
+uniffi_bindgen = { path = "../../uniffi-rs-codable-0.32.2/uniffi_bindgen" }
+uniffi_core = { path = "../../uniffi-rs-codable-0.32.2/uniffi_core" }
+uniffi_internal_macros = { path = "../../uniffi-rs-codable-0.32.2/uniffi_internal_macros" }
+uniffi_macros = { path = "../../uniffi-rs-codable-0.32.2/uniffi_macros" }
+uniffi_meta = { path = "../../uniffi-rs-codable-0.32.2/uniffi_meta" }
+uniffi_pipeline = { path = "../../uniffi-rs-codable-0.32.2/uniffi_pipeline" }
+uniffi_udl = { path = "../../uniffi-rs-codable-0.32.2/uniffi_udl" }
+weedle2 = { path = "../../uniffi-rs-codable-0.32.2/weedle2" }
+
 # For local development
 # [patch."https://github.com/nymtech/nym"]
 #nym-api-requests = { path = "../../nym/nym-api/nym-api-requests" }

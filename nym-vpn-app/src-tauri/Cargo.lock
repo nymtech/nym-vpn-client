@@ -6366,7 +6366,6 @@ version = "0.4.0"
 source = "git+https://github.com/nymtech/nym-bridges?rev=b6c34b84b2d8e95864c21ab03ace554b5e675e72#b6c34b84b2d8e95864c21ab03ace554b5e675e72"
 dependencies = [
  "serde",
- "uniffi",
 ]
 
 [[package]]
@@ -8098,7 +8097,6 @@ dependencies = [
  "bip39",
  "ipnetwork",
  "nym-bandwidth-controller",
- "nym-bridges-types",
  "nym-crypto",
  "nym-gateway-directory",
  "nym-network-defaults",

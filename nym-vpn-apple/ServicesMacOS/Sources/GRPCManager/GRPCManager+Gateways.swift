@@ -9,20 +9,9 @@ extension GRPCManager {
 
     /// Gateways the daemon last connected through, most recent first.
     public func recentGateways(
-        for tunnelType: ConnectionTunnelType
+        for tunnelType: TunnelType
     ) async throws -> (entry: [GatewayNode], exit: [GatewayNode]) {
-        let recents = try await client.getRecentGateways(tunnelType: tunnelType.rpcValue)
+        let recents = try await client.getRecentGateways(tunnelType: tunnelType)
         return (recents.entry.compactMap { GatewayNode(with: $0) }, recents.exit.compactMap { GatewayNode(with: $0) })
-    }
-}
-
-private extension ConnectionTunnelType {
-    var rpcValue: NymVPNLib.TunnelType {
-        switch self {
-        case .mixnet:
-            .mixnet
-        case .wireguard:
-            .wireguard
-        }
     }
 }

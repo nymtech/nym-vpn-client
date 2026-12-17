@@ -5,12 +5,11 @@ import AppSettings
 import AppVersionProvider
 import ConfigurationManager
 import ConnectionTypes
+import NymVPNLib
 import CredentialsManager
 import AccountPrefetchGates
 import NymLogger
-#if os(iOS)
-import NymVPNLib
-#elseif os(macOS)
+#if os(macOS)
 import GRPCManager
 #endif
 import Theme
@@ -105,7 +104,7 @@ import Theme
     struct AccountSummaryPreset {
         let label: String
         let daysRemaining: Int?
-        let kind: VpnSubscriptionKind
+        let kind: NymVpnSubscriptionKind
     }
 
     /// Yearly plan (long-plan thresholds: warning < 60d, soon < 15d).

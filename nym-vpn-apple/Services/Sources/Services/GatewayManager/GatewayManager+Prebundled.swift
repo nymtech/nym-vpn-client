@@ -2,6 +2,7 @@ import Foundation
 import AppSettings
 import Constants
 import ConnectionTypes
+import NymVPNLib
 
 extension GatewayManager {
     func loadGatewayStore() {
@@ -106,27 +107,29 @@ extension GatewayManager {
             // swiftlint:disable:next closure_body_length
             return nodes.map { node in
                 let perfV2 = node.performanceV2
-                let performance = GatewayNodePerformance(
-                    lastUpdated: perfV2?.lastUpdatedUTC,
-                    score: perfV2.map { mapScore(from: $0.score) } ?? .noScore,
-                    mixnetScore: perfV2.map { mapScore(from: $0.mixnetScore) } ?? .noScore,
-                    load: perfV2.map { mapScore(from: $0.load) } ?? .noScore,
-                    uptime: perfV2?.uptimePercentageLast24Hours ?? 0
-                )
+                let performance = perfV2.map {
+                    NymVPNLib.Performance(
+                        lastUpdatedUtc: $0.lastUpdatedUTC.ISO8601Format(),
+                        score: mapScore(from: $0.score),
+                        mixnetScore: mapScore(from: $0.mixnetScore),
+                        load: mapScore(from: $0.load),
+                        uptimePercentageLast24Hours: Float($0.uptimePercentageLast24Hours)
+                    )
+                }
 
-                let asn = GatewayNodeASN(
+                let asn = NymVPNLib.Asn(
                     asn: node.location.asn?.asn ?? "",
-                    asnName: node.location.asn?.name ?? "",
-                    type: node.location.asn.map { mapASNType(from: $0.kind) } ?? .other
+                    name: node.location.asn?.name ?? "",
+                    kind: node.location.asn.map { mapASNType(from: $0.kind) } ?? .other
                 )
 
-                var gatewayNodeLocation: GatewayNodeLocation?
+                var gatewayNodeLocation: NymVPNLib.Location?
                 if let twoLetterIsoCountryCode = node.location.twoLetterISOCountryCode,
                    let latitude = node.location.latitude,
                    let longitude = node.location.longitude,
                    let city = node.location.city,
                    let region = node.location.region {
-                    gatewayNodeLocation = GatewayNodeLocation(
+                    gatewayNodeLocation = NymVPNLib.Location(
                         twoLetterIsoCountryCode: twoLetterIsoCountryCode,
                         latitude: latitude,
                         longitude: longitude,
@@ -141,7 +144,7 @@ extension GatewayManager {
                     id: node.identityKey,
                     location: gatewayNodeLocation,
                     performance: performance,
-                    mixnetScore: perfV2.map { mapScore(from: $0.score) } ?? .noScore,
+                    mixnetScore: GatewayNodeScore(with: performance?.score),
                     name: node.name,
                     description: node.description,
                     buildVersion: node.buildInformation?.buildVersion,
@@ -181,19 +184,19 @@ extension GatewayManager {
 }
 
 private extension GatewayManager {
-    func mapBridgeInfo(from bridges: Bridges?) -> GatewayBridgeInformation? {
+    func mapBridgeInfo(from bridges: Bridges?) -> BridgeInformation? {
         guard let newBridges = bridges
         else {
             return nil
         }
 
-        let transports: [GatewayBridgeParameters] = newBridges.transports.compactMap { transport in
+        let transports: [BridgeParameters] = newBridges.transports.compactMap { transport in
             switch transport.transportType {
             case .quicPlain:
                 let args = transport.args
                 let host: String? = args.host.isEmpty ? nil : args.host
                 return .quicPlain(
-                    GatewayQuicClientOptions(
+                    QuicBridgeParameters(
                         addresses: args.addresses,
                         host: host,
                         idPubkey: args.idPubkey
@@ -201,7 +204,7 @@ private extension GatewayManager {
                 )
             }
         }
-        return GatewayBridgeInformation(version: newBridges.version, transports: transports)
+        return BridgeInformation(version: newBridges.version, transports: transports)
     }
 }
 
@@ -210,7 +213,7 @@ private extension Array where Element == String {
     var ipv6s: [String] { filter { $0.contains(":") } }
 }
 
-private func mapScore(from load: Load?) -> GatewayNodeScore {
+private func mapScore(from load: Load?) -> Score {
     switch load {
     case .high:
         .high
@@ -225,7 +228,7 @@ private func mapScore(from load: Load?) -> GatewayNodeScore {
     }
 }
 
-private func mapASNType(from kind: Kind) -> GatewayNodeASNType {
+private func mapASNType(from kind: Kind) -> AsnKind {
     switch kind {
     case .residential:
         .residential

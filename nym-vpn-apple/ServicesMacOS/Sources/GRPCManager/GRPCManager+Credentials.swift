@@ -27,14 +27,14 @@ extension GRPCManager {
             validUntilTimeInterval: innerSub?.validUntilUtc,
             trafficUsedGb: summary.trafficUsedGb,
             trafficLimitGb: summary.trafficLimitGb,
-            trafficResetTimeInterval: summary.trafficResetTime,
+            trafficResetDate: summary.trafficResetTime,
             accountAddress: summary.accountAddr,
             cannonicalAccountAddress: summary.canonicalAccountAddr,
-            accountAuthMethod: summary.authMethods.map { AccountAuthMethod(vpnAccountMethod: $0) },
+            accountAuthMethod: summary.authMethods,
             isLinked: summary.isLinked(),
             isActive: summary.isSubscriptionActive(),
             isAutoRenewEnabled: innerSub?.isRecurring ?? false,
-            subscription: summary.subscription.map { Subscription(from: $0) },
+            subscription: summary.subscription,
             dataUnavailable: summary.fairUsageDataUnavailable
         )
     }
@@ -45,7 +45,7 @@ extension GRPCManager {
 
     public func accountSummarySyncMark() async throws -> (stale: Bool, lastSyncedUnixSeconds: Int64)? {
         guard let raw = try await client.getAccountSummary() else { return nil }
-        return (raw.stale, raw.lastSyncedUtc)
+        return (raw.stale, Int64(raw.lastSyncedUtc.timeIntervalSince1970))
     }
 
     public func accountLinks(for locale: String) async throws -> (account: String?, signIn: String?, signUp: String?) {
@@ -53,12 +53,12 @@ extension GRPCManager {
         return (links.account, links.signIn, links.signUp)
     }
 
-    public func privyLogin(locale: String, name: String, kind: NymDeeplinkKind) async throws -> String? {
+    public func privyLogin(locale: String, name: String, kind: DeeplinkKind) async throws -> String? {
         try await client.getDeeplink(
             params: GetDeeplinkParams(
                 client: .desktop,
                 locale: locale,
-                kind: kind.deeplinkKind,
+                kind: kind,
                 name: name
             )
         )
@@ -83,14 +83,14 @@ extension GRPCManager {
     public func autologin(
         locale: String,
         name: String,
-        deeplinkKind: NymDeeplinkKind
+        deeplinkKind: DeeplinkKind
     ) async throws -> (url: String, pinCode: String)? {
         try await authorized { client in
             let result = try await client.getAutologinDeeplink(
                 params: GetDeeplinkParams(
                     client: .desktop,
                     locale: locale,
-                    kind: deeplinkKind.deeplinkKind,
+                    kind: deeplinkKind,
                     name: name
                 )
             )

@@ -73,8 +73,8 @@ public struct GatewayCell: View {
             }
 
             FavoriteStarButton(
-                isFavorite: favoritesState.isFavorite(.gateway(server.id)),
-                action: { favoritesState.toggleFavorite(.gateway(server.id)) }
+                isFavorite: favoritesState.isFavorite(.gateway(identity: server.id)),
+                action: { favoritesState.toggleFavorite(.gateway(identity: server.id)) }
             )
             .padding(.trailing, NymSpacing.small)
 
@@ -206,9 +206,9 @@ extension GatewayCell {
         let score: GatewayNodeScore?
         switch connectionManager.connectionType {
         case .mixnet5hop:
-            score = server.performance?.mixnetScore
+            score = GatewayNodeScore(with: server.performance?.mixnetScore)
         case .wireguard:
-            score = server.performance?.score
+            score = GatewayNodeScore(with: server.performance?.score)
         }
         guard let score else { return "scoreLow"}
         switch score {

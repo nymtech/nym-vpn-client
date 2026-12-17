@@ -8,8 +8,8 @@ import nym_vpn_lib_types.Ipv4Addr
 import nym_vpn_lib_types.Ipv6Addr
 import nym_vpn_lib_types.NodeIdentity
 import nym_vpn_lib_types.Score
-import nym_bridges_types.PersistedClientConfig as SdkBridgeInformation
-import nym_bridges_types.ClientConfig as SdkBridgeParameter
+import nym_vpn_lib_types.BridgeInformation as SdkBridgeInformation
+import nym_vpn_lib_types.BridgeParameters
 
 /**
  * Gateway domain model mapped from SDK types.
@@ -73,10 +73,10 @@ data class NymGateway(
 			},
 		)
 
-		private fun SdkBridgeParameter.toBridgeParameter() = when (this) {
-			is SdkBridgeParameter.QuicPlain -> BridgeParameter.QuicPlain()
-			is SdkBridgeParameter.TlsPlain -> BridgeParameter.TlsPlain()
-			is SdkBridgeParameter.SshPlain -> BridgeParameter.SshPlain()
+		private fun BridgeParameters.toBridgeParameter() = when (this) {
+			is BridgeParameters.QuicPlain -> BridgeParameter.QuicPlain()
+			is BridgeParameters.TlsPlain -> BridgeParameter.TlsPlain()
+			is BridgeParameters.SshPlain -> BridgeParameter.SshPlain()
 		}
 	}
 

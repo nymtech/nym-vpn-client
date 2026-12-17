@@ -232,7 +232,7 @@ extension CredentialsManager {
         guard let summary else { throw VPNErrorReason.noAccountStored }
         let now = Int64(Date().timeIntervalSince1970)
         guard AccountSummaryRefreshPolicy.isFreshVpnApiSummary(
-            lastSyncedUnixSeconds: summary.lastSyncedUtc,
+            lastSyncedUnixSeconds: Int64(summary.lastSyncedUtc.timeIntervalSince1970),
             nowUnixSeconds: now
         ) else { throw AccountBarRefreshError.summaryNotUpdated }
         applyVpnAccountSummary(summary)
@@ -304,14 +304,14 @@ extension CredentialsManager {
             validUntilTimeInterval: innerSub?.validUntilUtc,
             trafficUsedGb: summary.trafficUsedGb,
             trafficLimitGb: summary.trafficLimitGb,
-            trafficResetTimeInterval: summary.trafficResetTime,
+            trafficResetDate: summary.trafficResetTime,
             accountAddress: summary.accountAddr,
             cannonicalAccountAddress: summary.canonicalAccountAddr,
-            accountAuthMethod: summary.authMethods.map { AccountAuthMethod(vpnAccountMethod: $0) },
+            accountAuthMethod: summary.authMethods,
             isLinked: summary.isLinked(),
             isActive: summary.isSubscriptionActive(),
             isAutoRenewEnabled: innerSub?.isRecurring ?? false,
-            subscription: summary.subscription.map { Subscription(from: $0) },
+            subscription: summary.subscription,
             dataUnavailable: summary.fairUsageDataUnavailable
         )
     }

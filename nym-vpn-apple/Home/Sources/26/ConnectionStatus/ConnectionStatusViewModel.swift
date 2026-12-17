@@ -541,7 +541,7 @@ private extension TunnelStatus {
 }
 
 private func resolvedArcMode(
-    liveTunnelType: ConnectionTunnelType?,
+    liveTunnelType: TunnelType?,
     connectionType: ConnectionType
 ) -> ArcProgressMode {
     if let liveTunnelType {

@@ -1,5 +1,6 @@
 import SwiftUI
 import ConnectionTypes
+import NymVPNLib
 import GatewayManager
 import Theme
 import UIComponents
@@ -47,7 +48,7 @@ enum ServerFilter: CaseIterable {
         self.gatewayManager = gatewayManager
     }
 
-    var favorites: [ServerFavorite] {
+    var favorites: [FavoriteSelector] {
         switch hopType {
         case .entry:
             gatewayManager.entryFavorites
@@ -56,11 +57,11 @@ enum ServerFilter: CaseIterable {
         }
     }
 
-    func isFavorite(_ favorite: ServerFavorite) -> Bool {
+    func isFavorite(_ favorite: FavoriteSelector) -> Bool {
         favorites.contains(favorite)
     }
 
-    func toggleFavorite(_ favorite: ServerFavorite) {
+    func toggleFavorite(_ favorite: FavoriteSelector) {
         let isFavorite = !isFavorite(favorite)
         Task {
             switch hopType {

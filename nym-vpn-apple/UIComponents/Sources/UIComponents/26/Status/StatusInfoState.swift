@@ -20,7 +20,7 @@ public enum StatusInfoState: Equatable {
         isOnline: Bool,
         retryAttempt: Int?,
         tunnelConnectingState: EstablishConnectionState?,
-        subscriptionStatus: VpnSubscriptionStatus?
+        subscriptionStatus: NymVpnSubscriptionStatus?
     ) {
         switch tunnelStatus {
         case .connected:

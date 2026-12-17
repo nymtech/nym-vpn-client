@@ -24,9 +24,9 @@ nym-type-conversions = [
     "dep:nym-vpn-api-client",
     "dep:nym-vpn-network-config",
 ]
-uniffi-bindings = ["dep:uniffi", "ipnetwork", "nym-bridges-types/uniffi-bindings"]
-typescript-bindings = ["dep:ts-rs", "serde", "nym-bridges-types/typescript-bindings"]
-serde = ["dep:serde", "nym-bridges-types/serde"]
+uniffi-bindings = ["dep:uniffi", "ipnetwork"]
+typescript-bindings = ["dep:ts-rs", "serde"]
+serde = ["dep:serde"]
 clap = ["dep:clap"]
 
 [dependencies]
@@ -55,7 +55,6 @@ nym-vpn-account = { workspace = true, optional = true }
 nym-vpn-api-client = { workspace = true, optional = true }
 nym-vpn-network-config = { workspace = true, optional = true }
 nym-network-defaults = { workspace = true, optional = true }
-nym-bridges-types.workspace = true
 
 [dev-dependencies]
 serde_json = { workspace = true }

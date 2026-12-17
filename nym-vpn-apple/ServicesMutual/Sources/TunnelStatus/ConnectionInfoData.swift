@@ -3,14 +3,14 @@ import NymVPNLib
 public struct ConnectionInfoData: Codable, Equatable {
     public let entryGatewayId: String?
     public let exitGatewayId: String?
-    public let tunnelType: ConnectionTunnelType?
+    public let tunnelType: TunnelType?
     /// The exit gateway's public address.
     public let exitIp: String?
 
     public init(
         entryGatewayId: String?,
         exitGatewayId: String?,
-        tunnelType: ConnectionTunnelType? = nil,
+        tunnelType: TunnelType? = nil,
         exitIp: String? = nil
     ) {
         self.entryGatewayId = entryGatewayId
@@ -21,7 +21,7 @@ public struct ConnectionInfoData: Codable, Equatable {
 }
 
 public extension TunnelConnectionData {
-    var tunnelType: ConnectionTunnelType {
+    var tunnelType: TunnelType {
         switch self {
         case .mixnet:
             return .mixnet
@@ -29,9 +29,4 @@ public extension TunnelConnectionData {
             return .wireguard
         }
     }
-}
-
-public enum ConnectionTunnelType: String, Codable, Sendable {
-    case mixnet
-    case wireguard
 }

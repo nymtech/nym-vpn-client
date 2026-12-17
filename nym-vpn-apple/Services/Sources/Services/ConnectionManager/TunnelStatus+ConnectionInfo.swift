@@ -28,7 +28,7 @@ extension TunnelStatus {
     var connectedAt: Date? {
         switch self {
         case let .connected(connectionData):
-            return connectionData?.connectedAtDate
+            return connectionData?.connectedAt
         default:
             return nil
         }

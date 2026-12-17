@@ -6,6 +6,7 @@ import AccountPrefetchGates
 import AppSettings
 import ConnectionManager
 import ConnectionTypes
+import NymVPNLib
 import CredentialsManager
 import ErrorReason
 import GatewayManager
@@ -276,9 +277,9 @@ extension OneClickViewModel {
         let raw: GatewayNodeScore?
         switch connectionManager.connectionType {
         case .wireguard:
-            raw = gateway.performance?.score
+            raw = GatewayNodeScore(with: gateway.performance?.score)
         case .mixnet5hop:
-            raw = gateway.performance?.mixnetScore ?? gateway.mixnetScore
+            raw = gateway.performance.map { GatewayNodeScore(with: $0.mixnetScore) } ?? gateway.mixnetScore
         }
         return Self.score(from: raw ?? .offline)
     }
@@ -311,7 +312,7 @@ extension OneClickViewModel {
         }
     }
 
-    func countrySubtitle(gateway: GatewayNode?, countryCode: String, location: GatewayNodeLocation) -> String? {
+    func countrySubtitle(gateway: GatewayNode?, countryCode: String, location: Location) -> String? {
         if gatewayManager.shouldDisplayRegion(with: countryCode) {
             "\(location.city), \(location.region) \(nameOrId(gateway: gateway))"
         } else {
@@ -319,11 +320,11 @@ extension OneClickViewModel {
         }
     }
 
-    func regionSubtitle(gateway: GatewayNode?, location: GatewayNodeLocation) -> String? {
+    func regionSubtitle(gateway: GatewayNode?, location: Location) -> String? {
         "\(location.city) \(nameOrId(gateway: gateway))"
     }
 
-    func serverSubtitle(location: GatewayNodeLocation, countryCode: String) -> String? {
+    func serverSubtitle(location: Location, countryCode: String) -> String? {
         let country = gatewayManager.localizedCountry(with: countryCode)
         if gatewayManager.shouldDisplayRegion(with: countryCode) {
             return "\(location.city), \(location.region), \(country?.name ?? "")"
