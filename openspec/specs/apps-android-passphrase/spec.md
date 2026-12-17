@@ -6,17 +6,21 @@ The `passphrase` domain is the Android account-passphrase screen in the Nym VPN 
 
 ## Requirements
 
-### Requirement: NYM-VPN-REQ-00260 — The passphrase is loaded from the backend on view-model creation
-The system SHALL construct a `PassphraseViewModel` with an injected `BackendManager`, SHALL expose the passphrase as a `StateFlow<List<String>>` that starts empty, and SHALL launch a coroutine in the view-model scope on initialisation that calls `BackendManager.getMnemonic()` and emits the resulting word list into that flow.
+### Requirement: NYM-VPN-REQ-00260 — The passphrase is loaded from the backend on reveal after device authentication
+The system SHALL construct a `PassphraseViewModel` with an injected `BackendManager` and `DeviceAuthGate`, SHALL expose the passphrase as a `StateFlow<List<String>>` that starts empty, and SHALL NOT load the mnemonic when the view model is created.
+When `reveal(cryptoObject)` is called, the system SHALL cancel any previous reveal job and launch a coroutine in the view-model scope that first calls `DeviceAuthGate.verify(cryptoObject)`; if verification fails it SHALL show the `device_auth_error` snackbar message and SHALL NOT call `BackendManager.getMnemonic()`.
+If verification succeeds, the system SHALL call `BackendManager.getMnemonic()` and emit the resulting word list into the passphrase flow; if that call fails, the system SHALL catch the failure, log it, show the `device_auth_error` snackbar message, and leave the passphrase flow unchanged.
+When `lock()` is called, and when the view model is cleared, the system SHALL cancel any running reveal job and reset the passphrase to an empty list.
 - **Implementation**: `PassphraseViewModel::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/screens/account/passphrase/PassphraseViewModel.kt`
 - **Implementation**: `ServiceBackedBackendManager.getMnemonic::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/backend/ServiceBackedBackendManager.kt`
+- **Implementation**: `DeviceAuthGate::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/deviceauth/DeviceAuthGate.kt`
 
 #### Scenario: NYM-VPN-SCE-00894 — View model is created
 - **WHEN** the view model is instantiated by Hilt
-- **THEN** `passphrase` initially emits an empty list and a background load of the mnemonic begins immediately
+- **THEN** `passphrase` initially emits an empty list and no load of the mnemonic begins until `reveal` is called
 
 #### Scenario: NYM-VPN-SCE-00895 — Backend returns the mnemonic
-- **WHEN** `BackendManager.getMnemonic()` returns a list of words
+- **WHEN** `reveal` is called, `DeviceAuthGate.verify` succeeds, and `BackendManager.getMnemonic()` returns a list of words
 - **THEN** `passphrase` emits exactly that list and the screen collecting it re-renders
 
 #### Scenario: NYM-VPN-SCE-00896 — Service-backed backend splits the stored mnemonic
@@ -24,41 +28,58 @@ The system SHALL construct a `PassphraseViewModel` with an injected `BackendMana
 - **THEN** the mnemonic is obtained from the service API's `getStoredMnemonic()` and split on single spaces into individual words
 
 #### Scenario: NYM-VPN-SCE-00897 — Backend call fails
-- **WHEN** `BackendManager.getMnemonic()` throws
-- **THEN** the exception is not caught in `PassphraseViewModel`, `passphrase` remains an empty list, and the exception propagates out of `viewModelScope.launch` (a `withTimeout` expiry in `VpnServiceConnectionManager.awaitApi` is a `CancellationException` and is dropped silently)
+- **WHEN** `DeviceAuthGate.verify` succeeds and `BackendManager.getMnemonic()` throws
+- **THEN** the failure is caught in `PassphraseViewModel` and logged, the `device_auth_error` snackbar message is shown, and `passphrase` is not updated
+
+#### Scenario: NYM-VPN-SCE-01631 — Device authentication fails
+- **WHEN** `reveal` is called and `DeviceAuthGate.verify` returns false
+- **THEN** the `device_auth_error` snackbar message is shown, `BackendManager.getMnemonic()` is not called, and `passphrase` is not updated
+
+#### Scenario: NYM-VPN-SCE-01632 — Passphrase is locked
+- **WHEN** `lock()` is called or the view model is cleared
+- **THEN** any running reveal job is cancelled and `passphrase` emits an empty list
+
+#### Scenario: NYM-VPN-SCE-01633 — Reveal is called again while a reveal is running
+- **WHEN** `reveal` is called while an earlier reveal job is still running
+- **THEN** the earlier job is cancelled and a new reveal job starts
 
 ### Requirement: NYM-VPN-REQ-00261 — The passphrase is hidden until the user explicitly reveals it
 The system SHALL render the passphrase card in a hidden state on entry, SHALL show only a "show" button in place of the words while hidden, and SHALL display the words as a three-column numbered grid (index starting at 1) once the reveal state is set.
+The reveal state SHALL be derived from the passphrase being non-empty. Pressing the show button SHALL request device authentication (`DeviceAuthAction.REVEAL_PASSPHRASE`), and the passphrase SHALL be loaded through `viewModel.reveal(cryptoObject)` only after authentication succeeds. The system SHALL lock the passphrase again (`viewModel.lock()`) when the screen receives the ON_STOP lifecycle event.
 - **Implementation**: `PassphraseScreen::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/screens/account/passphrase/PassphraseScreen.kt`
 
 #### Scenario: NYM-VPN-SCE-00898 — Screen is first displayed
-- **WHEN** the passphrase screen is composed
-- **THEN** `show` is false, the card renders the show button, and neither the export actions nor the acknowledgement checkbox and Continue button are visible
+- **WHEN** the passphrase screen is composed and the passphrase has not yet been revealed
+- **THEN** the passphrase is empty so `show` is false, the card renders the show button, and neither the export actions nor the acknowledgement checkbox and Continue button are visible
 
 #### Scenario: NYM-VPN-SCE-00899 — Reveal state becomes true
-- **WHEN** `show` transitions to true
-- **THEN** the card renders each word preceded by its one-based position, the three export action buttons appear, and the acknowledgement checkbox and Continue button appear below them
+- **WHEN** device authentication succeeds and `viewModel.reveal` fills in the passphrase, so `show` becomes true
+- **THEN** the card renders each word preceded by its one-based position, the two export action buttons (copy and save) appear, and the acknowledgement checkbox and Continue button appear below them
+
+#### Scenario: NYM-VPN-SCE-01634 — Screen is stopped after reveal
+- **WHEN** the passphrase has been revealed and the screen receives the ON_STOP lifecycle event
+- **THEN** `viewModel.lock()` is called, so the passphrase is hidden again
 
 ### Requirement: NYM-VPN-REQ-00262 — Revealing the passphrase is gated by device authentication when possible
-The system SHALL, when the show button is pressed, request device authentication through `DeviceAuthHelper.authenticate` using a prompt built with the passphrase title and description strings, SHALL reveal the passphrase on successful authentication, SHALL also reveal the passphrase when the helper reports authentication as unavailable, and SHALL leave the passphrase hidden when authentication reports an error (including user cancellation). The system SHALL pass no `onFailed` handler, so a failed biometric attempt leaves the prompt open and the passphrase hidden.
+The system SHALL, when the show button is pressed, call `request(DeviceAuthAction.REVEAL_PASSPHRASE)` on the `DeviceAuth` returned by `rememberDeviceAuth`, which authenticates through `DeviceAuthViewModel.authenticate` with the passphrase title and description strings. On API 30 and later the prompt is key-bound through the crypto object from `DeviceAuthGate.createCryptoObject()`; below API 30 `createCryptoObject()` returns null, the prompt runs without a crypto object, and `DeviceAuthGate.verify` checks a time-bound keystore key instead. In both paths `DeviceAuthGate.verify` SHALL succeed before the passphrase is revealed. The system SHALL reveal the passphrase only on `DeviceAuthResult.Success`, by passing its crypto object to `viewModel.reveal`. When no screen lock is set, or the result is `NotSetUp`, the system SHALL show the screen-lock setup prompt and keep the passphrase hidden; on `Cancelled` it SHALL do nothing; on `Unavailable` or `Error` it SHALL show the `device_auth_error` snackbar message and keep the passphrase hidden. A request made while another is in progress SHALL be ignored.
 - **Implementation**: `PassphraseScreen::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/screens/account/passphrase/PassphraseScreen.kt`
-- **Implementation**: `DeviceAuthHelper.authenticate::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/util/DeviceAuthHelper.kt`
+- **Implementation**: `rememberDeviceAuth::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/common/deviceauth/DeviceAuth.kt`
 
 #### Scenario: NYM-VPN-SCE-00900 — Device authentication succeeds
 - **WHEN** the user passes the biometric or device-credential prompt
-- **THEN** `onAuthenticated` fires and the reveal state is set to true
+- **THEN** the `onAuthenticated` callback calls `viewModel.reveal` with the returned crypto object
 
-#### Scenario: NYM-VPN-SCE-00901 — Device authentication is unavailable
-- **WHEN** `DeviceAuthHelper` reports an `UnavailableReason` such as `NONE_ENROLLED` or `NO_HARDWARE`
-- **THEN** the passphrase is revealed without a prompt
+#### Scenario: NYM-VPN-SCE-00901 — Device authentication is unavailable or not set up
+- **WHEN** no screen lock is set or authentication returns `NotSetUp`, or authentication returns `Unavailable` or `Error`
+- **THEN** the screen-lock setup prompt is shown in the first case and the `device_auth_error` snackbar message in the second, and the passphrase stays hidden
 
-#### Scenario: NYM-VPN-SCE-00902 — User cancels or the prompt errors
-- **WHEN** the prompt invokes `onError` with any error code
-- **THEN** the reveal state is unchanged and the passphrase remains hidden
+#### Scenario: NYM-VPN-SCE-00902 — User cancels the prompt
+- **WHEN** authentication returns `Cancelled`
+- **THEN** nothing is shown and the passphrase remains hidden
 
 #### Scenario: NYM-VPN-SCE-00903 — Host context is not a FragmentActivity
-- **WHEN** the composition's `LocalContext` cannot be cast to `FragmentActivity`
-- **THEN** the authentication step is skipped and the passphrase is revealed directly
+- **WHEN** the context cannot be resolved to a `FragmentActivity`
+- **THEN** a warning is logged, no authentication is attempted, and the passphrase stays hidden
 
 #### Scenario: NYM-VPN-SCE-00904 — Biometric attempt fails without error
 - **WHEN** `BiometricPrompt` reports `onAuthenticationFailed` (e.g. an unrecognised fingerprint)
@@ -80,33 +101,18 @@ The system SHALL invoke `onBackButtonVisibilityChange` from a `LaunchedEffect` k
 - **WHEN** the user presses Continue after the passphrase has been revealed and the destination is popped
 - **THEN** no `onBackButtonVisibilityChange(false)` call is made and `hideBackButtonInNavBar` in `MainActivity` remains `true`
 
-### Requirement: NYM-VPN-REQ-00264 — Copy places the space-joined passphrase on the clipboard
-The system SHALL, on the copy action, launch a coroutine that joins the passphrase words with a single space and sets a plain-text clip entry via `ClipData.newPlainText(text, text)`, so the joined passphrase is used as both the clip label and the clip text.
+### Requirement: NYM-VPN-REQ-00264 — Copy hands the space-joined passphrase to the sensitive clipboard helper
+The system SHALL, on the copy action, join the passphrase words with a single space and pass the resulting text to the `copySensitiveToClipboard` extension on the current context. It SHALL do this synchronously, without launching a coroutine.
 - **Implementation**: `PassphraseScreen::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/screens/account/passphrase/PassphraseScreen.kt`
+- **Implementation**: `copySensitiveToClipboard::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/util/extensions/ClipboardExtensions.kt`
 
 #### Scenario: NYM-VPN-SCE-00908 — Copy is pressed with a loaded passphrase
 - **WHEN** the user presses copy and the passphrase is `["smoke", "fire", "water"]`
-- **THEN** the clipboard receives the plain text `smoke fire water`
+- **THEN** `copySensitiveToClipboard` is called with the text `smoke fire water`
 
 #### Scenario: NYM-VPN-SCE-00909 — Copy is pressed before the passphrase has loaded
-- **WHEN** the user presses copy while `passphrase` is still an empty list
-- **THEN** an empty string is placed on the clipboard without error
-
-### Requirement: NYM-VPN-REQ-00265 — Download writes the passphrase to a user-chosen text file
-The system SHALL, on the download action, launch an `ACTION_CREATE_DOCUMENT` intent of MIME type `text/plain` with the suggested filename `nym-passphrase.txt`, and on a `RESULT_OK` result SHALL write the passphrase joined with the Kotlin default separator (comma and space) to the returned URI, logging and swallowing any write failure.
-- **Implementation**: `PassphraseScreen::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/screens/account/passphrase/PassphraseScreen.kt`
-
-#### Scenario: NYM-VPN-SCE-00910 — User picks a destination
-- **WHEN** the document picker returns `RESULT_OK` with a URI
-- **THEN** the words are written to that URI as `word1, word2, word3, ...` and the stream is closed
-
-#### Scenario: NYM-VPN-SCE-00911 — User cancels the picker
-- **WHEN** the document picker returns a result code other than `RESULT_OK`, or no URI
-- **THEN** nothing is written and no error is surfaced
-
-#### Scenario: NYM-VPN-SCE-00912 — Writing to the URI fails
-- **WHEN** opening or writing the output stream throws
-- **THEN** the exception is logged via Timber with the message "Failed to write passphrase to file." and the user is not shown an error
+- **WHEN** the copy action is invoked while `passphrase` is still an empty list
+- **THEN** `copySensitiveToClipboard` is called with an empty string, without error
 
 ### Requirement: NYM-VPN-REQ-00266 — Save stores the passphrase in the Android credential manager
 The system SHALL, on the save action, join the passphrase words with a single space and submit a `CreatePasswordRequest` with id `nym-passphrase` to `CredentialManager`, logging and swallowing any failure.

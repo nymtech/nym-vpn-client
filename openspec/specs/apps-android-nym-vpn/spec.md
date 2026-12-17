@@ -256,12 +256,15 @@ The Android client SHALL host the `nym-vpn-lib` engine (`NymVpnService`) directl
 - **THEN** it calls `requireCoreSender { ... }`, which awaits `initialized` and invokes the method directly on the `NymVpnServiceCommandSender` obtained from the in-process `NymVpnService`
 
 ### Requirement: NYM-VPN-REQ-00438 — The Compose UI reaches VpnCoreController by binding to VpnService, not through any daemon RPC
-The app process SHALL obtain a handle to `VpnCoreController`'s operations by binding to `VpnService` with `Context.bindService` and reading a `VpnServiceApi` off the returned `VpnService.LocalBinder`, rather than through a remote daemon connection. `VpnServiceApiImpl` SHALL implement every `VpnServiceApi` method by delegating to the bound `VpnCoreController` instance living inside that same `VpnService` object.
+The app process SHALL obtain a handle to `VpnCoreController`'s operations by binding to `VpnService` with `Context.bindService` and reading a `VpnServiceApi` off the returned `VpnService.LocalBinder`, rather than through a remote daemon connection. `VpnServiceApiImpl` SHALL implement every `VpnServiceApi` method except `systemBlocksWithoutVpn` by delegating to the bound `VpnCoreController` instance living inside that same `VpnService` object.
+`VpnServiceApiImpl.systemBlocksWithoutVpn` SHALL NOT go through `VpnCoreController`. It SHALL return the result of the `lockdownProbe` function that `VpnService` supplies when it constructs the API. That function is `VpnService`'s own `systemBlocksWithoutVpn`, which returns `isAlwaysOn && isLockdownEnabled` on Android Q and later, and `null` on earlier versions.
 - **Implementation**: `VpnServiceConnectionManager::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/backend/VpnServiceConnectionManager.kt`
 - **Implementation**: `VpnServiceConnectionManager.awaitApi::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/backend/VpnServiceConnectionManager.kt`
 - **Implementation**: `VpnServiceConnectionManager.bindServiceInternal::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/backend/VpnServiceConnectionManager.kt`
 - **Implementation**: `VpnServiceApiImpl::nym-vpn-android/core/src/main/java/net/nymtech/vpn/backend/api/VpnServiceApiImpl.kt`
 - **Implementation**: `VpnService.onBind::nym-vpn-android/core/src/main/java/net/nymtech/vpn/backend/service/VpnService.kt`
+- **Implementation**: `VpnService.onCreate::nym-vpn-android/core/src/main/java/net/nymtech/vpn/backend/service/VpnService.kt`
+- **Implementation**: `VpnService.systemBlocksWithoutVpn::nym-vpn-android/core/src/main/java/net/nymtech/vpn/backend/service/VpnService.kt`
 
 #### Scenario: NYM-VPN-SCE-01475 — App binds to the local VpnService instead of dialing a remote endpoint
 - **WHEN** `VpnServiceConnectionManager.awaitApi` is called with no cached API
@@ -271,22 +274,34 @@ The app process SHALL obtain a handle to `VpnCoreController`'s operations by bin
 - **WHEN** the app calls `VpnServiceApi.connect()`, `disconnect()`, or any account/config method on the bound API
 - **THEN** `VpnServiceApiImpl` forwards the call unchanged to `VpnCoreController` (e.g. `core.connect()`, `core.requireCoreSender { ... }`) running inside the same `VpnService` process the app is bound to
 
+#### Scenario: NYM-VPN-SCE-01629 — Lockdown query is answered by VpnService, not the controller
+- **WHEN** the app calls `VpnServiceApi.systemBlocksWithoutVpn()` on the bound API
+- **THEN** `VpnServiceApiImpl` returns the value of its `lockdownProbe`, which is `VpnService.systemBlocksWithoutVpn`: `isAlwaysOn && isLockdownEnabled` on Android Q or later, and `null` on earlier versions, with no call into `VpnCoreController`
+
 ### Requirement: NYM-VPN-REQ-00439 — VpnService runs as a foreground service whose persistent notification tracks tunnel state
 `VpnService` SHALL promote itself to a foreground service via `VpnForegroundController.promoteMinimal` whenever it is started from the system VPN entry point, an always-on start, or an explicit connect request, and SHALL keep the foreground notification's content synchronized with the tunnel state by calling `VpnForegroundController.updateForegroundNotification` from `VpnCoreController.publishState` and from `TunnelEvent.ConfigChanged` handling. On disconnect, revoke, or service destruction it SHALL stop the foreground state and cancel the notification.
+When the service is destroyed, `VpnService.onDestroy` SHALL call `VpnCoreController.release()`, which publishes `Tunnel.State.Down` and then marks the controller as released. Once released, the controller SHALL NOT update the foreground notification from `publishState` or tunnel events, `connectLocked` SHALL return `ConnectResult.NotReady` without promoting the service once the `VpnService.prepare` checks pass, and `disconnectLocked` SHALL NOT close the tunnel interface, stop the foreground state, or cancel the notification, because these are shared with any replacement service.
 - **Implementation**: `VpnForegroundController::nym-vpn-android/core/src/main/java/net/nymtech/vpn/backend/controller/VpnForegroundController.kt`
 - **Implementation**: `VpnForegroundController.promoteMinimal::nym-vpn-android/core/src/main/java/net/nymtech/vpn/backend/controller/VpnForegroundController.kt`
 - **Implementation**: `VpnForegroundController.updateForegroundNotification::nym-vpn-android/core/src/main/java/net/nymtech/vpn/backend/controller/VpnForegroundController.kt`
 - **Implementation**: `VpnCoreController.publishState::nym-vpn-android/core/src/main/java/net/nymtech/vpn/backend/controller/VpnCoreController.kt`
 - **Implementation**: `VpnService.updateForegroundNotification::nym-vpn-android/core/src/main/java/net/nymtech/vpn/backend/service/VpnService.kt`
+- **Implementation**: `VpnCoreController.release::nym-vpn-android/core/src/main/java/net/nymtech/vpn/backend/controller/VpnCoreController.kt`
+- **Implementation**: `VpnCoreController.connectLocked::nym-vpn-android/core/src/main/java/net/nymtech/vpn/backend/controller/VpnCoreController.kt`
+- **Implementation**: `VpnCoreController.disconnectLocked::nym-vpn-android/core/src/main/java/net/nymtech/vpn/backend/controller/VpnCoreController.kt`
 
 #### Scenario: NYM-VPN-SCE-01477 — Always-on or API start promotes the service to foreground
 - **WHEN** `VpnService.onStartCommand` receives `ACTION_START_FROM_API`, `ACTION_START_FOREGROUND`, or detects an always-on start
 - **THEN** it calls `foreground.promoteMinimal(...)`, which starts the service in the foreground with the VPN foreground notification ID before any tunnel state changes
 
 #### Scenario: NYM-VPN-SCE-01478 — Tunnel state changes are reflected in the notification
-- **WHEN** `VpnCoreController.publishState` records a new `Tunnel.State`
+- **WHEN** `VpnCoreController.publishState` records a new `Tunnel.State` while the controller has not been released
 - **THEN** it calls `service.updateForegroundNotification(newState)`, which delegates to `VpnForegroundController.updateForegroundNotification` to refresh the persistent notification's content for that state
 
 #### Scenario: NYM-VPN-SCE-01479 — Disconnecting tears down the foreground notification
-- **WHEN** `VpnCoreController.disconnectLocked` completes successfully
+- **WHEN** `VpnCoreController.disconnectLocked` completes successfully while the controller has not been released
 - **THEN** it calls `foreground.stopForegroundSafely()` and `foreground.cancelForegroundNotificationSafely()`, removing the foreground state and dismissing the notification
+
+#### Scenario: NYM-VPN-SCE-01630 — Released controller no longer touches the foreground notification
+- **WHEN** `VpnCoreController.release()` has been called from `VpnService.onDestroy`
+- **THEN** `publishState` returns without updating the notification, `connectLocked`, once the `VpnService.prepare` checks pass, returns `ConnectResult.NotReady` without calling `promoteMinimal`, and `disconnectLocked` skips the tun close, `stopForegroundSafely` and `cancelForegroundNotificationSafely`
