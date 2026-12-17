@@ -5,6 +5,7 @@ pub mod account;
 pub mod account_summary;
 pub mod keys;
 pub mod master_key;
+pub mod mnemonic;
 pub mod store_ciphers;
 
 pub trait VpnStorage:
