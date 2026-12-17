@@ -117,8 +117,8 @@ jobs:
         env:
           RELEASE_BRANCH: ${{ steps.next_version.outputs.release_branch }}
         run: |
-          # match any i.e `yyyy.xx-*`
-          HEAD_COUNT=$(git ls-remote --heads origin 'refs/heads/release/${{ env.RELEASE_BRANCH }}-*' | wc -l | tr -d ' ')
+          # match any release with the same version i.e `release/yyyy.xx-*` (release name has no dashes)
+          HEAD_COUNT=$(git ls-remote --heads origin "refs/heads/${RELEASE_BRANCH%-*}-*" | wc -l | tr -d ' ')
 
           if [ "$HEAD_COUNT" -eq "0" ]; then
             # create release branch and push it to remote
@@ -130,7 +130,7 @@ jobs:
               git push origin "${{ env.RELEASE_BRANCH }}"
             fi
           else
-            echo "::error:: '${{ env.RELEASE_BRANCH }}-*' branch already exists but it must not!"
+            echo "::error:: '${RELEASE_BRANCH%-*}-*' branch already exists but it must not!"
             exit 1
           fi
 
