@@ -84,14 +84,9 @@ public struct GatewaysView: View {
                 .scrollIndicators(.never)
                 .frame(maxWidth: MagicNumbers.maxWidth)
                 .ignoresSafeArea(.all)
-                .onReceive(viewModel.$shouldScroll.filter { $0 }) { _ in
-                    Task { @MainActor in
-                        await Task.yield() // let SwiftUI lay out with the new data
-                        withAnimation {
-                            proxy.scrollTo(viewModel.scrollToModel.scrollToIdentifier, anchor: .top)
-                        }
-                        viewModel.shouldScroll = false
-                    }
+                .onChange(of: viewModel.countries.isEmpty, initial: true) { _, isEmpty in
+                    guard !isEmpty else { return }
+                    proxy.scrollTo(viewModel.scrollToModel.scrollToIdentifier, anchor: .top)
                 }
             }
         }

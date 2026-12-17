@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Gateway lists are no longer stored on device or shipped with the app; they are now fetched from the Nym gateway cache on iOS and from the daemon on macOS, fixing a macOS error when the saved list exceeded the system storage limit (https://github.com/nymtech/nym-vpn-client/pull/7547)
+
+
 ## [2026.18.0] - 2026-12-16
 
 ### Added

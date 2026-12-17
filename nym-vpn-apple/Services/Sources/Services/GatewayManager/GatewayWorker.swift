@@ -1,4 +1,3 @@
-import AppSettings
 import ConfigurationManager
 import ConnectionTypes
 import PathManager
@@ -38,7 +37,6 @@ enum State {
 #endif
 
 actor GatewayWorker {
-    let appSettings: AppSettings
     let configurationManager: ConfigurationManager
     private let logger = Logger(label: "GatewayWorker")
 #if os(macOS)
@@ -49,13 +47,11 @@ actor GatewayWorker {
 #endif
 
 #if os(iOS)
-    init(appSettings: AppSettings, configurationManager: ConfigurationManager) {
-        self.appSettings = appSettings
+    init(configurationManager: ConfigurationManager) {
         self.configurationManager = configurationManager
     }
 #elseif os(macOS)
-    init(appSettings: AppSettings, configurationManager: ConfigurationManager, grpcManager: GRPCManager) {
-        self.appSettings = appSettings
+    init(configurationManager: ConfigurationManager, grpcManager: GRPCManager) {
         self.configurationManager = configurationManager
         self.grpcManager = grpcManager
     }

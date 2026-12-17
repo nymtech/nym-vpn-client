@@ -236,12 +236,6 @@ jobs:
           version: ${{ inputs.version }}
           target: core
 
-      - name: Update prebundled servers
-        if: ${{ env.RELEASE_TYPE == 'qa' || env.RELEASE_TYPE == 'ship' }}
-        working-directory: nym-vpn-apple/scripts
-        run: |
-          sh UpdatePrebundledServers.sh
-
       - name: Enable QA mode
         if: env.RELEASE_TYPE == 'qa'
         working-directory: nym-vpn-apple

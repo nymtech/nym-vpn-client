@@ -68,9 +68,6 @@ import ConnectionTypes
     @AppStorage(AppSettingKey.countryStore.rawValue)
     public var countryStore: String?
 
-    @AppStorage(AppSettingKey.gatewayStore.rawValue)
-    public var gatewayStore: String?
-
     @AppStorage(AppSettingKey.currentEnv.rawValue, store: UserDefaults(suiteName: Constants.groupID.rawValue))
     public var currentEnv: String = "mainnet"
 
@@ -240,6 +237,9 @@ import ConnectionTypes
         self.isAdBlockerEnabledPublisher = self.isAdBlockerEnabled
         self.isPassphraseStoredPublisher = self.isPassphraseStored
         self.serverFamilyRemindersEnabledPublisher = self.serverFamilyRemindersEnabled
+
+        // Gateway lists used to be persisted here; drop the stale copy.
+        UserDefaults.standard.removeObject(forKey: AppSettingKey.gatewayStore.rawValue)
     }
 
     public func resetUserDefaults() {
