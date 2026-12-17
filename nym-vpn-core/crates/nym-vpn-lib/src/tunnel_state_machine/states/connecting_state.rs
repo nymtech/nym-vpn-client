@@ -521,6 +521,7 @@ impl ConnectingState {
 
         let tunnel_parameters = TunnelParameters {
             nym_config: shared_state.nym_config.clone(),
+            storage_keys: shared_state.storage_keys.clone(),
             tunnel_settings: shared_state.effective_tunnel_settings(),
             tunnel_constants: shared_state.tunnel_constants,
             selected_gateways: self.selected_gateways.clone(),

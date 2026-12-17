@@ -89,6 +89,7 @@ impl NymAccountController {
             data_dir: storage_path,
             storage_paths: sdk_storage_paths,
             network_env: network_env.inner().clone(),
+            database_key: None,
         };
 
         let connectivity_handle = offline_monitor.inner();
