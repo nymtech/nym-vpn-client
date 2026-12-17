@@ -154,7 +154,7 @@ The `onboarding` domain is the first-run introduction shown to new users of the 
 - [NYM-VPN-REQ-00254 — Network variant selection is a two-option toggle](./apps-onboarding/spec.md#requirement-nym-vpn-req-00254--network-variant-selection-is-a-two-option-toggle)
 - [NYM-VPN-REQ-00255 — Tagline is shown only on the network page and depends on the selected variant](./apps-onboarding/spec.md#requirement-nym-vpn-req-00255--tagline-is-shown-only-on-the-network-page-and-depends-on-the-selected-variant)
 - [NYM-VPN-REQ-00256 — Completing or closing onboarding navigates out of the flow](./apps-onboarding/spec.md#requirement-nym-vpn-req-00256--completing-or-closing-onboarding-navigates-out-of-the-flow)
-- [NYM-VPN-REQ-00257 — Android onboarding conditionally initialises billing and exposes plan pricing](./apps-onboarding/spec.md#requirement-nym-vpn-req-00257--android-onboarding-conditionally-initialises-billing-and-exposes-plan-pricing)
+- [NYM-VPN-REQ-00257 — Android onboarding resolves plan pricing from Play products and trial eligibility](./apps-onboarding/spec.md#requirement-nym-vpn-req-00257--android-onboarding-resolves-plan-pricing-from-play-products-and-trial-eligibility)
 - [NYM-VPN-REQ-00258 — Android pager renders the OnboardingPage sequence](./apps-onboarding/spec.md#requirement-nym-vpn-req-00258--android-pager-renders-the-onboardingpage-sequence)
 - [NYM-VPN-REQ-00259 — Welcome slide noise line is a deterministic looping SVG animation](./apps-onboarding/spec.md#requirement-nym-vpn-req-00259--welcome-slide-noise-line-is-a-deterministic-looping-svg-animation)
 

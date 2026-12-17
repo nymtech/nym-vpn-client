@@ -116,17 +116,29 @@ On desktop the system SHALL navigate to `routes.root` (`/home`) when the close b
 - **WHEN** `OnboardingBottomCard.onGetStartedClick` fires
 - **THEN** `setOnboardingCompleted(true)` completes before `navigateAndForget(Route.Main())` is called, in a single coroutine on the composable's scope
 
-### Requirement: NYM-VPN-REQ-00257 — Android onboarding conditionally initialises billing and exposes plan pricing
-The `OnboardingViewModel` SHALL treat billing as available only when `billingManager.isAvailable()` is true AND `BuildConfig.APPLICATION_ID == Constants.APP_ID`; when available it SHALL call `billingManager.initialize()`, wait for the first `uiState` whose `billingInfo.responseCode == BillingCode.OK`, then call `billingManager.fetchSubscriptions()`. It SHALL expose `planPricing` as a `StateFlow<OnboardingPlanPricing?>` derived from `billingManager.products` via `OnboardingPlanPricing.from`, shared `WhileSubscribed(5_000)` with an initial value of `null`.
+### Requirement: NYM-VPN-REQ-00257 — Android onboarding resolves plan pricing from Play products and trial eligibility
+On initialisation the `OnboardingViewModel` SHALL call `trialEligibilityRepository.refresh(viewModelScope)`, then concurrently await `billingManager.awaitProducts` with a timeout of 5 seconds and the first `TrialEligibility.Resolved` emitted by `trialEligibilityRepository.state`. Once both have resolved it SHALL set `planPricing` exactly once to `OnboardingPlanPricing.resolve(products, eligibility.eligible)`.
+`awaitProducts` SHALL return an empty list at once when `isPlayBillingSupported()` is false, that is when `isAvailable()` is false or `BuildConfig.APPLICATION_ID` differs from `Constants.APP_ID`. Otherwise it SHALL call `initialize()`, wait for a `uiState` in which `isReady()` is true, call `fetchSubscriptions()` and return the first `products` emission, or an empty list when the timeout expires.
+It SHALL expose `planPricing` as a `StateFlow<OnboardingPlanPricing?>` backed by a `MutableStateFlow` whose initial value is `null`. The value SHALL remain `null` until pricing and eligibility have resolved.
 - **Implementation**: `OnboardingViewModel::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/screens/onboarding/OnboardingViewModel.kt`
+- **Implementation**: `awaitProducts::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/billing/BillingProducts.kt`
+- **Implementation**: `isPlayBillingSupported::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/manager/billing/BillingProducts.kt`
+
+#### Scenario: NYM-VPN-SCE-01648 — Pricing pending until products and eligibility resolve
+- **WHEN** the `OnboardingViewModel` has been created and either `awaitProducts` has not returned or `trialEligibilityRepository.state` has not yet emitted a `TrialEligibility.Resolved`
+- **THEN** `planPricing` is `null`
+
+#### Scenario: NYM-VPN-SCE-01649 — Pricing resolved once
+- **WHEN** `awaitProducts(5.seconds)` returns and `trialEligibilityRepository.state` emits a `TrialEligibility.Resolved`
+- **THEN** `planPricing` is set once to `OnboardingPlanPricing.resolve(products, eligibility.eligible)`
 
 #### Scenario: NYM-VPN-SCE-00885 — Billing unavailable or non-Play build
 - **WHEN** `billingManager.isAvailable()` is false or the application id differs from `Constants.APP_ID`
-- **THEN** `isBillingAvailable` is false, `initialize()` and `fetchSubscriptions()` are never called, and `planPricing` stays `null` until `products` emits
+- **THEN** `awaitProducts` returns an empty list without calling `initialize()` or `fetchSubscriptions()`, and once eligibility resolves `planPricing` is set to `OnboardingPlanPricing.FALLBACK`
 
 #### Scenario: NYM-VPN-SCE-00886 — Billing becomes ready
-- **WHEN** billing is available and `uiState` emits a `billingInfo` with `responseCode == BillingCode.OK`
-- **THEN** `fetchSubscriptions()` is called exactly once, and subsequent `products` emissions are mapped through `OnboardingPlanPricing.from` into `planPricing`
+- **WHEN** Play billing is supported and `uiState` reaches a state in which `isReady()` is true within the timeout
+- **THEN** `fetchSubscriptions()` is called once, and the first `products` emission is the product list that `planPricing` is resolved from
 
 #### Scenario: NYM-VPN-SCE-00887 — Pricing shown on the plan page
 - **WHEN** `OnboardingScreen` collects a non-null `planPricing` and the pager is on `OnboardingPage.PLAN`
@@ -134,7 +146,7 @@ The `OnboardingViewModel` SHALL treat billing as available only when `billingMan
 
 #### Scenario: NYM-VPN-SCE-00888 — Pricing unavailable on the plan page
 - **WHEN** the pager is on `OnboardingPage.PLAN` and the collected `planPricing` is `null`
-- **THEN** `OnboardingPageContent` receives `pricing = null` and `PlanPage` renders its subtitle from `OnboardingPlanPricing.FALLBACK` instead of hiding the pricing text
+- **THEN** `PlanPage` reserves the subtitle space with an invisible copy built from `OnboardingPlanPricing.FALLBACK`, shows no pricing text and exposes no semantics for it, and fades the subtitle in when `planPricing` becomes non-null
 
 ### Requirement: NYM-VPN-REQ-00258 — Android pager renders the OnboardingPage sequence
 The Android `OnboardingScreen` SHALL default its page list to `OnboardingPage.entries` in enum order (`WELCOME`, `MODES`, `AROUND`, `PLAN`), SHALL start on page 0, SHALL render each page through `OnboardingPageContent`, and SHALL accept an alternative `pages` list (as used by `PreviewOnboardingPlanSlide` with `listOf(OnboardingPage.PLAN)`) so the nav row, indicator, and glow background all derive from that list's size and contents.
@@ -165,4 +177,3 @@ The desktop `NoiseLine` component SHALL render a 514x39 SVG marked `aria-hidden`
 #### Scenario: NYM-VPN-SCE-00893 — Reduced motion preference
 - **WHEN** the viewer's `prefers-reduced-motion` media query is `reduce`
 - **THEN** the `.noise-line-state` animation is set to `none` and only the first state group is shown at `opacity: 1`, so the noise line renders as a static frame
-
