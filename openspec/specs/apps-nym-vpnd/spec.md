@@ -105,6 +105,7 @@ The daemon SHALL read `GlobalConfig` from the platform config directory and fall
 
 ### Requirement: NYM-VPN-REQ-00246 — Network environment is established from the cached network configuration
 Before spawning the service the daemon SHALL construct a `NetworkCache` for the configured `network_name` in the config directory with the daemon's user agent and SHALL export the network to environment variables, fetching the network configuration when no cached network is available; when running via `run_standalone` it SHALL first create the base directories.
+The daemon SHALL pass to `NetworkCache` a VPN API URL override taken from the compile-time environment variable `NYM_VPN_API_URL_OVERRIDE`, and SHALL pass no override when that variable was not set at build time.
 - **Implementation**: `setup_environment::nym-vpn-core/crates/nym-vpnd/src/environment.rs`
 - **Implementation**: `run_standalone::nym-vpn-core/crates/nym-vpnd/src/main.rs`
 
@@ -123,6 +124,14 @@ Before spawning the service the daemon SHALL construct a `NetworkCache` for the 
 #### Scenario: NYM-VPN-SCE-00856 — Directory creation fails
 - **WHEN** the daemon runs via `run_standalone` and `Paths::create_directories` fails
 - **THEN** the daemon exits with an error whose context is "failed to create base directories"
+
+#### Scenario: NYM-VPN-SCE-01646 — VPN API URL override set at build time
+- **WHEN** the daemon was built with `NYM_VPN_API_URL_OVERRIDE` set
+- **THEN** `NetworkCache` is constructed with that value as the VPN API URL override
+
+#### Scenario: NYM-VPN-SCE-01647 — No VPN API URL override at build time
+- **WHEN** the daemon was built without `NYM_VPN_API_URL_OVERRIDE` set
+- **THEN** `NetworkCache` is constructed with no VPN API URL override
 
 ### Requirement: NYM-VPN-REQ-00247 — Signal handlers cancel the shared shutdown token
 When running via `run_standalone` (every run mode except Windows `run-as-service`) the daemon SHALL install a Ctrl-C handler and, on Unix, a handler for `SIGTERM` and `SIGQUIT`, each running as a task in a `JoinSet`; on receipt of any of these signals the handler MUST log the signal and cancel the shutdown `CancellationToken`, and the daemon SHALL shut the join set down after the VPN service exits.
