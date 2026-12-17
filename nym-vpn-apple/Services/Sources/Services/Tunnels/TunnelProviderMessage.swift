@@ -17,6 +17,7 @@ public enum TunnelProviderMessage: Codable {
     case setMixnetTrafficConfig(MixnetTuningConfig)
     case setGatewayIndependence(Bool)
     case setGatewayIndependenceNotifications(Bool)
+    case setNetworkStatisticsEnabled(Bool)
 
     public init(messageData: Data) throws {
         self = try makeDecoder().decode(Self.self, from: messageData)

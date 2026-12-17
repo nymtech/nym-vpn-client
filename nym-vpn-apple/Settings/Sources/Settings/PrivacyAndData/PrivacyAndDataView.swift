@@ -1,20 +1,18 @@
 import SwiftUI
 import AppSettings
+import ConnectionManager
 import ImpactGenerator
 #if os(iOS)
 import ConfigurationManager
-#elseif os(macOS)
-import GRPCManager
 #endif
 import Theme
 import UIComponents
 
 public struct PrivacyAndDataView: View {
     @EnvironmentObject private var appSettings: AppSettings
+    @EnvironmentObject private var connectionManager: ConnectionManager
+    @EnvironmentObject private var vpnSettings: VpnSettings
     @EnvironmentObject private var impactGenerator: ImpactGenerator
-#if os(macOS)
-    @EnvironmentObject private var grpcManager: GRPCManager
-#endif
     @Binding private var path: NavigationPath
     @State private var infoContent: TelemetryInfoContent?
 
@@ -132,14 +130,12 @@ private extension PrivacyAndDataView {
             icon: "chart.bar",
             title: "welcomeOptIns.connection.title".localizedString,
             subtitle: "welcomeOptIns.connection.subtitle".localizedString,
-            isOn: $appSettings.isStatisticsEnabled,
+            isOn: Binding(
+                get: { vpnSettings.isStatisticsEnabled },
+                set: { connectionManager.setStatisticsEnabled($0) }
+            ),
             onInfo: { infoContent = connectionInfo() }
         )
-#if os(macOS)
-        .onChange(of: appSettings.isStatisticsEnabled) {
-            enableMacOSNetworkStatsIfNeeded(with: appSettings.isStatisticsEnabled)
-        }
-#endif
     }
 
     func errorReportingSection() -> some View {
@@ -147,14 +143,12 @@ private extension PrivacyAndDataView {
             icon: "ladybug",
             title: "welcomeOptIns.monitoring.title".localizedString,
             subtitle: "welcomeOptIns.monitoring.subtitle".localizedString,
-            isOn: $appSettings.isErrorReportingOn,
+            isOn: Binding(
+                get: { vpnSettings.isSentryEnabled },
+                set: { connectionManager.setSentryEnabled($0) }
+            ),
             onInfo: { infoContent = monitoringInfo() }
         )
-#if os(macOS)
-        .onChange(of: appSettings.isErrorReportingOn) {
-            enableMacOSErrorReportingIfNeeded(with: appSettings.isErrorReportingOn)
-        }
-#endif
     }
 
     func connectionInfo() -> TelemetryInfoContent {
@@ -192,20 +186,3 @@ private extension PrivacyAndDataView {
         path.append(SettingLink.diagnosticTool)
     }
 }
-
-#if os(macOS)
-// MARK: - macOS actions
-private extension PrivacyAndDataView {
-    func enableMacOSErrorReportingIfNeeded(with isOn: Bool) {
-        Task {
-            try? await grpcManager.updateErrorReportingIfNeeded(with: isOn)
-        }
-    }
-
-    func enableMacOSNetworkStatsIfNeeded(with isOn: Bool) {
-        Task {
-            try? await grpcManager.updateNetworkStatisticsIfNeeded(with: isOn)
-        }
-    }
-}
-#endif

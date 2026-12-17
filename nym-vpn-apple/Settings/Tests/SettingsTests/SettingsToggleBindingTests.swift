@@ -1,14 +1,13 @@
 import XCTest
-import AppSettings
 import ConnectionManager
 @testable import Settings
 
 @MainActor
 final class SettingsToggleBindingTests: XCTestCase {
-    func testSetAdBlockingUpdatesAppSettings() {
-        let settings = AppSettings.shared
+    func testSetAdBlockingUpdatesVpnSettings() {
+        let settings = ConnectionManager.shared.vpnSettings
         let prior = settings.isAdBlockerEnabled
-        defer { settings.isAdBlockerEnabled = prior }
+        defer { ConnectionManager.shared.setAdBlocking(prior) }
 
         ConnectionManager.shared.setAdBlocking(true)
         XCTAssertTrue(settings.isAdBlockerEnabled)
@@ -17,10 +16,10 @@ final class SettingsToggleBindingTests: XCTestCase {
         XCTAssertFalse(settings.isAdBlockerEnabled)
     }
 
-    func testSetLanBypassUpdatesAppSettings() {
-        let settings = AppSettings.shared
+    func testSetLanBypassUpdatesVpnSettings() {
+        let settings = ConnectionManager.shared.vpnSettings
         let prior = settings.isLanBypassEnabled
-        defer { settings.isLanBypassEnabled = prior }
+        defer { ConnectionManager.shared.setLanBypassEnabled(prior) }
 
         ConnectionManager.shared.setLanBypassEnabled(true)
         XCTAssertTrue(settings.isLanBypassEnabled)
@@ -29,10 +28,10 @@ final class SettingsToggleBindingTests: XCTestCase {
         XCTAssertFalse(settings.isLanBypassEnabled)
     }
 
-    func testSetTransportPreferenceUpdatesAppSettings() {
-        let settings = AppSettings.shared
+    func testSetTransportPreferenceUpdatesVpnSettings() {
+        let settings = ConnectionManager.shared.vpnSettings
         let prior = settings.transportPreference
-        defer { settings.transportPreference = prior }
+        defer { ConnectionManager.shared.setTransportPreference(prior) }
 
         ConnectionManager.shared.setTransportPreference(.quic)
         XCTAssertEqual(settings.transportPreference, .quic)

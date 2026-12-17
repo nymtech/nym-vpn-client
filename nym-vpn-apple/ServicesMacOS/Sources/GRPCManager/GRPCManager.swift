@@ -36,6 +36,8 @@ public enum GRPCManagerError: Error {
     @Published public private(set) var vpnServiceConfig: VpnServiceConfig?
     /// Daemon account state, fetched on connect and kept up to date by `AccountState` events. `nil` while disconnected.
     @Published public private(set) var accountState: AccountControllerState?
+    /// Daemon Sentry state, fetched on connect and updated by `setSentryEnabled`. `nil` while disconnected.
+    @Published public internal(set) var isSentryEnabled: Bool?
 
     var pairingSubscribers: [UUID: AsyncStream<PairingEvent>.Continuation] = [:]
 
@@ -129,6 +131,7 @@ private extension GRPCManager {
         let tunnelState = try await rpcClient.getTunnelState()
         let config = try await rpcClient.getConfig()
         let accountState = try await rpcClient.getAccountState()
+        let isSentryEnabled = try await rpcClient.isSentryEnabled()
 
         daemonVersion = serviceInfo.version
         networkName = serviceInfo.nymNetwork.networkName
@@ -137,6 +140,7 @@ private extension GRPCManager {
         tunnelStatus = TunnelStatus(tunnelState)
         vpnServiceConfig = config
         self.accountState = accountState
+        self.isSentryEnabled = isSentryEnabled
 
         isServing = true
     }
@@ -148,6 +152,7 @@ private extension GRPCManager {
         tunnelStatus = .unknown
         vpnServiceConfig = nil
         accountState = nil
+        isSentryEnabled = nil
         eventObserver = nil
         rpcClient = nil
     }

@@ -99,7 +99,7 @@ import GRPCManager
         self.snackbarManager = snackbarManager
         self.impactGenerator = impactGenerator
         self.connectionStatus = ConnectionStatusViewModel(connectionManager: connectionManager, networkMonitor: networkMonitor)
-        self.homePills = HomePillsViewModel(appSettings: appSettings, connectionManager: connectionManager)
+        self.homePills = HomePillsViewModel(connectionManager: connectionManager)
         self.oneClick = OneClickViewModel(
             appSettings: appSettings,
             connectionManager: connectionManager,
@@ -128,7 +128,7 @@ import GRPCManager
         self.snackbarManager = snackbarManager
         self.impactGenerator = impactGenerator
         self.connectionStatus = ConnectionStatusViewModel(connectionManager: connectionManager, networkMonitor: networkMonitor)
-        self.homePills = HomePillsViewModel(appSettings: appSettings, connectionManager: connectionManager)
+        self.homePills = HomePillsViewModel(connectionManager: connectionManager)
         self.oneClick = OneClickViewModel(
             appSettings: appSettings,
             connectionManager: connectionManager,

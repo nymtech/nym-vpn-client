@@ -8,14 +8,12 @@ final class DnsViewModelTests: XCTestCase {
         #if os(macOS)
         DnsViewModel(
             path: .constant(NavigationPath()),
-            appSettings: .shared,
             connectionManager: .shared,
             grpcManager: .shared
         )
         #elseif os(iOS)
         DnsViewModel(
             path: .constant(NavigationPath()),
-            appSettings: .shared,
             connectionManager: .shared
         )
         #endif

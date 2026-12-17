@@ -2,7 +2,6 @@
 import GRPCManager
 #endif
 import SwiftUI
-import AppSettings
 import ConnectionTypes
 import ConnectionManager
 import Network
@@ -12,7 +11,6 @@ import Constants
 import SnackbarManager
 
 @MainActor public final class DnsViewModel: ObservableObject {
-    private let appSettings: AppSettings
     private let connectionManager: ConnectionManager
     let maxDnsEntries = 5
     let disallowedDnsEntries = ["0.0.0.0", "255.255.255.255"]
@@ -51,7 +49,7 @@ import SnackbarManager
         }
     }
 
-    public var isSaveChangesButtonDisabled: Bool { customDns == appSettings.customDns }
+    public var isSaveChangesButtonDisabled: Bool { customDns == connectionManager.vpnSettings.customDns }
     @Published var isSaveChangesModalDisplayed = false
 
     #if os(macOS)
@@ -59,28 +57,24 @@ import SnackbarManager
 
     init(
         path: Binding<NavigationPath>,
-        appSettings: AppSettings,
         connectionManager: ConnectionManager,
         grpcManager: GRPCManager
     ) {
         _path = path
-        self.appSettings = appSettings
         self.connectionManager = connectionManager
         self.grpcManager = grpcManager
-        self.customDns = appSettings.customDns
-        self.isCustomDnsEnabled = appSettings.isCustomDnsEnabled
+        self.customDns = connectionManager.vpnSettings.customDns
+        self.isCustomDnsEnabled = connectionManager.vpnSettings.isCustomDnsEnabled
     }
     #elseif os(iOS)
     init(
         path: Binding<NavigationPath>,
-        appSettings: AppSettings,
         connectionManager: ConnectionManager
     ) {
         _path = path
-        self.appSettings = appSettings
         self.connectionManager = connectionManager
-        self.customDns = appSettings.customDns
-        self.isCustomDnsEnabled = appSettings.isCustomDnsEnabled
+        self.customDns = connectionManager.vpnSettings.customDns
+        self.isCustomDnsEnabled = connectionManager.vpnSettings.isCustomDnsEnabled
     }
     #endif
 }
@@ -155,7 +149,7 @@ extension DnsViewModel {
     }
 
     func toggleCustomDns() async {
-        guard !appSettings.customDns.isEmpty else { return }
+        guard !connectionManager.vpnSettings.customDns.isEmpty else { return }
         connectionManager.setCustomDnsEnabled(isCustomDnsEnabled)
     }
 

@@ -562,7 +562,6 @@ private extension AppFeatureView {
                 viewModel: GatewaysViewModel(
                     type: .entry,
                     path: path,
-                    appSettings: appSettings,
                     connectionManager: connectionManager,
                     gatewayManager: gatewayManager,
                     featureFlagsManager: featureFlagsManager
@@ -573,7 +572,6 @@ private extension AppFeatureView {
                 viewModel: GatewaysViewModel(
                     type: .exit,
                     path: path,
-                    appSettings: appSettings,
                     connectionManager: connectionManager,
                     gatewayManager: gatewayManager,
                     featureFlagsManager: featureFlagsManager

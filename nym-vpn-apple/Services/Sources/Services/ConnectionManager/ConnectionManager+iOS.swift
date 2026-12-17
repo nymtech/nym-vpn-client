@@ -40,7 +40,7 @@ extension ConnectionManager {
 
         // The tunnel reads the error-reporting opt-in from the persisted config whenever it starts,
         // including on-demand restarts, so rewrite the config when the setting changes.
-        appSettings.$isErrorReportingOnPublisher
+        vpnSettings.$isSentryEnabled
             .dropFirst()
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
@@ -57,7 +57,6 @@ extension ConnectionManager {
 // MARK: - Connection -
 extension ConnectionManager {
     func generateConfig() throws -> MixnetConfig {
-        let isErrorReportingEnabled = appSettings.currentEnv == "sandbox" ? true : appSettings.isErrorReportingOn
         let dataURL = try PathManager.dataFolderURL()
         let configURL = try PathManager.configFolderURL()
         guard let logsURL = LogFileManager.logsDirectory() else {
@@ -71,14 +70,14 @@ extension ConnectionManager {
             configPath: configURL.path(),
             dataPath: dataURL.path(),
             logPath: logsURL.path(),
-            customDns: appSettings.isCustomDnsEnabled ? appSettings.customDns : [],
+            customDns: vpnSettings.isCustomDnsEnabled ? vpnSettings.customDns : [],
             mixnetTuning: connectionConfig.mixnetTuningConfig,
-            isErrorReportingEnabled: isErrorReportingEnabled,
-            isStatisticsEnabled: appSettings.isStatisticsEnabled,
-            bridgeMode: appSettings.bridgeMode,
-            isStealthApiEnabled: appSettings.isStealthApiEnabled,
-            transportPreference: appSettings.transportPreference,
-            isAdBlockingEnabled: appSettings.isAdBlockerEnabled,
+            isErrorReportingEnabled: vpnSettings.isSentryEnabled,
+            isStatisticsEnabled: vpnSettings.isStatisticsEnabled,
+            bridgeMode: vpnSettings.bridgeMode,
+            isStealthApiEnabled: vpnSettings.isStealthApiEnabled,
+            transportPreference: vpnSettings.transportPreference,
+            isAdBlockingEnabled: vpnSettings.isAdBlockerEnabled,
             isTwoHopEnabled: connectionType == .wireguard,
             gatewaySelectionAlgorithmConfig: algorithmConfig,
             isServerFamilyRemindersEnabled: appSettings.serverFamilyRemindersEnabled

@@ -88,6 +88,9 @@ extension PacketTunnelProvider {
             return await runCommand {
                 try await $0.setGatewayIndependenceNotifications(enableNotifications: enabled)
             }
+
+        case let .setNetworkStatisticsEnabled(enabled):
+            return await runCommand { try await $0.setNetworkStatsEnabled(enabled: enabled) }
         }
     }
 }

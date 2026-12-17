@@ -195,16 +195,13 @@ private extension SettingsViewModel {
         }
         .store(in: &cancellables)
 
-        Publishers.Merge3(
-            appSettings.$isAdBlockerEnabledPublisher,
-            appSettings.$isIPv6TrafficEnabledPublisher,
-            appSettings.$isLanBypassEnabledPublisher
-        )
-        .receive(on: DispatchQueue.main)
-        .sink { [weak self] _ in
-            self?.objectWillChange.send()
-        }
-        .store(in: &cancellables)
+        // Rows sit inside the navigation stack's content, so a redraw of this model doesn't reach them.
+        connectionManager.vpnSettings.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.sections.flatMap(\.viewModels).forEach { $0.objectWillChange.send() }
+            }
+            .store(in: &cancellables)
     }
 
     func setupCredentialManagerObservers() {

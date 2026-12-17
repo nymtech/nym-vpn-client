@@ -112,6 +112,7 @@ struct NymVPNDaemonApp: App {
             .environmentObject(appSettings)
             .environmentObject(configurationManager)
             .environmentObject(connectionManager)
+            .environmentObject(connectionManager.vpnSettings)
             .environmentObject(credentialsManager)
             .environmentObject(externalLinkManager)
             .environmentObject(featureFlagsManager)

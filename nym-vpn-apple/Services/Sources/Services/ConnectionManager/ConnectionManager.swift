@@ -26,6 +26,7 @@ import GRPCManager
     let appSettings: AppSettings
     let connectionStorage: ConnectionStorage
     let credentialsManager: CredentialsManager
+    public let vpnSettings: VpnSettings
 #if os(iOS)
     let tunnelManager: TunnelManager
 #elseif os(macOS)
@@ -92,6 +93,7 @@ import GRPCManager
         self.connectionStorage = connectionStorage
         self.credentialsManager = credentialsManager
         self.tunnelManager = tunnelsManager
+        self.vpnSettings = VpnSettings()
         self.entryGateway = connectionStorage.entryGateway
         self.exitRouter = connectionStorage.exitRouter
         self.connectionType = connectionStorage.connectionType
@@ -112,6 +114,7 @@ import GRPCManager
         self.connectionStorage = connectionStorage
         self.credentialsManager = credentialsManager
         self.grpcManager = grpcManager
+        self.vpnSettings = VpnSettings()
         self.entryGateway = connectionStorage.entryGateway
         self.exitRouter = connectionStorage.exitRouter
         self.connectionType = connectionStorage.connectionType

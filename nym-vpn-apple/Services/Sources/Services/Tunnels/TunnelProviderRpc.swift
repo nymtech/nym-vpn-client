@@ -78,6 +78,10 @@ extension Tunnel: TunnelProviderMessageSender {}
         try await sendRequest(.setGatewayIndependenceNotifications(enabled))
     }
 
+    public func setNetworkStatisticsEnabled(_ enabled: Bool) async throws {
+        try await sendRequest(.setNetworkStatisticsEnabled(enabled))
+    }
+
     private func sendRequest(_ message: TunnelProviderMessage) async throws {
         let _: EmptyTunnelProviderReply = try await sendRequest(message)
     }

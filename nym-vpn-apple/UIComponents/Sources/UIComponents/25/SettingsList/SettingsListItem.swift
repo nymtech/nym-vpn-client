@@ -11,13 +11,17 @@ public struct SettingsListItem: View {
 
     @State private var isHovered = false
     @State private var isToggleOn = false
+    private let isOn: Binding<Bool>
 
     /// `subtitleOverride` shows in place of the row's subtitle, for example a search hint.
     public init(viewModel: SettingsListItemViewModel, subtitleOverride: String? = nil) {
         self.viewModel = viewModel
         self.subtitleOverride = subtitleOverride
         if case let .toggle(isOn, _) = viewModel.accessory {
+            self.isOn = isOn
             _isToggleOn = State(initialValue: isOn.wrappedValue)
+        } else {
+            self.isOn = .constant(false)
         }
     }
 
@@ -26,10 +30,7 @@ public struct SettingsListItem: View {
     }
 
     private var toggleValue: Bool {
-        if case let .toggle(isOn, _) = viewModel.accessory {
-            return isOn.wrappedValue
-        }
-        return false
+        isOn.wrappedValue
     }
 
     public var body: some View {
@@ -100,7 +101,7 @@ public struct SettingsListItem: View {
             isHovered = newValue
         }
         .onChange(of: isToggleOn) { _, newValue in
-            if case let .toggle(isOn, _) = viewModel.accessory, isOn.wrappedValue != newValue {
+            if isOn.wrappedValue != newValue {
                 isOn.wrappedValue = newValue
             }
         }

@@ -266,7 +266,7 @@ let package = Package(
         .target(
             name: "SentryManager",
             dependencies: [
-                "AppSettings",
+                "ConnectionManager",
                 .product(name: "Sentry", package: "sentry-cocoa")
             ],
             path: "Sources/Services/SentryManager"

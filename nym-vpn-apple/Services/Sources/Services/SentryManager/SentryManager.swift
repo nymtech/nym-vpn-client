@@ -1,33 +1,33 @@
 import Combine
 import Sentry
-import AppSettings
+import ConnectionManager
 
 @MainActor public final class SentryManager {
-    private var appSettings: AppSettings
+    private var vpnSettings: VpnSettings
     private var cancellables = Set<AnyCancellable>()
 
-    public static let shared = SentryManager(appSettings: .shared)
+    public static let shared = SentryManager(vpnSettings: ConnectionManager.shared.vpnSettings)
 
-    public init(appSettings: AppSettings) {
-        self.appSettings = appSettings
+    public init(vpnSettings: VpnSettings) {
+        self.vpnSettings = vpnSettings
     }
 
     public func setup() {
-        configureSentry()
         setupObservers()
     }
-}
 
-extension SentryManager {
-    func setupObservers() {
-        appSettings.$isErrorReportingOnPublisher.sink { [weak self] _ in
-            self?.configureSentry()
-        }
-        .store(in: &cancellables)
+    private func setupObservers() {
+        // @Published emits the current value on subscribe and the new value before it's stored.
+        vpnSettings.$isSentryEnabled
+            .removeDuplicates()
+            .sink { [weak self] isEnabled in
+                self?.configureSentry(isEnabled: isEnabled)
+            }
+            .store(in: &cancellables)
     }
 
-    func configureSentry() {
-        if appSettings.isErrorReportingOn {
+    private func configureSentry(isEnabled: Bool) {
+        if isEnabled {
             SentrySDK.start { options in
                 options.dsn = "https://f860c307259ffe7827fa4ecdfaa8834f@o967446.ingest.us.sentry.io/4507135758237696"
                 options.debug = false

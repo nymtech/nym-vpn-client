@@ -1,20 +1,17 @@
 import NymVPNLib
 
 extension GRPCManager {
-    public func updateErrorReportingIfNeeded(with isEnabled: Bool) async throws {
+    public func setSentryEnabled(_ isEnabled: Bool) async throws {
         if isEnabled {
             try await client.enableSentry()
         } else {
             try await client.disableSentry()
         }
+        isSentryEnabled = isEnabled
     }
 
-    public func updateNetworkStatisticsIfNeeded(with isEnabled: Bool) async throws {
+    public func setNetworkStatisticsEnabled(_ isEnabled: Bool) async throws {
         try await client.networkStatsSetEnabled(enabled: isEnabled)
-    }
-
-    public func isErrorReportingEnabled() async throws -> Bool {
-        try await client.isSentryEnabled()
     }
 
     public func isNetworkStatisticsEnabled() async throws -> Bool {

@@ -1,5 +1,4 @@
 import SwiftUI
-import AppSettings
 import ConnectionManager
 import ConnectionTypes
 import Constants
@@ -7,7 +6,7 @@ import UIComponents
 import Theme
 
 public struct CensorshipView: View {
-    @EnvironmentObject private var appSettings: AppSettings
+    @EnvironmentObject private var vpnSettings: VpnSettings
     @EnvironmentObject private var connectionManager: ConnectionManager
     @Binding private var path: NavigationPath
 
@@ -20,7 +19,7 @@ public struct CensorshipView: View {
                 ScrollView {
                     subtitleSection()
                     quicSection()
-                    if appSettings.bridgeMode != .off {
+                    if vpnSettings.bridgeMode != .off {
                         Spacer()
                             .frame(height: 24)
                         transportPreferenceSection()
@@ -68,7 +67,7 @@ private extension CensorshipView {
     // MARK: - Bridge mode -
     func quicSection() -> some View {
         let modeBinding = Binding<BridgeModeSetting>(
-            get: { appSettings.bridgeMode },
+            get: { vpnSettings.bridgeMode },
             set: { connectionManager.setBridgeMode($0) }
         )
 
@@ -87,7 +86,7 @@ private extension CensorshipView {
                         .foregroundStyle(Color.Nym.textSecondary)
                     BridgeModeSelector(selection: modeBinding)
                     VStack(alignment: .leading, spacing: 16) {
-                        Text(markdown("censorship.bridge.\(appSettings.bridgeMode.rawValue)".localizedString))
+                        Text(markdown("censorship.bridge.\(vpnSettings.bridgeMode.rawValue)".localizedString))
                             .foregroundStyle(Color.Nym.textSecondary)
                         Text("censorship.bridge.reconnect".localizedString)
                             .foregroundStyle(Color.Nym.warning)
@@ -128,7 +127,7 @@ private extension CensorshipView {
     // MARK: - Transport preference -
     func transportPreferenceSection() -> some View {
         let selectionBinding = Binding<TransportPreferenceSetting>(
-            get: { appSettings.transportPreference },
+            get: { vpnSettings.transportPreference },
             set: { connectionManager.setTransportPreference($0) }
         )
 
@@ -145,7 +144,7 @@ private extension CensorshipView {
                         .nymTextStyle(.bodySmall)
                         .foregroundStyle(Color.Nym.textSecondary)
                     TransportPreferenceSelector(selection: selectionBinding)
-                    if appSettings.bridgeMode == .auto, appSettings.transportPreference != .auto {
+                    if vpnSettings.bridgeMode == .auto, vpnSettings.transportPreference != .auto {
                         Text("censorship.transport.autoModeDisclaimer".localizedString)
                             .nymTextStyle(.bodySmall)
                             .foregroundStyle(Color.Nym.warning)
@@ -163,8 +162,8 @@ private extension CensorshipView {
     // MARK: - Stealth API -
     func stealthApiSection() -> some View {
         let stealthBinding = Binding<Bool>(
-            get: { appSettings.isStealthApiEnabled },
-            set: { _ in connectionManager.setStealthApiEnabled(!appSettings.isStealthApiEnabled) }
+            get: { vpnSettings.isStealthApiEnabled },
+            set: { _ in connectionManager.setStealthApiEnabled(!vpnSettings.isStealthApiEnabled) }
         )
 
         return SettingsListItem(

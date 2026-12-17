@@ -42,11 +42,6 @@ import ConnectionTypes
     public var appMode: AppSetting.AppMode = .both
 #endif
 
-    @AppStorage(AppSettingKey.errorReporting.rawValue)
-    public var isErrorReportingOn = false {
-        didSet { isErrorReportingOnPublisher = isErrorReportingOn }
-    }
-
     @AppStorage(AppSettingKey.credenitalExists.rawValue)
     public var isCredentialImported = false {
         didSet { isCredentialImportedPublisher = isCredentialImported }
@@ -79,29 +74,10 @@ import ConnectionTypes
         didSet { isPassphraseStoredPublisher = isPassphraseStored }
     }
 
-    @AppStorage(AppSettingKey.ipv6TrafficIsEnabled.rawValue)
-    public var isIPv6TrafficEnabled = true {
-        didSet { isIPv6TrafficEnabledPublisher = isIPv6TrafficEnabled }
-    }
-
-    @AppStorage(AppSettingKey.lanBypass.rawValue)
-    public var isLanBypassEnabled = false {
-        didSet { isLanBypassEnabledPublisher = isLanBypassEnabled }
-    }
-
-    @AppStorage(AppSettingKey.isAdBlockerEnabled.rawValue)
-    public var isAdBlockerEnabled = false {
-        didSet { isAdBlockerEnabledPublisher = isAdBlockerEnabled}
-    }
-
     @AppStorage(AppSettingKey.serverFamilyReminders.rawValue)
     public var serverFamilyRemindersEnabled = true {
         didSet { serverFamilyRemindersEnabledPublisher = serverFamilyRemindersEnabled }
     }
-
-    // iOS passes this into the tunnel config at connect. macOS reads it from nym-vpnd. Same default.
-    @AppStorage(AppSettingKey.statistics.rawValue)
-    public var isStatisticsEnabled = false
 
     @AppStorage(AppSettingKey.statisticsConnectionCount.rawValue)
     public var statisticsConnectionCount = 0
@@ -109,37 +85,11 @@ import ConnectionTypes
     @AppStorage(AppSettingKey.dismissedAppUpdateFloor.rawValue)
     public var dismissedAppUpdateFloor = ""
 
-    // Falls back to the legacy Bool flag until the user picks a mode.
-    @AppStorage(AppSettingKey.bridgeMode.rawValue)
-    public var bridgeMode: BridgeModeSetting = UserDefaults.standard.bool(forKey: AppSettingKey.quic.rawValue) ? .on : .off {
-        didSet { bridgeModePublisher = bridgeMode }
-    }
-
-    @AppStorage(AppSettingKey.stealthApi.rawValue)
-    public var isStealthApiEnabled = false {
-        didSet { isStealthApiEnabledPublisher = isStealthApiEnabled }
-    }
-
-    @AppStorage(AppSettingKey.transportPreference.rawValue)
-    public var transportPreference: TransportPreferenceSetting = .auto {
-        didSet { transportPreferencePublisher = transportPreference }
-    }
-
-    @AppStorage(AppSettingKey.customDnsIsEnabled.rawValue)
-    public var isCustomDnsEnabled = false {
-        didSet { isCustomDnsEnabledPublisher = isCustomDnsEnabled }
-    }
-
     @AppStorage(AppSettingKey.isMixnetTuningEnabled.rawValue)
     public var isMixnetTuningEnabled = false {
         didSet {
             isMixnetTuningEnabledPublisher = isMixnetTuningEnabled
         }
-    }
-
-    @AppStorage(AppSettingKey.customDns.rawValue)
-    public var customDns: [String] = [] {
-        didSet { customDnsPublisher = customDns }
     }
 
     @AppStorage(AppSettingKey.isDebugLogsOn.rawValue, store: UserDefaults(suiteName: Constants.groupID.rawValue))
@@ -187,33 +137,15 @@ import ConnectionTypes
     }
 
     // Observed values for view models
-    @Published public var isErrorReportingOnPublisher: Bool
     @Published public var isCredentialImportedPublisher: Bool
-    @Published public var bridgeModePublisher: BridgeModeSetting
-    @Published public var isStealthApiEnabledPublisher: Bool
-    @Published public var transportPreferencePublisher: TransportPreferenceSetting
-    @Published public var isCustomDnsEnabledPublisher: Bool
-    @Published public var customDnsPublisher: [String]
-    @Published public var isIPv6TrafficEnabledPublisher: Bool
-    @Published public var isLanBypassEnabledPublisher: Bool
     @Published public var isMixnetTuningEnabledPublisher: Bool
-    @Published public var isAdBlockerEnabledPublisher: Bool
     @Published public var isPassphraseStoredPublisher: Bool
     @Published public var serverFamilyRemindersEnabledPublisher: Bool
 
     // Init ensures the *Publisher mirrors stored values* on launch.
     private init() {
-        self.isErrorReportingOnPublisher = false
         self.isCredentialImportedPublisher = false
-        self.bridgeModePublisher = .off
-        self.isStealthApiEnabledPublisher = false
-        self.transportPreferencePublisher = .auto
-        self.isCustomDnsEnabledPublisher = false
-        self.customDnsPublisher = []
-        self.isIPv6TrafficEnabledPublisher = true
-        self.isLanBypassEnabledPublisher = false
         self.isMixnetTuningEnabledPublisher = false
-        isAdBlockerEnabledPublisher = false
         isPassphraseStoredPublisher = false
         serverFamilyRemindersEnabledPublisher = true
 
@@ -224,17 +156,8 @@ import ConnectionTypes
             onboardingDidDisplay = true
         }
 
-        self.isErrorReportingOnPublisher = self.isErrorReportingOn
         self.isCredentialImportedPublisher = self.isCredentialImported
-        self.bridgeModePublisher = self.bridgeMode
-        self.isStealthApiEnabledPublisher = self.isStealthApiEnabled
-        self.transportPreferencePublisher = self.transportPreference
-        self.isCustomDnsEnabledPublisher = self.isCustomDnsEnabled
-        self.customDnsPublisher = self.customDns
-        self.isIPv6TrafficEnabledPublisher = self.isIPv6TrafficEnabled
-        self.isLanBypassEnabledPublisher = self.isLanBypassEnabled
         self.isMixnetTuningEnabledPublisher = self.isMixnetTuningEnabled
-        self.isAdBlockerEnabledPublisher = self.isAdBlockerEnabled
         self.isPassphraseStoredPublisher = self.isPassphraseStored
         self.serverFamilyRemindersEnabledPublisher = self.serverFamilyRemindersEnabled
 

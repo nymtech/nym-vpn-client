@@ -1,5 +1,6 @@
 import SwiftUI
 import AppSettings
+import ConnectionManager
 import Constants
 import Device
 import ImpactGenerator
@@ -8,6 +9,8 @@ import UIComponents
 
 public struct TechnicalOptInsView: View {
     @EnvironmentObject private var appSettings: AppSettings
+    @EnvironmentObject private var connectionManager: ConnectionManager
+    @EnvironmentObject private var vpnSettings: VpnSettings
     @Binding private var path: NavigationPath
 
     public var body: some View {
@@ -106,7 +109,10 @@ private extension TechnicalOptInsView {
         SettingsListRow(
             id: TechnicalOptInRow.errorReports,
             accessory: .toggle(
-                isOn: $appSettings.isErrorReportingOn
+                isOn: Binding(
+                    get: { vpnSettings.isSentryEnabled },
+                    set: { connectionManager.setSentryEnabled($0) }
+                )
             ),
             title: "settings.anonymousErrorReports.title".localizedString,
             attributtedSubtitle: sentryAttributtedString(),
@@ -128,7 +134,10 @@ private extension TechnicalOptInsView {
         SettingsListRow(
             id: TechnicalOptInRow.analytics,
             accessory: .toggle(
-                isOn: $appSettings.isStatisticsEnabled
+                isOn: Binding(
+                    get: { vpnSettings.isStatisticsEnabled },
+                    set: { connectionManager.setStatisticsEnabled($0) }
+                )
             ),
             title: "welcome.analytics".localizedString,
             subtitle: "welcome.analytics.subtitle".localizedString,

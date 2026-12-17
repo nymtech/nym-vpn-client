@@ -11,7 +11,7 @@ extension SettingsViewModel {
                 id: ConnectionRow.ipv6,
                 accessory: .toggle(
                     isOn: Binding(
-                        get: { [appSettings] in appSettings.isIPv6TrafficEnabled },
+                        get: { [vpnSettings = connectionManager.vpnSettings] in vpnSettings.isIPv6TrafficEnabled },
                         set: { [connectionManager] newValue in connectionManager.setIPv6TrafficEnabled(newValue) }
                     )
                 ),
@@ -26,7 +26,7 @@ extension SettingsViewModel {
                 id: ConnectionRow.lanBypass,
                 accessory: .toggle(
                     isOn: Binding(
-                        get: { [appSettings] in appSettings.isLanBypassEnabled },
+                        get: { [vpnSettings = connectionManager.vpnSettings] in vpnSettings.isLanBypassEnabled },
                         set: { [connectionManager] newValue in connectionManager.setLanBypassEnabled(newValue) }
                     )
                 ),

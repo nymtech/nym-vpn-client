@@ -65,6 +65,23 @@ final class SettingsKillswitchSectionReloadTests: XCTestCase {
         XCTAssertNotNil(viewModel.sections.first { $0.kind == .account })
     }
 
+    func testVpnSettingsChangeNotifiesRows() async {
+        let viewModel = makeViewModel()
+        await waitForSections(viewModel)
+        let row = try? XCTUnwrap(viewModel.sections.first { $0.kind == .connection }?.viewModels.first)
+        var notified = false
+        let cancellable = row?.objectWillChange.sink { notified = true }
+
+        let prior = ConnectionManager.shared.vpnSettings.isLanBypassEnabled
+        defer { ConnectionManager.shared.setLanBypassEnabled(prior) }
+        ConnectionManager.shared.setLanBypassEnabled(!prior)
+        await Task.yield()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+
+        XCTAssertTrue(notified)
+        withExtendedLifetime(cancellable) {}
+    }
+
     func testSignedOutLayout() async {
         let wasSignedIn = AppSettings.shared.isCredentialImported
         defer { AppSettings.shared.isCredentialImported = wasSignedIn }

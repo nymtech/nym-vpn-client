@@ -21,7 +21,7 @@ extension ConnectionManager {
     }
 
     public func setCustomDns(_ dns: [String]) {
-        appSettings.customDns = dns
+        vpnSettings.customDns = dns
         Task {
 #if os(iOS)
             try? await sendAfterPersistingConfig { try await $0.setCustomDns(dns) }
@@ -32,7 +32,7 @@ extension ConnectionManager {
     }
 
     public func setCustomDnsEnabled(_ enabled: Bool) {
-        appSettings.isCustomDnsEnabled = enabled
+        vpnSettings.isCustomDnsEnabled = enabled
         Task {
 #if os(iOS)
             try? await sendAfterPersistingConfig { try await $0.setEnableCustomDns(enabled) }
@@ -55,8 +55,7 @@ extension ConnectionManager {
     }
 
     public func setAdBlocking(_ enabled: Bool) {
-        appSettings.isAdBlockerEnabled = enabled
-        connectionConfig.enableAdBlocking = enabled
+        vpnSettings.isAdBlockerEnabled = enabled
         Task {
 #if os(iOS)
             try? await sendAfterPersistingConfig { try await $0.setEnableAdBlocking(enabled) }
@@ -67,8 +66,7 @@ extension ConnectionManager {
     }
 
     public func setBridgeMode(_ mode: BridgeModeSetting) {
-        appSettings.bridgeMode = mode
-        connectionConfig.bridgeMode = mode
+        vpnSettings.bridgeMode = mode
         Task {
 #if os(iOS)
             try? await sendAfterPersistingConfig { try await $0.setBridgeMode(mode) }
@@ -112,9 +110,8 @@ extension ConnectionManager {
         connectionConfig.entry = profile.entry
         connectionConfig.exit = profile.exit
         connectionConfig.enableTwoHop = profile.enableTwoHop
-        connectionConfig.stealthMode = profile.stealthMode
         connectionType = profile.enableTwoHop ? .wireguard : .mixnet5hop
-        appSettings.isStealthApiEnabled = profile.stealthMode
+        vpnSettings.isStealthApiEnabled = profile.stealthMode
         Task {
 #if os(iOS)
             try? await sendAfterPersistingConfig { try await $0.setProfile(profile) }
@@ -125,7 +122,7 @@ extension ConnectionManager {
     }
 
     public func setStealthApiEnabled(_ enabled: Bool) {
-        appSettings.isStealthApiEnabled = enabled
+        vpnSettings.isStealthApiEnabled = enabled
         Task {
 #if os(iOS)
             try? await sendAfterPersistingConfig { try await $0.setFrontingModeEnabled(enabled) }
@@ -136,7 +133,7 @@ extension ConnectionManager {
     }
 
     public func setTransportPreference(_ preference: TransportPreferenceSetting) {
-        appSettings.transportPreference = preference
+        vpnSettings.transportPreference = preference
         Task {
 #if os(iOS)
             try? await sendAfterPersistingConfig { try await $0.setTransportPreference(preference) }
@@ -147,8 +144,7 @@ extension ConnectionManager {
     }
 
     public func setLanBypassEnabled(_ enabled: Bool) {
-        appSettings.isLanBypassEnabled = enabled
-        connectionConfig.allowLan = enabled
+        vpnSettings.isLanBypassEnabled = enabled
 #if os(macOS)
         Task {
             try? await grpcManager.setAllowLan(enabled)
@@ -157,8 +153,7 @@ extension ConnectionManager {
     }
 
     public func setIPv6TrafficEnabled(_ enabled: Bool) {
-        appSettings.isIPv6TrafficEnabled = enabled
-        connectionConfig.disableIpv6 = !enabled
+        vpnSettings.isIPv6TrafficEnabled = enabled
         Task {
 #if os(iOS)
             try? await sendAfterPersistingConfig { try await $0.setDisableIpv6(!enabled) }
@@ -177,6 +172,26 @@ extension ConnectionManager {
             try? await grpcManager.setMixnetTrafficConfig(config)
 #endif
         }
+    }
+
+    public func setStatisticsEnabled(_ enabled: Bool) {
+        vpnSettings.isStatisticsEnabled = enabled
+        Task {
+#if os(iOS)
+            try? await sendAfterPersistingConfig { try await $0.setNetworkStatisticsEnabled(enabled) }
+#elseif os(macOS)
+            try? await grpcManager.setNetworkStatisticsEnabled(enabled)
+#endif
+        }
+    }
+
+    public func setSentryEnabled(_ enabled: Bool) {
+        vpnSettings.isSentryEnabled = enabled
+#if os(macOS)
+        Task {
+            try? await grpcManager.setSentryEnabled(enabled)
+        }
+#endif
     }
 
 #if os(macOS)

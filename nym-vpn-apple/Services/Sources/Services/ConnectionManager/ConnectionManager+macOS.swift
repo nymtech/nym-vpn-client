@@ -47,14 +47,13 @@ extension ConnectionManager {
 
 extension ConnectionManager {
     func setupGRPCManagerObservers() {
-        grpcManager.$isServing.sink { [weak self] isConnectedToDaemon in
-            guard isConnectedToDaemon else { return }
-
-            Task { @MainActor [weak self] in
-                await self?.fetchErrorReportingEnabled()
+        grpcManager.$isSentryEnabled
+            .compactMap { $0 }
+            .sink { [weak self] isSentryEnabled in
+                guard let self, vpnSettings.isSentryEnabled != isSentryEnabled else { return }
+                vpnSettings.isSentryEnabled = isSentryEnabled
             }
-        }
-        .store(in: &cancellables)
+            .store(in: &cancellables)
 
         grpcManager.$vpnServiceConfig.compactMap { $0 }.sink { [weak self] config in
             self?.applyDaemonConfig(config)
@@ -75,15 +74,6 @@ extension ConnectionManager {
 }
 
 private extension ConnectionManager {
-    /// Sentry state isn't part of `VpnServiceConfig`, so it's fetched separately.
-    @MainActor func fetchErrorReportingEnabled() async {
-        // Every assignment restarts the app's Sentry SDK, so only assign a change.
-        if let isErrorReportingOn = try? await grpcManager.isErrorReportingEnabled(),
-           isErrorReportingOn != appSettings.isErrorReportingOn {
-            appSettings.isErrorReportingOn = isErrorReportingOn
-        }
-    }
-
     @MainActor func applyDaemonConfig(_ config: VpnServiceConfig) {
         let daemonConfig = ConnectionConfig(from: config)
         let preservedCustomAppPaths = connectionConfig.splitTunnelConfig.customAppPaths
@@ -92,16 +82,7 @@ private extension ConnectionManager {
         connectionType = daemonConfig.enableTwoHop ? .wireguard : .mixnet5hop
         entryGateway = daemonConfig.entry
         exitRouter = daemonConfig.exit
-
-        appSettings.isLanBypassEnabled = daemonConfig.allowLan
-        appSettings.isIPv6TrafficEnabled = !daemonConfig.disableIpv6
-        appSettings.isAdBlockerEnabled = daemonConfig.enableAdBlocking
-        appSettings.bridgeMode = daemonConfig.bridgeMode
-        appSettings.isStealthApiEnabled = daemonConfig.stealthMode
-        appSettings.transportPreference = daemonConfig.transportPreference
-        appSettings.customDns = daemonConfig.customDns.dnsServers.map(\.address)
-        appSettings.isCustomDnsEnabled = daemonConfig.customDns.isEnabled && !daemonConfig.customDns.dnsServers.isEmpty
-        appSettings.isStatisticsEnabled = config.networkStats.enabled
+        vpnSettings.apply(config)
     }
 }
 

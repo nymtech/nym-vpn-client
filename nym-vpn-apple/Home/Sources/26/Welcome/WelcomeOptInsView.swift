@@ -1,25 +1,14 @@
 import SwiftUI
-import AppSettings
+import ConnectionManager
 import Constants
-#if os(macOS)
-import GRPCManager
-#endif
 import ImpactGenerator
 import Theme
 import UIComponents
 
 public struct WelcomeOptInsView: View {
 
-    @AppStorage(AppSettingKey.statistics.rawValue)
-    private var isStatisticsEnabled = false
-
-    @AppStorage(AppSettingKey.errorReporting.rawValue)
-    private var isErrorReportingOn = false
-
-    @EnvironmentObject private var appSettings: AppSettings
-#if os(macOS)
-    @EnvironmentObject private var grpcManager: GRPCManager
-#endif
+    @EnvironmentObject private var connectionManager: ConnectionManager
+    @EnvironmentObject private var vpnSettings: VpnSettings
 
     @State private var infoContent: TelemetryInfoContent?
 
@@ -43,10 +32,6 @@ public struct WelcomeOptInsView: View {
         .padding(.horizontal, NymSpacing.component)
         .padding(.vertical, AuthLayout.verticalPadding)
         .frame(maxWidth: .infinity)
-        // SentryManager observes this publisher; AppStorage alone would not reach it until relaunch.
-        .onChange(of: isErrorReportingOn) {
-            appSettings.isErrorReportingOnPublisher = isErrorReportingOn
-        }
         .sheet(item: $infoContent) { content in
             TelemetryInfoSheet(content: content) {
                 infoContent = nil
@@ -95,14 +80,20 @@ private extension WelcomeOptInsView {
                 icon: "chart.bar",
                 title: "welcomeOptIns.connection.title".localizedString,
                 subtitle: "welcomeOptIns.connection.subtitle".localizedString,
-                isOn: $isStatisticsEnabled,
+                isOn: Binding(
+                    get: { vpnSettings.isStatisticsEnabled },
+                    set: { connectionManager.setStatisticsEnabled($0) }
+                ),
                 onInfo: { infoContent = connectionInfo() }
             )
             TelemetryOptInCard(
                 icon: "ladybug",
                 title: "welcomeOptIns.monitoring.title".localizedString,
                 subtitle: "welcomeOptIns.monitoring.subtitle".localizedString,
-                isOn: $isErrorReportingOn,
+                isOn: Binding(
+                    get: { vpnSettings.isSentryEnabled },
+                    set: { connectionManager.setSentryEnabled($0) }
+                ),
                 onInfo: { infoContent = monitoringInfo() }
             )
         }
@@ -129,30 +120,16 @@ private extension WelcomeOptInsView {
     var continueButton: some View {
         NymButton("welcome.continue".localizedString, style: .primary) {
             ImpactGenerator.shared.softImpact()
-#if os(macOS)
-            sendChoicesToDaemon()
-#endif
             onContinue()
         }
     }
-
-#if os(macOS)
-    func sendChoicesToDaemon() {
-        Task {
-            try? await grpcManager.updateNetworkStatisticsIfNeeded(with: isStatisticsEnabled)
-            try? await grpcManager.updateErrorReportingIfNeeded(with: isErrorReportingOn)
-        }
-    }
-#endif
 }
 
 #if DEBUG
 #Preview {
     WelcomeOptInsView(onContinue: {})
-        .environmentObject(AppSettings.shared)
-#if os(macOS)
-        .environmentObject(GRPCManager.shared)
-#endif
+        .environmentObject(ConnectionManager.shared)
+        .environmentObject(ConnectionManager.shared.vpnSettings)
         .background(Color.Nym.surface)
 }
 #endif

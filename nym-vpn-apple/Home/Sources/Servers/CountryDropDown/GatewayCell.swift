@@ -1,5 +1,4 @@
 import SwiftUI
-import AppSettings
 import ConnectionManager
 import ConnectionTypes
 import FeatureFlagsManager
@@ -16,7 +15,7 @@ public struct GatewayCell: View {
 
     @EnvironmentObject private var connectionManager: ConnectionManager
     @EnvironmentObject private var gatewayManager: GatewayManager
-    @EnvironmentObject private var appSettings: AppSettings
+    @EnvironmentObject private var vpnSettings: VpnSettings
     @EnvironmentObject private var featureFlagsManager: FeatureFlagsManager
     @EnvironmentObject private var favoritesState: ServersFavoritesState
     @Binding private var path: NavigationPath
@@ -29,7 +28,7 @@ public struct GatewayCell: View {
     private var shouldShowQuic: Bool {
         hopType == .entry
         && connectionManager.connectionType == .wireguard
-        && appSettings.bridgeMode == .on
+        && vpnSettings.bridgeMode == .on
     }
 
     private var shouldShowStreaming: Bool {

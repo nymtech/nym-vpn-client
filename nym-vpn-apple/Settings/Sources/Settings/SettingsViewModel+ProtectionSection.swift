@@ -8,16 +8,16 @@ extension SettingsViewModel {
             id: ProtectionRow.adBlock,
             accessory: .toggle(
                 isOn: Binding(
-                    get: { [appSettings] in appSettings.isAdBlockerEnabled },
+                    get: { [vpnSettings = connectionManager.vpnSettings] in vpnSettings.isAdBlockerEnabled },
                     set: { [connectionManager] newValue in connectionManager.setAdBlocking(newValue) }
                 )
             ),
             title: "settings.adblock.title".localizedString,
-            subtitle: Self.adBlockSubtitle(isOn: appSettings.isAdBlockerEnabled),
+            subtitle: Self.adBlockSubtitle(isOn: connectionManager.vpnSettings.isAdBlockerEnabled),
             systemImageName: "exclamationmark.shield",
             action: {}
         )
-        appSettings.$isAdBlockerEnabledPublisher
+        connectionManager.vpnSettings.$isAdBlockerEnabled
             .dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { isOn in

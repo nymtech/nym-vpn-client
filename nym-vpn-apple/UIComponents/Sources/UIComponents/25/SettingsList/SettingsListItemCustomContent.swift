@@ -10,6 +10,7 @@ public struct SettingsListItemCustomContent<CustomContent: View>: View {
 
     @State private var isHovered = false
     @State private var isToggleOn = false
+    private let isOn: Binding<Bool>
 
     public init(
         viewModel: SettingsListItemViewModel,
@@ -22,15 +23,15 @@ public struct SettingsListItemCustomContent<CustomContent: View>: View {
         self.combineAccessibilityChildren = combineAccessibilityChildren
         self.compactTitle = compactTitle
         if case let .toggle(isOn, _) = viewModel.accessory {
+            self.isOn = isOn
             _isToggleOn = State(initialValue: isOn.wrappedValue)
+        } else {
+            self.isOn = .constant(false)
         }
     }
 
     private var toggleValue: Bool {
-        if case let .toggle(isOn, _) = viewModel.accessory {
-            return isOn.wrappedValue
-        }
-        return false
+        isOn.wrappedValue
     }
 
     public var body: some View {
@@ -88,7 +89,7 @@ public struct SettingsListItemCustomContent<CustomContent: View>: View {
             isHovered = newValue
         }
         .onChange(of: isToggleOn) { _, newValue in
-            if case let .toggle(isOn, _) = viewModel.accessory, isOn.wrappedValue != newValue {
+            if isOn.wrappedValue != newValue {
                 isOn.wrappedValue = newValue
             }
         }

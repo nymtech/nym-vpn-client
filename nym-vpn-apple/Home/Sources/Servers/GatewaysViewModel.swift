@@ -1,6 +1,5 @@
 import Combine
 import SwiftUI
-import AppSettings
 import ConnectionManager
 import ConnectionTypes
 import FeatureFlagsManager
@@ -16,7 +15,6 @@ import UIComponents
     let minimumSearchSymbols = 2
     let favoritesState: ServersFavoritesState
 
-    @ObservedObject var appSettings: AppSettings
     @ObservedObject var connectionManager: ConnectionManager
     @ObservedObject var featureFlagsManager: FeatureFlagsManager
     @Binding var path: NavigationPath
@@ -37,20 +35,18 @@ import UIComponents
     var shouldShowQuic: Bool {
         type == .entry
         && connectionManager.connectionType == .wireguard
-        && appSettings.bridgeMode == .on
+        && connectionManager.vpnSettings.bridgeMode == .on
     }
 
     public init(
         type: HopType,
         path: Binding<NavigationPath>,
-        appSettings: AppSettings,
         connectionManager: ConnectionManager,
         gatewayManager: GatewayManager,
         featureFlagsManager: FeatureFlagsManager
     ) {
         _path = path
         self.type = type
-        self.appSettings = appSettings
         self.connectionManager = connectionManager
         self.gatewayManager = gatewayManager
         self.featureFlagsManager = featureFlagsManager
@@ -123,7 +119,7 @@ private extension GatewaysViewModel {
     }
 
     func setupQuicToggleObserver() {
-        appSettings.$bridgeModePublisher
+        connectionManager.vpnSettings.$bridgeMode
             .removeDuplicates()
             .sink { [weak self] _ in
                 guard let self else { return }

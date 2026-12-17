@@ -1,6 +1,5 @@
 import Combine
 import Foundation
-import AppSettings
 import ConnectionManager
 import ConnectionTypes
 #if os(macOS)
@@ -12,13 +11,11 @@ import AppKit
 @MainActor final class HomePillsViewModel {
     private(set) var pills: [HomePill] = []
 
-    private let appSettings: AppSettings
     private let connectionManager: ConnectionManager
     @ObservationIgnored private var cancellables = Set<AnyCancellable>()
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
-    init(appSettings: AppSettings, connectionManager: ConnectionManager) {
-        self.appSettings = appSettings
+    init(connectionManager: ConnectionManager) {
         self.connectionManager = connectionManager
         refresh()
         observe()
@@ -31,10 +28,10 @@ private extension HomePillsViewModel {
         let changes: [AnyPublisher<Void, Never>] = [
             connectionManager.$connectionType.map { _ in () }.eraseToAnyPublisher(),
             connectionManager.$connectionConfig.map { _ in () }.eraseToAnyPublisher(),
-            appSettings.$bridgeModePublisher.map { _ in () }.eraseToAnyPublisher(),
-            appSettings.$transportPreferencePublisher.map { _ in () }.eraseToAnyPublisher(),
-            appSettings.$isCustomDnsEnabledPublisher.map { _ in () }.eraseToAnyPublisher(),
-            appSettings.$customDnsPublisher.map { _ in () }.eraseToAnyPublisher()
+            connectionManager.vpnSettings.$bridgeMode.map { _ in () }.eraseToAnyPublisher(),
+            connectionManager.vpnSettings.$transportPreference.map { _ in () }.eraseToAnyPublisher(),
+            connectionManager.vpnSettings.$isCustomDnsEnabled.map { _ in () }.eraseToAnyPublisher(),
+            connectionManager.vpnSettings.$customDns.map { _ in () }.eraseToAnyPublisher()
         ]
         Publishers.MergeMany(changes)
             .receive(on: DispatchQueue.main)
@@ -51,14 +48,15 @@ private extension HomePillsViewModel {
 
     func refresh() {
         let config = connectionManager.connectionConfig
+        let vpnSettings = connectionManager.vpnSettings
         let inputs = HomePill.Inputs(
             isTwoHop: connectionManager.connectionType == .wireguard,
-            bridgeMode: appSettings.bridgeMode,
-            transport: appSettings.transportPreference,
+            bridgeMode: vpnSettings.bridgeMode,
+            transport: vpnSettings.transportPreference,
             mixnetTuning: config.mixnetTuningConfig,
             geoExclusion: config.geoExclusionConfig,
             // an empty list falls back to the default DNS
-            isCustomDnsEnabled: appSettings.isCustomDnsEnabled && !appSettings.customDns.isEmpty
+            isCustomDnsEnabled: vpnSettings.isCustomDnsEnabled && !vpnSettings.customDns.isEmpty
         )
         refreshTask?.cancel()
         refreshTask = Task { [weak self] in
