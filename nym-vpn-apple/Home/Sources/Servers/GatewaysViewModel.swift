@@ -28,7 +28,6 @@ import UIComponents
     @Published var foundGateways = [GatewayNode]()
     @Published var recentGateways = [GatewayNode]()
     @Published var scrollToModel: GatewayScrollToModel
-    @Published var shouldScroll = false
     @Published var searchText: String = "" {
         didSet {
             searchCountriesGateways()
@@ -113,8 +112,12 @@ private extension GatewaysViewModel {
             gatewayManager.$exitCountries,
             gatewayManager.$vpnCountries
         )
-        .sink { [weak self] _ in
-            self?.updateGateways()
+        .sink { [weak self] entryCountries, exitCountries, vpnCountries in
+            self?.updateGateways(
+                entryCountries: entryCountries,
+                exitCountries: exitCountries,
+                vpnCountries: vpnCountries
+            )
         }
         .store(in: &cancellables)
     }
@@ -123,7 +126,12 @@ private extension GatewaysViewModel {
         appSettings.$bridgeModePublisher
             .removeDuplicates()
             .sink { [weak self] _ in
-                self?.updateGateways()
+                guard let self else { return }
+                updateGateways(
+                    entryCountries: gatewayManager.entryCountries,
+                    exitCountries: gatewayManager.exitCountries,
+                    vpnCountries: gatewayManager.vpnCountries
+                )
             }
             .store(in: &cancellables)
     }
@@ -156,31 +164,30 @@ private extension GatewaysViewModel {
         }
     }
 
-    func updateGateways() {
+    func updateGateways(entryCountries: [NymCountry], exitCountries: [NymCountry], vpnCountries: [NymCountry]) {
+        switch connectionManager.connectionType {
+        case .mixnet5hop:
+            switch type {
+            case .entry:
+                gateways = gatewayManager.entry
+                countries = entryCountries
+            case .exit:
+                gateways = gatewayManager.exit
+                countries = exitCountries
+            }
+        case .wireguard:
+            if shouldShowQuic {
+                gateways = gatewayManager.vpn.filter { $0.isQuicAvailable }
+            } else {
+                gateways = gatewayManager.vpn
+            }
+            countries = vpnCountries
+        }
+        if let excludedGatewayId {
+            gateways = gateways.filter { $0.id != excludedGatewayId }
+        }
         Task { [weak self] in
             guard let self else { return }
-            switch connectionManager.connectionType {
-            case .mixnet5hop:
-                switch type {
-                case .entry:
-                    gateways = gatewayManager.entry
-                    countries = gatewayManager.entryCountries
-                case .exit:
-                    gateways = gatewayManager.exit
-                    countries = gatewayManager.exitCountries
-                }
-            case .wireguard:
-                if shouldShowQuic {
-                    gateways = gatewayManager.vpn.filter { $0.isQuicAvailable }
-                } else {
-                    gateways = gatewayManager.vpn
-                }
-                countries = gatewayManager.vpnCountries
-            }
-            if let excludedGatewayId {
-                gateways = gateways.filter { $0.id != excludedGatewayId }
-            }
-            shouldScroll = true
             await updateRecents()
             await gatewayManager.updateFavorites()
             searchCountriesGateways()
