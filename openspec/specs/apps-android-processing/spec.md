@@ -200,7 +200,8 @@ The system SHALL return the `account_payment_welcome` title with no subtitle for
 - **THEN** it returns `account_login_processing_loading_credentials`; any other state returns `account_login_processing_setting_up`
 
 ### Requirement: NYM-VPN-REQ-00287 — The processing sheet starts processing, renders the step bar and copy, and navigates on completion
-The `ProcessingComponent` SHALL call `startProcessing` once on first composition, and when a navigation route is published it SHALL show a snackbar with the failure message resource if one is set (then consume it), show an `account_generating_error` snackbar if `timedOut` is true, consume the route, invoke `onProcessingComplete`, and navigate to the route forgetting the back stack. The content SHALL be given a fixed height of 320 dp, or the dp equivalent of `authSheetMinHeightPx` when a positive value is supplied, SHALL render a four-segment step bar that, after an 800 ms initial delay, fills up to step 2 with a 1 300 ms pause per segment and thereafter fills forward one segment per 1 000 ms toward the target step without ever moving backwards, and SHALL cross-fade the title and subtitle whenever the derived copy changes.
+The `ProcessingComponent` SHALL call `startProcessing` once on first composition, and when a navigation route is published it SHALL show a snackbar with the failure message resource if one is set (then consume it), show an `account_generating_error` snackbar if `timedOut` is true, consume the route, invoke `onProcessingComplete`, and navigate to the route forgetting the back stack. When the route is `Route.Main`, it SHALL navigate via `navigateAndForgetToMain` with `autoStart` set to true only when the `autoConnect` parameter (default false) is true and processing succeeded (not timed out and no failure message). Any other route SHALL be navigated to via `navigateAndForget`.
+The content SHALL be given a fixed height of 320 dp, or the dp equivalent of `authSheetMinHeightPx` when a positive value is supplied, SHALL render a four-segment step bar that, after an 800 ms initial delay, fills up to step 2 with a 1 300 ms pause per segment and thereafter fills forward one segment per 1 000 ms toward the target step without ever moving backwards, and SHALL cross-fade the title and subtitle whenever the derived copy changes.
 - **Implementation**: `ProcessingComponent::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/screens/main/bottomsheet/processing/ProcessingComponent.kt`
 - **Implementation**: `ProcessingComponentContent::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/screens/main/bottomsheet/processing/ProcessingComponent.kt`
 - **Implementation**: `LoginProcessingStepBar::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/screens/main/bottomsheet/processing/ProcessingComponent.kt`
@@ -212,7 +213,7 @@ The `ProcessingComponent` SHALL call `startProcessing` once on first composition
 
 #### Scenario: NYM-VPN-SCE-00977 — Failure route is published
 - **WHEN** `navigationRoute` is non-null and `failureMessageRes` is set
-- **THEN** a snackbar with that message is shown, the message and route are consumed, `onProcessingComplete` is called and the app navigates to the route
+- **THEN** a snackbar with that message is shown, the message and route are consumed, `onProcessingComplete` is called and the app navigates to the route, with `autoStart` false if the route is `Route.Main`
 
 #### Scenario: NYM-VPN-SCE-00978 — Timeout route is published
 - **WHEN** `navigationRoute` is non-null and `timedOut` is true
@@ -221,3 +222,11 @@ The `ProcessingComponent` SHALL call `startProcessing` once on first composition
 #### Scenario: NYM-VPN-SCE-00979 — Target step decreases
 - **WHEN** the target step is lower than or equal to the currently displayed step
 - **THEN** the step bar does not change the displayed step
+
+#### Scenario: NYM-VPN-SCE-01635 — Successful main route with auto-connect
+- **WHEN** `navigationRoute` is a `Route.Main`, `timedOut` is false, `failureMessageRes` is null and `autoConnect` is true
+- **THEN** the app navigates via `navigateAndForgetToMain` to the route with `autoStart` set to true
+
+#### Scenario: NYM-VPN-SCE-01636 — Non-main route is published
+- **WHEN** `navigationRoute` is non-null and is not a `Route.Main`
+- **THEN** the app navigates to the route via `navigateAndForget`

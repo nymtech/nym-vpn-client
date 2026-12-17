@@ -2,7 +2,7 @@
 
 # NymVPN Specification Index
 
-11 specs, 118 requirements, grouped by concern (see the naming convention in `openspec/config.yaml`). Each link jumps to the requirement heading inside its spec.
+11 specs, 117 requirements, grouped by concern (see the naming convention in `openspec/config.yaml`). Each link jumps to the requirement heading inside its spec.
 
 ## Contents
 
@@ -48,7 +48,7 @@ The `AccountPrefetchGates` Swift module in `nym-vpn-apple/Services` holds the pu
 
 The `nym-vpn-apple` domain is the native Apple client for Nym VPN. It comprises three executables built from one Xcode workspace: the iOS app (`NymVPN`), the macOS app (`NymVPNDaemon`, which also hosts a menu bar item and drives the `nym-vpnd` daemon over gRPC), and the `NymMixnetTunnel` network extension that runs the Rust `NymVPNLib` UniFFI library inside an `NEPacketTunnelProvider`. The domain also carries the Swift package manifests, Xcode schemes, fastlane lanes, Maestro UI flows, and the `Makefile` that produces the `NymVPNLib` xcframework from `nym-vpn-core/crates/nym-vpn-lib-uniffi`. Feature code lives in the `Home`, `Services`, `ServicesIOS`, `ServicesMacOS`, `ServicesMutual`, `Settings`, `Theme`, and `UIComponents` packages; this spec covers the app entry points, the tunnel extension, and the contracts between them.
 
-- [NYM-VPN-REQ-00177 — The tunnel extension bootstraps file logging before any tunnel work](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00177--the-tunnel-extension-bootstraps-file-logging-before-any-tunnel-work)
+- [NYM-VPN-REQ-00177 — The tunnel extension bootstraps file logging in init and configures the core logger at tunnel start](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00177--the-tunnel-extension-bootstraps-file-logging-in-init-and-configures-the-core-logger-at-tunnel-start)
 - [NYM-VPN-REQ-00178 — Starting the tunnel requires a saved mixnet configuration and a running service](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00178--starting-the-tunnel-requires-a-saved-mixnet-configuration-and-a-running-service)
 - [NYM-VPN-REQ-00179 — The gateway-independence pre-flight can suspend connection until the user consents](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00179--the-gateway-independence-pre-flight-can-suspend-connection-until-the-user-consents)
 - [NYM-VPN-REQ-00180 — Stopping the tunnel shuts the service down and detaches the provider](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00180--stopping-the-tunnel-shuts-the-service-down-and-detaches-the-provider)
@@ -79,7 +79,7 @@ The `xpc` module of the `nym-ipc` crate is the macOS transport between the Nym V
 - [NYM-VPN-REQ-00366 — Client opens a privileged XPC connection to the daemon](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00366--client-opens-a-privileged-xpc-connection-to-the-daemon)
 - [NYM-VPN-REQ-00367 — Reading from an XpcConnection delivers received frames without loss or overlap](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00367--reading-from-an-xpcconnection-delivers-received-frames-without-loss-or-overlap)
 - [NYM-VPN-REQ-00368 — Writing to an XpcConnection sends each buffer as one XPC message](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00368--writing-to-an-xpcconnection-sends-each-buffer-as-one-xpc-message)
-- [NYM-VPN-REQ-00369 — XPC connections are served to tonic as pre-authenticated transports](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00369--xpc-connections-are-served-to-tonic-as-pre-authenticated-transports)
+- [NYM-VPN-REQ-00369 — XPC connections are served to tonic as pre-authenticated transports carrying peer credentials](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00369--xpc-connections-are-served-to-tonic-as-pre-authenticated-transports-carrying-peer-credentials)
 
 ### android
 
@@ -89,9 +89,9 @@ The `billing` domain provides in-app subscription purchasing for the Nym VPN And
 
 - [NYM-VPN-REQ-00022 — Billing implementation is selected by product flavour](./apps-android-billing/spec.md#requirement-nym-vpn-req-00022--billing-implementation-is-selected-by-product-flavour)
 - [NYM-VPN-REQ-00023 — Non-store flavours are inert and report billing unavailable](./apps-android-billing/spec.md#requirement-nym-vpn-req-00023--non-store-flavours-are-inert-and-report-billing-unavailable)
-- [NYM-VPN-REQ-00024 — Play Billing connection is established once and refreshes purchases on success](./apps-android-billing/spec.md#requirement-nym-vpn-req-00024--play-billing-connection-is-established-once-and-refreshes-purchases-on-success)
-- [NYM-VPN-REQ-00025 — Subscription catalogue is fetched for the two Nym products](./apps-android-billing/spec.md#requirement-nym-vpn-req-00025--subscription-catalogue-is-fetched-for-the-two-nym-products)
-- [NYM-VPN-REQ-00026 — Purchase flow is launched with the first priced offer and the user's account id](./apps-android-billing/spec.md#requirement-nym-vpn-req-00026--purchase-flow-is-launched-with-the-first-priced-offer-and-the-users-account-id)
+- [NYM-VPN-REQ-00024 — Play Billing connection is established once, reconnects automatically, and refreshes purchases on success](./apps-android-billing/spec.md#requirement-nym-vpn-req-00024--play-billing-connection-is-established-once-reconnects-automatically-and-refreshes-purchases-on-success)
+- [NYM-VPN-REQ-00025 — Subscription catalogue is fetched for the three Nym products](./apps-android-billing/spec.md#requirement-nym-vpn-req-00025--subscription-catalogue-is-fetched-for-the-three-nym-products)
+- [NYM-VPN-REQ-00026 — Purchase flow is launched with the selected subscription offer and the user's account id](./apps-android-billing/spec.md#requirement-nym-vpn-req-00026--purchase-flow-is-launched-with-the-selected-subscription-offer-and-the-users-account-id)
 - [NYM-VPN-REQ-00027 — Active subscription is determined from owned Nym products](./apps-android-billing/spec.md#requirement-nym-vpn-req-00027--active-subscription-is-determined-from-owned-nym-products)
 - [NYM-VPN-REQ-00028 — Purchases are refreshed and unacknowledged purchases are acknowledged after connection](./apps-android-billing/spec.md#requirement-nym-vpn-req-00028--purchases-are-refreshed-and-unacknowledged-purchases-are-acknowledged-after-connection)
 - [NYM-VPN-REQ-00029 — Store results and purchase updates are mapped to flavour-neutral models](./apps-android-billing/spec.md#requirement-nym-vpn-req-00029--store-results-and-purchase-updates-are-mapped-to-flavour-neutral-models)
@@ -154,12 +154,11 @@ The `nym-vpn-android` domain is the build, packaging, code-quality, and UI-valid
 
 The `passphrase` domain is the Android account-passphrase screen in the Nym VPN client. It loads the user's 24-word account mnemonic from the backend, keeps it hidden behind a reveal button that is gated by device authentication (biometric or device credential) where available, and once revealed offers three export actions (save to the Android credential manager, download to a user-chosen text file, copy to the clipboard). The user must tick an acknowledgement checkbox before the Continue button will pop the screen off the navigation stack. The screen is reached via the `Route.Passphrase` destination registered in `MainActivity` and reacts to a navigation-bar info event by showing an explanatory modal.
 
-- [NYM-VPN-REQ-00260 — The passphrase is loaded from the backend on view-model creation](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00260--the-passphrase-is-loaded-from-the-backend-on-view-model-creation)
+- [NYM-VPN-REQ-00260 — The passphrase is loaded from the backend on reveal after device authentication](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00260--the-passphrase-is-loaded-from-the-backend-on-reveal-after-device-authentication)
 - [NYM-VPN-REQ-00261 — The passphrase is hidden until the user explicitly reveals it](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00261--the-passphrase-is-hidden-until-the-user-explicitly-reveals-it)
 - [NYM-VPN-REQ-00262 — Revealing the passphrase is gated by device authentication when possible](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00262--revealing-the-passphrase-is-gated-by-device-authentication-when-possible)
 - [NYM-VPN-REQ-00263 — The reveal state is reported to the host through onBackButtonVisibilityChange](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00263--the-reveal-state-is-reported-to-the-host-through-onbackbuttonvisibilitychange)
-- [NYM-VPN-REQ-00264 — Copy places the space-joined passphrase on the clipboard](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00264--copy-places-the-space-joined-passphrase-on-the-clipboard)
-- [NYM-VPN-REQ-00265 — Download writes the passphrase to a user-chosen text file](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00265--download-writes-the-passphrase-to-a-user-chosen-text-file)
+- [NYM-VPN-REQ-00264 — Copy hands the space-joined passphrase to the sensitive clipboard helper](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00264--copy-hands-the-space-joined-passphrase-to-the-sensitive-clipboard-helper)
 - [NYM-VPN-REQ-00266 — Save stores the passphrase in the Android credential manager](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00266--save-stores-the-passphrase-in-the-android-credential-manager)
 - [NYM-VPN-REQ-00267 — Continue requires explicit acknowledgement and pops the screen](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00267--continue-requires-explicit-acknowledgement-and-pops-the-screen)
 - [NYM-VPN-REQ-00268 — The navigation-bar info event opens the passphrase info modal](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00268--the-navigation-bar-info-event-opens-the-passphrase-info-modal)
