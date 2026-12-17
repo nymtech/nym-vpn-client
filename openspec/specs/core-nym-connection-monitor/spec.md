@@ -94,7 +94,7 @@ The system SHALL provide `TimingConfig::mixnet()` with 10 s timeouts and 5 retri
 - **THEN** both phases use a 10 s timeout (looser than the ICMP profile) with 5 initial and 3 monitoring retries, and successful checks repeat every 20 s
 
 ### Requirement: NYM-VPN-REQ-00397 — Connectivity is probed through pluggable ICMP and TCP implementations of a common trait
-The system SHALL define a `ConnectionProbe` trait (`async fn send(&self, timeout: Duration) -> Result<(), BoxedProbeError>`) implemented independently by `IcmpProbe` (sending a single ICMPv4/ICMPv6 echo request via `surge-ping` with an incrementing `PingSequence` and a fixed `PingIdentifier`) and `TcpProbe` (attempting a non-blocking TCP handshake to the configured address), SHALL let either probe be bound to a specific local address or, on Linux/Android/iOS/macOS, to a named network interface so probe traffic is forced over the tunnel rather than the default route, and SHALL expose `ProbeError::is_timeout`/`is_send_failure` so a caller can distinguish "no reply within the timeout" from "the probe could not be transmitted at all".
+The system SHALL define a `ConnectionProbe` trait (`async fn send(&self, timeout: Duration) -> Result<(), BoxedProbeError>`) implemented independently by `IcmpProbe` (sending a single ICMPv4/ICMPv6 echo request via `surge-ping` with an incrementing `PingSequence` and a fixed `PingIdentifier`) and `TcpProbe` (attempting a non-blocking TCP handshake to the configured address), SHALL let either probe be bound to a specific local address or, on Linux/Android/iOS/macOS, to a named network interface so probe traffic is forced over the tunnel rather than the default route, and SHALL expose `ProbeError::is_timeout` so a caller can distinguish "no reply within the timeout" from other probe failures, `ProbeError::probe_identifier` returning the identifier of the failed probe when available (the ICMP sequence number for timeout and identical-request errors, `None` for TCP probes), and `ProbeError::skip_sentry` (false by default, true for any ICMP send error) so a caller can avoid reporting such errors to Sentry.
 - **Implementation**: `ConnectionProbe::nym-vpn-core/crates/nym-connection-monitor/src/connection_probe.rs`
 - **Implementation**: `ProbeError::nym-vpn-core/crates/nym-connection-monitor/src/connection_probe.rs`
 - **Implementation**: `IcmpProbe.send::nym-vpn-core/crates/nym-connection-monitor/src/icmp_probe.rs`
@@ -135,11 +135,12 @@ The system SHALL default `IcmpProbeConfig`/`TcpProbeConfig` to `1.1.1.1` for IPv
 - **THEN** the probe targets exactly the supplied address instead of either module default
 
 ### Requirement: NYM-VPN-REQ-00399 — A mock probe deterministically simulates outcomes for testing the monitor under virtual time
-The system SHALL provide `MockProbe`, an in-crate `ConnectionProbe` implementation that plays back a finite ordered list of `Outcome`s (`Timeout`, `Succeed { after }`, `SendFailure`) followed by an indefinitely-repeating subsequent outcome, SHALL advance the mocked `tokio` clock by the outcome's delay (capped at the caller's `timeout` for `Succeed`, so it never reports success later than the timeout it was given), and SHALL expose `MockProbeError` with the same `is_timeout`/`is_send_failure` semantics as the real probes.
+The system SHALL provide `MockProbe`, an in-crate `ConnectionProbe` implementation that plays back a finite ordered list of `Outcome`s (`Timeout`, `Succeed { after }`, `SendFailure`) followed by an indefinitely-repeating subsequent outcome, SHALL advance the mocked `tokio` clock by the outcome's delay (capped at the caller's `timeout` for `Succeed`, so it never reports success later than the timeout it was given), and SHALL expose `MockProbeError` (`Timeout`, `SendFailure`) implementing `ProbeError` with the same `is_timeout` semantics as the real probes and a `probe_identifier` that always returns `None`.
 - **Implementation**: `MockProbe.send::nym-vpn-core/crates/nym-connection-monitor/src/mock_probe.rs`
 - **Implementation**: `MockProbe.new::nym-vpn-core/crates/nym-connection-monitor/src/mock_probe.rs`
 - **Implementation**: `MockProbe.repeating::nym-vpn-core/crates/nym-connection-monitor/src/mock_probe.rs`
 - **Implementation**: `Outcome::nym-vpn-core/crates/nym-connection-monitor/src/mock_probe.rs`
+- **Implementation**: `MockProbeError::nym-vpn-core/crates/nym-connection-monitor/src/mock_probe.rs`
 
 #### Scenario: NYM-VPN-SCE-01355 — A finite outcome sequence is followed by the repeating fallback
 - **WHEN** `MockProbe::new(vec![Timeout, Timeout], SendFailure)` is probed four times
@@ -151,4 +152,4 @@ The system SHALL provide `MockProbe`, an in-crate `ConnectionProbe` implementati
 
 #### Scenario: NYM-VPN-SCE-01357 — repeating() plays one outcome indefinitely
 - **WHEN** `MockProbe::repeating(Outcome::SendFailure)` is probed any number of times
-- **THEN** every call returns `MockProbeError::SendFailure` (`is_send_failure()` true, `is_timeout()` false)
+- **THEN** every call returns `MockProbeError::SendFailure` (`is_timeout()` false, `probe_identifier()` `None`)
