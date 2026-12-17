@@ -65,18 +65,16 @@ extension OneClickViewModel {
             }
             .store(in: &cancellables)
 
-#if SANTA
-        Publishers.MergeMany(
-            gatewayManager.$entry.map { _ in () },
-            gatewayManager.$exit.map { _ in () },
-            gatewayManager.$vpn.map { _ in () }
+        Publishers.CombineLatest3(
+            gatewayManager.$entry,
+            gatewayManager.$exit,
+            gatewayManager.$vpn
         )
         .receive(on: DispatchQueue.main)
-        .sink { [weak self] in
+        .sink { [weak self] _ in
             self?.refreshSelection()
         }
         .store(in: &cancellables)
-#endif
     }
 
     func observeAccountAndEnvironment() {

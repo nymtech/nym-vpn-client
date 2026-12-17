@@ -96,14 +96,27 @@ extension GatewaysViewModel {
 // MARK: - Setup -
 private extension GatewaysViewModel {
     func setup() {
-        updateGateways()
         setupQuicToggleObserver()
+        setupGatewaysObserver()
         // View observes only this model; surface filter-tab changes from the nested state.
         favoritesState.objectWillChange
             .sink { [weak self] in
                 self?.objectWillChange.send()
             }
             .store(in: &cancellables)
+    }
+
+    // Countries are published after the gateway lists, so they cover both.
+    func setupGatewaysObserver() {
+        Publishers.CombineLatest3(
+            gatewayManager.$entryCountries,
+            gatewayManager.$exitCountries,
+            gatewayManager.$vpnCountries
+        )
+        .sink { [weak self] _ in
+            self?.updateGateways()
+        }
+        .store(in: &cancellables)
     }
 
     func setupQuicToggleObserver() {
