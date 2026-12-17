@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@nymproject/retrieval-indexer':
-        specifier: github:nymtech/retrieval-indexer#v0.7.0
-        version: https://codeload.github.com/nymtech/retrieval-indexer/tar.gz/0d3fc03effad91fad793cf24678e0a2c93546a9d
+        specifier: github:nymtech/retrieval-indexer#v0.9.0
+        version: https://codeload.github.com/nymtech/retrieval-indexer/tar.gz/fbc7f2d28946261bbe059908cef73053891e3aa5
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -27,9 +27,9 @@ importers:
 
 packages:
 
-  '@nymproject/retrieval-indexer@https://codeload.github.com/nymtech/retrieval-indexer/tar.gz/0d3fc03effad91fad793cf24678e0a2c93546a9d':
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/nymtech/retrieval-indexer/tar.gz/0d3fc03effad91fad793cf24678e0a2c93546a9d}
-    version: 0.7.0
+  '@nymproject/retrieval-indexer@https://codeload.github.com/nymtech/retrieval-indexer/tar.gz/fbc7f2d28946261bbe059908cef73053891e3aa5':
+    resolution: {gitHosted: true, tarball: https://codeload.github.com/nymtech/retrieval-indexer/tar.gz/fbc7f2d28946261bbe059908cef73053891e3aa5}
+    version: 0.9.0
     engines: {node: '>=20'}
     hasBin: true
 
@@ -213,7 +213,7 @@ packages:
 
 snapshots:
 
-  '@nymproject/retrieval-indexer@https://codeload.github.com/nymtech/retrieval-indexer/tar.gz/0d3fc03effad91fad793cf24678e0a2c93546a9d':
+  '@nymproject/retrieval-indexer@https://codeload.github.com/nymtech/retrieval-indexer/tar.gz/fbc7f2d28946261bbe059908cef73053891e3aa5':
     dependencies:
       github-slugger: 2.0.0
       gray-matter: 4.0.3
