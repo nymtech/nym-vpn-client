@@ -183,6 +183,7 @@ private extension GatewaysViewModel {
             shouldScroll = true
             await updateRecents()
             await gatewayManager.updateFavorites()
+            searchCountriesGateways()
         }
     }
 }
@@ -247,54 +248,48 @@ extension GatewaysViewModel {
     }
 
     func searchCountriesGateways() {
-        Task { [weak self] in
-            guard let self, searchText.count >= minimumSearchSymbols
-            else {
-                await MainActor.run {
-                    self?.foundCountries = [NymCountry]()
-                    self?.foundRegions = []
-                    self?.foundGateways = [GatewayNode]()
-                }
-                return
-            }
-            let searchableGateways = self.searchableGateways
-            let newCountries = searchableCountries.filter {
-                $0.name.lowercased().localizedCaseInsensitiveContains(self.searchText.lowercased())
-                || $0.code.lowercased().localizedCaseInsensitiveContains(self.searchText.lowercased())
-            }
-
-            // TODO: city update to use new country with found regions or cities
-            var seen = Set<String>()
-            let newCountryRegionPairs: [(country: NymCountry, region: String)] = searchableGateways
-                .compactMap { gateway -> (NymCountry, String)? in
-                    guard let location = gateway.location,
-                          self.gatewayManager.countriesSupportingRegions.contains(
-                            where: {
-                                $0.caseInsensitiveCompare(location.twoLetterIsoCountryCode) == .orderedSame
-                            }
-                          ),
-                          !location.region.isEmpty,
-                          location.region.range(
-                            of: self.searchText, options: [.caseInsensitive, .diacriticInsensitive]
-                          ) != nil,
-                          let country = self.gatewayManager.localizedCountry(with: location.twoLetterIsoCountryCode),
-                          seen.insert(location.region).inserted
-                    else {
-                        return nil
-                    }
-                    return (country, location.region)
-                }
-
-            let newGateways = searchableGateways.filter {
-                $0.name?.lowercased().localizedCaseInsensitiveContains(self.searchText.lowercased()) ?? false
-                || $0.id.lowercased().localizedCaseInsensitiveContains(self.searchText.lowercased())
-            }
-            await MainActor.run {
-                self.foundCountries = newCountries
-                self.foundRegions = newCountryRegionPairs
-                self.foundGateways = newGateways
-            }
+        guard searchText.count >= minimumSearchSymbols
+        else {
+            foundCountries = [NymCountry]()
+            foundRegions = []
+            foundGateways = [GatewayNode]()
+            return
         }
+        let searchableGateways = self.searchableGateways
+        let newCountries = searchableCountries.filter {
+            $0.name.lowercased().localizedCaseInsensitiveContains(self.searchText.lowercased())
+            || $0.code.lowercased().localizedCaseInsensitiveContains(self.searchText.lowercased())
+        }
+
+        // TODO: city update to use new country with found regions or cities
+        var seen = Set<String>()
+        let newCountryRegionPairs: [(country: NymCountry, region: String)] = searchableGateways
+            .compactMap { gateway -> (NymCountry, String)? in
+                guard let location = gateway.location,
+                      self.gatewayManager.countriesSupportingRegions.contains(
+                        where: {
+                            $0.caseInsensitiveCompare(location.twoLetterIsoCountryCode) == .orderedSame
+                        }
+                      ),
+                      !location.region.isEmpty,
+                      location.region.range(
+                        of: self.searchText, options: [.caseInsensitive, .diacriticInsensitive]
+                      ) != nil,
+                      let country = self.gatewayManager.localizedCountry(with: location.twoLetterIsoCountryCode),
+                      seen.insert(location.region).inserted
+                else {
+                    return nil
+                }
+                return (country, location.region)
+            }
+
+        let newGateways = searchableGateways.filter {
+            $0.name?.lowercased().localizedCaseInsensitiveContains(self.searchText.lowercased()) ?? false
+            || $0.id.lowercased().localizedCaseInsensitiveContains(self.searchText.lowercased())
+        }
+        foundCountries = newCountries
+        foundRegions = newCountryRegionPairs
+        foundGateways = newGateways
     }
 }
 
