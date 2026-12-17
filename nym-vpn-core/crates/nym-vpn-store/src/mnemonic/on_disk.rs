@@ -71,7 +71,7 @@ impl OnDiskMnemonicStorage {
     }
 
     async fn create_parent_dirs(&self) -> Result<()> {
-        let Some(parent) = self.path.parent() else {
+        let Some(parent) = self.path.parent().filter(|p| !p.as_os_str().is_empty()) else {
             return Ok(());
         };
 
