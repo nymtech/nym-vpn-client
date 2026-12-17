@@ -118,7 +118,10 @@ impl OnDiskMnemonicStorage {
 
         file.write_all(ciphertext)
             .await
-            .map_err(|err| self.io_error("write file", err))
+            .map_err(|err| self.io_error("write file", err))?;
+        file.sync_all()
+            .await
+            .map_err(|err| self.io_error("sync file", err))
     }
 
     fn io_error(&self, ctx: &'static str, source: std::io::Error) -> OnDiskMnemonicStorageError {
