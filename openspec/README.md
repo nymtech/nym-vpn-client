@@ -84,6 +84,6 @@ The workflow `cd-codex-push` pushes on each merge to `develop` that changes `ope
 | Write | `pnpm run codex-push <absolute path of a codex checkout>` | Writes the four paths into a checkout of codex `main` |
 | Publish | `pnpm exec retrieval-openspec publish --target <codex checkout> --repo nym-vpn-client` | Stops when this repository is not on the codex public list, or when codex holds a commit of it that is not an ancestor of HEAD. Otherwise it commits the four paths, pushes the branch `push/nym-vpn-client/<commit>`, waits for the codex checks, fast-forwards codex `main` and deletes the branch |
 
-The workflow reads the secret `CODEX_PUSH_TOKEN`, which can write to codex and read its check runs. A push branch may change only the paths that `nym-vpn-client` owns in codex. To push again by hand, run the workflow from `develop` with a dispatch.
+The workflow reads the secret `CODEX_PUSH_TOKEN`, which can write to codex and read its Actions runs. A push branch may change only the paths that `nym-vpn-client` owns in codex. To push again by hand, run the workflow from `develop` with a dispatch.
 
 The push refuses uncommitted changes to `openspec/specs/`, `docs/specs/` or `.nym-codex/manifest.json`, and writes nothing when a requirement has no id or shares one, or when `docs/specs/` breaks the taxonomy. codex builds the records again from the specifications and fails when they differ. The `retrieval-openspec` command comes from the `@nymproject/retrieval-indexer` package, and its README describes the records.
