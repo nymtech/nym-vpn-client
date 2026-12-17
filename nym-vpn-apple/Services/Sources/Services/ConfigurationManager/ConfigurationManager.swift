@@ -154,6 +154,9 @@ import PathManager
         appSettings.$isCredentialImportedPublisher
             .removeDuplicates()
             .sink { [weak self] _ in
+#if os(macOS)
+                guard self?.grpcManager.isServing == true else { return }
+#endif
                 self?.updateAccountLinks()
             }
             .store(in: &cancellables)
@@ -214,9 +217,6 @@ import PathManager
 #endif
 
     public func updateAccountLinks() {
-#if os(macOS)
-        guard grpcManager.isServing else { return }
-#endif
         let locale = Locale.current.language.languageCode?.identifier.lowercased() ?? "en"
 
         Task { [weak self] in
@@ -293,15 +293,15 @@ private extension ConfigurationManager {
         logger.info("Configured environment: \(currentEnvString)")
         lastConfiguredEnvString = currentEnvString
 #endif
-        updateAccountLinks()
-        updateCompatibilityVersions()
         logger.info("🛜 env: \(currentEnv.rawValue)")
-    }
-
-    private func updateCompatibilityVersions() {
 #if os(macOS)
         guard grpcManager.isServing else { return }
 #endif
+        updateAccountLinks()
+        updateCompatibilityVersions()
+    }
+
+    private func updateCompatibilityVersions() {
         Task { [weak self] in
             guard let self else { return }
             do {
