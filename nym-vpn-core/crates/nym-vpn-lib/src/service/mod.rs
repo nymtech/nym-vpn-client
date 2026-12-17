@@ -6,6 +6,8 @@ mod config;
 mod error;
 #[cfg(target_os = "linux")]
 mod network_manager;
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+mod secure_enclave;
 mod socks5;
 mod vpn_service;
 
