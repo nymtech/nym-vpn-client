@@ -562,7 +562,6 @@ impl TunnelMonitor {
             .custom_topology_provider(Box::new(
                 self.custom_topology_provider.make_topology_provider(),
             ))
-            .nym_api_client(Some(self.custom_topology_provider.nym_api_client()))
             .network_env(nym_network)
             .cancel_token(self.shutdown_token.child_token());
 

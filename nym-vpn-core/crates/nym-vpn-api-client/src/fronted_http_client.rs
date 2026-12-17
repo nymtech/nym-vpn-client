@@ -1,9 +1,7 @@
 use std::time::Duration;
 
 use crate::error::VpnApiClientError;
-use nym_http_api_client::{
-    Client, ClientBuilder, FrontPolicy, RetryStrategy, Url, UserAgent, registry,
-};
+use nym_http_api_client::{Client, ClientBuilder, FrontPolicy, Url, UserAgent, registry};
 use nym_network_defaults::ApiUrl;
 
 // Covers the connection and the handshake of one address. Pinned names resolve without a lookup.
@@ -20,14 +18,35 @@ pub fn fronted_http_client(
 }
 
 /// For a client that only reads: the address list is the only way through a blocked network, so
-/// every request may use all of it. A client that writes picks the strategy per request instead.
+/// every request may use all of it. A client that writes is sent once.
 pub fn fronted_read_only_http_client(
     urls: Vec<Url>,
     user_agent: Option<UserAgent>,
     timeout: Option<Duration>,
 ) -> Result<Client, VpnApiClientError> {
-    Ok(fronted_http_client(urls, user_agent, timeout)?
-        .with_retry_strategy(RetryStrategy::AllEndpoints))
+    let client = fronted_http_client(urls, user_agent, timeout)?;
+    Ok(with_all_endpoints(client))
+}
+
+// One idempotent call can reach every plain address and, when fronting is configured, every
+// front. `OnRetry` alternates the two pools, so that walk is twice the larger pool. The first
+// send is not a retry. A plain 500 stays on the same address until the retries run out.
+pub(crate) fn with_all_endpoints(mut client: Client) -> Client {
+    let urls = client.base_urls();
+    let plain = urls.len();
+    let fronted: usize = urls
+        .iter()
+        .filter_map(|url| url.fronts())
+        .map(|fronts| fronts.len())
+        .sum();
+    let attempts = if fronted > 0 {
+        2 * plain.max(fronted)
+    } else {
+        plain
+    };
+
+    client.change_retry_limit(attempts.saturating_sub(1));
+    client
 }
 
 pub fn fronted_http_client_builder(

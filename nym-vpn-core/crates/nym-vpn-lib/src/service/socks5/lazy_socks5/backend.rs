@@ -105,12 +105,11 @@ impl LazySocks5 {
             );
         }
 
-        // Without these the SDK looks gateways up with a client of its own that only knows the
-        // first nym-api address.
+        // Gateway lookup goes through the daemon's topology provider. The mixnet client builds
+        // its own nym-api client from the network details.
         if let Some(ref topology_service) = shared.config.topology_service {
             builder = builder
-                .custom_topology_provider(Box::new(topology_service.make_topology_provider()))
-                .with_nym_api_client(topology_service.nym_api_client());
+                .custom_topology_provider(Box::new(topology_service.make_topology_provider()));
         }
 
         // Configure gateway if specified

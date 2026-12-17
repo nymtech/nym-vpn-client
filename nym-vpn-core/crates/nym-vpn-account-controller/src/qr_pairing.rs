@@ -237,7 +237,7 @@ impl<C: PairingApiClient + Send + Sync + 'static> QrPairingProcess<C> {
             return Err(self.treat_err("Could not re-encrypt PIN"));
         };
 
-        let pin_code = String::from_utf8_lossy_owned(pin_code_bytes);
+        let pin_code = String::from_utf8_lossy(&pin_code_bytes).into_owned();
         let Ok(third_shared_key) = self.derive_shared_key(&remote_pub_key, MNEMONIC_ENC_INFO)
         else {
             return Err(self.treat_err("Third key derivation not possible"));
@@ -368,7 +368,7 @@ impl<C: PairingApiClient + Send + Sync + 'static> QrPairingProcess<C> {
                 else {
                     return Err(self.treat_err("Could not decrypt pin code"));
                 };
-                let confirmed_pin = String::from_utf8_lossy_owned(pin_code_bytes);
+                let confirmed_pin = String::from_utf8_lossy(&pin_code_bytes).into_owned();
                 if *pin_code != confirmed_pin {
                     return Err(
                         self.treat_err("PIN not confirmed, the pairing process might be MiMed")

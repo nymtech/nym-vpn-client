@@ -9,8 +9,8 @@ use nym_credential_proxy_requests::api::v1::ticketbook::models::{
     MasterVerificationKeyResponse, PartialVerificationKeysResponse,
 };
 use nym_http_api_client::{
-    ApiClient, ApiClientCore, Client, HttpClientError, MANAGED_MARKER_HEADER, NO_PARAMS, Params,
-    PathSegments, RetryStrategy, Url, UserAgent,
+    ApiClient, ApiClientCore, Client, HttpClientError, NO_PARAMS, Params, PathSegments, Url,
+    UserAgent,
     reqwest::{
         RequestBuilder, Response,
         header::{DATE, HeaderMap},
@@ -32,6 +32,7 @@ use crate::{
     api_urls_to_urls,
     error::{Result, VpnApiClientError},
     fronted_http_client,
+    fronted_http_client::with_all_endpoints,
     jwt::Jwt,
     request::{
         AccountKind, AppleIntroOfferEligibilityRequestBody, ApplyFreepassRequestBody,
@@ -61,6 +62,11 @@ const RFC_3339_DATE: &[BorrowedFormatItem<'static>] =
     time::macros::format_description!("[year]-[month]-[day]");
 
 const DEVICE_AUTHORIZATION_HEADER: &str = "x-device-authorization";
+
+// Same header `nym-http-api-client` uses to remember a Host value it set itself. `Client::send`
+// removes it. This path runs the request on its own, so the header has to come off here or it
+// is sent on the wire.
+const MANAGED_MARKER_HEADER: &str = "NYM-INTERNAL-MANAGED-HOST";
 
 // GET requests can unfortunately take a long time over the mixnet
 pub(crate) const NYM_VPN_API_TIMEOUT: Duration = Duration::from_secs(30);
@@ -197,9 +203,7 @@ impl VpnApiClient {
 
     // A read may use every address of the list, a write is sent once.
     fn all_endpoints(&self) -> Client {
-        self.inner
-            .clone()
-            .with_retry_strategy(RetryStrategy::AllEndpoints)
+        with_all_endpoints(self.inner.clone())
     }
 
     async fn send(&self, request: RequestBuilder) -> Result<Response, HttpClientError> {
@@ -1610,10 +1614,7 @@ impl VpnApiRemoteTimeProvider {
 #[async_trait::async_trait]
 impl RemoteTimeProvider for VpnApiRemoteTimeProvider {
     async fn request_remote_time(&self) -> Result<OffsetDateTime> {
-        let res: NymVpnHealthResponse = self
-            .inner
-            .clone()
-            .with_retry_strategy(RetryStrategy::AllEndpoints)
+        let res: NymVpnHealthResponse = with_all_endpoints(self.inner.clone())
             .get_json(&[routes::PUBLIC, routes::V1, routes::HEALTH], NO_PARAMS)
             .await?;
 
