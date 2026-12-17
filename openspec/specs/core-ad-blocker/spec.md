@@ -111,10 +111,13 @@ The system SHALL expose ad-block decisions through the `DnsFilterT` trait as a `
 
 ### Requirement: NYM-VPN-REQ-00381 — The desktop/iOS filtering resolver consults the ad-blocker before forwarding upstream
 The system SHALL give the local filtering resolver a `DnsFilter` that defaults to a `NullDnsFilter` (always `Pass`) at spawn time, SHALL let it be replaced at runtime via `ResolverHandle::set_dns_filter` without restarting the resolver task, and, whenever the resolver is in its `Forwarding` state, SHALL call `should_block` on the query name before deciding whether to forward the lookup to the configured upstream DNS servers or to synthesize a blocked response.
+As an exception, while in its `Forwarding` state the resolver SHALL answer A/CNAME queries for the conflict-detection probe domain (`nym_conflict::PROBE_DOMAIN`) directly with `nym_conflict::PROBE_ADDR`, without calling `should_block` and without forwarding upstream, whatever the filter state.
 - **Implementation**: `ResolverHandle.set_dns_filter::nym-vpn-core/crates/nym-vpn-lib/src/resolver/mod.rs`
 - **Implementation**: `LocalResolver.run::nym-vpn-core/crates/nym-vpn-lib/src/resolver/mod.rs`
 - **Implementation**: `Resolver.resolve_forward::nym-vpn-core/crates/nym-vpn-lib/src/resolver/mod.rs`
 - **Implementation**: `NullDnsFilter::nym-vpn-core/crates/nym-vpn-lib/src/dns_filter.rs`
+- **Implementation**: `Resolver.is_conflict_probe_domain::nym-vpn-core/crates/nym-vpn-lib/src/resolver/mod.rs`
+- **Implementation**: `Resolver.spoof_conflict_probe_response::nym-vpn-core/crates/nym-vpn-lib/src/resolver/mod.rs`
 
 #### Scenario: NYM-VPN-SCE-01300 — Resolver starts with no filtering
 - **WHEN** `LocalResolver::spawn` completes
@@ -127,6 +130,10 @@ The system SHALL give the local filtering resolver a `DnsFilter` that defaults t
 #### Scenario: NYM-VPN-SCE-01302 — A blocked domain is not forwarded upstream
 - **WHEN** `resolve_forward` evaluates a query whose name yields `DnsFilterDecision::Block(_)`
 - **THEN** the upstream `TokioResolver` lookup is never issued and a synthesized blocked answer is returned instead
+
+#### Scenario: NYM-VPN-SCE-01652 — Conflict-detection probe bypasses the filter
+- **WHEN** `resolve_forward` receives an A or CNAME query for `nym_conflict::PROBE_DOMAIN`
+- **THEN** `should_block` is not called, no upstream lookup is issued, and the answer is an A record with `nym_conflict::PROBE_ADDR`
 
 ### Requirement: NYM-VPN-REQ-00382 — On Android, DNS packets are intercepted and blocked queries are answered with NXDOMAIN at the packet level
 The system SHALL, when started, splice a `DnsFilterProxy` between the Android tun device and wireguard-go using a connected `AF_UNIX SOCK_DGRAM` pair (one end handed to wireguard-go as its tun file descriptor), SHALL parse every IPv4 or IPv6 UDP packet destined for port 53 as a DNS message, SHALL call `should_block` for each query name in the message, and SHALL, for any query that yields `DnsFilterDecision::Block(_)`, synthesize an NXDOMAIN response (clearing answers/authorities/additionals and setting `ResponseCode::NXDomain`) and write it back to the tun device instead of forwarding the original packet to wireguard-go; every other packet SHALL be forwarded to wireguard-go unmodified, and every packet arriving from wireguard-go SHALL be written back to the tun device unmodified.

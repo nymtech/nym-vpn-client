@@ -118,6 +118,7 @@ The system SHALL, by default, track macOS connectivity via `RouteManagerHandle::
 
 ### Requirement: NYM-VPN-REQ-00413 — The shared Apple path monitor derives connectivity from NWPathMonitor with a debounced, timeout-bounded initial state
 The system SHALL, on iOS always and on macOS when opted in, start an `nym_apple_network::PathMonitor` on a dedicated serial dispatch queue, wait up to `INITIAL_STATE_TIMEOUT` (1 s) for its first path update (defaulting to `PresumeOnline` on timeout), and thereafter debounce path updates by `DEFAULT_PATH_DEBOUNCE` (1 s) before mapping each settled `Path` to a `Connectivity` and notifying only on change. `Satisfiable`/`Satisfied` paths SHALL map to `Status { ipv4: path.supports_ipv4(), ipv6: path.supports_ipv6() }`, `Unsatisfied` SHALL map to both flags false, and an `Unknown`/`Invalid` status SHALL map to `PresumeOnline` with a warning logged.
+When built for a simulator target (`target_env = "sim"`), `Satisfiable`/`Satisfied` paths SHALL instead map to `PresumeOnline`, because the simulator falsely reports that the host network supports neither IPv4 nor IPv6.
 - **Implementation**: `spawn_monitor::nym-vpn-core/crates/nym-offline-monitor/src/apple/path_monitor.rs`
 - **Implementation**: `map_network_path_to_connectivity::nym-vpn-core/crates/nym-offline-monitor/src/apple/path_monitor.rs`
 - **Implementation**: `start_path_monitor::nym-vpn-core/crates/nym-offline-monitor/src/apple/path_monitor.rs`
@@ -125,8 +126,12 @@ The system SHALL, on iOS always and on macOS when opted in, start an `nym_apple_
 - **Implementation**: `DEFAULT_PATH_DEBOUNCE::nym-vpn-core/crates/nym-offline-monitor/src/apple/path_monitor.rs`
 
 #### Scenario: NYM-VPN-SCE-01404 — Path is satisfied with dual-stack support
-- **WHEN** the path monitor reports a `Satisfied` path supporting both IPv4 and IPv6
+- **WHEN** on a non-simulator target the path monitor reports a `Satisfied` path supporting both IPv4 and IPv6
 - **THEN** `map_network_path_to_connectivity` returns `Status { ipv4: true, ipv6: true }`
+
+#### Scenario: NYM-VPN-SCE-01666 — Path is satisfied on a simulator target
+- **WHEN** on a simulator target (`target_env = "sim"`) the path monitor reports a `Satisfiable` or `Satisfied` path
+- **THEN** `map_network_path_to_connectivity` returns `PresumeOnline` regardless of the reported IPv4/IPv6 support
 
 #### Scenario: NYM-VPN-SCE-01405 — Path is unsatisfied
 - **WHEN** the path monitor reports an `Unsatisfied` path

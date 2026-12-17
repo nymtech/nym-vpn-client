@@ -247,7 +247,8 @@ The system SHALL hold one `entry_keypair` and one `exit_keypair` per gateway ide
 `WireguardKeysDb`, backed by `OnDiskKeys` (SQLite) when a database directory is configured or
 `InMemEphemeralKeys` otherwise. `load_or_create_keys(gateway_id)` SHALL return the stored keypair
 pair unless no row exists or the stored `expiration_time` has passed, in which case it SHALL
-generate a fresh x25519 keypair pair via the OS CSPRNG (`WireguardKeys::generate_new`) and persist
+generate a fresh x25519 keypair pair from a cryptographically secure RNG (`random_keys` passes
+`rand::rng()` to `WireguardKeys::generate_new`, which requires a `CryptoRng`) and persist
 it. `OnDiskKeys` SHALL assign each freshly generated row an expiration drawn uniformly between one
 and two weeks from now (`random_timestamp_from`); `InMemEphemeralKeys` SHALL instead stamp
 `expiration_time` as the current instant, so every ephemeral lookup is already expired and
@@ -259,6 +260,7 @@ daemon SHALL refuse a rotate-keys request while the tunnel is not `Disconnected`
 - **Implementation**: `OnDiskKeys::load_or_create_keys::nym-vpn-core/crates/nym-vpn-store/src/keys/wireguard/persistence/on_disk.rs`
 - **Implementation**: `InMemEphemeralKeys::load_or_create_keys::nym-vpn-core/crates/nym-vpn-store/src/keys/wireguard/persistence/ephemeral.rs`
 - **Implementation**: `random_timestamp_from::nym-vpn-core/crates/nym-vpn-store/src/keys/wireguard/persistence/mod.rs`
+- **Implementation**: `random_keys::nym-vpn-core/crates/nym-vpn-store/src/keys/wireguard/persistence/mod.rs`
 - **Implementation**: `handle_rotate_keys::nym-vpn-core/crates/nym-vpn-account-controller/src/commands/handler.rs`
 
 #### Scenario: NYM-VPN-SCE-01462 — An unexpired on-disk keypair is reused

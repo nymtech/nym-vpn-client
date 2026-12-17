@@ -131,7 +131,7 @@ The system SHALL build gateway and NymNode lists from nym-api by combining descr
 - **THEN** gateways are taken from nym-vpn-api with the configured minimum performance, and `nr_address` is filled from the described node's network requester only for identities present in that VPN gateway set
 
 ### Requirement: NYM-VPN-REQ-00087 — The gateway cache seeds itself from disk or the builtin snapshot at startup
-The system SHALL spawn a `GatewayCache` actor with a `GatewayClient`, a connectivity handle, a shutdown token, a data directory and an `allow_builtin_fallback` flag, and before serving commands SHALL seed each `GatewayType` from the on-disk cache when a usable file exists, otherwise from the bundled `builtin/gateways.json.gz` snapshot only when the flag is true, backdating builtin-seeded entries so they are treated as stale.
+The system SHALL spawn a `GatewayCache` actor with a `GatewayClient`, a connectivity handle, a shutdown token, a data directory and an `allow_builtin_fallback` flag, and before serving commands SHALL seed each `GatewayType` from the on-disk cache when a usable file exists, otherwise from the bundled `builtin/gateways.json.gz` snapshot only when the flag is true, storing builtin-seeded entries with no last-updated time so they are always treated as stale.
 - **Implementation**: `GatewayCache::nym-vpn-core/crates/nym-gateway-directory/src/gateway_cache.rs`
 - **Implementation**: `GatewayCache.spawn::nym-vpn-core/crates/nym-gateway-directory/src/gateway_cache.rs`
 - **Implementation**: `GatewayCache.seed_from_disk_or_builtin::nym-vpn-core/crates/nym-gateway-directory/src/gateway_cache.rs`
@@ -144,11 +144,11 @@ The system SHALL spawn a `GatewayCache` actor with a `GatewayClient`, a connecti
 
 #### Scenario: NYM-VPN-SCE-00290 — On-disk cache is present and non-empty
 - **WHEN** `<data_dir>/exit.json.gz` exists, decompresses, parses, and yields at least one usable gateway
-- **THEN** the exit list is seeded as `SeededGateways::FromDisk` with `age` equal to the time since the file was last modified, and that age is preserved as the cache entry's last-updated time
+- **THEN** the exit list is seeded as `SeededGateways::FromDisk` with `age` equal to the time since the file was last modified, and that age is preserved as the cache entry's last-updated time, or the entry has no last-updated time (and is treated as stale) when the age cannot be subtracted from the current `Instant`
 
 #### Scenario: NYM-VPN-SCE-00291 — No disk cache and builtin fallback allowed
 - **WHEN** no cache file exists for a type and `allow_builtin_fallback` is true
-- **THEN** the builtin snapshot is decoded at most once, the gateways tagged for that type are seeded as `SeededGateways::FromBuiltin`, the raw list is written to the cache file, and the entry is backdated by more than the 10-minute maximum cache age
+- **THEN** the builtin snapshot is decoded at most once, the gateways tagged for that type are seeded as `SeededGateways::FromBuiltin`, the raw list is written to the cache file, and the entry is stored with no last-updated time so it is treated as stale
 
 #### Scenario: NYM-VPN-SCE-00292 — No disk cache and builtin fallback disallowed
 - **WHEN** no cache file exists for a type and `allow_builtin_fallback` is false
@@ -384,12 +384,14 @@ The system SHALL parse each location's ASN into an `Asn` record (`asn`, `name`, 
 - **THEN** `Location`'s conversion fails with `Error::AsnRouteFormattingError`
 
 ### Requirement: NYM-VPN-REQ-00461 — Gateways expose composable filters combined for selection
-The system SHALL expose a `GatewayFilter` enum (`MinScore`, `MinSocks5Score`, `Country`, `Region`, `Residential`, `QuicEnabled`, `Exit`, `Vpn`, `NotBlacklisted`) collected into a `GatewayFilters` set, SHALL test a gateway against all filters in the set via `matches_all_filters`, and SHALL let `GatewayList::filter` return only the gateways in a list that satisfy every filter for that list's gateway type.
+The system SHALL expose a `GatewayFilter` enum (`MinScore`, `MinSocks5Score`, `Country`, `Region`, `Residential`, `QuicEnabled`, `TlsEnabled`, `SshEnabled`, `Exit`, `Vpn`, `NotBlacklisted`) collected into a `GatewayFilters` set, SHALL test a gateway against all filters in the set via `matches_all_filters`, and SHALL let `GatewayList::filter` return only the gateways in a list that satisfy every filter for that list's gateway type.
+The `TlsEnabled` and `SshEnabled` filters SHALL match a gateway only when its usable bridge transports include a `BridgeParameters::TlsPlain` or `BridgeParameters::SshPlain` entry, respectively.
 - **Implementation**: `GatewayFilter::nym-vpn-core/crates/nym-gateway-directory/src/entries/gateway/mod.rs`
 - **Implementation**: `GatewayFilters::nym-vpn-core/crates/nym-gateway-directory/src/entries/gateway/mod.rs`
 - **Implementation**: `Gateway.matches_filter::nym-vpn-core/crates/nym-gateway-directory/src/entries/gateway/mod.rs`
 - **Implementation**: `Gateway.matches_all_filters::nym-vpn-core/crates/nym-gateway-directory/src/entries/gateway/mod.rs`
 - **Implementation**: `GatewayList.filter::nym-vpn-core/crates/nym-gateway-directory/src/entries/gateway/mod.rs`
+- **Implementation**: `Gateway.has_bridge::nym-vpn-core/crates/nym-gateway-directory/src/entries/gateway/mod.rs`
 
 #### Scenario: NYM-VPN-SCE-01528 — A gateway fails one of several filters
 - **WHEN** `GatewayList::filter` is called with a `GatewayFilters` set containing `QuicEnabled` and `Country("CH")`
@@ -398,6 +400,14 @@ The system SHALL expose a `GatewayFilter` enum (`MinScore`, `MinSocks5Score`, `C
 #### Scenario: NYM-VPN-SCE-01529 — QUIC-enabled check inspects bridge transports
 - **WHEN** `matches_filter` evaluates `GatewayFilter::QuicEnabled` for a gateway whose `bridge_params` transports include a `BridgeParameters::QuicPlain` entry
 - **THEN** the gateway matches the filter
+
+#### Scenario: NYM-VPN-SCE-01664 — TLS-enabled check inspects usable bridge transports
+- **WHEN** `matches_filter` evaluates `GatewayFilter::TlsEnabled` for a gateway whose usable bridge transports include a `BridgeParameters::TlsPlain` entry
+- **THEN** the gateway matches the filter
+
+#### Scenario: NYM-VPN-SCE-01665 — SSH-enabled check fails without an SSH bridge
+- **WHEN** `matches_filter` evaluates `GatewayFilter::SshEnabled` for a gateway whose usable bridge transports contain no `BridgeParameters::SshPlain` entry
+- **THEN** the gateway does not match the filter
 
 ### Requirement: NYM-VPN-REQ-00462 — GatewayList resolves an EntryPoint or ExitPoint to a specific gateway with score-tiered fallback
 The system SHALL resolve an `EntryPoint`/`ExitPoint` (`Gateway` identity, `Address`, `Country`, `Region`, or `Random`) against a `GatewayList` by combining base filters with a location/identity filter and choosing a match (a pinned identity/address resolves directly; `Country`/`Region`/`Random` choose uniformly among matches), and SHALL provide "best" variants that retry the same resolution across descending `ScoreValue` tiers (`High`, then `Medium`, then `Low`) until a match is found, stopping early with the underlying error only when that error is not one of the location-not-found/random-selection-failed cases; a `find_best_socks5_gateway` variant SHALL tier on `MinSocks5Score` instead of `MinScore`, and both "best" variants SHALL skip score tiering entirely for a pinned `Gateway`/`Address` point since only one candidate exists.

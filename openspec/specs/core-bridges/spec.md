@@ -35,13 +35,14 @@ directly to the entry gateway without a bridge.
 - **WHEN** the tunnel type is Mixnet, regardless of `enable_bridges`
 - **THEN** `bridges_enabled()` returns false and WireGuard is not established over a bridge
 
-### Requirement: NYM-VPN-REQ-00491 — The client selects a usable transport from the entry gateway's bridge parameters
-The system SHALL read the entry gateway's advertised bridge parameters (a descriptor
-carrying, per transport, one or more bridge addresses, the server identity key, and
-transport-specific options), and SHALL select a usable transport from them. As shipped
-the system SHALL select the QUIC (`quic_plain`) transport, and SHALL treat a gateway
-with no bridge parameters as having no bridge to offer.
+### Requirement: NYM-VPN-REQ-00491 — The client selects usable bridge transports from the entry gateway's bridge parameters
+The system SHALL read the entry gateway's advertised bridge parameters (a descriptor carrying, per transport, one or more bridge addresses, the server identity key, and transport-specific options), and SHALL select a usable transport from them.
+The system SHALL prefer the QUIC (`quic_plain`) transport, and `get_bridge_params` SHALL return the gateway's advertised QUIC transport parameters.
+When fallback is allowed, the system SHALL also offer the gateway's usable TLS (`tls_plain`) and SSH (`ssh_plain`) bridges as fallback candidates, separate from the QUIC candidates. When fallback is not allowed, the system SHALL offer only QUIC bridges.
+Advertised transport types that are not bridges (such as AmneziaWG) SHALL NOT be treated as bridges.
+The system SHALL treat a gateway with no bridge parameters as having no bridge to offer.
 - **Implementation**: `Gateway.get_bridge_params::nym-vpn-core/crates/nym-gateway-directory/src/entries/gateway/mod.rs`
+- **Implementation**: `Gateway.bridge_candidates::nym-vpn-core/crates/nym-gateway-directory/src/entries/gateway/mod.rs`
 - **Implementation**: `BridgeInformation::nym-vpn-core/crates/nym-vpn-proto/proto/nym_vpn_service.proto`
 
 #### Scenario: NYM-VPN-SCE-01602 — QUIC transport is selected when advertised
@@ -50,17 +51,38 @@ with no bridge parameters as having no bridge to offer.
 
 #### Scenario: NYM-VPN-SCE-01603 — Gateway without bridge parameters offers no bridge
 - **WHEN** the entry gateway has no bridge parameters
-- **THEN** `get_bridge_params` returns none and no bridge connection is attempted
+- **THEN** `get_bridge_params` returns none, `bridge_candidates` returns no QUIC and no fallback candidates, and no bridge connection is attempted
 
-### Requirement: NYM-VPN-REQ-00492 — Entry-gateway selection prefers bridge-capable gateways when bridges are enabled
-The system SHALL, when bridges are enabled, restrict entry-gateway selection to gateways
-that advertise bridge parameters, so that a bridge connection can actually be
-established.
+#### Scenario: NYM-VPN-SCE-01653 — TLS and SSH bridges are offered as fallbacks when allowed
+- **WHEN** the entry gateway has usable `tls_plain` or `ssh_plain` transports and `bridge_candidates` is called with fallback allowed
+- **THEN** those TLS and SSH bridges are returned as fallback candidates alongside the QUIC candidates
+
+#### Scenario: NYM-VPN-SCE-01654 — TLS and SSH bridges are not offered when fallback is disallowed
+- **WHEN** the entry gateway has usable `tls_plain` or `ssh_plain` transports and `bridge_candidates` is called with fallback not allowed
+- **THEN** no fallback candidates are returned and only QUIC bridges are offered
+
+### Requirement: NYM-VPN-REQ-00492 — Entry-gateway selection is restricted to gateways supporting the bridge transport when bridges are used
+The system SHALL, when bridges are used for a WireGuard tunnel, restrict entry-gateway selection to gateways that support the required bridge transport, so that a bridge connection can actually be established.
+The required transport SHALL be TLS when the user's transport preference is TLS, SSH when the preference is SSH, and QUIC otherwise.
+The system SHALL NOT apply the bridge restriction to mixnet tunnels; the mixnet entry list is never narrowed to bridge-capable gateways.
+The system SHALL, when no entry gateway passes the bridge restriction but a gateway would be selectable without it, fail selection with an EntryGatewayHasNoBridge error.
 - **Implementation**: `selector::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/tunnel/gateway_provider/selector.rs`
 
 #### Scenario: NYM-VPN-SCE-01604 — Entry gateways filtered to bridge-capable
-- **WHEN** entry-gateway selection runs with bridges enabled
-- **THEN** only gateways advertising bridge parameters are considered as entry candidates
+- **WHEN** entry-gateway selection runs for a WireGuard tunnel with bridges used and no transport preference
+- **THEN** only gateways with QUIC bridges enabled are considered as entry candidates
+
+#### Scenario: NYM-VPN-SCE-01655 — Pinned bridge transport selects matching entry gateways
+- **WHEN** entry-gateway selection runs for a WireGuard tunnel with bridges used and the transport preference set to TLS or SSH
+- **THEN** only gateways that have the pinned transport enabled are considered as entry candidates
+
+#### Scenario: NYM-VPN-SCE-01656 — Mixnet entry selection is not narrowed to bridges
+- **WHEN** entry-gateway selection runs for a mixnet tunnel with bridges requested
+- **THEN** the entry candidates are not restricted to bridge-capable gateways
+
+#### Scenario: NYM-VPN-SCE-01657 — Entry gateway without a bridge yields a dedicated error
+- **WHEN** bridges are used for a WireGuard tunnel and the only entry gateway that would otherwise be selectable (for example, a pinned entry gateway) does not support the required bridge transport
+- **THEN** selection fails with EntryGatewayHasNoBridge
 
 ### Requirement: NYM-VPN-REQ-00493 — Bridge addresses are filtered to IPv4 before connecting
 The system SHALL remove non-IPv4 addresses from the selected transport parameters before
@@ -118,17 +140,21 @@ giving up.
 - **WHEN** no WireGuard datagram arrives at the forwarder within the initial forward timeout
 - **THEN** the forwarder gives up
 
-### Requirement: NYM-VPN-REQ-00496 — Firewall exceptions cover bridge endpoints and exclude the direct WireGuard entry endpoint in bridge mode
-The system SHALL, when bridges are enabled and the entry gateway has bridge parameters,
-add the bridge endpoint addresses to the connecting-state firewall exceptions, and SHALL
-NOT add the direct WireGuard entry endpoint to the firewall in bridge mode, because entry
-traffic reaches the gateway through the bridge rather than directly.
-- **Implementation**: `bridge_endpoints::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/states/connecting_state.rs`
+### Requirement: NYM-VPN-REQ-00496 — Firewall exceptions cover bridge endpoints and exclude the direct WireGuard entry endpoint for bridge attempts
+The system SHALL decide for each connection attempt whether it uses bridges. An attempt uses bridges only when the tunnel type is WireGuard. With BridgeMode::On every attempt uses bridges, with BridgeMode::Off none does, and with BridgeMode::Auto the first attempt does not use bridges and each reconnect switches the setting on or off.
+On desktop platforms the system SHALL, when the current attempt uses bridges and gateways are selected, add the entry gateway's bridge endpoint addresses to the connecting-state firewall exceptions. These addresses SHALL be derived from the entry gateway together with the network's bridge-transport fallback setting.
+The system SHALL NOT add the direct WireGuard entry endpoint to the firewall when the current attempt uses bridges, because entry traffic reaches the gateway through the bridge rather than directly. When the attempt does not use bridges, the direct WireGuard entry endpoint SHALL be added.
+- **Implementation**: `bridge_endpoints_for::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/states/connecting_state.rs`
+- **Implementation**: `enter_with_bridges::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/states/connecting_state.rs`
 
 #### Scenario: NYM-VPN-SCE-01612 — Bridge endpoints allowed through the firewall
-- **WHEN** the connecting-state firewall policy is assembled with bridges enabled and bridge parameters present
-- **THEN** the bridge endpoint addresses are included in the allowed set
+- **WHEN** the connecting-state firewall policy is assembled for an attempt that uses bridges and gateways are selected
+- **THEN** the bridge endpoint addresses derived from the entry gateway and the bridge-transport fallback setting are included in the allowed set
 
 #### Scenario: NYM-VPN-SCE-01613 — Direct WireGuard entry endpoint not allowed in bridge mode
-- **WHEN** bridges are enabled
+- **WHEN** the current connection attempt uses bridges
 - **THEN** the direct WireGuard entry endpoint is not added to the firewall exceptions
+
+#### Scenario: NYM-VPN-SCE-01658 — Auto bridge mode attempt without bridge allows the direct entry endpoint
+- **WHEN** BridgeMode::Auto is configured and the current WireGuard attempt does not use bridges
+- **THEN** no bridge endpoints are added and the direct WireGuard entry endpoint is added to the firewall exceptions
