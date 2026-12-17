@@ -2,13 +2,161 @@
 
 # NymVPN Specification Index
 
-2 specs, 11 requirements, grouped by concern (see the naming convention in `openspec/config.yaml`). Each link jumps to the requirement heading inside its spec.
+10 specs, 99 requirements, grouped by concern (see the naming convention in `openspec/config.yaml`). Each link jumps to the requirement heading inside its spec.
 
 ## Contents
 
+- [apps](#apps)
+  - [tauri](#tauri)
+    - [apps-tauri-autologin](#apps-tauri-autologin)
+    - [apps-tauri-nym-vpn](#apps-tauri-nym-vpn)
+    - [apps-tauri-privy](#apps-tauri-privy)
+    - [apps-tauri-split-tunneling](#apps-tauri-split-tunneling)
+    - [apps-tauri-src](#apps-tauri-src)
+    - [apps-tauri-tray](#apps-tauri-tray)
+  - [windows](#windows)
+    - [apps-windows-nym-vpn](#apps-windows-nym-vpn)
+  - [shared](#shared)
+    - [apps-onboarding](#apps-onboarding)
 - [core](#core)
   - [core-nym-favorites](#core-nym-favorites)
   - [core-secure-dns](#core-secure-dns)
+
+## apps
+
+### tauri
+
+#### [apps-tauri-autologin](./apps-tauri-autologin/spec.md)
+
+The `autologin` context in the desktop app (`nym-vpn-app/src/contexts/autologin`) lets account screens hand the user off to the Nym account website already authenticated. It wraps the Tauri `get_autologin_deeplink` command, which the Tauri backend forwards to the daemon as a desktop deeplink request, and presents the returned one-time PIN code and URL in a modal dialog from which the user copies the code and opens the browser. It is mounted once in `App.tsx` inside the router's provider stack and consumed by the account settings screen, the renew button, and the plan selection screen through the `useAutologin` hook.
+
+- [NYM-VPN-REQ-00014 — Autologin kinds are restricted to the renew and view deeplinks](./apps-tauri-autologin/spec.md#requirement-nym-vpn-req-00014--autologin-kinds-are-restricted-to-the-renew-and-view-deeplinks)
+- [NYM-VPN-REQ-00015 — The context exposes a stable two-operation contract](./apps-tauri-autologin/spec.md#requirement-nym-vpn-req-00015--the-context-exposes-a-stable-two-operation-contract)
+- [NYM-VPN-REQ-00016 — Requesting an autologin fetches a deeplink from the Tauri backend](./apps-tauri-autologin/spec.md#requirement-nym-vpn-req-00016--requesting-an-autologin-fetches-a-deeplink-from-the-tauri-backend)
+- [NYM-VPN-REQ-00017 — A successful response opens the PIN code dialog](./apps-tauri-autologin/spec.md#requirement-nym-vpn-req-00017--a-successful-response-opens-the-pin-code-dialog)
+- [NYM-VPN-REQ-00018 — A failed deeplink request is reported by toast and leaves the dialog closed](./apps-tauri-autologin/spec.md#requirement-nym-vpn-req-00018--a-failed-deeplink-request-is-reported-by-toast-and-leaves-the-dialog-closed)
+- [NYM-VPN-REQ-00019 — The PIN code dialog copies the code and opens the browser in one action](./apps-tauri-autologin/spec.md#requirement-nym-vpn-req-00019--the-pin-code-dialog-copies-the-code-and-opens-the-browser-in-one-action)
+- [NYM-VPN-REQ-00020 — The dialog is closable from the dialog itself and from consumers](./apps-tauri-autologin/spec.md#requirement-nym-vpn-req-00020--the-dialog-is-closable-from-the-dialog-itself-and-from-consumers)
+- [NYM-VPN-REQ-00021 — The provider is mounted once above the router](./apps-tauri-autologin/spec.md#requirement-nym-vpn-req-00021--the-provider-is-mounted-once-above-the-router)
+
+#### [apps-tauri-nym-vpn](./apps-tauri-nym-vpn/spec.md)
+
+`nym-vpn-app` is the NymVPN desktop client: a Tauri 2 shell (`nym-vpn-app/src-tauri`) hosting a React/TypeScript webview UI (`nym-vpn-app/src`). The UI is a thin front end over the `nym-vpnd` daemon, which it reaches through Tauri IPC commands and events. This domain covers the frontend bootstrap (`main.tsx`, `App.tsx`), the static route table (`router.tsx`), the shared constants and helpers that the screens import (`constants.ts`, `util.ts`), the Tauri bundle/updater configuration, the daemon version compatibility contract (`vpnd_compat.toml`, `build.rs`), the Windows NSIS installer template, and the Playwright page objects under `e2e/pages` that fix the accessible names and test ids the screens must expose.
+
+- [NYM-VPN-REQ-00165 — The UI bootstraps from host-injected configuration and mocks IPC in browser dev mode](./apps-tauri-nym-vpn/spec.md#requirement-nym-vpn-req-00165--the-ui-bootstraps-from-host-injected-configuration-and-mocks-ipc-in-browser-dev-mode)
+- [NYM-VPN-REQ-00166 — Startup failures render a dedicated error screen instead of a blank window](./apps-tauri-nym-vpn/spec.md#requirement-nym-vpn-req-00166--startup-failures-render-a-dedicated-error-screen-instead-of-a-blank-window)
+- [NYM-VPN-REQ-00167 — Initial application state is derived from the daemon config with fixed fallbacks](./apps-tauri-nym-vpn/spec.md#requirement-nym-vpn-req-00167--initial-application-state-is-derived-from-the-daemon-config-with-fixed-fallbacks)
+- [NYM-VPN-REQ-00168 — The UI theme is resolved from the stored preference, then the OS](./apps-tauri-nym-vpn/spec.md#requirement-nym-vpn-req-00168--the-ui-theme-is-resolved-from-the-stored-preference-then-the-os)
+- [NYM-VPN-REQ-00169 — Mounting the app shows the main window once and applies the UI language](./apps-tauri-nym-vpn/spec.md#requirement-nym-vpn-req-00169--mounting-the-app-shows-the-main-window-once-and-applies-the-ui-language)
+- [NYM-VPN-REQ-00170 — Navigation uses a statically defined route table with layered error boundaries](./apps-tauri-nym-vpn/spec.md#requirement-nym-vpn-req-00170--navigation-uses-a-statically-defined-route-table-with-layered-error-boundaries)
+- [NYM-VPN-REQ-00171 — Shared constants pin the cross-layer contracts with the Tauri host and stylesheet](./apps-tauri-nym-vpn/spec.md#requirement-nym-vpn-req-00171--shared-constants-pin-the-cross-layer-contracts-with-the-tauri-host-and-stylesheet)
+- [NYM-VPN-REQ-00172 — Small formatting helpers behave deterministically](./apps-tauri-nym-vpn/spec.md#requirement-nym-vpn-req-00172--small-formatting-helpers-behave-deterministically)
+- [NYM-VPN-REQ-00173 — The client declares which daemon versions it supports](./apps-tauri-nym-vpn/spec.md#requirement-nym-vpn-req-00173--the-client-declares-which-daemon-versions-it-supports)
+- [NYM-VPN-REQ-00174 — Tauri bundle, security and updater configuration](./apps-tauri-nym-vpn/spec.md#requirement-nym-vpn-req-00174--tauri-bundle-security-and-updater-configuration)
+- [NYM-VPN-REQ-00175 — The Windows installer provisions the daemon service and drivers](./apps-tauri-nym-vpn/spec.md#requirement-nym-vpn-req-00175--the-windows-installer-provisions-the-daemon-service-and-drivers)
+- [NYM-VPN-REQ-00176 — Screens expose the accessible names and test ids relied on by the e2e page objects](./apps-tauri-nym-vpn/spec.md#requirement-nym-vpn-req-00176--screens-expose-the-accessible-names-and-test-ids-relied-on-by-the-e2e-page-objects)
+
+#### [apps-tauri-privy](./apps-tauri-privy/spec.md)
+
+The `privy` domain of the desktop app (`nym-vpn-app/src/components/privy`) provides the `PrivyButton` React component, the single entry point for social (Privy) login and signup in the welcome flow. Pressing the button asks the daemon for a locale-specific Privy deep link, opens it in the system browser, waits for the app to be re-entered through a `nym-vpn://` deep-link callback, hands the callback URL to the daemon to store the account, and then updates the client store, cache and navigation. It is rendered by both the `Login` and `Signup` welcome screens and depends on the `useDeepLink` and `useToast` hooks, the Tauri `get_deep_link`, `store_deeplink_account` and `get_account_mode` commands, and the `login` i18n namespace.
+
+- [NYM-VPN-REQ-00270 — PrivyButton is exported and rendered with a caller-supplied label](./apps-tauri-privy/spec.md#requirement-nym-vpn-req-00270--privybutton-is-exported-and-rendered-with-a-caller-supplied-label)
+- [NYM-VPN-REQ-00271 — Pressing the button opens a locale-specific Privy deep link in the system browser](./apps-tauri-privy/spec.md#requirement-nym-vpn-req-00271--pressing-the-button-opens-a-locale-specific-privy-deep-link-in-the-system-browser)
+- [NYM-VPN-REQ-00272 — The button waits for a deep-link callback with a five-minute timeout](./apps-tauri-privy/spec.md#requirement-nym-vpn-req-00272--the-button-waits-for-a-deep-link-callback-with-a-five-minute-timeout)
+- [NYM-VPN-REQ-00273 — The callback URL is stored as the account via the daemon](./apps-tauri-privy/spec.md#requirement-nym-vpn-req-00273--the-callback-url-is-stored-as-the-account-via-the-daemon)
+- [NYM-VPN-REQ-00274 — Successful login navigates according to technical opt-in state](./apps-tauri-privy/spec.md#requirement-nym-vpn-req-00274--successful-login-navigates-according-to-technical-opt-in-state)
+- [NYM-VPN-REQ-00275 — Successful login refreshes client account state](./apps-tauri-privy/spec.md#requirement-nym-vpn-req-00275--successful-login-refreshes-client-account-state)
+- [NYM-VPN-REQ-00276 — Failures are reported through toasts distinguished by cause](./apps-tauri-privy/spec.md#requirement-nym-vpn-req-00276--failures-are-reported-through-toasts-distinguished-by-cause)
+- [NYM-VPN-REQ-00277 — The button reflects an in-flight login](./apps-tauri-privy/spec.md#requirement-nym-vpn-req-00277--the-button-reflects-an-in-flight-login)
+
+#### [apps-tauri-split-tunneling](./apps-tauri-split-tunneling/spec.md)
+
+The `split-tunneling` screen in the desktop `nym-vpn-app` (Tauri + React) lets a user choose which installed applications bypass the VPN tunnel. It queries the Tauri backend for platform support and the installed-app list, renders the apps grouped alphabetically with a jump sidebar, and exposes platform-specific controls: on Windows a global enable switch plus per-app include/exclude toggles; on Linux a per-app launcher that spawns the application through the `nym-exclude` sidecar so it runs outside the tunnel. Users can also register or remove custom applications via a native file dialog. Every backend failure is surfaced as an error toast rather than an exception, and confirmation dialogs guard launching known-problematic apps and removing custom apps.
+
+- [NYM-VPN-REQ-00288 — Screen initialises from backend support and app list](./apps-tauri-split-tunneling/spec.md#requirement-nym-vpn-req-00288--screen-initialises-from-backend-support-and-app-list)
+- [NYM-VPN-REQ-00289 — Each app is presented with a derived tunnel state](./apps-tauri-split-tunneling/spec.md#requirement-nym-vpn-req-00289--each-app-is-presented-with-a-derived-tunnel-state)
+- [NYM-VPN-REQ-00290 — Windows exposes a global enable switch and per-app toggles](./apps-tauri-split-tunneling/spec.md#requirement-nym-vpn-req-00290--windows-exposes-a-global-enable-switch-and-per-app-toggles)
+- [NYM-VPN-REQ-00291 — Linux launches apps outside the tunnel via nym-exclude](./apps-tauri-split-tunneling/spec.md#requirement-nym-vpn-req-00291--linux-launches-apps-outside-the-tunnel-via-nym-exclude)
+- [NYM-VPN-REQ-00292 — Early abnormal exit is reported as a failed launch](./apps-tauri-split-tunneling/spec.md#requirement-nym-vpn-req-00292--early-abnormal-exit-is-reported-as-a-failed-launch)
+- [NYM-VPN-REQ-00293 — Problematic apps are disabled or gated behind a confirmation](./apps-tauri-split-tunneling/spec.md#requirement-nym-vpn-req-00293--problematic-apps-are-disabled-or-gated-behind-a-confirmation)
+- [NYM-VPN-REQ-00294 — Custom apps can be added through a native dialog](./apps-tauri-split-tunneling/spec.md#requirement-nym-vpn-req-00294--custom-apps-can-be-added-through-a-native-dialog)
+- [NYM-VPN-REQ-00295 — Custom apps are removed only after confirmation](./apps-tauri-split-tunneling/spec.md#requirement-nym-vpn-req-00295--custom-apps-are-removed-only-after-confirmation)
+- [NYM-VPN-REQ-00296 — Info dialog explains routing modes per platform](./apps-tauri-split-tunneling/spec.md#requirement-nym-vpn-req-00296--info-dialog-explains-routing-modes-per-platform)
+
+#### [apps-tauri-src](./apps-tauri-src/spec.md)
+
+The `src-tauri` domain is the Rust backend of the NymVPN desktop application (`nym-vpn-app`), built on Tauri. It owns process startup and command-line handling, the embedded `sled` key/value settings database, creation and lifecycle of the main and startup-error webview windows, the event channel from the backend to the frontend, the `BackendError` contract shared with the UI, optional Sentry monitoring, runtime-toggleable file logging, host OS detection, synchronisation of daemon-side settings with app settings, the bridging types for favourites and countries, and platform-specific helpers (Linux binary-replacement watcher, Windows updater and executable icon extraction). It consumes the `nym-favorites` crate for favourite storage and the `vpnd` client module for daemon RPC.
+
+- [NYM-VPN-REQ-00297 — Command-line arguments control startup and expose a database debugging CLI](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00297--command-line-arguments-control-startup-and-expose-a-database-debugging-cli)
+- [NYM-VPN-REQ-00298 — The embedded settings database is opened under the app data directory with lock detection](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00298--the-embedded-settings-database-is-opened-under-the-app-data-directory-with-lock-detection)
+- [NYM-VPN-REQ-00299 — Database values are stored as JSON and undecodable entries are self-healing](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00299--database-values-are-stored-as-json-and-undecodable-entries-are-self-healing)
+- [NYM-VPN-REQ-00300 — A dedicated error window replaces the main window when the database cannot be opened](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00300--a-dedicated-error-window-replaces-the-main-window-when-the-database-cannot-be-opened)
+- [NYM-VPN-REQ-00301 — The main window is created hidden with an injected environment and stays resident on close](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00301--the-main-window-is-created-hidden-with-an-injected-environment-and-stays-resident-on-close)
+- [NYM-VPN-REQ-00302 — Backend state changes are emitted to the frontend as named Tauri events](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00302--backend-state-changes-are-emitted-to-the-frontend-as-named-tauri-events)
+- [NYM-VPN-REQ-00303 — Errors returned to the UI carry a localisation key, a debug message and optional data](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00303--errors-returned-to-the-ui-carry-a-localisation-key-a-debug-message-and-optional-data)
+- [NYM-VPN-REQ-00304 — Sentry monitoring is opt-in, DSN-gated and downgrades known noise](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00304--sentry-monitoring-is-opt-in-dsn-gated-and-downgrades-known-noise)
+- [NYM-VPN-REQ-00305 — File logging can be toggled at runtime without restarting the subscriber](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00305--file-logging-can-be-toggled-at-runtime-without-restarting-the-subscriber)
+- [NYM-VPN-REQ-00306 — Daemon-side sentry and network statistics settings are synchronised to the app settings on connect](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00306--daemon-side-sentry-and-network-statistics-settings-are-synchronised-to-the-app-settings-on-connect)
+- [NYM-VPN-REQ-00307 — Host OS information is collected at startup and drives Linux rendering workarounds](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00307--host-os-information-is-collected-at-startup-and-drives-linux-rendering-workarounds)
+- [NYM-VPN-REQ-00308 — Favourite selectors and countries are bridged between core types and the frontend](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00308--favourite-selectors-and-countries-are-bridged-between-core-types-and-the-frontend)
+- [NYM-VPN-REQ-00309 — Platform-specific update detection and icon extraction](./apps-tauri-src/spec.md#requirement-nym-vpn-req-00309--platform-specific-update-detection-and-icon-extraction)
+
+#### [apps-tauri-tray](./apps-tauri-tray/spec.md)
+
+The `tray` domain provides the desktop system-tray icon and context menu for the Nym VPN Tauri application. The Rust side (`nym-vpn-app/src-tauri/src/tray`) owns a `TrayManager` registered as Tauri managed state, which wraps one of two backends: the native Tauri tray (Windows, macOS, and the Linux fallback) or a Linux ksni `StatusNotifierItem` tray chosen at runtime when a `StatusNotifierWatcher` is present on the session bus. The React side (`nym-vpn-app/src/contexts/tray`) exposes a `TrayProvider` that watches the application store and pushes localised menu labels to the backend through `update_tray_*` Tauri commands. The tray icon itself is driven by the daemon tunnel state via `AppState`, and the menu offers show/hide of the main window and a quit action that disconnects an active tunnel before exiting.
+
+- [NYM-VPN-REQ-00310 — The tray manager is built at startup and selects a platform backend](./apps-tauri-tray/spec.md#requirement-nym-vpn-req-00310--the-tray-manager-is-built-at-startup-and-selects-a-platform-backend)
+- [NYM-VPN-REQ-00311 — Linux upgrades from the native tray to ksni when a watcher appears](./apps-tauri-tray/spec.md#requirement-nym-vpn-req-00311--linux-upgrades-from-the-native-tray-to-ksni-when-a-watcher-appears)
+- [NYM-VPN-REQ-00312 — The tray icon reflects the tunnel state with debouncing](./apps-tauri-tray/spec.md#requirement-nym-vpn-req-00312--the-tray-icon-reflects-the-tunnel-state-with-debouncing)
+- [NYM-VPN-REQ-00313 — Application state changes drive the tray icon](./apps-tauri-tray/spec.md#requirement-nym-vpn-req-00313--application-state-changes-drive-the-tray-icon)
+- [NYM-VPN-REQ-00314 — The tray menu has a fixed layout with English default labels](./apps-tauri-tray/spec.md#requirement-nym-vpn-req-00314--the-tray-menu-has-a-fixed-layout-with-english-default-labels)
+- [NYM-VPN-REQ-00315 — Menu labels are updated through Tauri commands](./apps-tauri-tray/spec.md#requirement-nym-vpn-req-00315--menu-labels-are-updated-through-tauri-commands)
+- [NYM-VPN-REQ-00316 — Entry item visibility is toggled idempotently](./apps-tauri-tray/spec.md#requirement-nym-vpn-req-00316--entry-item-visibility-is-toggled-idempotently)
+- [NYM-VPN-REQ-00317 — Activating the tray shows, focuses, or toggles the main window](./apps-tauri-tray/spec.md#requirement-nym-vpn-req-00317--activating-the-tray-shows-focuses-or-toggles-the-main-window)
+- [NYM-VPN-REQ-00318 — Quitting from the tray disconnects an active tunnel before exiting](./apps-tauri-tray/spec.md#requirement-nym-vpn-req-00318--quitting-from-the-tray-disconnects-an-active-tunnel-before-exiting)
+- [NYM-VPN-REQ-00319 — The frontend TrayProvider publishes localised labels from the app store](./apps-tauri-tray/spec.md#requirement-nym-vpn-req-00319--the-frontend-trayprovider-publishes-localised-labels-from-the-app-store)
+- [NYM-VPN-REQ-00320 — The frontend state label reflects connection state and daemon authentication](./apps-tauri-tray/spec.md#requirement-nym-vpn-req-00320--the-frontend-state-label-reflects-connection-state-and-daemon-authentication)
+- [NYM-VPN-REQ-00321 — The frontend entry and exit labels describe the selected or resolved gateway](./apps-tauri-tray/spec.md#requirement-nym-vpn-req-00321--the-frontend-entry-and-exit-labels-describe-the-selected-or-resolved-gateway)
+
+### windows
+
+#### [apps-windows-nym-vpn](./apps-windows-nym-vpn/spec.md)
+
+The `nym-vpn-windows` domain contains the Windows kernel-mode components of the Nym VPN client, chiefly the `nymvpn-split-tunnel` non-PnP KMDF driver (a fork of the Mullvad split tunnel driver) plus its manual test console, traffic leak tests, signed driver binaries, and the Visual Studio solutions for the shared `winfw`/`libshared` helper libraries. The driver exposes a single control device, `\Device\NYMVPNSPLITTUNNEL` (symbolic link `\Global??\NYMVPNSPLITTUNNEL`), which a user-mode agent — in this repository `nym-vpn-core/crates/nym-split-tunnel/src/windows/driver.rs` — drives through a fixed set of `IOCTL_ST_*` codes. The driver tracks every process in the system, marks processes whose image path appears in the configured exclusion list (and their descendants) as split, and uses Windows Filtering Platform callouts to redirect their socket binds and TCP connects away from the tunnel interface, permit their non-tunnel traffic, and block any of their traffic still inside the tunnel. Splitting-status changes are reported back to user mode through an inverted-call event queue.
+
+- [NYM-VPN-REQ-00218 — Driver load creates one exclusive control device with three IOCTL queues](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00218--driver-load-creates-one-exclusive-control-device-with-three-ioctl-queues)
+- [NYM-VPN-REQ-00219 — IOCTLs are admitted according to the driver state machine](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00219--ioctls-are-admitted-according-to-the-driver-state-machine)
+- [NYM-VPN-REQ-00220 — Initialisation brings up all subsystems atomically](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00220--initialisation-brings-up-all-subsystems-atomically)
+- [NYM-VPN-REQ-00221 — Process registration validates the snapshot and activates live tracking](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00221--process-registration-validates-the-snapshot-and-activates-live-tracking)
+- [NYM-VPN-REQ-00222 — Configuration is validated, lower-cased and applied with per-entry flags](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00222--configuration-is-validated-lower-cased-and-applied-with-per-entry-flags)
+- [NYM-VPN-REQ-00223 — IP address registration drives the engaged state transitions](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00223--ip-address-registration-drives-the-engaged-state-transitions)
+- [NYM-VPN-REQ-00224 — The splitting mode is derived from which addresses are available](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00224--the-splitting-mode-is-derived-from-which-addresses-are-available)
+- [NYM-VPN-REQ-00225 — Process registry synchronisation applies configuration and inheritance transactionally](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00225--process-registry-synchronisation-applies-configuration-and-inheritance-transactionally)
+- [NYM-VPN-REQ-00226 — Live process arrival and departure keep the registry and firewall current](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00226--live-process-arrival-and-departure-keep-the-registry-and-firewall-current)
+- [NYM-VPN-REQ-00227 — Events are delivered to user mode through a bounded inverted-call queue](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00227--events-are-delivered-to-user-mode-through-a-bounded-inverted-call-queue)
+- [NYM-VPN-REQ-00228 — WFP callouts redirect, permit or block traffic according to the process verdict](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00228--wfp-callouts-redirect-permit-or-block-traffic-according-to-the-process-verdict)
+- [NYM-VPN-REQ-00229 — Process queries report split status and reset returns the driver to its loaded state](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00229--process-queries-report-split-status-and-reset-returns-the-driver-to-its-loaded-state)
+- [NYM-VPN-REQ-00445 — The driver's Windows service is provisioned as a kernel driver colocated with the executable, and uninstall tolerates absence](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00445--the-drivers-windows-service-is-provisioned-as-a-kernel-driver-colocated-with-the-executable-and-uninstall-tolerates-absence)
+- [NYM-VPN-REQ-00446 — Starting and stopping the driver service poll for the target SCM state and tolerate an already-satisfied state](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00446--starting-and-stopping-the-driver-service-poll-for-the-target-scm-state-and-tolerate-an-already-satisfied-state)
+- [NYM-VPN-REQ-00447 — The user-mode request thread starts the driver service and initializes the device on startup, rolling back the service on failure](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00447--the-user-mode-request-thread-starts-the-driver-service-and-initializes-the-device-on-startup-rolling-back-the-service-on-failure)
+- [NYM-VPN-REQ-00448 — Shutdown resets the driver before unloading it, and never unloads if the reset failed](./apps-windows-nym-vpn/spec.md#requirement-nym-vpn-req-00448--shutdown-resets-the-driver-before-unloading-it-and-never-unloads-if-the-reset-failed)
+
+### shared
+
+#### [apps-onboarding](./apps-onboarding/spec.md)
+
+The `onboarding` domain is the first-run introduction shown to new users of the Nym VPN client on two platforms. On desktop (`nym-vpn-app`) it is a three-slide Embla carousel (`welcome`, `network`, `around`) reachable at `/hideout/onboarding`, with a dVPN/mixnet variant toggle on the network slide and a "Get started" card that navigates to the welcome route. On Android it is a Compose `HorizontalPager` over the `OnboardingPage` enum (`WELCOME`, `MODES`, `AROUND`, `PLAN`), backed by `OnboardingViewModel`, which optionally initialises Google Play billing to display plan pricing and persists an onboarding-completed flag through `SettingsRepository` when the user finishes. Both platforms share the same interaction contract: previous/next arrow controls that hide at the ends, a dot indicator that reflects the current page, and a tagline that is only shown on the network/modes page and depends on the selected variant.
+
+- [NYM-VPN-REQ-00250 — Desktop onboarding is a fixed three-slide carousel](./apps-onboarding/spec.md#requirement-nym-vpn-req-00250--desktop-onboarding-is-a-fixed-three-slide-carousel)
+- [NYM-VPN-REQ-00251 — Desktop carousel navigation is driven by the Embla API](./apps-onboarding/spec.md#requirement-nym-vpn-req-00251--desktop-carousel-navigation-is-driven-by-the-embla-api)
+- [NYM-VPN-REQ-00252 — Previous and next controls hide at the carousel bounds](./apps-onboarding/spec.md#requirement-nym-vpn-req-00252--previous-and-next-controls-hide-at-the-carousel-bounds)
+- [NYM-VPN-REQ-00253 — Dot indicator reflects the current page](./apps-onboarding/spec.md#requirement-nym-vpn-req-00253--dot-indicator-reflects-the-current-page)
+- [NYM-VPN-REQ-00254 — Network variant selection is a two-option toggle](./apps-onboarding/spec.md#requirement-nym-vpn-req-00254--network-variant-selection-is-a-two-option-toggle)
+- [NYM-VPN-REQ-00255 — Tagline is shown only on the network page and depends on the selected variant](./apps-onboarding/spec.md#requirement-nym-vpn-req-00255--tagline-is-shown-only-on-the-network-page-and-depends-on-the-selected-variant)
+- [NYM-VPN-REQ-00256 — Completing or closing onboarding navigates out of the flow](./apps-onboarding/spec.md#requirement-nym-vpn-req-00256--completing-or-closing-onboarding-navigates-out-of-the-flow)
+- [NYM-VPN-REQ-00257 — Android onboarding conditionally initialises billing and exposes plan pricing](./apps-onboarding/spec.md#requirement-nym-vpn-req-00257--android-onboarding-conditionally-initialises-billing-and-exposes-plan-pricing)
+- [NYM-VPN-REQ-00258 — Android pager renders the OnboardingPage sequence](./apps-onboarding/spec.md#requirement-nym-vpn-req-00258--android-pager-renders-the-onboardingpage-sequence)
+- [NYM-VPN-REQ-00259 — Welcome slide noise line is a deterministic looping SVG animation](./apps-onboarding/spec.md#requirement-nym-vpn-req-00259--welcome-slide-noise-line-is-a-deterministic-looping-svg-animation)
 
 ## core
 
