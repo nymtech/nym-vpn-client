@@ -125,9 +125,10 @@ private extension ConnectionManager {
 // MARK: - Notification -
 private extension ConnectionManager {
     func scheduleNotificationIfNeeded() {
-        guard currentTunnelStatus.isDisconnecting, !currentTunnelStatus.isReconnecting else { return }
-        Task {
-            await NotificationMessages.scheduleDisconnectNotification()
+        if case .disconnecting(.error) = currentTunnelStatus {
+            Task {
+                await NotificationMessages.scheduleDisconnectNotification()
+            }
         }
     }
 }
