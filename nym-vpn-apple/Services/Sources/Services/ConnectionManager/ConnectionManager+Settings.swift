@@ -120,7 +120,6 @@ extension ConnectionManager {
             try? await sendAfterPersistingConfig { try await $0.setProfile(profile) }
 #elseif os(macOS)
             try? await grpcManager.setProfile(profile)
-            await fetchDaemonConfig()
 #endif
         }
     }

@@ -735,11 +735,8 @@ extension CredentialsManager {
 
     func setupGRPCManagerObservers() {
 #if os(macOS)
-        grpcManager.$errorReason.sink { [weak self] error in
-            guard let self,
-                  let errorReason = error as? ErrorReason,
-                  errorReason.code == .noAccountStored
-            else {
+        grpcManager.$accountState.sink { [weak self] state in
+            guard let self, case .loggedOut = state else {
                 return
             }
             Task { @MainActor in

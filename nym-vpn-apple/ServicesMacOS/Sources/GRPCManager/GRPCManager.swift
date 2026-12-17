@@ -3,7 +3,6 @@ import Combine
 import NymLogger
 import SwiftUI
 import ServiceManagement
-import ErrorReason
 import NymVPNLib
 import Logging
 import AppVersionProvider
@@ -31,10 +30,12 @@ public enum GRPCManagerError: Error {
 
     @Published public var isServing = false
     @Published public var tunnelStatus: TunnelStatus = .unknown
-    @Published public var errorReason: Error?
     @Published public var networkName: String?
     @Published public var daemonVersion = "unknown"
-    public let configChanged = PassthroughSubject<VpnServiceConfig, Never>()
+    /// Daemon config, fetched on connect and kept up to date by `ConfigChanged` events. `nil` while disconnected.
+    @Published public private(set) var vpnServiceConfig: VpnServiceConfig?
+    /// Daemon account state, fetched on connect and kept up to date by `AccountState` events. `nil` while disconnected.
+    @Published public private(set) var accountState: AccountControllerState?
 
     var pairingSubscribers: [UUID: AsyncStream<PairingEvent>.Continuation] = [:]
 
@@ -100,7 +101,7 @@ private extension GRPCManager {
     func didReceive(event: TunnelEvent) {
         switch event {
         case let .newState(tunnelState):
-            updateTunnelStatus(with: tunnelState)
+            tunnelStatus = TunnelStatus(tunnelState)
         case let .apiRoutesChanged(routes):
             if case var .connecting(state?) = tunnelStatus, let route = routes.shown {
                 state.apiRoute = route
@@ -109,9 +110,9 @@ private extension GRPCManager {
         case .mixnetState:
             break
         case let .configChanged(config):
-            configChanged.send(config)
-        case .accountState:
-            break
+            vpnServiceConfig = config
+        case let .accountState(state):
+            accountState = state
         case .diagnosticsSuggested:
             break
         case .conflictDetected:
@@ -126,12 +127,16 @@ private extension GRPCManager {
 
         let serviceInfo = try await rpcClient.getInfo()
         let tunnelState = try await rpcClient.getTunnelState()
+        let config = try await rpcClient.getConfig()
+        let accountState = try await rpcClient.getAccountState()
 
         daemonVersion = serviceInfo.version
         networkName = serviceInfo.nymNetwork.networkName
         logger.info("🛜 \(serviceInfo.nymNetwork.networkName)")
 
-        updateTunnelStatus(with: tunnelState)
+        tunnelStatus = TunnelStatus(tunnelState)
+        vpnServiceConfig = config
+        self.accountState = accountState
 
         isServing = true
     }
@@ -141,6 +146,8 @@ private extension GRPCManager {
 
         isServing = false
         tunnelStatus = .unknown
+        vpnServiceConfig = nil
+        accountState = nil
         eventObserver = nil
         rpcClient = nil
     }

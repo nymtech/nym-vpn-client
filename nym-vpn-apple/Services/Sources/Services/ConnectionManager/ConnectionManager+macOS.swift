@@ -51,18 +51,13 @@ extension ConnectionManager {
             guard isConnectedToDaemon else { return }
 
             Task { @MainActor [weak self] in
-                await self?.fetchDaemonConfig()
+                await self?.fetchErrorReportingEnabled()
             }
         }
         .store(in: &cancellables)
 
-        grpcManager.configChanged.sink { [weak self] config in
-            guard let self else { return }
-            applyDaemonConfig(
-                ConnectionConfig(from: config),
-                transportPreferenceBeforeFetch: appSettings.transportPreference
-            )
-            appSettings.isStatisticsEnabled = config.networkStats.enabled
+        grpcManager.$vpnServiceConfig.compactMap { $0 }.sink { [weak self] config in
+            self?.applyDaemonConfig(config)
         }
         .store(in: &cancellables)
 
@@ -77,27 +72,20 @@ extension ConnectionManager {
         .store(in: &cancellables)
     }
 
-    @MainActor func fetchDaemonConfig() async {
-        let transportPreferenceBeforeFetch = appSettings.transportPreference
-        guard let daemonConfig = await grpcManager.config() else { return }
-        applyDaemonConfig(daemonConfig, transportPreferenceBeforeFetch: transportPreferenceBeforeFetch)
+}
 
-        if let isStatisticsEnabled = try? await grpcManager.isNetworkStatisticsEnabled() {
-            appSettings.isStatisticsEnabled = isStatisticsEnabled
-        }
+private extension ConnectionManager {
+    /// Sentry state isn't part of `VpnServiceConfig`, so it's fetched separately.
+    @MainActor func fetchErrorReportingEnabled() async {
         // Every assignment restarts the app's Sentry SDK, so only assign a change.
         if let isErrorReportingOn = try? await grpcManager.isErrorReportingEnabled(),
            isErrorReportingOn != appSettings.isErrorReportingOn {
             appSettings.isErrorReportingOn = isErrorReportingOn
         }
     }
-}
 
-private extension ConnectionManager {
-    @MainActor func applyDaemonConfig(
-        _ daemonConfig: ConnectionConfig,
-        transportPreferenceBeforeFetch: TransportPreferenceSetting
-    ) {
+    @MainActor func applyDaemonConfig(_ config: VpnServiceConfig) {
+        let daemonConfig = ConnectionConfig(from: config)
         let preservedCustomAppPaths = connectionConfig.splitTunnelConfig.customAppPaths
         connectionConfig = daemonConfig
         connectionConfig.splitTunnelConfig.customAppPaths = preservedCustomAppPaths
@@ -110,11 +98,10 @@ private extension ConnectionManager {
         appSettings.isAdBlockerEnabled = daemonConfig.enableAdBlocking
         appSettings.bridgeMode = daemonConfig.bridgeMode
         appSettings.isStealthApiEnabled = daemonConfig.stealthMode
-        if appSettings.transportPreference == transportPreferenceBeforeFetch {
-            appSettings.transportPreference = daemonConfig.transportPreference
-        }
+        appSettings.transportPreference = daemonConfig.transportPreference
         appSettings.customDns = daemonConfig.customDns.dnsServers.map(\.address)
         appSettings.isCustomDnsEnabled = daemonConfig.customDns.isEnabled && !daemonConfig.customDns.dnsServers.isEmpty
+        appSettings.isStatisticsEnabled = config.networkStats.enabled
     }
 }
 
