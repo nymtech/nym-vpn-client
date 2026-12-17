@@ -47,15 +47,15 @@ configuration.
 - **Implementation**: `Socks5ServiceState.cleanup::nym-vpn-core/crates/nym-vpn-lib/src/service/socks5/mod.rs`
 
 #### Scenario: NYM-VPN-SCE-01309 — Duplicate enable while already running
-- **WHEN** `enable` is called while `state` is `Idle` and `lazy_socks5_handle` is not finished
+- **WHEN** `enable` is called while `state` is `Idle` and `lazy_socks5_task` is not finished
 - **THEN** the call logs "ignoring duplicate request", returns `Ok(())`, and the existing wrapper and listen addresses are left untouched
 
 #### Scenario: NYM-VPN-SCE-01310 — Re-enable after an error
 - **WHEN** `enable` is called while `state` is `Error`
-- **THEN** `cleanup` runs first (cancelling the token, aborting and awaiting both task handles) and then a fresh `LazySocks5` wrapper is created
+- **THEN** `cleanup` runs first (cancelling the token and awaiting both task handles until they stop) and then a fresh `LazySocks5` wrapper is created
 
 #### Scenario: NYM-VPN-SCE-01311 — Wrapper task already finished
-- **WHEN** `enable` is called while `state` is `Idle` but `lazy_socks5_handle.is_finished()` is true
+- **WHEN** `enable` is called while `state` is `Idle` but `lazy_socks5_task.is_finished()` is true
 - **THEN** the service logs "handle finished, cleaning up before re-enabling", calls `cleanup`, and proceeds to start a new wrapper
 
 ### Requirement: NYM-VPN-REQ-00385 — Exit gateway selection prefers the VPN's connected gateway when it supports SOCKS5

@@ -27,14 +27,10 @@ diagrams is in `docs/specifications/flows/deeplink-flow.md`.
 
 ## Requirements
 
-### Requirement: NYM-VPN-REQ-00480 — A single custom URL scheme is registered on every platform
-The system SHALL register exactly one custom URL scheme, `nymvpn`, on the Apple,
-Android, and Tauri clients, and each client MUST reject any incoming URL whose
-scheme is not `nymvpn` before further routing. The clients SHALL NOT rely on
-Universal Links / App Links for the web→app direction: the Apple
-`associated-domains` entitlement carries only `webcredentials:*.nym.com` (password
-autofill), not `applinks:`, so `https://nym.com` URLs are never intercepted by the
-app and the hand-back always returns over the `nymvpn://` custom scheme.
+### Requirement: NYM-VPN-REQ-00480 — A single custom URL scheme is registered on every platform, with verified App Links on Android
+The system SHALL register exactly one custom URL scheme, `nymvpn`, on the Apple, Android, and Tauri clients, and the Apple client MUST reject any incoming URL whose scheme is not `nymvpn` before further routing.
+The Apple and Tauri clients SHALL NOT rely on Universal Links for the web→app direction: the Apple `associated-domains` entitlement carries only `webcredentials:*.nym.com` (password autofill), not `applinks:`, so `https://nym.com` URLs are never intercepted by the Apple app and its hand-back always returns over the `nymvpn://` custom scheme.
+The Android client SHALL additionally register verified App Links (`android:autoVerify="true"`) for `https://nym.com/app/privy/return` and `https://nym.com/app/payment/return`, whose paths MUST match `Constants.APP_LINK_*`. On Android the `nymvpn://auth/privy/privateKey…` and `nymvpn://account/response…` intent-filters are kept only as a legacy hand-back path until the website returns via https.
 - **Implementation**: `CFBundleURLSchemes::nym-vpn-apple/NymVPN/Resources/Info.plist`
 - **Implementation**: `Constants.appUrlScheme::nym-vpn-apple/ServicesMutual/Sources/Constants/Constants.swift`
 - **Implementation**: `intent-filter::nym-vpn-android/app/src/main/AndroidManifest.xml`
@@ -42,36 +38,52 @@ app and the hand-back always returns over the `nymvpn://` custom scheme.
 - **Implementation**: `associated-domains::nym-vpn-apple/NymVPN/NymVPN.entitlements`
 
 #### Scenario: NYM-VPN-SCE-01574 — Non-matching scheme is ignored
-- **WHEN** the app is handed a URL whose scheme is not `nymvpn`
-- **THEN** the deeplink router returns without routing it (Apple `DeeplinkManager.handleURL` guards on `url.scheme == Constants.appUrlScheme`; Android `captureDeepLink` returns when `uri.scheme != "nymvpn"`)
+- **WHEN** the Apple app is handed a URL whose scheme is not `nymvpn`
+- **THEN** the deeplink router returns without routing it (Apple `DeeplinkManager.handleURL` guards on `url.scheme == Constants.appUrlScheme`)
 
 #### Scenario: NYM-VPN-SCE-01575 — The same scheme serves all three clients
 - **WHEN** the scheme registrations are compared across platforms
-- **THEN** Apple (`Info.plist`), Android (`AndroidManifest.xml`), and Tauri (`tauri.conf.json`) all declare `nymvpn` and no other app-specific scheme
+- **THEN** Apple (`Info.plist`), Android (`AndroidManifest.xml`), and Tauri (`tauri.conf.json`) all declare `nymvpn` and no other app-specific custom scheme, and only Android also declares `https` intent-filters for `nym.com`
 
-### Requirement: NYM-VPN-REQ-00481 — The inbound URL surface is limited to two hosts with defined meanings
-The system SHALL react to inbound `nymvpn://` URLs on exactly two hosts:
+#### Scenario: NYM-VPN-SCE-01659 — Android intercepts verified nym.com return URLs
+- **WHEN** the browser on Android opens `https://nym.com/app/privy/return` or `https://nym.com/app/payment/return`
+- **THEN** the verified App Link intent-filter on `MainActivity` (`android:autoVerify="true"`, host `nym.com`, scheme `https`) delivers the URL to the app instead of the browser
+
+### Requirement: NYM-VPN-REQ-00481 — The inbound URL surface is limited to defined login-return and account/payment-return links
+The system SHALL react to inbound `nymvpn://` URLs on two hosts, `auth` and `account`:
 `nymvpn://auth/privy/privateKey` (the Privy login private-key hand-back),
 `nymvpn://account/response?deeplink_id=…&payload=…` (an encrypted-mnemonic import),
 and `nymvpn://account/response` **without** a `deeplink_id` query item (a checkout
-completed on the web). The presence or absence of `deeplink_id` on the `account`
+completed on the web). On Apple, the presence or absence of `deeplink_id` on the `account`
 host MUST be the discriminator between importing a payload and signalling a
 subscription re-sync.
+On Android, the system SHALL additionally accept the auto-verified https App Links `https://nym.com/app/privy/return` and `https://nym.com/app/payment/return`. The `nymvpn` scheme filters (`auth` with path prefix `/privy/privateKey`, `account` with path prefix `/response`) are kept as a legacy surface.
+On Android, every inbound VIEW link MUST be parsed by `AppDeepLinkParser`. A link the parser rejects MUST be dropped without action. A Privy return MUST be routed to `handleDeepLinkAuth`, and a payment return MUST be routed to `handlePaymentReturn`. A link already handled MUST NOT be replayed when the activity is relaunched from recents or restored.
 - **Implementation**: `DeeplinkManager.handleURL::nym-vpn-apple/Services/Sources/Services/DeeplinkManager/DeeplinkManager.swift`
 - **Implementation**: `MainActivity.handleDeepLink::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/MainActivity.kt`
+- **Implementation**: `MainActivity.captureDeepLink::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/MainActivity.kt`
 - **Implementation**: `intent-filter::nym-vpn-android/app/src/main/AndroidManifest.xml`
+- **Implementation**: `AppDeepLinkParser::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/deeplink/AppDeepLinkParser.kt`
 
 #### Scenario: NYM-VPN-SCE-01576 — Privy private-key callback
-- **WHEN** the app receives `nymvpn://auth/privy/privateKey?…`
-- **THEN** it is routed as a login callback (Apple invokes `onPrivyLoginDeeplink` when registered, otherwise stores the deeplink; Android calls `handleDeepLinkAuth`)
+- **WHEN** the app receives `nymvpn://auth/privy/privateKey?…` (or, on Android, a Privy return link such as `https://nym.com/app/privy/return`)
+- **THEN** it is routed as a login callback (Apple invokes `onPrivyLoginDeeplink` when registered, otherwise stores the deeplink; Android parses it as `AppDeepLink.PrivyReturn` and calls `handleDeepLinkAuth`)
 
 #### Scenario: NYM-VPN-SCE-01577 — Encrypted-mnemonic import callback
-- **WHEN** the app receives `nymvpn://account/response` carrying a `deeplink_id` query item
-- **THEN** the callback URL is handed to the daemon to decrypt and store/link the account
+- **WHEN** the Apple app receives `nymvpn://account/response` carrying a `deeplink_id` query item
+- **THEN** the callback URL is handed to `credentialsManager.storeDeeplink` to decrypt and store/link the account
 
 #### Scenario: NYM-VPN-SCE-01578 — Checkout return without a deeplink id
-- **WHEN** the app receives `nymvpn://account/response` with no `deeplink_id`
-- **THEN** it treats the URL as a checkout-return signal and triggers a subscription re-sync rather than a payload import (Apple `credentialsManager.handleSubscriptionPayment`)
+- **WHEN** the Apple app receives `nymvpn://account/response` with no `deeplink_id`
+- **THEN** it treats the URL as a checkout-return signal and triggers a subscription re-sync rather than a payload import (`credentialsManager.handleSubscriptionPayment`)
+
+#### Scenario: NYM-VPN-SCE-01660 — Android payment return
+- **WHEN** the Android app receives a link that `AppDeepLinkParser` classifies as `AppDeepLink.PaymentReturn`
+- **THEN** it calls `appViewModel.handlePaymentReturn` with the callback URL and navigates to `Route.Main(autoStart = false)`
+
+#### Scenario: NYM-VPN-SCE-01661 — Android rejected link
+- **WHEN** the Android app receives a VIEW intent whose data `AppDeepLinkParser` rejects
+- **THEN** the link is logged as rejected and no handler runs
 
 ### Requirement: NYM-VPN-REQ-00482 — Deeplink kinds and clients form a fixed, projected type contract
 The system SHALL define `DeeplinkKind` as exactly `Privy`, `PrivyLink`,
@@ -261,16 +273,27 @@ routes through `DeeplinkManager` and runs the iOS Privy leg inside an ephemeral
 graph is ready, plus `onNewIntent`) and surfaces autologin as
 `AutologinState.PinReady`; Tauri listens with `useDeepLink`'s `onOpenUrl` (with a
 `DeeplinkTimeout`) and presents the handoff via `AutologinProvider`'s PIN dialog.
+On Android, `captureDeepLink` SHALL accept only `ACTION_VIEW` intents, SHALL ignore intents relaunched from recents (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), SHALL NOT be invoked from `onCreate` when restoring saved instance state, and SHALL parse the link with `AppDeepLinkParser`, rejecting links that do not parse and holding the parsed `AppDeepLink` in `pendingDeepLink`.
+On Android, `fetchAutologin` SHALL first verify device authentication via `deviceAuthGate.verify(cryptoObject)` and SHALL set `AutologinState.Error(kind)` instead of requesting the autologin deeplink when verification fails.
 - **Implementation**: `ExternalLinkManager.presentPrivyAuthSession::nym-vpn-apple/Services/Sources/Services/ExternalLinkManager/ExternalLinkManager.swift`
 - **Implementation**: `AppViewModel.fetchAutologin::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/AppViewModel.kt`
 - **Implementation**: `MainActivity.captureDeepLink::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/MainActivity.kt`
 - **Implementation**: `useDeepLink::nym-vpn-app/src/hooks/useDeepLink.ts`
 - **Implementation**: `AutologinProvider::nym-vpn-app/src/contexts/autologin/provider.tsx`
+- **Implementation**: `AppDeepLinkParser::nym-vpn-android/app/src/main/java/net/nymtech/nymvpn/ui/deeplink/AppDeepLinkParser.kt`
 
 #### Scenario: NYM-VPN-SCE-01594 — Android defers a callback until the nav graph is ready
-- **WHEN** a `nymvpn://` intent arrives before the `NavController` is set
-- **THEN** the URI is held in `pendingDeepLink` and consumed once navigation is ready, and `onNewIntent` re-captures when the app is already running
+- **WHEN** a `nymvpn://` `ACTION_VIEW` intent arrives before the `NavController` is set
+- **THEN** the link is parsed by `AppDeepLinkParser`, held as an `AppDeepLink` in `pendingDeepLink`, and consumed once navigation is ready, and `onNewIntent` re-captures when the app is already running
 
 #### Scenario: NYM-VPN-SCE-01595 — Tauri import round-trip times out
 - **WHEN** the desktop app opens a Privy import URL and no callback arrives within the timeout
 - **THEN** `useDeepLink` rejects with `DeeplinkTimeout` and the login attempt is abandoned cleanly
+
+#### Scenario: NYM-VPN-SCE-01662 — Android ignores replayed or unparseable deep links
+- **WHEN** the activity is relaunched from recents, restored from saved state, or receives a link that `AppDeepLinkParser` cannot parse
+- **THEN** no `AppDeepLink` is stored in `pendingDeepLink` and no deep link is handled
+
+#### Scenario: NYM-VPN-SCE-01663 — Android autologin fails device authentication
+- **WHEN** `fetchAutologin` is called and `deviceAuthGate.verify(cryptoObject)` returns false
+- **THEN** `autologinState` becomes `AutologinState.Error(kind)` and no autologin deeplink is requested

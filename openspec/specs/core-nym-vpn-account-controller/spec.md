@@ -7,9 +7,12 @@ The `nym-vpn-account-controller` crate owns the lifecycle of the user's Nym VPN 
 ## Requirements
 
 ### Requirement: NYM-VPN-REQ-00117 — Controller construction loads persisted state and selects an initial state from connectivity
-The system SHALL construct an `AccountController` from a VPN API client, a `NyxdClient`, an `AccountControllerConfig`, a `VpnStorage` implementation, a connectivity monitor, a bandwidth controller request sender and a cancellation token; SHALL load the stored VPN account and device keys and initialise the WireGuard keys database under `config.data_dir`; SHALL load the cached account summary only when an account is stored and otherwise remove any stale summary; and SHALL enter the `Offline` state when the connectivity monitor reports offline, otherwise enter through `SyncingNetworkState::enter` in `SyncMode::Optimistic`, which yields `LoggedOut` when no account is stored, `Decentralised` when the stored account is in decentralised mode, `Error` when an account is stored without device keys, and otherwise `Syncing` (using a mandatory fetch when no summary is cached).
+The system SHALL construct an `AccountController` from an `AccountControllerClients` bundle (a VPN API client and a `NyxdClient`), an `AccountControllerConfig`, a `VpnStorage` implementation, a connectivity monitor, an `AccountControllerChannels` bundle (a bandwidth controller request sender and a `PairingEventSender`) and a cancellation token; SHALL load the stored VPN account and device keys and initialise the WireGuard keys database under `config.data_dir`; SHALL load the cached account summary only when an account is stored and otherwise remove any stale summary; and SHALL enter the `Offline` state when the connectivity monitor reports offline, otherwise enter through `SyncingNetworkState::enter` in `SyncMode::Optimistic`, which yields `LoggedOut` when no account is stored, `Decentralised` when the stored account is in decentralised mode, `Error` when an account is stored without device keys, and otherwise `Syncing` (using a mandatory fetch when no summary is cached).
+During construction the system SHALL spawn a task that subscribes to account controller events and, for each pairing event, SHALL store the account through the command channel when the pairing result carries a mnemonic (logging any failure) and SHALL forward the pairing event to the `PairingEventSender`.
 - **Implementation**: `AccountController::nym-vpn-core/crates/nym-vpn-account-controller/src/controller.rs`
 - **Implementation**: `Error::nym-vpn-core/crates/nym-vpn-account-controller/src/error.rs`
+- **Implementation**: `AccountControllerClients::nym-vpn-core/crates/nym-vpn-account-controller/src/controller.rs`
+- **Implementation**: `AccountControllerChannels::nym-vpn-core/crates/nym-vpn-account-controller/src/controller.rs`
 
 #### Scenario: NYM-VPN-SCE-00398 — Account stored and device online
 - **WHEN** the controller is constructed with a stored account and the connectivity monitor reports the device online
@@ -26,6 +29,10 @@ The system SHALL construct an `AccountController` from a VPN API client, a `Nyxd
 #### Scenario: NYM-VPN-SCE-00401 — Storage cannot be read
 - **WHEN** loading the account, device keys or WireGuard keys database fails
 - **THEN** construction returns an `Error` (`AccountStore` or `Internal` from the account load, `KeyStore` from the device-key load, or `WireguardKeysStorage` from the database) and no controller is created
+
+#### Scenario: NYM-VPN-SCE-01667 — Pairing event with mnemonic is stored and forwarded
+- **WHEN** after construction the controller emits a pairing event whose result is `AccountControllerPairingResult::Mnemonic`
+- **THEN** the mnemonic is stored as a `StorableAccount` through the account command sender (a failure is logged), and the pairing event is sent on the `PairingEventSender`
 
 ### Requirement: NYM-VPN-REQ-00118 — Controller exposes command, state, event and key-storage handles
 The system SHALL expose from a constructed controller an `AccountCommandSender` for issuing commands, an `AccountStateReceiver` for observing the current state, an `AccountControllerEventReceiver` subscribed to the event broadcast, and a clone of the `WireguardKeysDb`, and each handle MUST remain usable after the controller has been moved into its run loop.
@@ -346,7 +353,7 @@ The system SHALL, on `SyncingNetworkState::enter`, go to `LoggedOutState` when n
 - **THEN** `PendingSubscriptionState` is entered and `AccountControllerState::PendingSubscription` is published
 
 ### Requirement: NYM-VPN-REQ-00133 — Steady states route commands and schedule periodic re-sync
-The system SHALL install the VPN-API credential fetcher on `ReadyState::enter` (logging, not propagating, a failure) and clear it on `ErrorState::enter` and `LoggedOutState::enter`; SHALL re-enter `SyncingNetworkState` in `SyncMode::Optimistic` after 60 minutes in `ReadyState` and after 2 minutes in `ErrorState` or `PendingSubscriptionState`, re-entering the same state instead when the firewall is active; in `ReadyState`, `ErrorState`, `PendingSubscriptionState` and both syncing states SHALL answer `CreateAccount`/`StoreAccount` with `ExistingAccount`, `AccountBalance`/`ObtainTicketbooks` with `AccountNotDecentralised`, `RefreshAccountState(force)` with `Ok(())` followed (unless the firewall is active) by `mark_summary_as_stale` and a mandatory sync when `force` is true or an optimistic sync otherwise, a successful `ForgetAccount` with `LoggedOutState`, and a successful `ResetDeviceIdentity` with a mandatory sync; in `LoggedOutState` SHALL follow `CreateAccount` and a successful `StoreAccount` with a mandatory sync, answer `ForgetAccount`/`RotateKeys`/`ResetDeviceIdentity` with `Ok(())`, identity and summary getters with `Ok(None)`, and account-requiring commands with `NoAccountStored`; in `OfflineState` SHALL handle `CreateAccount`, `StoreAccount`, `RotateKeys`, local getters and deeplink commands and answer every network-requiring command with `AccountCommandError::Offline`; and in `DecentralisedState` SHALL handle `ForgetAccount`, `RotateKeys`, `AccountBalance`, `ObtainTicketbooks`, local getters and deeplink commands and answer everything else with `AccountDecentralised`.
+The system SHALL install the VPN-API credential fetcher on `ReadyState::enter` (logging, not propagating, a failure) and clear it on `ErrorState::enter` and `LoggedOutState::enter`; SHALL re-enter `SyncingNetworkState` in `SyncMode::Optimistic` after 60 minutes in `ReadyState` and after 2 minutes in `ErrorState` or `PendingSubscriptionState`, re-entering the same state instead when the firewall is active; in `ReadyState`, `ErrorState`, `PendingSubscriptionState` and both syncing states SHALL answer `CreateAccount`/`StoreAccount` with `ExistingAccount`, `AccountBalance`/`ObtainTicketbooks` with `AccountNotDecentralised`, `RefreshAccountState(force)` with `Ok(())` followed (unless the firewall is active) by `mark_summary_as_stale` and a mandatory sync when `force` is true or an optimistic sync otherwise, a successful `ForgetAccount` with `LoggedOutState`, and a successful `ResetDeviceIdentity` with a mandatory sync; in `LoggedOutState` SHALL follow a successful `CreateAccount` and a successful `StoreAccount` with a mandatory sync (replying with the error and remaining in `LoggedOutState` when either fails), answer `ForgetAccount`/`RotateKeys`/`ResetDeviceIdentity` with `Ok(())`, identity and summary getters with `Ok(None)`, and account-requiring commands with `NoAccountStored`; in `OfflineState` SHALL handle `CreateAccount`, `StoreAccount`, `RotateKeys`, local getters and deeplink commands and answer every network-requiring command with `AccountCommandError::Offline`; and in `DecentralisedState` SHALL handle `ForgetAccount`, `RotateKeys`, `AccountBalance`, `ObtainTicketbooks`, `CancelPairingProcess`, local getters and deeplink commands and answer everything else with `AccountDecentralised`.
 - **Implementation**: `ReadyState::nym-vpn-core/crates/nym-vpn-account-controller/src/state_machine/ready_state.rs`
 - **Implementation**: `ReadyState.enter::nym-vpn-core/crates/nym-vpn-account-controller/src/state_machine/ready_state.rs`
 - **Implementation**: `ErrorState::nym-vpn-core/crates/nym-vpn-account-controller/src/state_machine/error_state.rs`
@@ -376,6 +383,10 @@ The system SHALL install the VPN-API credential fetcher on `ReadyState::enter` (
 - **WHEN** `StoreAccount` succeeds in `LoggedOutState`
 - **THEN** `Ok(())` is replied and `SyncingNetworkState` is entered in `SyncMode::Mandatory`
 
+#### Scenario: NYM-VPN-SCE-01668 — Create account fails while logged out
+- **WHEN** `CreateAccount` fails in `LoggedOutState`
+- **THEN** the error is replied and the controller remains in `LoggedOutState` without starting a sync
+
 #### Scenario: NYM-VPN-SCE-00459 — Network command while offline
 - **WHEN** `RefreshAccountState`, `RegisterAccount`, `ForgetAccount`, `LinkAccount`, `AccountBalance`, `ObtainTicketbooks`, `ResetDeviceIdentity`, `GetUsage`, `GetDevices` or `GetActiveDevices` arrives in `OfflineState`
 - **THEN** the command is answered with `AccountCommandError::Offline` and the state is unchanged
@@ -403,8 +414,9 @@ The system SHALL, for each `AccountStorageOp` received by the storage task, perf
 - **THEN** the failure is logged and `Ok(())` is still sent on the return channel
 
 ### Requirement: NYM-VPN-REQ-00135 — Account file cleanup removes VPN and mixnet artefacts from the data directory
-The system SHALL, in `remove_files_for_account(data_dir, remove_wireguard_keys_db)`, delete the private and public device key files, the WireGuard keys database only when `remove_wireguard_keys_db` is true, and the mixnet reply-SURB database paths, gateway registration paths, identity and encryption key pairs and ack key derived via `StoragePaths::new_from_dir`; SHALL skip missing files, log (not return) other removal failures, additionally delete corrupted reply-SURB backups whose file name starts with the reply-SURB database name or ends with `.corrupted`, log every file left in the directory, and SHALL return `Error::StoragePaths` when storage paths cannot be derived or `Error::Internal` when the directory cannot be read.
+The system SHALL, in `remove_files_for_account(data_dir, remove_wireguard_keys_db)`, delete the private and public device key files and the identity and encryption key pairs and ack key derived via `StoragePaths::new_from_dir`, and SHALL delete as SQLite databases the reply-SURB database and the gateway registrations database derived via `StoragePaths::new_from_dir`, plus the WireGuard keys database only when `remove_wireguard_keys_db` is true. For each SQLite database the system SHALL delete the database file first and then its `-wal` and `-shm` files. It SHALL NOT attempt to delete the `-wal` and `-shm` files when the database file exists but could not be removed. The system SHALL skip missing files, log (not return) other removal failures, additionally delete corrupted reply-SURB backups whose file name starts with the reply-SURB database name or ends with `.corrupted`, log every file left in the directory, and SHALL return `Error::StoragePaths` when storage paths cannot be derived or `Error::Internal` when the directory cannot be read.
 - **Implementation**: `remove_files_for_account::nym-vpn-core/crates/nym-vpn-account-controller/src/storage/cleanup.rs`
+- **Implementation**: `remove_sqlite_database::nym-vpn-core/crates/nym-vpn-account-controller/src/storage/cleanup.rs`
 
 #### Scenario: NYM-VPN-SCE-00464 — Cleanup keeps the WireGuard keys database
 - **WHEN** `remove_files_for_account` is called with `remove_wireguard_keys_db = false`
@@ -418,8 +430,13 @@ The system SHALL, in `remove_files_for_account(data_dir, remove_wireguard_keys_d
 - **WHEN** `tokio::fs::read_dir(data_dir)` fails while listing leftover files
 - **THEN** `Error::Internal` is returned
 
+#### Scenario: NYM-VPN-SCE-01669 — SQLite database file cannot be removed
+- **WHEN** a SQLite database file to be removed exists but its removal fails with an error other than `NotFound`
+- **THEN** the failure is logged, the database's `-wal` and `-shm` files are not removed, and cleanup continues
+
 ### Requirement: NYM-VPN-REQ-00470 — StoreAccount and CreateAccount validate the mnemonic and persist a registered device
 The system SHALL, in `handle_store_account`, convert the incoming `StorableAccount` to a `VpnAccount` (a parse failure yields `AccountCommandError::InvalidMnemonic`), SHALL, when the account's mode is decentralised, require via `ensure_account_exists_on_chain` that a `NyxdClient.get_account_details` lookup for the mnemonic succeeds and yields a base account (otherwise returning `AccountCommandError::AccountDoesntExistOnChain`) before persisting anything, and SHALL, in both `handle_store_account` and `handle_create_account` (which first generates a fresh mnemonic via `VpnAccount::generate_new`), send `AccountStorageOp::StoreAccount` and update `SharedAccountState.vpn_api_account` and `SharedAccountState.device` from the `Device` the storage task returns.
+When `handle_create_account` is given an optional free pass code, the system SHALL redeem it via `vpn_api_client.redeem_freepass` for the newly generated account before sending any storage operation, and SHALL return the redemption error without storing the account if the redemption fails.
 - **Implementation**: `ensure_account_exists_on_chain::nym-vpn-core/crates/nym-vpn-account-controller/src/commands/handler.rs`
 - **Implementation**: `handle_store_account::nym-vpn-core/crates/nym-vpn-account-controller/src/commands/handler.rs`
 - **Implementation**: `handle_create_account::nym-vpn-core/crates/nym-vpn-account-controller/src/commands/handler.rs`
@@ -433,8 +450,12 @@ The system SHALL, in `handle_store_account`, convert the incoming `StorableAccou
 - **THEN** `AccountStorageOp::StoreAccount` is sent, and on success `SharedAccountState.vpn_api_account` and `SharedAccountState.device` are populated from the returned `Device`
 
 #### Scenario: NYM-VPN-SCE-01549 — A brand-new account is created
-- **WHEN** `handle_create_account` is called
+- **WHEN** `handle_create_account` is called without a free pass code, or with one that is redeemed successfully
 - **THEN** a fresh mnemonic is generated with `VpnAccount::generate_new`, stored via the same `AccountStorageOp::StoreAccount` path, and the shared state is updated identically to a stored account
+
+#### Scenario: NYM-VPN-SCE-01670 — Free pass redemption fails during account creation
+- **WHEN** `handle_create_account` is called with a free pass code and `vpn_api_client.redeem_freepass` returns an error
+- **THEN** the error is returned, no `AccountStorageOp::StoreAccount` is sent, and `SharedAccountState.vpn_api_account` and `SharedAccountState.device` are not updated
 
 ### Requirement: NYM-VPN-REQ-00471 — ForgetAccount tears down device registration, keys, files and bandwidth state before clearing storage
 The system SHALL, in `handle_forget_account`, first attempt `handle_unregister_device` (logging, not propagating, its failure — except that a server response carrying `UNREGISTER_NON_EXISTENT_DEVICE_CODE_ID` is treated as success rather than an error), then clear the WireGuard keys storage (a failure here returns `AccountCommandError::Storage` and aborts before any further step), then call `remove_files_for_account(data_dir, false)` capturing but not yet returning a failure, then reset the bandwidth controller command channel, then send `AccountStorageOp::ForgetAccount` followed by `AccountStorageOp::RemoveAccountSummary`, then clear `vpn_api_account`, `device` and `vpn_account_summary` in shared state and disconnect the `NyxdClient`, and only at the end SHALL surface the captured file-removal failure, if any, as `AccountCommandError::Storage`.
