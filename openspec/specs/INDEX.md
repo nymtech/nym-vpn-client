@@ -2,13 +2,183 @@
 
 # NymVPN Specification Index
 
-2 specs, 11 requirements, grouped by concern (see the naming convention in `openspec/config.yaml`). Each link jumps to the requirement heading inside its spec.
+11 specs, 118 requirements, grouped by concern (see the naming convention in `openspec/config.yaml`). Each link jumps to the requirement heading inside its spec.
 
 ## Contents
 
+- [apps](#apps)
+  - [apple](#apple)
+    - [apps-apple-accountprefetchgates](#apps-apple-accountprefetchgates)
+    - [apps-apple-nym-vpn](#apps-apple-nym-vpn)
+    - [apps-apple-xpc](#apps-apple-xpc)
+  - [android](#android)
+    - [apps-android-billing](#apps-android-billing)
+    - [apps-android-connectivity](#apps-android-connectivity)
+    - [apps-android-geoexclusion](#apps-android-geoexclusion)
+    - [apps-android-nym-vpn](#apps-android-nym-vpn)
+    - [apps-android-passphrase](#apps-android-passphrase)
+    - [apps-android-processing](#apps-android-processing)
 - [core](#core)
   - [core-nym-favorites](#core-nym-favorites)
   - [core-secure-dns](#core-secure-dns)
+
+## apps
+
+### apple
+
+#### [apps-apple-accountprefetchgates](./apps-apple-accountprefetchgates/spec.md)
+
+The `AccountPrefetchGates` Swift module in `nym-vpn-apple/Services` holds the pure, side-effect-free policy layer for the iOS/macOS account onboarding, login, purchase and zk-nym prefetch flows. It decides when the app may prefetch zk-nym tickets, how account summary refreshes are scheduled, how an authentication outcome is classified and routed, how the drawer session reacts to auth, checkout and processing events, when a plan purchase is offered, and how the login processing screen paces its carousel and progress bar. Every gate is a static function on an enum (or a `struct` value type) so it can be unit-tested without a `CredentialsManager`; the only effectful contract is the `AccountProcessing` protocol, which the orchestrator drives and `CredentialsManager` implements. Consumers are `CredentialsManager`, `BackgroundRefreshScheduler`, `AppFeatureViewModel`, `ProcessingAccountViewModel`, `OneClickViewModel`, and the Settings create-account and purchase screens.
+
+- [NYM-VPN-REQ-00001 — Tunnel and zk-nym prefetch gates are pure predicates over account state](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00001--tunnel-and-zk-nym-prefetch-gates-are-pure-predicates-over-account-state)
+- [NYM-VPN-REQ-00002 — Account summary refresh is forced when the account is not active and polls on a fixed backoff](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00002--account-summary-refresh-is-forced-when-the-account-is-not-active-and-polls-on-a-fixed-backoff)
+- [NYM-VPN-REQ-00003 — Prefetch orchestration sequences summary sync before a gated zk-nym prefetch](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00003--prefetch-orchestration-sequences-summary-sync-before-a-gated-zk-nym-prefetch)
+- [NYM-VPN-REQ-00004 — Onboarding account preparation waits on typed phases and debounces offline failure](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00004--onboarding-account-preparation-waits-on-typed-phases-and-debounces-offline-failure)
+- [NYM-VPN-REQ-00005 — Authentication completion is classified from the synced summary and routed to purchase or processing](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00005--authentication-completion-is-classified-from-the-synced-summary-and-routed-to-purchase-or-processing)
+- [NYM-VPN-REQ-00006 — Credential import is promoted to processing only outside an auth handoff and with a usable account token](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00006--credential-import-is-promoted-to-processing-only-outside-an-auth-handoff-and-with-a-usable-account-token)
+- [NYM-VPN-REQ-00007 — The session reducer tracks the auth handoff and is idempotent on completion](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00007--the-session-reducer-tracks-the-auth-handoff-and-is-idempotent-on-completion)
+- [NYM-VPN-REQ-00008 — The session reducer drives the purchase lifecycle and honours a checkout dismiss ledger](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00008--the-session-reducer-drives-the-purchase-lifecycle-and-honours-a-checkout-dismiss-ledger)
+- [NYM-VPN-REQ-00009 — Plan purchase is offered only when the account is not effectively active](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00009--plan-purchase-is-offered-only-when-the-account-is-not-effectively-active)
+- [NYM-VPN-REQ-00010 — Onboarding progress is monotonic and processing screens gate navigation on readiness](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00010--onboarding-progress-is-monotonic-and-processing-screens-gate-navigation-on-readiness)
+- [NYM-VPN-REQ-00011 — Login processing UI paces a three-step setup carousel in lockstep with the progress bar](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00011--login-processing-ui-paces-a-three-step-setup-carousel-in-lockstep-with-the-progress-bar)
+- [NYM-VPN-REQ-00012 — Purchase transition, purchase-screen chrome and Santa QA helpers are fixed constants and predicates](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00012--purchase-transition-purchase-screen-chrome-and-santa-qa-helpers-are-fixed-constants-and-predicates)
+- [NYM-VPN-REQ-00013 — IAP feedback, post-purchase, environment-change and web checkout policies are deterministic](./apps-apple-accountprefetchgates/spec.md#requirement-nym-vpn-req-00013--iap-feedback-post-purchase-environment-change-and-web-checkout-policies-are-deterministic)
+
+#### [apps-apple-nym-vpn](./apps-apple-nym-vpn/spec.md)
+
+The `nym-vpn-apple` domain is the native Apple client for Nym VPN. It comprises three executables built from one Xcode workspace: the iOS app (`NymVPN`), the macOS app (`NymVPNDaemon`, which also hosts a menu bar item and drives the `nym-vpnd` daemon over gRPC), and the `NymMixnetTunnel` network extension that runs the Rust `NymVPNLib` UniFFI library inside an `NEPacketTunnelProvider`. The domain also carries the Swift package manifests, Xcode schemes, fastlane lanes, Maestro UI flows, and the `Makefile` that produces the `NymVPNLib` xcframework from `nym-vpn-core/crates/nym-vpn-lib-uniffi`. Feature code lives in the `Home`, `Services`, `ServicesIOS`, `ServicesMacOS`, `ServicesMutual`, `Settings`, `Theme`, and `UIComponents` packages; this spec covers the app entry points, the tunnel extension, and the contracts between them.
+
+- [NYM-VPN-REQ-00177 — The tunnel extension bootstraps file logging before any tunnel work](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00177--the-tunnel-extension-bootstraps-file-logging-before-any-tunnel-work)
+- [NYM-VPN-REQ-00178 — Starting the tunnel requires a saved mixnet configuration and a running service](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00178--starting-the-tunnel-requires-a-saved-mixnet-configuration-and-a-running-service)
+- [NYM-VPN-REQ-00179 — The gateway-independence pre-flight can suspend connection until the user consents](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00179--the-gateway-independence-pre-flight-can-suspend-connection-until-the-user-consents)
+- [NYM-VPN-REQ-00180 — Stopping the tunnel shuts the service down and detaches the provider](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00180--stopping-the-tunnel-shuts-the-service-down-and-detaches-the-provider)
+- [NYM-VPN-REQ-00181 — App messages are JSON-encoded commands answered only for status](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00181--app-messages-are-json-encoded-commands-answered-only-for-status)
+- [NYM-VPN-REQ-00182 — Status responses project library tunnel state onto the shared TunnelStatus model](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00182--status-responses-project-library-tunnel-state-onto-the-shared-tunnelstatus-model)
+- [NYM-VPN-REQ-00183 — The tunnel actor serialises library events and drives NEPacketTunnelProvider reassertion](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00183--the-tunnel-actor-serialises-library-events-and-drives-nepackettunnelprovider-reassertion)
+- [NYM-VPN-REQ-00184 — Library network settings are converted to NetworkExtension settings](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00184--library-network-settings-are-converted-to-networkextension-settings)
+- [NYM-VPN-REQ-00185 — The iOS app initialises shared managers and protects the screen when inactive](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00185--the-ios-app-initialises-shared-managers-and-protects-the-screen-when-inactive)
+- [NYM-VPN-REQ-00186 — Incoming URLs are routed through the deeplink manager](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00186--incoming-urls-are-routed-through-the-deeplink-manager)
+- [NYM-VPN-REQ-00187 — The macOS app honours the configured app mode for dock, menu bar, and termination](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00187--the-macos-app-honours-the-configured-app-mode-for-dock-menu-bar-and-termination)
+- [NYM-VPN-REQ-00188 — The macOS menu bar item reflects tunnel status and offers connect/disconnect](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00188--the-macos-menu-bar-item-reflects-tunnel-status-and-offers-connectdisconnect)
+- [NYM-VPN-REQ-00189 — The quit modal offers close-window, quit, and cancel outcomes](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00189--the-quit-modal-offers-close-window-quit-and-cancel-outcomes)
+- [NYM-VPN-REQ-00190 — NymVPNLib is produced from the UniFFI crate as a Swift binary package](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00190--nymvpnlib-is-produced-from-the-uniffi-crate-as-a-swift-binary-package)
+- [NYM-VPN-REQ-00440 — The PKG preinstall script tears down every prior daemon registration before the new payload lands](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00440--the-pkg-preinstall-script-tears-down-every-prior-daemon-registration-before-the-new-payload-lands)
+- [NYM-VPN-REQ-00441 — nym-setup's prepare-restart subcommand is currently a no-op placeholder](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00441--nym-setups-prepare-restart-subcommand-is-currently-a-no-op-placeholder)
+- [NYM-VPN-REQ-00442 — nym-setup registers nym-vpnd as a root LaunchDaemon bound to the app bundle](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00442--nym-setup-registers-nym-vpnd-as-a-root-launchdaemon-bound-to-the-app-bundle)
+- [NYM-VPN-REQ-00443 — The PKG postinstall script finalizes daemon registration and relaunches the app for the console user](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00443--the-pkg-postinstall-script-finalizes-daemon-registration-and-relaunches-the-app-for-the-console-user)
+- [NYM-VPN-REQ-00444 — The macOS PKG build restricts install location, enforces a minimum OS version, and requires the app to be closed](./apps-apple-nym-vpn/spec.md#requirement-nym-vpn-req-00444--the-macos-pkg-build-restricts-install-location-enforces-a-minimum-os-version-and-requires-the-app-to-be-closed)
+
+#### [apps-apple-xpc](./apps-apple-xpc/spec.md)
+
+The `xpc` module of the `nym-ipc` crate is the macOS transport between the Nym VPN daemon (`nym-vpnd`) and its clients (`nym-vpnc`, the desktop app, and the Apple app). It wraps an Apple XPC Mach service in a byte stream so that tonic/gRPC can run over it unchanged: the daemon publishes an `NSXPCListener` on the Mach service `net.nymtech.vpn.daemon`, each client opens a privileged `NSXPCConnection` to that name, and both sides exchange raw `NSData` frames through a single Objective-C protocol method `write:`. Each accepted or opened connection is exposed as an `XpcConnection` implementing tokio `AsyncRead` + `AsyncWrite` and tonic `Connected`. All Objective-C objects are created and kept alive on a dedicated single-threaded runtime (`LocalSpawner`) so that non-`Send` Foundation objects never cross threads. Client authentication is delegated to XPC code-signing requirements rather than to the crate's generic authentication layer. This module is only compiled on macOS in release builds or when the `xpc` cargo feature is enabled; debug macOS builds without the feature fall back to a Unix domain socket transport.
+
+- [NYM-VPN-REQ-00362 — XPC transport is selected by target and build profile and links the Objective-C protocol](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00362--xpc-transport-is-selected-by-target-and-build-profile-and-links-the-objective-c-protocol)
+- [NYM-VPN-REQ-00363 — Objective-C XPC objects live on a dedicated single-threaded runtime](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00363--objective-c-xpc-objects-live-on-a-dedicated-single-threaded-runtime)
+- [NYM-VPN-REQ-00364 — Daemon publishes an XPC listener on the fixed Mach service name](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00364--daemon-publishes-an-xpc-listener-on-the-fixed-mach-service-name)
+- [NYM-VPN-REQ-00365 — Each accepted XPC connection is wired into a bidirectional byte stream](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00365--each-accepted-xpc-connection-is-wired-into-a-bidirectional-byte-stream)
+- [NYM-VPN-REQ-00366 — Client opens a privileged XPC connection to the daemon](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00366--client-opens-a-privileged-xpc-connection-to-the-daemon)
+- [NYM-VPN-REQ-00367 — Reading from an XpcConnection delivers received frames without loss or overlap](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00367--reading-from-an-xpcconnection-delivers-received-frames-without-loss-or-overlap)
+- [NYM-VPN-REQ-00368 — Writing to an XpcConnection sends each buffer as one XPC message](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00368--writing-to-an-xpcconnection-sends-each-buffer-as-one-xpc-message)
+- [NYM-VPN-REQ-00369 — XPC connections are served to tonic as pre-authenticated transports](./apps-apple-xpc/spec.md#requirement-nym-vpn-req-00369--xpc-connections-are-served-to-tonic-as-pre-authenticated-transports)
+
+### android
+
+#### [apps-android-billing](./apps-android-billing/spec.md)
+
+The `billing` domain provides in-app subscription purchasing for the Nym VPN Android client. A standalone `billing` Gradle library module defines a flavour-neutral `Billing` interface and a `initBilling` factory whose implementation is selected at build time by the `type` product flavour: the `general` flavour wraps the Google Play Billing client and exposes the `nym.monthly` and `nym.yearly` subscription products, while the `fdroid` and `mock` flavours return an inert implementation that reports billing as unavailable. The app module wraps the library behind a `BillingManager` interface, implemented by the Hilt-injected `NymBillingManager`, which isolates callers (the main activity and the onboarding, auth, plan-selection, and payment view models) from any exception thrown by the underlying store client. Store results are surfaced as a `PurchaseInfo` state flow and a replayed `products` flow; only `hasActiveSubscription()` returns its outcome directly as a `Boolean`.
+
+- [NYM-VPN-REQ-00022 — Billing implementation is selected by product flavour](./apps-android-billing/spec.md#requirement-nym-vpn-req-00022--billing-implementation-is-selected-by-product-flavour)
+- [NYM-VPN-REQ-00023 — Non-store flavours are inert and report billing unavailable](./apps-android-billing/spec.md#requirement-nym-vpn-req-00023--non-store-flavours-are-inert-and-report-billing-unavailable)
+- [NYM-VPN-REQ-00024 — Play Billing connection is established once and refreshes purchases on success](./apps-android-billing/spec.md#requirement-nym-vpn-req-00024--play-billing-connection-is-established-once-and-refreshes-purchases-on-success)
+- [NYM-VPN-REQ-00025 — Subscription catalogue is fetched for the two Nym products](./apps-android-billing/spec.md#requirement-nym-vpn-req-00025--subscription-catalogue-is-fetched-for-the-two-nym-products)
+- [NYM-VPN-REQ-00026 — Purchase flow is launched with the first priced offer and the user's account id](./apps-android-billing/spec.md#requirement-nym-vpn-req-00026--purchase-flow-is-launched-with-the-first-priced-offer-and-the-users-account-id)
+- [NYM-VPN-REQ-00027 — Active subscription is determined from owned Nym products](./apps-android-billing/spec.md#requirement-nym-vpn-req-00027--active-subscription-is-determined-from-owned-nym-products)
+- [NYM-VPN-REQ-00028 — Purchases are refreshed and unacknowledged purchases are acknowledged after connection](./apps-android-billing/spec.md#requirement-nym-vpn-req-00028--purchases-are-refreshed-and-unacknowledged-purchases-are-acknowledged-after-connection)
+- [NYM-VPN-REQ-00029 — Store results and purchase updates are mapped to flavour-neutral models](./apps-android-billing/spec.md#requirement-nym-vpn-req-00029--store-results-and-purchase-updates-are-mapped-to-flavour-neutral-models)
+- [NYM-VPN-REQ-00030 — Play product details are reduced to display-ready product data](./apps-android-billing/spec.md#requirement-nym-vpn-req-00030--play-product-details-are-reduced-to-display-ready-product-data)
+- [NYM-VPN-REQ-00031 — App-layer billing manager isolates callers from store exceptions](./apps-android-billing/spec.md#requirement-nym-vpn-req-00031--app-layer-billing-manager-isolates-callers-from-store-exceptions)
+- [NYM-VPN-REQ-00032 — Billing contract and models are flavour-neutral](./apps-android-billing/spec.md#requirement-nym-vpn-req-00032--billing-contract-and-models-are-flavour-neutral)
+
+#### [apps-android-connectivity](./apps-android-connectivity/spec.md)
+
+The `connectivity` Android library module (`net.nymtech.connectivity`) reports whether the device currently has validated internet access, independent of the VPN tunnel itself. It exposes a single `NetworkService` interface whose `networkStatus` cold `Flow<NetworkStatus>` is backed by `NetworkConnectivityService`, which wraps the platform `ConnectivityManager` network-callback API and an airplane-mode broadcast receiver. The Android app's Hilt module binds `NetworkConnectivityService` as the `NetworkService` implementation for `NymVpn`, `AppViewModel`, `MainViewModel`, and `AppUiState`, which gate work on connectivity and derive the displayed connection state; the `core` module's `VpnConnectivityBridge` additionally constructs `NetworkConnectivityService` directly from the `VpnService` context and forwards each status to Rust `ConnectivityObserver`s.
+
+- [NYM-VPN-REQ-00033 — Network status is modelled as a three-state sealed type behind an interface](./apps-android-connectivity/spec.md#requirement-nym-vpn-req-00033--network-status-is-modelled-as-a-three-state-sealed-type-behind-an-interface)
+- [NYM-VPN-REQ-00034 — The service binds to the application context and ConnectivityManager at construction](./apps-android-connectivity/spec.md#requirement-nym-vpn-req-00034--the-service-binds-to-the-application-context-and-connectivitymanager-at-construction)
+- [NYM-VPN-REQ-00035 — Internet availability requires both INTERNET and VALIDATED capabilities](./apps-android-connectivity/spec.md#requirement-nym-vpn-req-00035--internet-availability-requires-both-internet-and-validated-capabilities)
+- [NYM-VPN-REQ-00036 — Collection emits an initial status and registers a filtered network callback](./apps-android-connectivity/spec.md#requirement-nym-vpn-req-00036--collection-emits-an-initial-status-and-registers-a-filtered-network-callback)
+- [NYM-VPN-REQ-00037 — Networks gaining validated internet emit Connected](./apps-android-connectivity/spec.md#requirement-nym-vpn-req-00037--networks-gaining-validated-internet-emit-connected)
+- [NYM-VPN-REQ-00038 — Losing the last usable network emits Disconnected](./apps-android-connectivity/spec.md#requirement-nym-vpn-req-00038--losing-the-last-usable-network-emits-disconnected)
+- [NYM-VPN-REQ-00039 — Airplane mode is observed via broadcast and emits Disconnected when internet is gone](./apps-android-connectivity/spec.md#requirement-nym-vpn-req-00039--airplane-mode-is-observed-via-broadcast-and-emits-disconnected-when-internet-is-gone)
+- [NYM-VPN-REQ-00040 — Emissions are de-duplicated, moved off the main thread, and debounced](./apps-android-connectivity/spec.md#requirement-nym-vpn-req-00040--emissions-are-de-duplicated-moved-off-the-main-thread-and-debounced)
+- [NYM-VPN-REQ-00041 — Cancelling collection unregisters platform listeners](./apps-android-connectivity/spec.md#requirement-nym-vpn-req-00041--cancelling-collection-unregisters-platform-listeners)
+- [NYM-VPN-REQ-00042 — App consumers gate work and derive UI state from the status flow](./apps-android-connectivity/spec.md#requirement-nym-vpn-req-00042--app-consumers-gate-work-and-derive-ui-state-from-the-status-flow)
+- [NYM-VPN-REQ-00043 — The VPN service bridges network status to Rust connectivity observers](./apps-android-connectivity/spec.md#requirement-nym-vpn-req-00043--the-vpn-service-bridges-network-status-to-rust-connectivity-observers)
+
+#### [apps-android-geoexclusion](./apps-android-geoexclusion/spec.md)
+
+The `geoexclusion` domain is the Android settings screen for the geo-exclusion (region bypass) feature of the Nym VPN client. It lets the user toggle geo exclusion on and off, view and edit the local SOCKS5 proxy port that excluded traffic is routed through, copy the proxy address to the clipboard, and navigate to setup instructions. The screen is a Jetpack Compose composable backed by a Hilt `GeoExclusionViewModel` that persists changes through the `VpnConfigRepository` as `CoreVpnConfigUpdate` operations, and it is reached from the application's `MainActivity` navigation graph.
+
+- [NYM-VPN-REQ-00044 — Screen state is derived from the shared VPN configuration](./apps-android-geoexclusion/spec.md#requirement-nym-vpn-req-00044--screen-state-is-derived-from-the-shared-vpn-configuration)
+- [NYM-VPN-REQ-00045 — Toggling geo exclusion is persisted through the VPN config repository](./apps-android-geoexclusion/spec.md#requirement-nym-vpn-req-00045--toggling-geo-exclusion-is-persisted-through-the-vpn-config-repository)
+- [NYM-VPN-REQ-00046 — A failed start is surfaced as a warning](./apps-android-geoexclusion/spec.md#requirement-nym-vpn-req-00046--a-failed-start-is-surfaced-as-a-warning)
+- [NYM-VPN-REQ-00047 — Port input is validated on commit](./apps-android-geoexclusion/spec.md#requirement-nym-vpn-req-00047--port-input-is-validated-on-commit)
+- [NYM-VPN-REQ-00048 — A valid port is persisted through the VPN config repository](./apps-android-geoexclusion/spec.md#requirement-nym-vpn-req-00048--a-valid-port-is-persisted-through-the-vpn-config-repository)
+- [NYM-VPN-REQ-00049 — The SOCKS5 proxy address can be copied to the clipboard](./apps-android-geoexclusion/spec.md#requirement-nym-vpn-req-00049--the-socks5-proxy-address-can-be-copied-to-the-clipboard)
+- [NYM-VPN-REQ-00050 — Screen content depends on whether geo exclusion is enabled](./apps-android-geoexclusion/spec.md#requirement-nym-vpn-req-00050--screen-content-depends-on-whether-geo-exclusion-is-enabled)
+- [NYM-VPN-REQ-00051 — Setup instructions are reached through the shared navigation controller](./apps-android-geoexclusion/spec.md#requirement-nym-vpn-req-00051--setup-instructions-are-reached-through-the-shared-navigation-controller)
+
+#### [apps-android-nym-vpn](./apps-android-nym-vpn/spec.md)
+
+The `nym-vpn-android` domain is the build, packaging, code-quality, and UI-validation scaffolding for the NymVPN Android client. It comprises the Gradle settings and root build script that assemble the `app`, `core`, `connectivity`, `logcatter`, and `billing` modules, the `app` module's build script that defines build types, product flavors, signing, output naming, and generated `BuildConfig` fields, the R8/ProGuard keep rules that protect the UniFFI, JNA, and navigation boundaries through shrinking, the ktlint/detekt/editorconfig configuration enforced on every module, the version catalog pinning third-party dependencies, and the Maestro flows that exercise the `mock` flavor end to end. The Kotlin application sources live in sibling domains; this domain governs how they are built, checked, signed, and smoke-tested.
+
+- [NYM-VPN-REQ-00136 — The project is assembled as a fixed set of Gradle modules with a locked dependency source policy](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00136--the-project-is-assembled-as-a-fixed-set-of-gradle-modules-with-a-locked-dependency-source-policy)
+- [NYM-VPN-REQ-00137 — The app module declares a stable application identity, SDK envelope, and generated BuildConfig fields](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00137--the-app-module-declares-a-stable-application-identity-sdk-envelope-and-generated-buildconfig-fields)
+- [NYM-VPN-REQ-00138 — Four build types produce distinguishable, side-by-side installable variants](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00138--four-build-types-produce-distinguishable-side-by-side-installable-variants)
+- [NYM-VPN-REQ-00139 — Distribution channel is selected by a single product-flavor dimension](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00139--distribution-channel-is-selected-by-a-single-product-flavor-dimension)
+- [NYM-VPN-REQ-00140 — Output APKs and version names encode flavor, build type, and nightly timestamp](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00140--output-apks-and-version-names-encode-flavor-build-type-and-nightly-timestamp)
+- [NYM-VPN-REQ-00141 — Release signing credentials are sourced from the environment, then a local file, then a blank template](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00141--release-signing-credentials-are-sourced-from-the-environment-then-a-local-file-then-a-blank-template)
+- [NYM-VPN-REQ-00142 — Shrinking preserves the FFI, JNA, navigation, and inter-module boundaries](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00142--shrinking-preserves-the-ffi-jna-navigation-and-inter-module-boundaries)
+- [NYM-VPN-REQ-00143 — The core module builds the native Rust library via a Makefile-driven task and cleans stale native binaries](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00143--the-core-module-builds-the-native-rust-library-via-a-makefile-driven-task-and-cleans-stale-native-binaries)
+- [NYM-VPN-REQ-00144 — ktlint and detekt are enforced on every module and skip generated bindings](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00144--ktlint-and-detekt-are-enforced-on-every-module-and-skip-generated-bindings)
+- [NYM-VPN-REQ-00145 — Source formatting follows the shared editorconfig with Compose-friendly ktlint exceptions](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00145--source-formatting-follows-the-shared-editorconfig-with-compose-friendly-ktlint-exceptions)
+- [NYM-VPN-REQ-00146 — Third-party dependency licenses and versions are constrained centrally](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00146--third-party-dependency-licenses-and-versions-are-constrained-centrally)
+- [NYM-VPN-REQ-00147 — Maestro flows validate the mock-flavor UI from a clean, permission-granted launch](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00147--maestro-flows-validate-the-mock-flavor-ui-from-a-clean-permission-granted-launch)
+- [NYM-VPN-REQ-00148 — Maestro flows cover node details, settings surfaces, and the account lifecycle](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00148--maestro-flows-cover-node-details-settings-surfaces-and-the-account-lifecycle)
+- [NYM-VPN-REQ-00149 — Generated bindings, native libraries, and build outputs are excluded from version control](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00149--generated-bindings-native-libraries-and-build-outputs-are-excluded-from-version-control)
+- [NYM-VPN-REQ-00437 — The tunnel engine runs in-process inside the app's own foreground VpnService, with no separate daemon or RPC layer](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00437--the-tunnel-engine-runs-in-process-inside-the-apps-own-foreground-vpnservice-with-no-separate-daemon-or-rpc-layer)
+- [NYM-VPN-REQ-00438 — The Compose UI reaches VpnCoreController by binding to VpnService, not through any daemon RPC](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00438--the-compose-ui-reaches-vpncorecontroller-by-binding-to-vpnservice-not-through-any-daemon-rpc)
+- [NYM-VPN-REQ-00439 — VpnService runs as a foreground service whose persistent notification tracks tunnel state](./apps-android-nym-vpn/spec.md#requirement-nym-vpn-req-00439--vpnservice-runs-as-a-foreground-service-whose-persistent-notification-tracks-tunnel-state)
+
+#### [apps-android-passphrase](./apps-android-passphrase/spec.md)
+
+The `passphrase` domain is the Android account-passphrase screen in the Nym VPN client. It loads the user's 24-word account mnemonic from the backend, keeps it hidden behind a reveal button that is gated by device authentication (biometric or device credential) where available, and once revealed offers three export actions (save to the Android credential manager, download to a user-chosen text file, copy to the clipboard). The user must tick an acknowledgement checkbox before the Continue button will pop the screen off the navigation stack. The screen is reached via the `Route.Passphrase` destination registered in `MainActivity` and reacts to a navigation-bar info event by showing an explanatory modal.
+
+- [NYM-VPN-REQ-00260 — The passphrase is loaded from the backend on view-model creation](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00260--the-passphrase-is-loaded-from-the-backend-on-view-model-creation)
+- [NYM-VPN-REQ-00261 — The passphrase is hidden until the user explicitly reveals it](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00261--the-passphrase-is-hidden-until-the-user-explicitly-reveals-it)
+- [NYM-VPN-REQ-00262 — Revealing the passphrase is gated by device authentication when possible](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00262--revealing-the-passphrase-is-gated-by-device-authentication-when-possible)
+- [NYM-VPN-REQ-00263 — The reveal state is reported to the host through onBackButtonVisibilityChange](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00263--the-reveal-state-is-reported-to-the-host-through-onbackbuttonvisibilitychange)
+- [NYM-VPN-REQ-00264 — Copy places the space-joined passphrase on the clipboard](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00264--copy-places-the-space-joined-passphrase-on-the-clipboard)
+- [NYM-VPN-REQ-00265 — Download writes the passphrase to a user-chosen text file](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00265--download-writes-the-passphrase-to-a-user-chosen-text-file)
+- [NYM-VPN-REQ-00266 — Save stores the passphrase in the Android credential manager](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00266--save-stores-the-passphrase-in-the-android-credential-manager)
+- [NYM-VPN-REQ-00267 — Continue requires explicit acknowledgement and pops the screen](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00267--continue-requires-explicit-acknowledgement-and-pops-the-screen)
+- [NYM-VPN-REQ-00268 — The navigation-bar info event opens the passphrase info modal](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00268--the-navigation-bar-info-event-opens-the-passphrase-info-modal)
+- [NYM-VPN-REQ-00269 — A light/dark preview renders the revealed screen with sample words](./apps-android-passphrase/spec.md#requirement-nym-vpn-req-00269--a-lightdark-preview-renders-the-revealed-screen-with-sample-words)
+
+#### [apps-android-processing](./apps-android-processing/spec.md)
+
+The `processing` domain is the Android login-processing bottom sheet shown after a user signs in. It drives a timed "setting up" carousel with a four-segment progress bar, waits for the account controller to settle into a state that permits login, shows credentials-loading copy while the backend is still syncing, and then either presents a short welcome phase and routes the user onward or surfaces a failure or timeout via a snackbar. It is composed of `LoginProcessingViewModel` (orchestration), `LoginReadiness` (pure state classification), `ProcessingCopy` (timing constants, copy resources and routing decisions) and `ProcessingComponent` (the Compose UI). It depends on `BackendManager` for the account state flow and `SettingsRepository` for the technical opt-in completion flag, and is hosted by `MainBottomSheet`.
+
+- [NYM-VPN-REQ-00278 — Account controller states are classified into login readiness outcomes](./apps-android-processing/spec.md#requirement-nym-vpn-req-00278--account-controller-states-are-classified-into-login-readiness-outcomes)
+- [NYM-VPN-REQ-00279 — Readiness predicates identify settled and inactive-subscription states](./apps-android-processing/spec.md#requirement-nym-vpn-req-00279--readiness-predicates-identify-settled-and-inactive-subscription-states)
+- [NYM-VPN-REQ-00280 — Starting processing is idempotent and resets observable state](./apps-android-processing/spec.md#requirement-nym-vpn-req-00280--starting-processing-is-idempotent-and-resets-observable-state)
+- [NYM-VPN-REQ-00281 — The setup carousel advances copy and progress on a fixed schedule](./apps-android-processing/spec.md#requirement-nym-vpn-req-00281--the-setup-carousel-advances-copy-and-progress-on-a-fixed-schedule)
+- [NYM-VPN-REQ-00282 — Credentials-loading copy cycles while the backend is syncing after the carousel](./apps-android-processing/spec.md#requirement-nym-vpn-req-00282--credentials-loading-copy-cycles-while-the-backend-is-syncing-after-the-carousel)
+- [NYM-VPN-REQ-00283 — Account readiness work refreshes, then waits up to 60 seconds for a terminal state](./apps-android-processing/spec.md#requirement-nym-vpn-req-00283--account-readiness-work-refreshes-then-waits-up-to-60-seconds-for-a-terminal-state)
+- [NYM-VPN-REQ-00284 — Completion waits for both the carousel and the work, then routes by result](./apps-android-processing/spec.md#requirement-nym-vpn-req-00284--completion-waits-for-both-the-carousel-and-the-work-then-routes-by-result)
+- [NYM-VPN-REQ-00285 — Post-login and timeout routes depend on subscription state and technical opt-in](./apps-android-processing/spec.md#requirement-nym-vpn-req-00285--post-login-and-timeout-routes-depend-on-subscription-state-and-technical-opt-in)
+- [NYM-VPN-REQ-00286 — Processing copy and failure messages are derived from phase and account state](./apps-android-processing/spec.md#requirement-nym-vpn-req-00286--processing-copy-and-failure-messages-are-derived-from-phase-and-account-state)
+- [NYM-VPN-REQ-00287 — The processing sheet starts processing, renders the step bar and copy, and navigates on completion](./apps-android-processing/spec.md#requirement-nym-vpn-req-00287--the-processing-sheet-starts-processing-renders-the-step-bar-and-copy-and-navigates-on-completion)
 
 ## core
 
