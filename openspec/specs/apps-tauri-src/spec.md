@@ -98,7 +98,7 @@ The system SHALL, when `Db::new` fails during Tauri setup, hide the main window 
 - **THEN** its inner size is 360x400; on other platforms it is 480x600
 
 ### Requirement: NYM-VPN-REQ-00301 — The main window is created hidden with an injected environment and stays resident on close
-The system SHALL create the `main` webview window hidden, titled `NymVPN`, loading `index.html` with inner size 328x710, minimum 290x200 on Linux (250x200 elsewhere) and maximum 800x1400, SHALL inject `window._APP` as the JSON of a `WindowInitEnv` (dev mode, updater enabled, no-splash, default VPN mode, default sentry/netstats/quic flags, optional startup error) falling back to `{}` when serialisation fails, SHALL treat `--nosplash` or a truthy `APP_NOSPLASH` environment variable as disabling the splash screen, SHALL set the webview background to `#ebeef4` (light) or `#242b2d` (dark) according to the saved `ui-theme` key or the system theme, SHALL hide rather than close the main window on a close request, SHALL raise the maximum size to 1000x1600 when the current monitor is wider than 2560 px, and SHALL show, unminimise and focus the main window (creating it if missing) when a second app instance is launched.
+The system SHALL create the `main` webview window hidden, titled `NymVPN`, loading `index.html` with inner size 328x710, minimum 290x200 on Linux (250x200 elsewhere) and maximum 800x1400, SHALL inject `window._APP` as the JSON of a `WindowInitEnv` (dev mode, updater enabled, no-splash, default VPN mode, default sentry/netstats flags, default bridge mode, optional startup error) falling back to `{}` when serialisation fails, SHALL treat `--nosplash` or a truthy `APP_NOSPLASH` environment variable as disabling the splash screen, SHALL set the webview background to `#ebeef4` (light) or `#242b2d` (dark) according to the saved `ui-theme` key or the system theme, SHALL hide rather than close the main window on a close request, SHALL raise the maximum size to 1000x1600 when the current monitor is wider than 2560 px, and SHALL show, unminimise and focus the main window (creating it if missing) when a second app instance is launched.
 - **Implementation**: `AppWindow::nym-vpn-app/src-tauri/src/window.rs`
 - **Implementation**: `AppWindow.create_main_window::nym-vpn-app/src-tauri/src/window.rs`
 - **Implementation**: `AppWindow.set_bg_color::nym-vpn-app/src-tauri/src/window.rs`
@@ -136,13 +136,14 @@ The system SHALL create the `main` webview window hidden, titled `NymVPN`, loadi
 - **THEN** the window's resizable flag is toggled off and back on to restore title-bar buttons
 
 ### Requirement: NYM-VPN-REQ-00302 — Backend state changes are emitted to the frontend as named Tauri events
-The system SHALL emit `vpnd-status`, `vpn-config`, `tunnel-state`, `account-state`, `mixnet-event`, `diagnostics-suggested` and (Linux only) `update-pending` events through the Tauri `AppHandle`, SHALL wrap tunnel state in a `TunnelStateEvent` containing the state and an optional `BackendError`, SHALL map mixnet events `EntryGwDown`, `ExitGwDownIpv4`, `ExitGwDownIpv6`, `ExitGwRoutingErrorIpv4`, `ExitGwRoutingErrorIpv6` and `NoBandwidth` to `MixnetEventPayload::Error` with the matching `ErrorKey` while passing all other mixnet events through as `MixnetEventPayload::Event`, and SHALL ignore emit failures.
+The system SHALL emit `vpnd-status`, `vpn-config`, `tunnel-state`, `account-state`, `mixnet-event`, `diagnostics-suggested`, `conflict-detected` and (Linux only) `update-pending` events through the Tauri `AppHandle`, SHALL wrap tunnel state in a `TunnelStateEvent` containing the state and an optional `BackendError`, SHALL map mixnet events `EntryGwDown`, `ExitGwDownIpv4`, `ExitGwDownIpv6`, `ExitGwRoutingErrorIpv4`, `ExitGwRoutingErrorIpv6` and `NoBandwidth` to `MixnetEventPayload::Error` with the matching `ErrorKey` while passing all other mixnet events through as `MixnetEventPayload::Event`, and SHALL ignore emit failures.
 - **Implementation**: `TunnelStateEvent::nym-vpn-app/src-tauri/src/events.rs`
 - **Implementation**: `TunnelStateEvent.new::nym-vpn-app/src-tauri/src/events.rs`
 - **Implementation**: `MixnetEventPayload::nym-vpn-app/src-tauri/src/events.rs`
 - **Implementation**: `MixnetEventPayload.new::nym-vpn-app/src-tauri/src/events.rs`
 - **Implementation**: `AppHandleEventEmitter.emit_disconnected::nym-vpn-app/src-tauri/src/events.rs`
 - **Implementation**: `AppHandleEventEmitter.emit_mixnet_event::nym-vpn-app/src-tauri/src/events.rs`
+- **Implementation**: `AppHandleEventEmitter.emit_conflict_detected::nym-vpn-app/src-tauri/src/events.rs`
 
 #### Scenario: NYM-VPN-SCE-01032 — Tunnel disconnects with an error
 - **WHEN** `emit_disconnected` is called with `Some(error)`
@@ -155,6 +156,10 @@ The system SHALL emit `vpnd-status`, `vpn-config`, `tunnel-state`, `account-stat
 #### Scenario: NYM-VPN-SCE-01034 — Remaining bandwidth is reported
 - **WHEN** `emit_mixnet_event` is called with `MixnetEvent::RemainingBandwidth(n)`
 - **THEN** a `mixnet-event` is emitted with the event wrapped in the `event` variant
+
+#### Scenario: NYM-VPN-SCE-01650 — A conflict is detected
+- **WHEN** `emit_conflict_detected` is called with a `ConflictDetected` value
+- **THEN** a `conflict-detected` event is emitted with that value as its payload
 
 ### Requirement: NYM-VPN-REQ-00303 — Errors returned to the UI carry a localisation key, a debug message and optional data
 The system SHALL represent every error passed to the frontend as a `BackendError` with a `message` (for logs), a kebab-case `key` from `ErrorKey`, and optional string `data`, SHALL provide `with_detail`/`internal_with_detail` constructors that store the detail under the `details` data entry, SHALL map `VpndError::AuthenticationRequired` to `auth-denied`, `VpndError::RpcClient` to `vpnd-client`, `VpndError::FailedToConnectIpc` to `not-connected-to-daemon`, and pass through `VpndError::Response` unchanged, SHALL map `GatewayType` values to `get-mixnet-entry-countries-query`, `get-mixnet-exit-countries-query` and `get-wg-countries-query`, and SHALL collapse `anyhow::Error`, `DbError` and `tauri_plugin_updater::Error` into `internal` errors with fixed messages.
