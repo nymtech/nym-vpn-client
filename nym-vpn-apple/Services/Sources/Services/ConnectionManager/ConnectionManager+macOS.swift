@@ -57,25 +57,21 @@ extension ConnectionManager {
         .store(in: &cancellables)
 
         grpcManager.configChanged.sink { [weak self] config in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                applyDaemonConfig(
-                    ConnectionConfig(from: config),
-                    transportPreferenceBeforeFetch: appSettings.transportPreference
-                )
-                appSettings.isStatisticsEnabled = config.networkStats.enabled
-            }
+            guard let self else { return }
+            applyDaemonConfig(
+                ConnectionConfig(from: config),
+                transportPreferenceBeforeFetch: appSettings.transportPreference
+            )
+            appSettings.isStatisticsEnabled = config.networkStats.enabled
         }
         .store(in: &cancellables)
 
         grpcManager.$tunnelStatus.sink { [weak self] status in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                let previousStatus = currentTunnelStatus
-                applyTunnelStatus(status)
-                if currentTunnelStatus != previousStatus {
-                    scheduleNotificationIfNeeded()
-                }
+            guard let self else { return }
+            let previousStatus = currentTunnelStatus
+            applyTunnelStatus(status)
+            if currentTunnelStatus != previousStatus {
+                scheduleNotificationIfNeeded()
             }
         }
         .store(in: &cancellables)
