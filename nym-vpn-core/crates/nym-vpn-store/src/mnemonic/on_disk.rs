@@ -96,10 +96,40 @@ impl OnDiskMnemonicStorage {
     }
 
     async fn write_to_file(&self, ciphertext: &[u8]) -> Result<()> {
-        let mut file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&self.path)
+        let temp_path = self.path.with_added_extension("tmp");
+        let temp_io_error = |ctx, source| OnDiskMnemonicStorageError::Io {
+            ctx,
+            path: temp_path.clone(),
+            source,
+        };
+
+        {
+            let mut file = OpenOptions::new()
+                .create(true)
+                .truncate(true)
+                .write(true)
+                .open(&temp_path)
+                .await
+                .map_err(|err| temp_io_error("create file", err))?;
+
+            #[cfg(unix)]
+            file.set_permissions(Permissions::from_mode(0o600))
+                .await
+                .map_err(|err| temp_io_error("set file permissions", err))?;
+
+            file.write_all(ciphertext)
+                .await
+                .map_err(|err| temp_io_error("write file", err))?;
+            file.flush()
+                .await
+                .map_err(|err| temp_io_error("flush file", err))?;
+            file.sync_all()
+                .await
+                .map_err(|err| temp_io_error("sync file", err))?;
+        }
+
+        // Hard link publishes atomically without replacing an existing mnemonic, unlike rename.
+        let result = tokio::fs::hard_link(&temp_path, &self.path)
             .await
             .map_err(|err| {
                 if err.kind() == IoErrorKind::AlreadyExists {
@@ -107,21 +137,15 @@ impl OnDiskMnemonicStorage {
                         path: self.path.clone(),
                     }
                 } else {
-                    self.io_error("create file", err)
+                    self.io_error("link file", err)
                 }
-            })?;
+            });
 
-        #[cfg(unix)]
-        file.set_permissions(Permissions::from_mode(0o600))
-            .await
-            .map_err(|err| self.io_error("set file permissions", err))?;
+        if let Err(err) = tokio::fs::remove_file(&temp_path).await {
+            tracing::warn!("Failed to remove {}: {err}", temp_path.display());
+        }
 
-        file.write_all(ciphertext)
-            .await
-            .map_err(|err| self.io_error("write file", err))?;
-        file.sync_all()
-            .await
-            .map_err(|err| self.io_error("sync file", err))
+        result
     }
 
     fn io_error(&self, ctx: &'static str, source: std::io::Error) -> OnDiskMnemonicStorageError {
@@ -251,6 +275,25 @@ mod tests {
         tokio::fs::File::create(&path).await.unwrap();
 
         assert!(storage(&path).load_mnemonic().await.is_err());
+    }
+
+    #[tokio::test]
+    async fn store_succeeds_over_stale_temp_file() {
+        let tempdir = tempfile::tempdir().unwrap();
+        let path = tempdir.path().join("mnemonic.bin");
+        tokio::fs::write(path.with_added_extension("tmp"), b"partial")
+            .await
+            .unwrap();
+        let storage = storage(&path);
+
+        storage
+            .store_mnemonic(stored_mnemonic_fixture())
+            .await
+            .unwrap();
+
+        let loaded = storage.load_mnemonic().await.unwrap();
+        assert_matches!(loaded, Some(stored) if stored.mnemonic == mnemonic_fixture());
+        assert!(!path.with_added_extension("tmp").exists());
     }
 
     #[tokio::test]
