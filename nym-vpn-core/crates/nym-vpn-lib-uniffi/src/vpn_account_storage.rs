@@ -10,7 +10,7 @@ use nym_vpn_api_client::{
     response::NymVpnRegisterAccountResponse,
     types::{Device, DeviceStatus, Platform, VpnAccount, VpnAccountMode},
 };
-use nym_vpn_lib::storage::VpnClientOnDiskStorage;
+use nym_vpn_lib::storage::{StorageConfig, VpnClientOnDiskStorage};
 use nym_vpn_lib_types::{
     AutologinResponse, DeeplinkClient, DeeplinkKind, GetDeeplinkParams, ParsedAccountLinks,
     RegisterAccountResponse, StorableAccount, StoreAccountRequest, StoredAccountMode,
@@ -53,7 +53,11 @@ impl NymVpnAccountStorage {
         // todo: ensure account controller is not running?
         let storage_path = data_dir.join(environment.network_name());
         Self {
-            storage: VpnClientOnDiskStorage::new(&storage_path),
+            storage: VpnClientOnDiskStorage::unencrypted(
+                StorageConfig::builder()
+                    .base_data_directory(&storage_path)
+                    .build(),
+            ),
             storage_path,
             environment,
             vpn_api_client,

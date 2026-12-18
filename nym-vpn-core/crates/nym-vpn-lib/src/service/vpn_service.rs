@@ -90,6 +90,7 @@ use crate::{
     },
     logging::LogFileRemoverHandle,
     paths::{NymConfigPaths, Paths},
+    storage::{StorageConfig, VpnClientOnDiskStorage},
     tunnel_state_machine::{
         GatewayPerformanceOptions, NymConfig, TunnelCommand, TunnelConstants, TunnelStateMachine,
         TunnelStateMachineArguments, dns_servers_from_hickory_config,
@@ -580,7 +581,23 @@ impl NymVpnService {
             .await
             .map_err(Error::PathsSetup)?;
 
-        let storage = crate::storage::VpnClientOnDiskStorage::new(paths.network_data_dir.clone());
+        let storage_config = StorageConfig::builder().base_data_directory(&paths.network_data_dir);
+        #[cfg(target_os = "macos")]
+        let storage_config = storage_config.network_name(network_name.clone()).keychain(
+            nym_secure_enclave::Keychain::new(
+                nym_secure_enclave::LocalAuthentication::default(),
+                crate::storage::KEYCHAIN_ACCESS_GROUP,
+            ),
+        );
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        let storage_config =
+            storage_config.secure_enclave(crate::service::secure_enclave::create_secure_enclave(
+                #[cfg(windows)]
+                &paths.network_data_dir,
+            )?);
+        let storage = VpnClientOnDiskStorage::new(storage_config.build())
+            .await
+            .map_err(Error::LoadMasterKey)?;
 
         let state_machine_shutdown_token = CancellationToken::new();
         let services_shutdown_token = CancellationToken::new();

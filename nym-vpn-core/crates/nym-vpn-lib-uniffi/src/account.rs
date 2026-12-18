@@ -22,7 +22,7 @@ use nym_vpn_account_controller::{
     AccountStateReceiver, NyxdClient,
 };
 use nym_vpn_api_client::types::Platform;
-use nym_vpn_lib::storage::VpnClientOnDiskStorage;
+use nym_vpn_lib::storage::{StorageConfig, VpnClientOnDiskStorage};
 use nym_vpn_lib_types::{
     AccountControllerState, AutologinResponse, DeeplinkClient, DeeplinkKind, GetDeeplinkParams,
     QrPairingConfirmation, QrUrl, RegisterAccountRequest, RegisterAccountResponse, StorableAccount,
@@ -57,7 +57,11 @@ impl NymAccountController {
     ) -> Result<Self, VpnError> {
         // Storage setup
         let storage_path = data_dir.join(network_env.network_name());
-        let storage = VpnClientOnDiskStorage::new(&storage_path);
+        let storage = VpnClientOnDiskStorage::unencrypted(
+            StorageConfig::builder()
+                .base_data_directory(&storage_path)
+                .build(),
+        );
         let sdk_storage_paths = nym_sdk::mixnet::StoragePaths::new_from_dir(&storage_path)
             .map_err(|err| VpnError::InternalError {
                 details: err.to_string(),
