@@ -1,7 +1,21 @@
 name: crowdin-android-download
 
+# One translations PR per target branch, each built on its own branch.
+# Release cut: release branch + develop. Manual: selected branch (+ develop if ticked).
+
 on:
   workflow_dispatch:
+    inputs:
+      open_develop_pr:
+        description: "Also open a PR with the latest translations into develop (ignored when running on develop)"
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      release_branch:
+        description: "Release branch just cut from develop"
+        type: string
+        required: true
 
 concurrency:
   group: crowdin-global-sync
@@ -16,11 +30,19 @@ jobs:
       contents: write
       pull-requests: write
 
+    strategy:
+      fail-fast: false
+      max-parallel: 1 # one Crowdin call at a time
+      matrix:
+        branch: ${{ fromJSON(inputs.release_branch && format('[{0},"develop"]', toJSON(inputs.release_branch)) || github.ref_name != 'develop' && inputs.open_develop_pr && format('[{0},"develop"]', toJSON(github.ref_name)) || format('[{0}]', toJSON(github.ref_name))) }}
+
+    name: crowdin-download (${{ matrix.branch }})
+
     steps:
       - name: Checkout target branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ matrix.branch }}
 
       - name: crowdin action
         uses: crowdin/github-action@c056ce8775da27bb0648edc1b2164349b2a25cc0 # v3.6.1
@@ -30,11 +52,12 @@ jobs:
           download_translations: true
           config: "crowdin-configs/android.yml"
           command_args: "-l ar -l bn -l de -l es-ES -l fa -l fr -l hi -l pt-BR -l ru -l tr -l uk -l vi -l zh-CN -l zh-TW -l it -l id -l zh-HK"
-          localization_branch_name: "l10n_crowdin_android_${{ github.ref_name }}"
+          skip_ref_checkout: true # else it checks out the run's ref, not matrix.branch
+          localization_branch_name: "l10n_crowdin_android_${{ matrix.branch }}"
           create_pull_request: true
-          pull_request_title: "Localization: Update Android Translations (${{ github.ref_name }})"
-          pull_request_body: "Manual PR to sync translations from Crowdin to the `${{ github.ref_name }}` branch."
-          pull_request_base_branch_name: "${{ github.ref_name }}"
+          pull_request_title: "Localization: Update Android Translations (${{ matrix.branch }})"
+          pull_request_body: "Sync the latest translations from Crowdin to the `${{ matrix.branch }}` branch."
+          pull_request_base_branch_name: "${{ matrix.branch }}"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CROWDIN_PROJECT_ID: ${{ secrets.CROWDIN_PROJECT_ID }}
