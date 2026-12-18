@@ -15,7 +15,7 @@ enum SearchKeywords {
     ]
     static let privacyAndDataKeys = [
         "welcomeOptIns.monitoring.title",
-        "settings.diagnosticTool"
+        "settings.diagnosticTool.run"
     ]
     static let appearanceKeys = ["darkThemeTitle", "lightThemeTitle", "settings.language"]
     /// iOS only: the macOS Appearance subpage has no app icon.
