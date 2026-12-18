@@ -243,9 +243,9 @@ The system SHALL, on Linux, macOS and Windows, apply `FirewallPolicy::Connecting
 - **Implementation**: `DnsHandlerHandle.set::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/dns_handler.rs`
 - **Implementation**: `DnsHandlerHandle.reset::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/dns_handler.rs`
 - **Implementation**: `DnsHandlerHandle.reset_before_interface_removal::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/dns_handler.rs`
-- **Implementation**: `TunnelSettings.resolver_config::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/mod.rs`
-- **Implementation**: `TunnelSettings.allowed_dns_endpoints::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/mod.rs`
-- **Implementation**: `TunnelSettings.allowed_default_dns_endpoints::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/mod.rs`
+- **Implementation**: `DnsOptionsResolver.resolver_config::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/dns_options_resolver.rs`
+- **Implementation**: `DnsOptionsResolver.allowed_dns_endpoints::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/dns_options_resolver.rs`
+- **Implementation**: `DnsOptionsResolver.allowed_default_dns_endpoints::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/dns_options_resolver.rs`
 
 #### Scenario: NYM-VPN-SCE-01161 — Connected policy includes both gateways' WebSocket endpoints
 - **WHEN** `ConnectedState` is entered on desktop with entry and exit gateways that announce WS/WSS ports
