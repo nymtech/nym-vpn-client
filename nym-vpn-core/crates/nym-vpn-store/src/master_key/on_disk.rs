@@ -62,6 +62,8 @@ impl OnDiskMasterKeyStorage {
             .await
             .map_err(MasterKeyStorageError::Encrypt)?;
 
+        self.create_parent_dirs().await?;
+
         match self.write_new_file(&ciphertext).await {
             Ok(()) => Ok(key),
             Err(err) if err.kind() == IoErrorKind::AlreadyExists => {
@@ -74,22 +76,57 @@ impl OnDiskMasterKeyStorage {
         }
     }
 
-    async fn write_new_file(&self, ciphertext: &[u8]) -> std::io::Result<()> {
-        if let Some(parent) = self.path.parent() {
-            tokio::fs::create_dir_all(parent).await?;
-        }
+    async fn create_parent_dirs(&self) -> Result<()> {
+        let Some(parent) = self.path.parent().filter(|p| !p.as_os_str().is_empty()) else {
+            return Ok(());
+        };
 
-        let mut file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&self.path)
-            .await?;
+        tokio::fs::create_dir_all(parent)
+            .await
+            .map_err(|err| MasterKeyStorageError::Io {
+                ctx: "create directory",
+                path: parent.to_path_buf(),
+                source: err,
+            })?;
 
         #[cfg(unix)]
-        file.set_permissions(Permissions::from_mode(0o600)).await?;
+        tokio::fs::set_permissions(parent, Permissions::from_mode(0o700))
+            .await
+            .map_err(|err| MasterKeyStorageError::Io {
+                ctx: "set parent dir permissions",
+                path: parent.to_path_buf(),
+                source: err,
+            })?;
 
-        file.write_all(ciphertext).await?;
-        file.sync_all().await
+        Ok(())
+    }
+
+    async fn write_new_file(&self, ciphertext: &[u8]) -> std::io::Result<()> {
+        let temp_path = self.path.with_added_extension("tmp");
+        {
+            let mut file = OpenOptions::new()
+                .create(true)
+                .truncate(true)
+                .write(true)
+                .open(&temp_path)
+                .await?;
+
+            #[cfg(unix)]
+            file.set_permissions(Permissions::from_mode(0o600)).await?;
+
+            file.write_all(ciphertext).await?;
+            file.flush().await?;
+            file.sync_all().await?;
+        }
+
+        // Hard link publishes atomically without replacing an existing master key, unlike rename.
+        let result = tokio::fs::hard_link(&temp_path, &self.path).await;
+
+        if let Err(err) = tokio::fs::remove_file(&temp_path).await {
+            tracing::warn!("Failed to remove {}: {err}", temp_path.display());
+        }
+
+        result
     }
 
     fn io_error(&self, ctx: &'static str, source: std::io::Error) -> MasterKeyStorageError {
