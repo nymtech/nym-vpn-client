@@ -53,8 +53,9 @@ const LEGACY_ACCOUNT_SUMMARY_FILE_NAME: &str = "account_summary.json";
 /// Configuration of [`VpnClientOnDiskStorage`].
 ///
 /// The master key is stored per `network_name` in `keychain` on macOS, and in a file encrypted
-/// with a key held by `secure_enclave` on Windows and Linux. Other platforms have no master key
-/// and store data unencrypted.
+/// with a key held by `secure_enclave` on Windows and Linux. On Linux without `systemd-creds` there
+/// is nothing to protect the key with, so it is stored unencrypted and relies on file permissions.
+/// Other platforms have no master key and store data unencrypted.
 #[derive(TypedBuilder)]
 pub struct StorageConfig {
     /// Directory of the network the storage belongs to.
