@@ -13,8 +13,8 @@ is still being built.
 The resolver mechanism itself (`HickoryDnsResolver`, the static fallback table, the
 overall timeout, the system-resolver swap) lives in the upstream `nym-http-api-client`
 crate. This spec captures the behaviour that is owned by `nym-vpn-client`: the default
-secure nameserver set it configures, that the internal resolver keeps that set whatever
-the user's DNS option, that internal API access is routed through the shared hardened HTTP client, and
+secure nameserver set it configures, that the internal resolver's name servers are only
+that set, that internal API access is routed through the shared hardened HTTP client, and
 how internal DNS and API endpoints are permitted through the firewall during
 connection setup.
 
@@ -47,13 +47,11 @@ lookups at a significantly higher rate.
 - **WHEN** the default internal DNS configuration is filtered
 - **THEN** only IPv4 nameserver addresses remain
 
-### Requirement: NYM-VPN-REQ-00498 — The internal resolver uses the default set whatever the DNS option
+### Requirement: NYM-VPN-REQ-00498 — The internal resolver's name servers are only the default set
 The system SHALL configure the shared internal resolver (`HickoryDnsResolver` from
 `nym-http-api-client`) with the default internal DNS server set when the tunnel state
 machine starts and again each time that set changes, and SHALL NOT configure it with
-the user's custom DNS servers: a `DnsOptions::Custom` list sets only the DNS for
-tunnelled traffic (the local DNS forwarder, or on Android the tunnel's DNS servers; see
-`core-nym-dns`).
+the user's custom DNS servers.
 - **Implementation**: `SharedState.apply_default_dns_servers::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/mod.rs`
 - **Implementation**: `SharedState.update_default_dns_servers::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/mod.rs`
 - **Implementation**: `DnsOptions::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/mod.rs`
@@ -62,9 +60,9 @@ tunnelled traffic (the local DNS forwarder, or on Android the tunnel's DNS serve
 - **WHEN** the DNS option is `DnsOptions::Default`
 - **THEN** the internal resolver is configured with the default secure set
 
-#### Scenario: NYM-VPN-SCE-01685 — Custom DNS servers do not reach the internal resolver
+#### Scenario: NYM-VPN-SCE-01685 — Custom DNS servers are not configured on the internal resolver
 - **WHEN** the DNS option is `DnsOptions::Custom` holding one or more servers
-- **THEN** the internal resolver keeps the default secure set, and the custom servers are used only for the DNS of tunnelled traffic
+- **THEN** the internal resolver's configured name servers stay the default secure set
 
 #### Scenario: NYM-VPN-SCE-01686 — A new default set is applied to the internal resolver
 - **WHEN** a new user country or exit gateway country changes whether Quad9 is available
@@ -73,8 +71,7 @@ tunnelled traffic (the local DNS forwarder, or on Android the tunnel's DNS serve
 ### Requirement: NYM-VPN-REQ-00499 — Internal API access uses the shared hardened HTTP client
 The system SHALL build its Nym API clients through the `nym-http-api-client` client
 (which carries the secure internal resolver) rather than issuing internal API requests
-with a bare HTTP client, so that internal lookups are not diverted to the plaintext
-system resolver.
+with a bare HTTP client.
 - **Implementation**: `fronted_http_client::nym-vpn-core/crates/nym-vpn-api-client/src/fronted_http_client.rs`
 
 #### Scenario: NYM-VPN-SCE-01620 — VPN API client is constructed from the hardened client builder

@@ -7,7 +7,7 @@ This folder holds the [OpenSpec](https://github.com/Fission-AI/OpenSpec) specifi
 | `specs/<spec>/spec.md` | One specification for each domain. A `## Purpose` section, then `## Requirements` with `### Requirement:` blocks and their `#### Scenario:` blocks, and optionally `## Decisions` with `### Decision:` blocks |
 | `specs/INDEX.md` | The specifications grouped by concern, with a link to each requirement. Generated, never edited by hand |
 | `config.yaml` | The context that the OpenSpec tools give to agents, and the spec naming rule |
-| `ids.lock.json` | The highest number given in each id sequence, and the id and title of the last item numbered in each sequence |
+| `ids.lock.json` | The highest number given in each id sequence, and the number and title of the last item numbered in each sequence |
 | `scripts/` | The checks and tools below |
 
 ## Spec names
@@ -28,7 +28,7 @@ An id is a prefix (`NYM-VPN-REQ`, `NYM-VPN-SCE` or `NYM-VPN-DEC`) and five digit
 
 | Rule | Detail |
 |---|---|
-| A number is given once | `scripts/check_ids.py assign` gives the next number above `ids.lock.json` and raises the lock. Never pick a number by hand. `assign` also writes the id and title of the last item it numbered (`REQ_last`, `SCE_last`, `DEC_last`), so two PRs that take the same numbers conflict in git |
+| A number is given once | `scripts/check_ids.py assign` gives the next number above `ids.lock.json` and raises the lock. Never pick a number by hand. `assign` also writes the number and title of the last item it numbered (`REQ_last`, `SCE_last`, `DEC_last`), so two PRs that take the same numbers conflict in git unless their last numbered items have the same title |
 | A number is never reused | A removed item retires its number. Gaps in a sequence are normal |
 | A requirement keeps its number for the same subject | A reworded requirement, or one moved to another spec, keeps its number. A requirement whose subject changes is a removal and an addition, with a new number |
 | A scenario keeps its number for the same case | A scenario whose case changes is a removal and an addition |
@@ -51,7 +51,7 @@ When the code moves or is renamed, update the line in the same change. A require
 | Add a requirement or scenario | Write the block with no id: `### Requirement: <title>`. Run `python3 openspec/scripts/check_ids.py assign`, then `python3 openspec/scripts/gen_index.py write`. Commit the spec, `ids.lock.json` and `INDEX.md` |
 | Reword a requirement | Edit the text. Keep the id |
 | Remove a requirement or scenario | Delete the block. Its number is retired. Run `gen_index.py write` |
-| Resolve a conflict in `ids.lock.json` | Another PR took the same numbers. Merge `develop` and keep its `ids.lock.json`. Remove the ids from your new headings, run `assign`, then `gen_index.py write` |
+| Resolve a conflict in `ids.lock.json` | Another PR numbered new items. Merge `develop` and keep develop's `ids.lock.json`. Remove the ids from your new headings, run `assign`, then `gen_index.py write` |
 | Split a requirement | Keep the id on the part that keeps the subject. Write the other parts with no id and run `assign`. Move each scenario to the block whose claim it tests |
 
 Each requirement states one claim: one condition and the behaviour it requires. Several MUST clauses that describe one action are one claim. Rationale belongs in a `### Decision:` block, not in the requirement.

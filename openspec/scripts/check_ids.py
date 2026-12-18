@@ -67,8 +67,8 @@ def save_lock(counters: dict[str, int], last: dict[str, str]) -> None:
         # rewind the lock below ids already committed into spec files.
         existing[p] = max(int(existing.get(p, 0)), counters[p])
     # Two PRs from the same base that assign the same count of numbers write
-    # the same marks, so git merges them into duplicate ids. The last numbered
-    # title differs between them, so they conflict instead.
+    # the same marks, so git merges them into duplicate ids. Their last numbered
+    # titles usually differ, so they conflict instead.
     for p, title in last.items():
         existing[f"{p}_last"] = title
     LOCK.write_text(json.dumps(existing, indent=2) + "\n", encoding="utf-8")
