@@ -15,7 +15,7 @@ use std::{
     io,
     path::PathBuf,
     str::FromStr,
-    sync::{Arc, LazyLock, Once},
+    sync::{Arc, LazyLock, Once, OnceLock},
 };
 
 use futures_util::{StreamExt, stream};
@@ -85,6 +85,9 @@ pub struct ProcessMonitorHandle {
 impl ProcessMonitor {
     pub async fn spawn() -> Result<ProcessMonitorHandle, Error> {
         check_os_version_support()?;
+        if !has_full_disk_access() {
+            return Err(Error::NeedFullDiskPermissions);
+        }
         init_endpoint_sec();
 
         let states = ProcessStates::new()?;
@@ -166,18 +169,28 @@ impl ProcessMonitor {
     }
 }
 
-/// Return whether the process has full-disk access
+/// Return whether the process has full-disk access. The result is cached for the lifetime of
+/// the process.
 pub fn has_full_disk_access() -> bool {
-    endpoint_sec::Client::new(move |_, _| {})
-        .map(|_esclient| true)
-        .or_else(|err| {
-            if err == endpoint_sec::sys::NewClientError::NotPermitted {
-                Ok(false)
-            } else {
-                Err(Error::CreateEsClient(err))
-            }
-        })
-        .unwrap_or_default()
+    static HAS_FULL_DISK_ACCESS: OnceLock<bool> = OnceLock::new();
+
+    *HAS_FULL_DISK_ACCESS.get_or_init(|| {
+        init_endpoint_sec();
+
+        endpoint_sec::Client::new(move |_, _| {})
+            .map(|_esclient| true)
+            .or_else(|err| {
+                if err == endpoint_sec::sys::NewClientError::NotPermitted {
+                    Ok(false)
+                } else {
+                    Err(Error::CreateEsClient(err))
+                }
+            })
+            .inspect_err(|err| {
+                tracing::warn!("ES client initialization failed: {err}");
+            })
+            .unwrap_or_default()
+    })
 }
 
 impl ProcessMonitorHandle {

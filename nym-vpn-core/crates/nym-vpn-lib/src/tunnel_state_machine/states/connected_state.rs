@@ -39,6 +39,7 @@ pub struct ConnectedState {
     tunnel_monitor_handle: TunnelMonitorHandle,
     tunnel_monitor_event_receiver: TunnelMonitorEventReceiver,
     selected_gateways: SelectedGateways,
+    bridge_failed: bool,
     #[cfg_attr(
         not(any(target_os = "linux", target_os = "windows", target_os = "ios")),
         allow(unused)
@@ -142,6 +143,7 @@ impl ConnectedState {
             tunnel_monitor_handle,
             tunnel_monitor_event_receiver,
             selected_gateways,
+            bridge_failed: false,
             tunnel_interface,
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             firewall_policy_params,
@@ -312,7 +314,12 @@ impl ConnectedState {
                 NextTunnelState::NewState(ErrorState::enter(block_reason, shared_state).await)
             }
             None => NextTunnelState::NewState(
-                ConnectingState::enter(0, Some(self.selected_gateways), shared_state).await,
+                ConnectingState::enter(
+                    0,
+                    (!self.bridge_failed).then_some(self.selected_gateways),
+                    shared_state,
+                )
+                .await,
             ),
         }
     }
@@ -462,6 +469,13 @@ impl TunnelStateHandler for ConnectedState {
                     TunnelMonitorEvent::Down { error_state_reason, reply_tx } => {
                         _ = reply_tx.send(());
                         self.handle_tunnel_down(error_state_reason, shared_state).await
+                    }
+                    TunnelMonitorEvent::ConnectionFailed { bridge_transport: Some(transport), .. } if shared_state.bridge_fallback_enabled() => {
+                        self.bridge_failed |= shared_state.bridge_failover.record_failure(
+                            shared_state.tunnel_settings.wireguard_tunnel_options.transport_preference,
+                            transport,
+                        );
+                        NextTunnelState::SameState(self)
                     }
                     _ => {
                         NextTunnelState::SameState(self)

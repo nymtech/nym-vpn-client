@@ -9,13 +9,11 @@ import UIComponents
 import Theme
 
 public struct SettingsView: View {
-    // Hidden until search also reaches subpage settings (#7186)
-    private static let isSearchEnabled = false
-
     @EnvironmentObject private var credentialsManager: CredentialsManager
     @EnvironmentObject private var connectionManager: ConnectionManager
     @StateObject private var viewModel: SettingsViewModel
     @State private var searchText = ""
+    @State private var didScrollToHighlight = false
     @FocusState private var isSearchFocused: Bool
 #if os(macOS)
     @State private var autologinState = AutologinState()
@@ -35,25 +33,38 @@ private extension SettingsView {
     func content() -> some View {
         VStack(spacing: 0) {
             navbar()
-            ScrollView {
-                VStack(spacing: 0) {
-                    Spacer()
-                        .frame(height: NymSpacing.section)
-                    if Self.isSearchEnabled {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        Spacer()
+                            .frame(height: NymSpacing.section)
                         SearchView(
                             searchText: $searchText,
                             isSearchFocused: $isSearchFocused,
                             placeholder: "settings.search.placeholder".localizedString
                         )
+                        // setting names are not prose: autocorrect would rewrite typed terms
+                        .autocorrectionDisabled()
                         Spacer()
                             .frame(height: NymSpacing.section)
+                        settingsList()
                     }
-                    settingsList()
+                    .padding(.horizontal, NymSpacing.large)
                 }
-                .padding(.horizontal, NymSpacing.large)
+                .scrollIndicators(.never)
+                .frame(maxWidth: MagicNumbers.maxWidth)
+                .onAppear {
+                    // once, when back from the page a home pill opened; not while that page is still on top
+                    guard viewModel.highlight != nil, !didScrollToHighlight, viewModel.path.count == 1 else { return }
+                    didScrollToHighlight = true
+                    proxy.scrollTo(SettingsListItem.highlightID, anchor: .center)
+                }
+                .onDisappear {
+                    if didScrollToHighlight {
+                        viewModel.clearHighlight()
+                    }
+                }
             }
-            .scrollIndicators(.never)
-            .frame(maxWidth: MagicNumbers.maxWidth)
         }
         .navigationBarBackButtonHidden(true)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -118,7 +129,7 @@ private extension SettingsView {
         if sections.isEmpty && !viewModel.sections.isEmpty {
             sectionHeader("search.noResults".localizedString)
         } else {
-            ForEach(sections, id: \.self) { section in
+            ForEach(sections) { section in
                 if let title = section.kind.title {
                     sectionHeader(title)
                         .accessibilityAddTraits(.isHeader)
@@ -126,9 +137,7 @@ private extension SettingsView {
                 ForEach(section.blocks.filter(\.isAboveRows), id: \.self) { block($0) }
                 if !section.rows.isEmpty {
                     SettingsList(
-                        viewModel: SettingsListViewModel(
-                            sections: [SettingsSection(kind: section.kind, viewModels: section.rows)]
-                        )
+                        viewModel: SettingsListViewModel(sections: [section.section], subtitleOverrides: section.hints)
                     )
                 }
                 ForEach(section.blocks.filter { !$0.isAboveRows }, id: \.self) { block($0) }

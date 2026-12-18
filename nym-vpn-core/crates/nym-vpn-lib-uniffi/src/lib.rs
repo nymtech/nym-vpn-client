@@ -185,6 +185,7 @@ pub(crate) mod error;
 mod favorites;
 mod gateway_cache;
 mod offline_monitor;
+mod vpn_api_client;
 
 #[cfg(target_os = "macos")]
 mod authorization_token;

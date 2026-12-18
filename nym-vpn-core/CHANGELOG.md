@@ -7,18 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- [Windows] A connection that fails while setting up its network adapters no longer leaves its tunnels and adapters behind, so later attempts no longer keep failing until reboot (https://github.com/nymtech/nym-vpn-client/pull/7509)
+- [macOS] Restart the daemon once full disk access is granted, so split tunneling starts working without a manual restart. Restart happens when user opens split tunnel view in the app or during the next call to `nym-vpnc split-tunnel get` which both trigger permission check. (https://github.com/nymtech/nym-vpn-client/pull/7535)
+
+### Removed
+
+- [Desktop] Remove the netstack two-hop mode: the `netstack` setting and `nym-vpnc tunnel set --netstack` are gone, and two-hop always uses two tunnel interfaces (https://github.com/nymtech/nym-vpn-client/pull/7505)
+
+### Fixed
+
+- [Windows] `nym-vpnd uninstall-service` now fails when either the service or the split tunnel driver can't be uninstalled, instead of reporting success unless both fail (https://github.com/nymtech/nym-vpn-client/pull/7532)
+
+
+## [2026.18.0] - 2026-12-16
+
 ### Added
 
 - [CLI] `nym-vpnc dns custom set --url` accepts `udp+tcp://HOST[:PORT]` for plain DNS over UDP and TCP, so every server printed by `nym-vpnc dns custom get` can be passed back to `--url` (https://github.com/nymtech/nym-vpn-client/pull/7335)
 
 ### Changed
 
+- The clock check at connect now goes through the VPN API client the account calls use, so it tries the same addresses and learns a working one for all of them (https://github.com/nymtech/nym-vpn-client/pull/7421)
+- A dVPN connect no longer queues gateway registration behind the start-up nym-api request, because the topology config update is sent without waiting for a reply
+- When an account request such as a credential top-up cannot reach the API address, the next request now goes to the next address instead of the same one
+- Account registration, free pass redemption and the pairing secret request are no longer resent after the server may have received them, and the public gateway and directory requests try every API address instead of retrying one three times
 - [iOS] Limit adblocker SQLite memory per connection instead of setting process-wide heap limits that affected other SQLite databases (https://github.com/nymtech/nym-vpn-client/pull/6963)
 - [CLI] `nym-vpnc` prints settings and status as aligned, human readable rows instead of debug output. The `--table-style` option is replaced with the `TABLE_STYLE` environment variable. `gateway list-filtered` is merged into `gateway list`, and `geo-exclusion set` takes `--enabled`, `--listen-port` and `--excluded-countries` options instead of subcommands (https://github.com/nymtech/nym-vpn-client/pull/7335)
 - [CLI] `nym-vpnc dns custom set --plain` is renamed to `--udp-tcp`. `--plain` is still accepted (https://github.com/nymtech/nym-vpn-client/pull/7335)
 
 ### Fixed
 
+- [Android] The exit check in Fast mode no longer fails on phones that refuse to bind a socket to the VPN interface after recent Android updates. It now tries the bind first and uses the tunnel address only when the bind is refused
+- A new connection now uses the refreshed VPN API addresses for its gateway lookup instead of the ones the service started with
+- The VPN API client no longer sends the nym HTTP client internal host marker header on the wire (https://github.com/nymtech/nym-vpn-client/pull/7419)
+- Changing the bridge mode no longer disconnects and reconnects the tunnel in Mixnet mode, where bridges are not used
+- Choosing TLS or SSH as the bridge transport now selects entry gateways that have that bridge, instead of only gateways that have QUIC (https://github.com/nymtech/nym-vpn-client/pull/7460)
+- Changing the bridge mode no longer disconnects and reconnects the tunnel in Mixnet mode, where bridges are not used (https://github.com/nymtech/nym-vpn-client/pull/7464)
+- With no transport chosen, a bridge that connects but carries no traffic now makes the client try TLS and pick entry gateways that have a TLS bridge, instead of blaming the gateways and giving up
 - [Linux] When no polkit authentication agent is running to prompt for a password, `nym-vpnc` now says so and suggests starting one or adding your user to the `nym-vpn` group, instead of reporting a generic authentication failure (https://github.com/nymtech/nym-vpn-client/pull/7402)
 
 

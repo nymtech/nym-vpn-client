@@ -50,15 +50,9 @@ internal object LightSchemeBaseColors {
 
 @Immutable
 data class NymColors(
-	val labelCyan: Color = Color.Unspecified,
-	val iconCyan: Color = Color.Unspecified,
-	val iconCyanBackground: Color = Color.Unspecified,
 	val warning: Color = Color.Unspecified,
-	val success: Color = Color.Unspecified,
 	val iconBorder: Color = Color.Unspecified,
 	val iconBackground: Color = Color.Unspecified,
-	val statusConnectedBg: Color = Color.Unspecified,
-	val borderCyan: Color = Color.Unspecified,
 	val buttonErrorBorder: Color = Color.Unspecified,
 	val buttonErrorText: Color = Color.Unspecified,
 	val navBarTitleBackground: Color = Color.Unspecified,
@@ -66,22 +60,16 @@ data class NymColors(
 	val switchBackground: Color = Color.Unspecified,
 	val warningBackground: Color = Color.Unspecified,
 	val favorite: Color = Color.Unspecified,
-	val currentValueIndicator: Color = Color.Unspecified,
 	val markerConnecting: Color = Color.Unspecified,
 	val markerTrack: Color = Color.Unspecified,
 	val markerError: Color = Color.Unspecified,
+	val pillFill: Color = Color.Unspecified,
 )
 
 val DarkNymColors = NymColors(
-	labelCyan = Color(0xFF5BF0A0),
-	iconCyan = Color(0xFF76FFB1),
-	iconCyanBackground = Color(0xFF374042),
-	success = Color(0xFF28C96C),
 	warning = Color(0xFFFFCC33),
 	iconBorder = Color(0x405BF0A0),
 	iconBackground = Color(0x265BF0A0),
-	statusConnectedBg = Color(0x1A5BF0A0),
-	borderCyan = Color(0x8098DDFF),
 	buttonErrorBorder = Color(0x99FF4444),
 	buttonErrorText = Color(0xFFE73E14),
 	navBarTitleBackground = Color(0xFF090909),
@@ -89,22 +77,16 @@ val DarkNymColors = NymColors(
 	switchBackground = Color(0xFF66656A),
 	warningBackground = Color(0x1AFFCC33),
 	favorite = Color(0xFFFFB400),
-	currentValueIndicator = Color(0xFF9189FF),
 	markerConnecting = Color(0xFFF4B940),
 	markerTrack = Color(0x26FFFFFF),
 	markerError = Color(0xFFE73E14),
+	pillFill = Color(0xFF211F26),
 )
 
 val LightNymColors = NymColors(
-	labelCyan = Color(0xFF28C96C),
-	iconCyan = Color(0xFF28C96C),
-	iconCyanBackground = Color(0xFFFFFFFF),
-	success = Color(0xFF28C96C),
 	warning = Color(0xFFFFCC33),
 	iconBorder = Color(0x401A9B61),
 	iconBackground = Color(0x261A9B61),
-	statusConnectedBg = Color(0x1A1A9B61),
-	borderCyan = Color(0x8000A3F5),
 	buttonErrorBorder = Color(0x99FF4444),
 	buttonErrorText = Color(0xFFE73E14),
 	navBarTitleBackground = Color(0xFFFFFFFF),
@@ -112,10 +94,10 @@ val LightNymColors = NymColors(
 	switchBackground = Color(0xFFD5D5D5),
 	warningBackground = Color(0xB3634A00),
 	favorite = Color(0xFFFFB400),
-	currentValueIndicator = Color(0xFF9189FF),
 	markerConnecting = Color(0xFF9A5B00),
 	markerTrack = Color(0x1F0A0A0A),
 	markerError = Color(0xFFE73E14),
+	pillFill = Color(0xFFE8E8EA),
 )
 
 val LocalNymColors = staticCompositionLocalOf { DarkNymColors }

@@ -4,7 +4,6 @@ import Theme
 public enum GeneralNymError: Error, Equatable {
     case invalidUrl
     case cannotFetchCountries
-    case noPrebundledCountries
     case library(message: String)
     case noMnemonicStored
     case noEnv
@@ -19,8 +18,6 @@ extension GeneralNymError: LocalizedError {
             "generalNymError.invalidUrl".localizedString
         case .cannotFetchCountries:
             "generalNymError.cannotFetchCountries".localizedString
-        case .noPrebundledCountries:
-            "generalNymError.noPrebundledCountries".localizedString
         case .library(message: let message):
             message
         case .noMnemonicStored:

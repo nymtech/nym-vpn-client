@@ -203,6 +203,13 @@ impl Gateway {
             .unwrap_or(false)
     }
 
+    fn has_bridge(&self, kind: impl Fn(&BridgeParameters) -> bool) -> bool {
+        self.bridge_params
+            .iter()
+            .flat_map(|p| p.usable_transports())
+            .any(kind)
+    }
+
     pub fn is_exit_node(&self) -> bool {
         self.ipr_address.is_some()
     }
@@ -298,6 +305,12 @@ impl Gateway {
             GatewayFilter::Region(region) => self.is_in_region(region),
             GatewayFilter::Residential => self.is_residential_asn(),
             GatewayFilter::QuicEnabled => self.is_quic_enabled(),
+            GatewayFilter::TlsEnabled => {
+                self.has_bridge(|t| matches!(t, BridgeParameters::TlsPlain(_)))
+            }
+            GatewayFilter::SshEnabled => {
+                self.has_bridge(|t| matches!(t, BridgeParameters::SshPlain(_)))
+            }
             GatewayFilter::Exit => self.is_exit_node(),
             GatewayFilter::Vpn => self.is_vpn_node(),
             GatewayFilter::NotBlacklisted(blacklisted_gateways) => {
@@ -1304,6 +1317,8 @@ pub enum GatewayFilter {
     Region(String),                      // Region name
     Residential,                         // Has a residential ASN
     QuicEnabled,                         // Has QUIC enabled
+    TlsEnabled,                          // Has a TLS bridge
+    SshEnabled,                          // Has an SSH bridge
     Exit,                                // Has an IPR address
     Vpn,                                 // Has an authenticator address
     NotBlacklisted(BlacklistedGateways), // Is not in the blacklist

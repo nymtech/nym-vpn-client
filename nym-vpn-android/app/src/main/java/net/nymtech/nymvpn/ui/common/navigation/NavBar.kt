@@ -212,7 +212,7 @@ fun NavBar(
 
 			route.startsWith(Route.MixnetTuning::class.qualifiedName!!) -> NavBarState.WithBack(
 				titleRes = R.string.settings_mixnet_tuning_title,
-				onBack = { navController.safePopBackStack() },
+				onBack = { onBackClick(Route.MixnetTuning) },
 			)
 
 			route.startsWith(Route.Diagnostic::class.qualifiedName!!) -> NavBarState.WithBack(

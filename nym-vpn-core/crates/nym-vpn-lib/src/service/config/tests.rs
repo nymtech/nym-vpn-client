@@ -156,7 +156,6 @@ location = "BE"
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": null,
   "residential_exit": false,
   "custom_dns": {
@@ -243,7 +242,6 @@ identity = [ 99, 23, 98, 234, 66, 161, 195, 63, 155, 161, 250, 207, 17, 158, 136
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": null,
   "residential_exit": false,
   "custom_dns": {
@@ -409,7 +407,6 @@ exit_point = "Random"
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": null,
   "residential_exit": false,
   "custom_dns": {
@@ -498,7 +495,6 @@ async fn test_service_config_migrate_from_v1() {
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": null,
   "residential_exit": false,
   "custom_dns": {
@@ -595,7 +591,6 @@ async fn test_service_config_migrate_from_v2() {
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": null,
   "residential_exit": false,
   "custom_dns": {
@@ -703,7 +698,6 @@ async fn test_service_config_migrate_from_v3() {
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": null,
   "residential_exit": false,
   "custom_dns": {
@@ -834,7 +828,6 @@ async fn test_service_config_migrate_from_v4() {
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": 23,
   "residential_exit": false,
   "custom_dns": {
@@ -970,7 +963,6 @@ async fn test_service_config_migrate_from_v5() {
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": 23,
   "residential_exit": false,
   "custom_dns": {
@@ -1096,7 +1088,6 @@ async fn test_service_config_migrate_from_v6() {
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": 23,
   "residential_exit": false,
   "custom_dns": {
@@ -1324,7 +1315,6 @@ async fn test_service_config_serialize_full() {
         bridge_mode: nym_vpn_lib_types::BridgeMode::Off,
         enable_ad_blocking: true,
         enable_conflict_detection: true,
-        netstack: true,
         min_gateway_vpn_performance: Some(1u8),
         residential_exit: true,
         fronting_mode: nym_vpn_lib_types::FrontingMode::OnRetry,
@@ -1467,7 +1457,6 @@ async fn test_service_config_migrate_from_v7() {
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": null,
   "residential_exit": false,
   "custom_dns": {
@@ -1580,7 +1569,6 @@ async fn test_service_config_migrate_from_v8() {
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": null,
   "residential_exit": false,
   "custom_dns": {
@@ -1706,7 +1694,6 @@ async fn test_service_config_migrate_from_v9() {
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": null,
   "residential_exit": false,
   "custom_dns": {
@@ -1837,7 +1824,6 @@ async fn test_service_config_migrate_from_v13() {
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": null,
   "residential_exit": false,
   "custom_dns": {
@@ -1896,7 +1882,6 @@ async fn test_service_config_migrate_from_v14() {
   "enable_conflict_detection": true,
   "fronting_mode": "on_retry",
   "transport_preference": null,
-  "netstack": false,
   "min_gateway_vpn_performance": null,
   "residential_exit": false,
   "mixnet_traffic": {
@@ -1938,6 +1923,7 @@ async fn test_service_config_migrate_from_v14() {
   "version": "v14",
   "entry_point": "random",
   "exit_point": "random",
+  "netstack": false,
   "enable_custom_dns": true,
   "custom_dns": [
     "192.168.50.1",

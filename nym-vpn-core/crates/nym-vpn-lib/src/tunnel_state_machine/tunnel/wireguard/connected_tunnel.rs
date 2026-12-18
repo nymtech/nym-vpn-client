@@ -1,14 +1,13 @@
 // Copyright 2023 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
+#[cfg(any(target_os = "ios", target_os = "android"))]
+use std::net::SocketAddr;
 #[cfg(unix)]
 use std::ops::Deref;
 #[cfg(target_os = "ios")]
 use std::time::Duration;
-use std::{
-    net::{IpAddr, SocketAddr},
-    sync::Arc,
-};
+use std::{net::IpAddr, sync::Arc};
 
 #[cfg(target_os = "ios")]
 use dispatch2::{DispatchQueue, DispatchQueueAttr};
@@ -18,11 +17,13 @@ use nym_apple_network::PathMonitor;
 use nym_crypto::asymmetric::x25519;
 #[cfg(windows)]
 use nym_routing::{Callback, CallbackHandle, EventType};
+#[cfg(any(target_os = "ios", target_os = "android"))]
+use nym_wg_go::netstack;
 #[cfg(not(windows))]
 use nym_wg_go::wireguard_go::TunnelFd;
 #[cfg(windows)]
 use nym_wg_go::wireguard_go::WintunInterface;
-use nym_wg_go::{amnezia::AmneziaConfig, netstack, stats::StatsReader, wireguard_go};
+use nym_wg_go::{amnezia::AmneziaConfig, stats::StatsReader, wireguard_go};
 #[cfg(windows)]
 use nym_windows::net::{self as winnet, AddressFamily};
 #[cfg(any(windows, target_os = "ios"))]
@@ -46,6 +47,8 @@ use crate::tunnel_state_machine::tunnel::wireguard::dns_filter_proxy::DnsFilterP
 use crate::tunnel_state_machine::tunnel::wireguard::dns64::Dns64Resolution;
 #[cfg(unix)]
 use crate::tunnel_state_machine::tunnel::wireguard::fd::DupFd;
+#[cfg(any(target_os = "ios", target_os = "android"))]
+use crate::tunnel_state_machine::tunnel::wireguard::two_hop_config::TwoHopConfig;
 use crate::{
     tunnel_state_machine::{
         TunnelConstants,
@@ -54,7 +57,7 @@ use crate::{
             wireguard::{
                 ConnectionData,
                 allowed_ips::allowed_ips,
-                two_hop_config::{ENTRY_MTU, EXIT_MTU, TwoHopConfig},
+                two_hop_config::{ENTRY_MTU, EXIT_MTU},
             },
         },
     },
@@ -120,9 +123,8 @@ impl ConnectedTunnel {
                 )
                 .await
             }
+            #[cfg(any(target_os = "ios", target_os = "android"))]
             TunnelOptions::Netstack(netstack_options) => self.run_using_netstack(
-                #[cfg(windows)]
-                route_handler,
                 #[cfg(target_os = "android")]
                 tun_provider,
                 netstack_options,
@@ -276,9 +278,9 @@ impl ConnectedTunnel {
         })
     }
 
+    #[cfg(any(target_os = "ios", target_os = "android"))]
     fn run_using_netstack(
         self,
-        #[cfg(windows)] route_handler: RouteHandler,
         #[cfg(target_os = "android")] tun_provider: Arc<dyn AndroidTunProvider>,
         options: NetstackTunnelOptions,
         tunnel_constants: TunnelConstants,
@@ -297,8 +299,6 @@ impl ConnectedTunnel {
             ]),
             options.dns.clone(),
             entry_mtu,
-            #[cfg(target_os = "linux")]
-            Some(tunnel_constants.fwmark),
         );
 
         if entry_amnezia {
@@ -311,8 +311,6 @@ impl ConnectedTunnel {
             AllowedIps::Specific(allowed_ips(&tunnel_constants)),
             options.dns,
             exit_mtu,
-            #[cfg(target_os = "linux")]
-            None,
         );
 
         // Save entry peer so that we can re-resolve it and update wg config on network changes.
@@ -380,13 +378,7 @@ impl ConnectedTunnel {
             }
         };
 
-        #[cfg(windows)]
-        let builder = builder
-            .interface_name(options.exit_tun_name)
-            .requested_guid(options.exit_tun_guid)
-            .wintun_tunnel_type(options.wintun_tunnel_type);
-
-        #[cfg(all(unix, not(target_os = "android")))]
+        #[cfg(target_os = "ios")]
         let builder = builder.tun_fd(TunnelFd::Tun(
             options.exit_tun.deref().dup_fd().map_err(Error::DupFd)?,
         ));
@@ -404,36 +396,11 @@ impl ConnectedTunnel {
             tracing::warn!("Failed to send metadata proxy address")
         }
 
-        #[cfg(windows)]
-        let wintun_exit_interface = exit_tunnel.wintun_interface().clone();
         let entry_stats_reader = Box::new(entry_tunnel.stats_reader());
         let exit_stats_reader = Box::new(exit_tunnel.stats_reader());
 
         let child_shutdown_token = shutdown_token.child_token();
         let event_handler_task = tokio::spawn(async move {
-            #[cfg(windows)]
-            {
-                let (default_route_tx, mut default_route_rx) = mpsc::unbounded_channel();
-                let _callback = Self::add_default_route_listener(route_handler, default_route_tx);
-
-                loop {
-                    tokio::select! {
-                        _ = child_shutdown_token.cancelled() => {
-                            tracing::debug!("Received tunnel shutdown event. Exiting event loop.");
-                            break
-                        }
-                        Some((interface_index, address_family)) = default_route_rx.recv() => {
-                            tracing::debug!("New default route: {} {}", interface_index, address_family);
-                            entry_tunnel.rebind_tunnel_socket(address_family, interface_index);
-                        }
-                        else => {
-                            tracing::error!("Default route listener has been dropped. Exiting event loop.");
-                            break;
-                        }
-                    }
-                }
-            }
-
             #[cfg(target_os = "ios")]
             {
                 let (default_path_tx, default_path_rx) = mpsc::unbounded_channel();
@@ -498,14 +465,12 @@ impl ConnectedTunnel {
                 }
             }
 
-            #[cfg(not(any(windows, target_os = "ios")))]
+            #[cfg(target_os = "android")]
             {
                 child_shutdown_token.cancelled().await;
                 tracing::debug!("Received tunnel shutdown event. Exiting event loop.");
             }
 
-            // Windows: do not drop exit tunnel as it owns the underlying tunnel device.
-            #[cfg(not(windows))]
             exit_tunnel.stop();
             entry_tunnel.stop();
             entry_magic_bandwidth_tcp_proxy.close();
@@ -528,12 +493,7 @@ impl ConnectedTunnel {
                 }
             }
 
-            #[cfg(windows)]
-            {
-                Tombstone::with_wg_instances(vec![exit_tunnel])
-            }
-
-            #[cfg(not(any(windows, target_os = "android")))]
+            #[cfg(target_os = "ios")]
             {
                 Tombstone::with_tun_device(options.exit_tun)
             }
@@ -544,10 +504,6 @@ impl ConnectedTunnel {
             event_handler_task,
             entry_stats_reader,
             exit_stats_reader,
-            #[cfg(windows)]
-            wintun_entry_interface: None,
-            #[cfg(windows)]
-            wintun_exit_interface: Some(wintun_exit_interface),
         })
     }
 
@@ -604,6 +560,7 @@ pub enum TunnelOptions {
     TunTun(TunTunTunnelOptions),
 
     /// Multihop using single tun adapter and netstack with local UDP forwarder to wrap tunnels.
+    #[cfg(any(target_os = "ios", target_os = "android"))]
     Netstack(NetstackTunnelOptions),
 }
 
@@ -643,25 +600,13 @@ pub struct TunTunTunnelOptions {
 }
 
 /// Multihop configuration based on WireGuard/netstack.
+#[cfg(any(target_os = "ios", target_os = "android"))]
 pub struct NetstackTunnelOptions {
     /// Sender that receives an endpoint of metadata proxy for entry interface
     pub metadata_proxy_tx: tokio::sync::oneshot::Sender<SocketAddr>,
 
     /// Entry tunnel device.
-    #[cfg(unix)]
     pub exit_tun: AsyncDevice,
-
-    /// Exit tunnel device name.
-    #[cfg(windows)]
-    pub exit_tun_name: String,
-
-    /// Exit tunnel guid.
-    #[cfg(windows)]
-    pub exit_tun_guid: String,
-
-    /// Wintun tunnel type identifier.
-    #[cfg(windows)]
-    pub wintun_tunnel_type: String,
 
     /// In-tunnel DNS addresses
     pub dns: Vec<IpAddr>,
@@ -706,7 +651,6 @@ impl TunnelHandle {
     }
 
     /// Returns entry wintun interface descriptor when available.
-    /// Note: netstack based tunnel uses virtual adapter so it will always return `None`.
     #[cfg(windows)]
     pub fn entry_wintun_interface(&self) -> Option<&WintunInterface> {
         self.wintun_entry_interface.as_ref()

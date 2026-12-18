@@ -62,7 +62,9 @@ interface SettingsRepository {
 	val settingsFlow: Flow<Settings>
 
 	suspend fun getMixnetTrafficConfig(): MixnetTrafficConfig
-	suspend fun setMixnetTrafficConfig(config: MixnetTrafficConfig)
+
+	/** Returns false if the config could not be stored. */
+	suspend fun setMixnetTrafficConfig(config: MixnetTrafficConfig): Boolean
 
 	suspend fun getPanelCollapsed(): Boolean
 	suspend fun setPanelCollapsed(collapsed: Boolean)

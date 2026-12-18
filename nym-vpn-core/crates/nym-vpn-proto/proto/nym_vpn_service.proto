@@ -320,7 +320,6 @@ message VpnServiceConfig {
   bool enable_ad_blocking = 27;
   bool enable_conflict_detection = 33;
   bool residential_exit = 15;
-  bool netstack = 13;
   reserved 17; // formerly enable_custom_dns, now CustomDnsSettings.enabled
   CustomDnsSettings custom_dns = 16;
   optional uint32 min_gateway_vpn_performance = 10;
@@ -672,7 +671,21 @@ message TunnelEvent {
     DiagnosticsSuggestedEvent diagnostics_suggested_event = 5;
     ConflictDetectedEvent conflict_detected_event = 6;
     PairingCheckResult pairing_check_result = 7;
+    ApiRoutesEvent api_routes_event = 8;
   }
+}
+
+// Kind of API route each shared http client uses, DIRECT without a failover. It is sent whenever one
+// changes, whatever TunnelState is. The clients fail over on their own, equal values mean they are in
+// sync. Does not change TunnelState.
+message ApiRoutesEvent {
+  enum Route {
+    DIRECT = 0;
+    FRONT = 1;
+    RELAY = 2;
+  }
+  Route vpn_api = 1;
+  Route nym_api = 2;
 }
 
 // Advisory hint that running the diagnostic tool might help. Does not change TunnelState.
@@ -780,7 +793,7 @@ message GetLogPathResponse {
   optional LogPath log_path = 1;
 }
 
-message AccountCommandError {
+message AccountControllerError {
   oneof error_detail {
     string internal = 1;
     string storage_error = 2;
@@ -809,6 +822,7 @@ message AccountCommandError {
     bool freepass_invalid = 25;
     bool freepass_already_redeemed = 26;
     bool recurring_subscription_active = 27;
+    AccountControllerState.Error error_state = 29;
   }
 }
 
@@ -919,7 +933,7 @@ message RefreshAccountStateRequest {
 }
 
 message AccountCommandResponse {
-  optional AccountCommandError error = 1;
+  optional AccountControllerError error = 1;
 }
 
 message CreateAccountRequest {
@@ -933,7 +947,7 @@ message BalanceList {
 
 message AccountBalanceResponse {
   oneof account_balance {
-    AccountCommandError error = 1;
+    AccountControllerError error = 1;
     BalanceList balance = 2;
   }
 }
@@ -1351,7 +1365,6 @@ service NymVpnService {
   rpc SetBridgeMode(BridgeModeRequest) returns (google.protobuf.Empty) {}
   rpc SetEnableAdBlocking(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetEnableConflictDetection(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
-  rpc SetNetstack(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetAllowLan(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetResidentialExit(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetAutoConnect(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}

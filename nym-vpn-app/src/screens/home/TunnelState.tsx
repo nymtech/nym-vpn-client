@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
 import { useShallow } from 'zustand/react/shallow';
-import { useAppStore } from '../../store';
+import { dispatch, useAppStore } from '../../store';
 import {
   useI18nAccountState,
   useI18nError,
@@ -12,7 +12,8 @@ import {
 } from '../../hooks';
 import { setToString } from '../../util';
 import ConnectionTimer from './ConnectionTimer';
-import ExitAddress from './ExitAddress';
+import SettingPills from './SettingPills';
+import { RouteHint } from './RouteHint';
 import { MarkerFace } from './marker/MarkerFace';
 import { markerFromTunnel, markerMode } from './marker/markerState';
 
@@ -35,6 +36,13 @@ const TRACK = 'var(--nv-connection-arc-track)';
 const FILL = 'var(--nv-brand-primary)';
 const CONNECTING_CLR = 'var(--nv-connection-connecting)';
 const ERROR_CLR = 'var(--nv-status-error)';
+
+// Connected glow, two wide, faint strokes under each ring
+// (stroke width x5 at 12%, x2.5 at 30%), breathing via .nv-marker-glow.
+const GLOW_LAYERS = [
+  { width: STROKE * 5, alpha: 0.12 },
+  { width: STROKE * 2.5, alpha: 0.3 },
+] as const;
 
 // Delay (ms) before surfacing the transient `needs-relaxed-independence-criteria`
 // error, so a quick auto-relax + reconnect (e.g. when switching servers while
@@ -59,6 +67,7 @@ const BLOCKED_GAP = 0.15;
 // Ring fill duration per step, as on iOS and Android.
 const DVPN_FILL_MS = 800;
 const MIXNET_FILL_MS = 1200;
+const ROUTE_LANDED_MS = 3000;
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -116,6 +125,19 @@ export function TunnelState() {
   const suppressRelaxedIndependenceError =
     isRelaxedIndependenceError && !showRelaxedIndependenceError;
 
+  const routeLanded = !!connectingState?.routeLanded;
+  const routeLandedAt = connectingState?.routeLandedAt;
+  useEffect(() => {
+    if (state !== 'connected' || !routeLanded) return;
+    const left = ROUTE_LANDED_MS - (Date.now() - (routeLandedAt ?? 0));
+    if (left <= 0) {
+      dispatch({ type: 'clear-route-landed' });
+      return;
+    }
+    const id = setTimeout(() => dispatch({ type: 'clear-route-landed' }), left);
+    return () => clearTimeout(id);
+  }, [state, routeLanded, routeLandedAt]);
+
   // the marker model: blocked = offline mid-session (traffic held), and the
   // connecting step (1 to 6) that the rings draw
   const marker = markerFromTunnel(state, vpnMode, connectingState?.progress);
@@ -145,6 +167,9 @@ export function TunnelState() {
   const phase: Phase = suppressRelaxedIndependenceError
     ? lastPhaseRef.current
     : computedPhase;
+  const hintShown =
+    (phase === 'connecting' || (phase === 'connected' && routeLanded)) &&
+    !!(connectingState?.route || connectingState?.routeLanded);
   useEffect(() => {
     if (!suppressRelaxedIndependenceError) {
       lastPhaseRef.current = computedPhase;
@@ -200,12 +225,14 @@ export function TunnelState() {
       : phase === 'connecting'
         ? CONNECTING_CLR
         : FILL;
-  const strokeOpacity =
-    phase === 'canceling'
-      ? 0.15
-      : phase === 'error' || phase === 'blocked'
-        ? 0.85
-        : 1;
+  // rings stay faded while they drain to empty after a disconnect, as on
+  // Android, so they never flash back to full strength on the way out
+  const isFaded = phase === 'canceling' || phase === 'disconnected';
+  const strokeOpacity = isFaded
+    ? 0.15
+    : phase === 'error' || phase === 'blocked'
+      ? 0.85
+      : 1;
 
   // ring fill pace matches iOS and Android: slower in Mixnet mode
   const fillMs =
@@ -217,7 +244,7 @@ export function TunnelState() {
       ? 'stroke-opacity 600ms ease-in, stroke-dashoffset 0ms'
       : phase === 'error'
         ? 'stroke-dashoffset 0ms, stroke 200ms ease, stroke-opacity 200ms ease'
-        : `stroke-dashoffset ${fillMs}ms cubic-bezier(.4,0,.2,1), stroke 200ms ease, stroke-opacity 200ms ease`;
+        : `stroke-dashoffset ${fillMs}ms cubic-bezier(.4,0,.2,1), stroke 200ms ease, stroke-opacity ${isFaded ? 600 : 200}ms ease${isFaded ? '-in' : ''}`;
 
   // ─── Label text ───────────────────────────────────────────────────────────
   const label = useMemo((): string | null => {
@@ -263,10 +290,16 @@ export function TunnelState() {
       <div style={{ position: 'relative', width: SIZE, height: SIZE }}>
         {/* SVG rings: rotated so arc starts at top (12 o'clock) */}
         <svg
+          data-testid="connection-rings"
           width={SIZE}
           height={SIZE}
           viewBox={`0 0 ${SIZE} ${SIZE}`}
-          style={{ transform: 'rotate(-90deg)', display: 'block' }}
+          // the outer ring's glow reaches past the box
+          style={{
+            transform: 'rotate(-90deg)',
+            display: 'block',
+            overflow: 'visible',
+          }}
         >
           {/* Track circles (always-visible gray guides) */}
           {RADII.map((r, i) => (
@@ -294,6 +327,33 @@ export function TunnelState() {
               style={{ stroke: TRACK }}
             />
           ))}
+
+          {/* Connected glow: always mounted and following each ring's fill, so
+              it grows in with the fill; shown only while connected */}
+          <g
+            className={phase === 'connected' ? 'nv-marker-glow' : undefined}
+            opacity={phase === 'connected' ? undefined : 0}
+          >
+            {RADII.flatMap((r, i) =>
+              GLOW_LAYERS.map((g) => (
+                <circle
+                  key={`glow-${i}-${g.width}`}
+                  cx={CX}
+                  cy={CX}
+                  r={r}
+                  fill="none"
+                  strokeWidth={g.width}
+                  strokeDasharray={CIRCS[i]}
+                  strokeDashoffset={effectiveOffsets[i]}
+                  style={{
+                    stroke: FILL,
+                    strokeOpacity: g.alpha,
+                    transition: ringTransition,
+                  }}
+                />
+              )),
+            )}
+          </g>
 
           {/* Animated fill arcs */}
           {RADII.map((r, i) => (
@@ -347,10 +407,9 @@ export function TunnelState() {
 
       <div className="flex w-full flex-col items-center">
         <ConnectionTimer />
-        <ExitAddress />
         {/* one polite live region, mounted before any change, so a new state is announced (the timer stays outside it) */}
         <div role="status" className="flex w-full flex-col items-center">
-          <div className="min-h-8 w-full">
+          <div className="relative min-h-8 w-full">
             <AnimatePresence mode="wait">
               {label !== null && (
                 <motion.div
@@ -370,6 +429,13 @@ export function TunnelState() {
                 </motion.div>
               )}
             </AnimatePresence>
+            {(phase === 'connecting' ||
+              (phase === 'connected' && routeLanded)) && (
+              <RouteHint
+                route={connectingState?.route}
+                landed={connectingState?.routeLanded}
+              />
+            )}
             {/* blocked: will reconnect once online; offline with no session: not protected, no internet */}
             {(phase === 'blocked' ||
               (phase === 'disconnected' && state === 'offline')) && (
@@ -385,6 +451,16 @@ export function TunnelState() {
               </div>
             )}
           </div>
+        </div>
+        {/* the route message takes the pills' place while it shows */}
+        <div
+          className={clsx(
+            'transition-opacity duration-200',
+            hintShown && 'pointer-events-none opacity-0',
+          )}
+          inert={hintShown}
+        >
+          <SettingPills />
         </div>
       </div>
     </div>

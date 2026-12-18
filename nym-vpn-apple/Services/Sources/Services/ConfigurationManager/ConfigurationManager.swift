@@ -5,6 +5,7 @@ import Device
 #if os(iOS)
 import AppVersionProvider
 import NymVPNLib
+import NymVpnApiClientStore
 #elseif os(macOS)
 import GRPCManager
 #endif
@@ -153,6 +154,9 @@ import PathManager
         appSettings.$isCredentialImportedPublisher
             .removeDuplicates()
             .sink { [weak self] _ in
+#if os(macOS)
+                guard self?.grpcManager.isServing == true else { return }
+#endif
                 self?.updateAccountLinks()
             }
             .store(in: &cancellables)
@@ -163,6 +167,7 @@ import PathManager
             .removeDuplicates()
             .filter { $0 }
             .sink { [weak self] _ in
+                self?.updateAccountLinks()
                 self?.updateCompatibilityVersions()
             }
             .store(in: &cancellables)
@@ -214,7 +219,7 @@ import PathManager
     public func updateAccountLinks() {
         let locale = Locale.current.language.languageCode?.identifier.lowercased() ?? "en"
 
-        Task.detached(priority: .low) { [weak self] in
+        Task { [weak self] in
             guard let self else { return }
             do {
 #if os(iOS)
@@ -222,21 +227,17 @@ import PathManager
                     dataDir: PathManager.dataFolderURL().path(),
                     environment: networkEnv ?? .newWithMainnetFallback()
                 ).getAccountIdentity()
-                guard let links = try await networkEnv?.accountLinks(locale: locale, accountId: accountId)
+                guard let links = try networkEnv?.accountLinks(locale: locale, accountId: accountId)
                 else {
                     return
                 }
-                await MainActor.run {
-                    self.accountLinks = AccountLinks(account: links.account, signIn: links.signIn, signUp: links.signUp)
-                }
+                self.accountLinks = AccountLinks(account: links.account, signIn: links.signIn, signUp: links.signUp)
 #elseif os(macOS)
                 let links = try await self.grpcManager.accountLinks(for: locale)
-                await MainActor.run {
-                    if let si = links.signIn, !si.isEmpty, let su = links.signUp, !su.isEmpty {
-                        self.accountLinks = AccountLinks(account: links.account, signIn: si, signUp: su)
-                    } else {
-                        self.accountLinks = nil
-                    }
+                if let si = links.signIn, !si.isEmpty, let su = links.signUp, !su.isEmpty {
+                    self.accountLinks = AccountLinks(account: links.account, signIn: si, signUp: su)
+                } else {
+                    self.accountLinks = nil
                 }
 #endif
             } catch {
@@ -282,39 +283,40 @@ private extension ConfigurationManager {
 
     func performConfigure() async throws {
 #if os(iOS)
-        self.networkEnv = try await NymEnvironment.newWithCacheDir(
+        let networkEnv = try await NymEnvironment.newWithCacheDir(
             cacheDir: PathManager.configFolderURL().path(),
             networkName: currentEnvString,
             userAgent: .appUserAgent
         )
+        await NymVpnApiClient.configureShared(environment: networkEnv, userAgent: .appUserAgent)
+        self.networkEnv = networkEnv
         logger.info("Configured environment: \(currentEnvString)")
         lastConfiguredEnvString = currentEnvString
 #endif
+        logger.info("🛜 env: \(currentEnv.rawValue)")
+#if os(macOS)
+        guard grpcManager.isServing else { return }
+#endif
         updateAccountLinks()
         updateCompatibilityVersions()
-        logger.info("🛜 env: \(currentEnv.rawValue)")
     }
 
     private func updateCompatibilityVersions() {
-        Task.detached(priority: .low) { [weak self] in
+        Task { [weak self] in
             guard let self else { return }
             do {
 #if os(iOS)
-                let versions = await networkEnv?.appCompatibility()
-                await MainActor.run {
-                    self.appUpdatePolicy = versions?.appUpdatePolicy ?? "dismissible"
-                    self.appUpdatePolicies = versions?.appUpdatePolicies ?? [:]
-                    self.lastCompatibleAppVersion = versions?.network?.ios
-                    self.lastCompatibleCoreVersion = versions?.network?.core
-                }
+                let versions = networkEnv?.appCompatibility()
+                self.appUpdatePolicy = versions?.appUpdatePolicy ?? "dismissible"
+                self.appUpdatePolicies = versions?.appUpdatePolicies ?? [:]
+                self.lastCompatibleAppVersion = versions?.network?.ios
+                self.lastCompatibleCoreVersion = versions?.network?.core
 #else
                 let versions = try await self.grpcManager.fetchCompatibleVersions()
-                await MainActor.run {
-                    self.appUpdatePolicy = versions.policy
-                    self.appUpdatePolicies = versions.policies
-                    self.lastCompatibleAppVersion = versions.macOS
-                    self.lastCompatibleCoreVersion = versions.core
-                }
+                self.appUpdatePolicy = versions.policy
+                self.appUpdatePolicies = versions.policies
+                self.lastCompatibleAppVersion = versions.macOS
+                self.lastCompatibleCoreVersion = versions.core
 #endif
             } catch {
                 self.logger.error("Failed to update compatibility versions: \(error.localizedDescription)")

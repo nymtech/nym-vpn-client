@@ -207,14 +207,12 @@ class DataStoreSettingsRepository(private val dataStoreManager: DataStoreManager
 		)
 	}
 
-	override suspend fun setMixnetTrafficConfig(config: MixnetTrafficConfig) {
-		dataStoreManager.edit { prefs ->
-			config.poissonParameterForLoopCoverStream?.let { prefs[mixnetPoissonRate] = it.toInt() }
-			config.averagePacketDelay?.let { prefs[mixnetAvgPacketDelay] = it.toInt() }
-			config.messageSendingAverageDelay?.let { prefs[mixnetMsgSendingDelay] = it.toInt() }
-			prefs[mixnetDisablePoisson] = config.disablePoissonRate
-			prefs[mixnetDisableBackgroundCover] = config.disableBackgroundCoverTraffic
-		}
+	override suspend fun setMixnetTrafficConfig(config: MixnetTrafficConfig): Boolean = dataStoreManager.edit { prefs ->
+		config.poissonParameterForLoopCoverStream?.let { prefs[mixnetPoissonRate] = it.toInt() }
+		config.averagePacketDelay?.let { prefs[mixnetAvgPacketDelay] = it.toInt() }
+		config.messageSendingAverageDelay?.let { prefs[mixnetMsgSendingDelay] = it.toInt() }
+		prefs[mixnetDisablePoisson] = config.disablePoissonRate
+		prefs[mixnetDisableBackgroundCover] = config.disableBackgroundCoverTraffic
 	}
 
 	override val settingsFlow: Flow<Settings> =
