@@ -81,6 +81,9 @@ pub enum VpnApiFetcherError {
     #[error("issuance is briefly unavailable upstream")]
     UpstreamUnavailable,
 
+    #[error("the api is limiting credential requests for this device")]
+    RateLimited,
+
     // Cryptographic errors
     #[error("failed to create ecash keypair: {0}")]
     CreateEcashKeyPair(String),
@@ -104,8 +107,9 @@ pub enum VpnApiFetcherError {
 impl VpnApiFetcherError {
     /// Whether this error is worth retrying: a transient network/availability failure rather than a
     /// definitive protocol, cryptographic, or server-side rejection. Not the full retry picture:
-    /// [`UpstreamUnavailable`](Self::UpstreamUnavailable) is also retried, on its own fixed
-    /// schedule in [`with_retries`](crate::utils::with_retries), deliberately outside this set.
+    /// [`UpstreamUnavailable`](Self::UpstreamUnavailable) and [`RateLimited`](Self::RateLimited) are
+    /// also retried, on their own fixed schedule in [`with_retries`](crate::utils::with_retries),
+    /// deliberately outside this set.
     pub(crate) fn is_retryable(&self) -> bool {
         matches!(
             self,
@@ -114,6 +118,9 @@ impl VpnApiFetcherError {
     }
 
     pub(crate) fn from_vpn_api_error(endpoint: &str, err: VpnApiClientError) -> Self {
+        if err.is_rate_limited() {
+            return Self::RateLimited;
+        }
         match VpnApiError::from(&err) {
             VpnApiError::Response(source) => {
                 if source.code_reference_id.as_deref() == Some(FAIR_USAGE_DEPLETED_CODE_ID) {
@@ -152,6 +159,7 @@ impl FetcherError for VpnApiFetcherError {
             | VpnApiFetcherError::ApiErrorResponse { .. }
             | VpnApiFetcherError::Transport { .. }
             | VpnApiFetcherError::UpstreamUnavailable
+            | VpnApiFetcherError::RateLimited
             | VpnApiFetcherError::IssuanceError => FetcherErrorKind::Api,
 
             VpnApiFetcherError::InconsistentResponse(_) => FetcherErrorKind::Unexpected,
@@ -176,5 +184,27 @@ impl FetcherError for VpnApiFetcherError {
 
             VpnApiFetcherError::BandwidthExceeded => FetcherErrorKind::BandwidthDepleted,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nym_vpn_api_client::error::HttpClientError;
+
+    use super::*;
+
+    #[test]
+    fn too_many_requests_is_rate_limited_not_an_api_error() {
+        let err = VpnApiClientError::HttpClient(Box::new(HttpClientError::EndpointFailure {
+            url: Box::new("https://nymvpn.test/api".parse().unwrap()),
+            status: 429u16.try_into().unwrap(),
+            headers: Box::default(),
+            error: r#"{"message":"too many requests","status":"error"}"#.into(),
+        }));
+
+        assert!(matches!(
+            VpnApiFetcherError::from_vpn_api_error("request_zk_nym", err),
+            VpnApiFetcherError::RateLimited
+        ));
     }
 }
