@@ -168,6 +168,13 @@ function Settings() {
           leadingIcon: 'campaign',
           onClick: () => navigate(routes.antiCensorship),
           trailing: chevron,
+          // the bridge transports name the feature, so they find this row
+          // even while the transport picker is hidden
+          keywords: [
+            t('anti-censorship.transport-preference.options.quic.label'),
+            t('anti-censorship.transport-preference.options.tls.label'),
+            t('anti-censorship.transport-preference.options.ssh.label'),
+          ],
         },
         {
           title: t('profiles.title', { ns: 'common' }),

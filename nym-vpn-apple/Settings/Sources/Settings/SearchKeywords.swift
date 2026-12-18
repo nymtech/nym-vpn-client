@@ -1,10 +1,17 @@
 import Theme
 
 /// Subpage settings that search reaches through the row that opens them; only controls the subpage always shows.
+/// The bridge transports (QUIC, TLS, SSH) are the exception: they name the feature, so they lead to the
+/// page where bridges are turned on even while the transport picker is hidden.
 enum SearchKeywords {
     static let hintKey = "settings.search.includes"
 
-    static let antiCensorshipKeys = ["censorship.quic.title"]
+    static let antiCensorshipKeys = [
+        "censorship.quic.title",
+        "censorship.transport.quic",
+        "censorship.transport.tls",
+        "censorship.transport.ssh"
+    ]
     static let mixnetTuningKeys = [
         "mixnetTuning.backgroundCoverTrafficState.title",
         "mixnetTuning.packetMixingProfile"

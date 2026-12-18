@@ -168,10 +168,12 @@ final class SettingsSearchTests: XCTestCase {
         assertHint("disguise", "Disguise your traffic")
     }
 
-    /// Bridge transports show only while bridge mode is on, so they are not keywords.
-    func testTlsGivesNoKeywordHit() {
-        XCTAssertTrue(keywordFilter("tls").isEmpty)
-        XCTAssertTrue(keywordFilter("ssh").isEmpty)
+    /// Bridge transports name the feature, so they find Anti-censorship even while the picker is hidden.
+    func testBridgeTransportsFindAntiCensorshipWithHint() {
+        for (query, transport) in [("quic", "QUIC"), ("tls", "TLS"), ("ssh", "SSH")] {
+            XCTAssertEqual(keywordTitles(query), ["Anti-censorship"], query)
+            assertHint(query, transport)
+        }
     }
 
     /// Geo-exclusion draws its SOCKS5 port only while enabled, so it carries no keywords;
