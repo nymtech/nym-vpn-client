@@ -1,0 +1,31 @@
+name: ci-openspec
+
+# The OpenSpec checks on each PR that changes the specifications: unique and
+# well-formed ids below the lock (check_ids.py), spec folder names
+# (check_names.py), and an INDEX.md that matches the specs (gen_index.py).
+on:
+  pull_request:
+    paths:
+      - "openspec/**"
+      - ".github/workflows/ci-openspec.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: arc-linux-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Ids
+        run: python3 openspec/scripts/check_ids.py check
+      - name: Spec names
+        run: python3 openspec/scripts/check_names.py check
+      - name: Index
+        run: python3 openspec/scripts/gen_index.py check
