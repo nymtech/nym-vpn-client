@@ -58,7 +58,7 @@ def load_lock() -> dict[str, int]:
     return {p: int(data.get(p, 0)) for p in KINDS}
 
 
-def save_lock(counters: dict[str, int]) -> None:
+def save_lock(counters: dict[str, int], last: dict[str, str]) -> None:
     existing = json.loads(LOCK.read_text(encoding="utf-8"))
     for p in KINDS:
         # Never move a high-water mark downward. A retired number is never
@@ -66,6 +66,11 @@ def save_lock(counters: dict[str, int]) -> None:
         # read from a concurrent writer can only lose its own increment, never
         # rewind the lock below ids already committed into spec files.
         existing[p] = max(int(existing.get(p, 0)), counters[p])
+    # Two PRs from the same base that assign the same count of numbers write
+    # the same marks, so git merges them into duplicate ids. The last numbered
+    # title differs between them, so they conflict instead.
+    for p, title in last.items():
+        existing[f"{p}_last"] = title
     LOCK.write_text(json.dumps(existing, indent=2) + "\n", encoding="utf-8")
 
 
@@ -179,6 +184,7 @@ def cmd_assign() -> int:
         # behind may have bumped it, and we must allocate above their marks.
         counters = load_lock()
         assigned = {p: 0 for p in KINDS}
+        last: dict[str, str] = {}
 
         for f in spec_files():
             lines = f.read_text(encoding="utf-8").splitlines(keepends=True)
@@ -196,6 +202,7 @@ def cmd_assign() -> int:
                             counters[p] += 1
                             assigned[p] += 1
                             title = body[len(marker):]
+                            last[p] = f"{counters[p]:05d} {title}"
                             out.append(f"{marker}NYM-VPN-{p}-{counters[p]:05d} — {title}{nl}")
                             changed = True
                         handled = True
@@ -205,7 +212,7 @@ def cmd_assign() -> int:
             if changed:
                 f.write_text("".join(out), encoding="utf-8")
 
-        save_lock(counters)
+        save_lock(counters, last)
     print(
         f"assigned: REQ+{assigned['REQ']}, SCE+{assigned['SCE']}, "
         f"DEC+{assigned['DEC']}  ->  lock now "

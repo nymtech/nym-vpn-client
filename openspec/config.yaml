@@ -2,8 +2,8 @@
 #
 # Governance configuration for the NymVPN OpenSpec spec set.
 # Read by tooling and by humans/agents authoring or auditing specs under
-# openspec/specs/. Defines the shared context and the identifier rules that
-# every scenario, requirement, and decision in this repository must follow.
+# openspec/specs/. Defines the shared context and the spec naming rule. The id
+# rules are in openspec/README.md.
 
 context: |
   This directory holds specifications for the NymVPN apps and
@@ -22,77 +22,15 @@ context: |
                            anchored to source via `- **Implementation**:` lines.
     - `#### Scenario:`   — WHEN/THEN behaviours nested under a requirement.
     - `## Decisions`     — `### Decision:` entries recording significant design
-                           choices (rationale + consequences). See rules below.
+                           choices (rationale + consequences).
 
   Every scenario, requirement, and decision is a governed artifact and MUST
   carry a globally unique, stable identifier so it can be referenced,
   cross-linked, and traced across specs and commits. Identifiers are assigned
   once and never reused, renumbered, or recycled — even when an item is deleted,
-  its number is retired. New items take the next free number in their sequence.
-
-# ---------------------------------------------------------------------------
-# Rules
-# ---------------------------------------------------------------------------
-# Each identifier is `<PREFIX>-XXXXX`, where XXXXX is a zero-padded 5-digit
-# number that is unique across the ENTIRE spec set (not per-file). The three
-# sequences are independent of one another.
-#
-# Assignment model: STABLE APPEND. Numbers are allocated from a monotonic
-# high-water mark per sequence (see openspec/ids.lock.json). A new item takes
-# `high-water-mark + 1` regardless of where it sits in the document; existing
-# ids are never renumbered, and a deleted item's number is retired, not reused.
-# Ids are therefore globally unique and monotonic, but NOT required to be
-# contiguous in document order — gaps left by retired numbers are expected.
-# Do not hand-pick numbers; allocate with `openspec/scripts/check_ids.py assign`.
-
-rules:
-  # a) Scenarios
-  scenario:
-    id_format: NYM-VPN-SCE-XXXXX
-    prefix: NYM-VPN-SCE
-    digits: 5
-    start: 1
-    scope: global          # unique across all specs, not per-file
-    increment: 1
-    reuse: never           # retired ids are never reassigned
-    example: NYM-VPN-SCE-00001
-    applies_to: "#### Scenario:"
-    description: >
-      Every `#### Scenario:` heading in every spec.md must be tagged with a
-      unique NYM-VPN-SCE id, numbered sequentially from 00001.
-
-  # b) Requirements
-  requirement:
-    id_format: NYM-VPN-REQ-XXXXX
-    prefix: NYM-VPN-REQ
-    digits: 5
-    start: 1
-    scope: global
-    increment: 1
-    reuse: never
-    example: NYM-VPN-REQ-00001
-    applies_to: "### Requirement:"
-    description: >
-      Every `### Requirement:` heading in every spec.md must be tagged with a
-      unique NYM-VPN-REQ id, numbered sequentially from 00001.
-
-  # c) Decisions
-  decision:
-    id_format: NYM-VPN-DEC-XXXXX
-    prefix: NYM-VPN-DEC
-    digits: 5
-    start: 1
-    scope: global
-    increment: 1
-    reuse: never
-    example: NYM-VPN-DEC-00001
-    applies_to: "### Decision:"
-    description: >
-      Every `### Decision:` heading (under a `## Decisions` section) must be
-      tagged with a unique NYM-VPN-DEC id, numbered sequentially from 00001.
-      Decisions record significant design choices — data structures, library
-      or dependency selection, API contracts, module boundaries, auth and
-      error-handling strategies — with a rationale and consequences.
+  its number is retired. Never pick a number: write new headings with no id and,
+  once they are in `openspec/specs/`, run
+  `python3 openspec/scripts/check_ids.py assign`.
 
 # ---------------------------------------------------------------------------
 # Spec naming — how spec directories are grouped by concern
@@ -137,36 +75,10 @@ spec_naming:
       directly from these ids, so a conforming new spec is placed automatically.
 
 # ---------------------------------------------------------------------------
-# Coverage — current state of this spec set (2026-09-15)
-# ---------------------------------------------------------------------------
-# Snapshot of how many artifacts exist and how many carry ids. Verified by a
-# uniqueness check (unique per sequence). Numbers are monotonic and may leave
-# gaps as items are retired; contiguity is not required (see the rules above).
-
-coverage:
-  scenarios:
-    present: 1573
-    numbered: 1573
-    last_id: NYM-VPN-SCE-01573
-    status: complete       # all scenarios carry a unique id
-  requirements:
-    present: 479
-    numbered: 479
-    last_id: NYM-VPN-REQ-00479
-    status: complete       # all requirements carry a unique id
-  decisions:
-    present: 0
-    numbered: 0
-    last_id: null
-    status: absent         # no `## Decisions` sections exist in any spec yet;
-                           # add them (and NYM-VPN-DEC ids, starting at 00001)
-                           # as design choices are recorded, same pattern.
-
-# ---------------------------------------------------------------------------
 # Enforcement — how the rules above are kept true
 # ---------------------------------------------------------------------------
-# The OpenSpec CLI validates spec STRUCTURE only; NYM-VPN id rules are enforced
-# by the tooling below.
+# The OpenSpec CLI validates spec STRUCTURE only; the NYM-VPN id rules in
+# openspec/README.md are enforced by the tooling below.
 
 enforcement:
   registry: openspec/ids.lock.json          # high-water marks (machine-owned)

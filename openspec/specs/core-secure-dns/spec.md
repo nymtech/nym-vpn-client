@@ -13,53 +13,62 @@ is still being built.
 The resolver mechanism itself (`HickoryDnsResolver`, the static fallback table, the
 overall timeout, the system-resolver swap) lives in the upstream `nym-http-api-client`
 crate. This spec captures the behaviour that is owned by `nym-vpn-client`: the default
-secure nameserver set it configures, how it chooses between default and user-provided
-DNS, that internal API access is routed through the shared hardened HTTP client, and
+secure nameserver set it configures, that the internal resolver keeps that set whatever
+the user's DNS option, that internal API access is routed through the shared hardened HTTP client, and
 how internal DNS and API endpoints are permitted through the firewall during
 connection setup.
 
 ## Requirements
 
-### Requirement: NYM-VPN-REQ-00497 — Default internal DNS uses DoH/DoT over Cloudflare and Quad9, IPv4 only
+### Requirement: NYM-VPN-REQ-00497 — Default internal DNS uses DoH/DoT over Cloudflare, adds Quad9 where it is available, IPv4 only
 The system SHALL provide a default internal DNS server set consisting of Cloudflare
-(`1.1.1.1`, `1.0.0.1`) and Quad9 (`9.9.9.9`, `149.112.112.112`), each reachable over
-both DNS-over-TLS and DNS-over-HTTPS, and SHALL exclude IPv6 nameserver addresses from
+(`1.1.1.1`, `1.0.0.1`) over both DNS-over-TLS and DNS-over-HTTPS, SHALL add Quad9
+(`9.9.9.9`, `149.112.112.112`) over both transports only while Quad9 is available (the
+`enable_quad9` default DNS setting is on, and neither the last known user country nor
+the exit gateway country is France), and SHALL exclude IPv6 nameserver addresses from
 this default set because hosts without working IPv6 select IPv6 nameservers and fail
 lookups at a significantly higher rate.
-- **Implementation**: `DEFAULT_DNS_SERVERS_CONFIG::nym-vpn-core/crates/nym-vpn-lib/src/lib.rs`
+- **Implementation**: `DefaultDnsServers::nym-vpn-core/crates/nym-vpn-lib/src/default_dns_servers.rs`
+- **Implementation**: `DefaultDnsServers.update::nym-vpn-core/crates/nym-vpn-lib/src/default_dns_servers.rs`
 
-#### Scenario: NYM-VPN-SCE-01614 — Default set is built from Quad9 and Cloudflare over DoT and DoH
-- **WHEN** the default internal DNS configuration is constructed
+#### Scenario: NYM-VPN-SCE-01614 — Default set is built from Quad9 and Cloudflare over DoT and DoH while Quad9 is available
+- **WHEN** the default internal DNS configuration is constructed while Quad9 is available
 - **THEN** it contains Quad9 and Cloudflare nameservers with both TLS and HTTPS entries
+
+#### Scenario: NYM-VPN-SCE-01683 — Quad9 is left out when the user or the exit gateway is in France
+- **WHEN** `enable_quad9` is on and the last known user country or the exit gateway country is `FR`
+- **THEN** the default set contains only the Cloudflare TLS and HTTPS entries
+
+#### Scenario: NYM-VPN-SCE-01684 — Quad9 is left out when the setting is off
+- **WHEN** the `enable_quad9` default DNS setting is off
+- **THEN** the default set contains only the Cloudflare TLS and HTTPS entries
 
 #### Scenario: NYM-VPN-SCE-01615 — IPv6 nameservers are excluded
 - **WHEN** the default internal DNS configuration is filtered
 - **THEN** only IPv4 nameserver addresses remain
 
-### Requirement: NYM-VPN-REQ-00498 — Resolver configuration selects default or user-provided DNS servers
-The system SHALL derive the internal resolver's nameserver list from a `DnsOptions`
-value: `Default` yields the default secure set; `Custom` with a non-empty list yields
-those user-provided servers (over UDP and TCP); `Custom` with an empty list falls back
-to the default set. The system SHALL retain IPv6 nameservers in the result only when
-IPv6 is enabled.
-- **Implementation**: `TunnelSettings.resolver_config::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/mod.rs`
+### Requirement: NYM-VPN-REQ-00498 — The internal resolver uses the default set whatever the DNS option
+The system SHALL configure the shared internal resolver (`HickoryDnsResolver` from
+`nym-http-api-client`) with the default internal DNS server set when the tunnel state
+machine starts and again each time that set changes, and SHALL NOT configure it with
+the user's custom DNS servers: a `DnsOptions::Custom` list sets only the DNS for
+tunnelled traffic (the local DNS forwarder, or on Android the tunnel's DNS servers; see
+`core-nym-dns`).
+- **Implementation**: `SharedState.apply_default_dns_servers::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/mod.rs`
+- **Implementation**: `SharedState.update_default_dns_servers::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/mod.rs`
 - **Implementation**: `DnsOptions::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/mod.rs`
 
 #### Scenario: NYM-VPN-SCE-01616 — Default option uses the secure default set
-- **WHEN** `resolver_config` is evaluated with `DnsOptions::Default`
-- **THEN** the resolver is configured with the default Cloudflare/Quad9 DoT/DoH set
+- **WHEN** the DNS option is `DnsOptions::Default`
+- **THEN** the internal resolver is configured with the default secure set
 
-#### Scenario: NYM-VPN-SCE-01617 — Custom option with servers uses them
-- **WHEN** `resolver_config` is evaluated with `DnsOptions::Custom` holding one or more addresses
-- **THEN** the resolver is configured with those addresses over UDP and TCP
+#### Scenario: NYM-VPN-SCE-01685 — Custom DNS servers do not reach the internal resolver
+- **WHEN** the DNS option is `DnsOptions::Custom` holding one or more servers
+- **THEN** the internal resolver keeps the default secure set, and the custom servers are used only for the DNS of tunnelled traffic
 
-#### Scenario: NYM-VPN-SCE-01618 — Empty custom option falls back to defaults
-- **WHEN** `resolver_config` is evaluated with `DnsOptions::Custom` holding no addresses
-- **THEN** the resolver falls back to the default secure set
-
-#### Scenario: NYM-VPN-SCE-01619 — IPv6 nameservers require IPv6 enabled
-- **WHEN** the configured servers include an IPv6 address and IPv6 is disabled
-- **THEN** that address is removed from the resolver configuration
+#### Scenario: NYM-VPN-SCE-01686 — A new default set is applied to the internal resolver
+- **WHEN** a new user country or exit gateway country changes whether Quad9 is available
+- **THEN** the internal resolver is configured with the new default set
 
 ### Requirement: NYM-VPN-REQ-00499 — Internal API access uses the shared hardened HTTP client
 The system SHALL build its Nym API clients through the `nym-http-api-client` client
@@ -76,7 +85,7 @@ system resolver.
 The system SHALL, while establishing a tunnel, add the default DNS server endpoints and
 the resolved API endpoint addresses to the connecting-state firewall exceptions, so that
 internal DNS lookups and API requests can complete before the tunnel carries traffic.
-- **Implementation**: `TunnelSettings.allowed_default_dns_endpoints::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/mod.rs`
+- **Implementation**: `DnsOptionsResolver.allowed_default_dns_endpoints::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/dns_options_resolver.rs`
 - **Implementation**: `resolved_api_endpoints::nym-vpn-core/crates/nym-vpn-lib/src/tunnel_state_machine/states/connecting_state.rs`
 
 #### Scenario: NYM-VPN-SCE-01621 — Default DNS endpoints are allowed while connecting
