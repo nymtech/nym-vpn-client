@@ -23,7 +23,7 @@ import {
   useRefreshAccountSummary,
   useToast,
 } from '../../../hooks';
-import { DeeplinkTimeout } from '../../../errors';
+import { DeeplinkCancelled, DeeplinkTimeout } from '../../../errors';
 import { ContactSupportUrl } from '../../../constants';
 import { AccountStatus } from './account-status';
 import { AccountDescription } from './AccountDescription';
@@ -119,6 +119,7 @@ function Account() {
         callbackUrl: deeplinkUrl,
       });
     } catch (error) {
+      if (error instanceof DeeplinkCancelled) return;
       console.error('Account login error: ', error);
       if (error instanceof DeeplinkTimeout) {
         add({
@@ -140,14 +141,17 @@ function Account() {
     setAutologinLoading(true);
 
     try {
-      await autologin('autologinView');
+      if (!(await autologin('autologinView'))) return;
 
       // don't block. User may or may not do changes on the website.
       void (async () => {
         await startListening(600000);
 
         await invoke<void>('handle_subscription_payment');
-      })();
+      })().catch((error: unknown) => {
+        if (error instanceof DeeplinkCancelled) return;
+        console.error('Manage subscription error: ', error);
+      });
     } finally {
       setAutologinLoading(false);
     }

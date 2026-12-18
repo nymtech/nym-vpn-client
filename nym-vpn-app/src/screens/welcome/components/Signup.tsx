@@ -9,6 +9,7 @@ import { useDeepLink } from '../../../hooks';
 import { CCache } from '../../../cache';
 import { routes } from '../../../router';
 import { PrivyButton } from '../../../components';
+import { DeeplinkCancelled } from '../../../errors';
 
 export function Signup() {
   const { t, i18n } = useTranslation('login');
@@ -48,6 +49,7 @@ export function Signup() {
 
       handleNavigate();
     } catch (error) {
+      if (error instanceof DeeplinkCancelled) return;
       console.error('[Signup] Create account error: ', error);
       // if error, then most likely the deeplink call timed out.
       // But the user might still finish the purchase on the website.

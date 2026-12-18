@@ -7,12 +7,13 @@ export type AutologinKind = Extract<
 >;
 
 export type AutologinContextType = {
-  autologin: (kind: AutologinKind) => Promise<void>;
+  // false when the deep link could not be fetched (an error toast is shown)
+  autologin: (kind: AutologinKind) => Promise<boolean>;
   closeDialog: () => void;
 };
 
 const initialState: AutologinContextType = {
-  autologin: async () => Promise.resolve(),
+  autologin: async () => Promise.resolve(false),
   closeDialog: () => {
     /* SCARECROW */
   },
