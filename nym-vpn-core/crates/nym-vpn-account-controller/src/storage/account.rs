@@ -74,8 +74,8 @@ where
             .map_err(|err| Error::KeyStore(Box::new(err)))?;
         Ok(maybe_keys
             .map(|keys| Device::from(keys.device_keypair()))
-            .inspect(|device| {
-                tracing::debug!("Loading device keys: {}", device.identity_key());
+            .inspect(|_device| {
+                tracing::debug!("Loading device keys");
             }))
     }
 
