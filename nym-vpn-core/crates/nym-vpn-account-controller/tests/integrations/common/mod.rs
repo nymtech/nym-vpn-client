@@ -9,7 +9,8 @@ use nym_offline_monitor::{Connectivity, ConnectivityMonitor};
 use nym_vpn_account::VpnAccount;
 use nym_vpn_account_controller::{
     AccountCommandSender, AccountController, AccountControllerChannels, AccountControllerClients,
-    AccountControllerConfig, AccountStateReceiver, NyxdClient,
+    AccountControllerConfig, AccountControllerEvent, AccountControllerEventReceiver,
+    AccountStateReceiver, NyxdClient,
 };
 use nym_vpn_api_client::VpnApiClient;
 use nym_vpn_lib_types::{AccountControllerState, Mnemonic, StorableAccount, StoredAccountMode};
@@ -23,10 +24,12 @@ use wiremock::{Mock, MockServer};
 use crate::common::credential_proxy::MockCredentialProxy;
 use nym_vpn_api_client::api_urls_to_urls;
 use tokio::{
-    sync::{mpsc, watch},
+    sync::{Mutex, broadcast::error::RecvError, mpsc, watch},
     task::JoinHandle,
 };
 use tokio_util::sync::{CancellationToken, DropGuard};
+
+const STATE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub mod account_summary;
 pub mod credential_proxy;
@@ -201,6 +204,7 @@ pub struct TestBench {
 
     /// Channel to keep track of its state
     pub state_receiver: AccountStateReceiver,
+    event_receiver: Mutex<AccountControllerEventReceiver>,
 
     /// Connectivity monitor to mock offline/online switch
     pub connectivity: MockConnectivityHandle,
@@ -300,6 +304,7 @@ impl TestBench {
 
         let command_sender = account_controller.get_command_sender();
         let state_receiver = account_controller.get_state_receiver();
+        let event_receiver = Mutex::new(account_controller.subscribe_to_events());
 
         let _account_controller_handle = tokio::task::spawn(account_controller.run());
 
@@ -308,6 +313,7 @@ impl TestBench {
             _tempdir: tempdir,
             command_sender,
             state_receiver,
+            event_receiver,
             connectivity,
             vpn_api_server,
             nyxd_server,
@@ -332,10 +338,40 @@ impl TestBench {
 
         let wait_for_state_fut = state_watcher.wait_for(|state| *state == expected_state);
 
-        let _ = tokio::time::timeout(Duration::from_secs(60), wait_for_state_fut).await;
+        let _ = tokio::time::timeout(STATE_TIMEOUT, wait_for_state_fut).await;
 
         // For the nice output in tests
         assert_eq!(self.state_receiver.get_state(), expected_state);
+    }
+
+    /// Waits for `expected` on the event stream; the watch in `assert_state` keeps only the latest value.
+    pub async fn assert_transition<T>(
+        &self,
+        expected: AccountControllerState,
+        command: impl Future<Output = T>,
+    ) -> T {
+        let mut events = self.event_receiver.lock().await;
+        events.resubscribe();
+        let output = command.await;
+        let wait = async {
+            loop {
+                match events.recv().await {
+                    Ok(AccountControllerEvent::NewState(state)) if state == expected => break,
+                    Ok(_) => {}
+                    Err(RecvError::Lagged(skipped)) => {
+                        tracing::warn!(
+                            "account controller event receiver lagged, skipped {skipped} events"
+                        );
+                    }
+                    Err(RecvError::Closed) => panic!("account controller event channel closed"),
+                }
+            }
+        };
+        assert!(
+            tokio::time::timeout(STATE_TIMEOUT, wait).await.is_ok(),
+            "account controller never transitioned to {expected:?} within {STATE_TIMEOUT:?}"
+        );
+        output
     }
 
     /// Tell the mock connectivity monitor to go offline
