@@ -154,6 +154,7 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
             ecash_keypair,
             device,
             self.config.data_dir.clone(),
+            self.config.database_key.as_ref(),
             self.cancel_token.child_token(),
         )
         .await
@@ -212,7 +213,7 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
             NyxdCredentialFetcher::new_with_keypair(
                 client,
                 &self.config.storage_paths.credential_requests_database_path,
-                None,
+                self.config.database_key.as_ref(),
                 ecash_keypair,
             )
             .await

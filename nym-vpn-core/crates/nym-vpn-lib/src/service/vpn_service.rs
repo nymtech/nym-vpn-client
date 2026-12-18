@@ -19,6 +19,7 @@ use nym_bandwidth_controller::{
 };
 use nym_diagnostic::DiagnosticHandler;
 use nym_sdk::mixnet::StoragePaths;
+use nym_vpn_store::master_key::StorageKeys;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use tokio::{
     sync::{broadcast, mpsc, oneshot, watch},
@@ -368,6 +369,9 @@ pub struct NymVpnService {
     // Paths
     paths: NymConfigPaths,
 
+    // Keys encrypting the on-disk databases and private keys, if the platform has a master key
+    storage_keys: Option<StorageKeys>,
+
     // The network environment
     network_tx: watch::Sender<Box<Network>>,
 
@@ -598,6 +602,8 @@ impl NymVpnService {
         let storage = VpnClientOnDiskStorage::new(storage_config.build())
             .await
             .map_err(Error::LoadMasterKey)?;
+        let storage_keys = storage.storage_keys().cloned();
+        let database_key = storage_keys.as_ref().map(|keys| &keys.database_key);
 
         let state_machine_shutdown_token = CancellationToken::new();
         let services_shutdown_token = CancellationToken::new();
@@ -626,7 +632,8 @@ impl NymVpnService {
         .await;
 
         let storage_paths = StoragePaths::new_from_dir(paths.network_data_dir.clone())
-            .map_err(|e| Error::BandwidthControllerStorage(Box::new(e)))?;
+            .map_err(|e| Error::BandwidthControllerStorage(Box::new(e)))?
+            .with_database_key(database_key.cloned());
 
         // Bandwidth control
         let credential_storage = storage_paths
@@ -644,6 +651,7 @@ impl NymVpnService {
             data_dir: paths.network_data_dir.clone(),
             storage_paths,
             network_env: *network_env.clone(),
+            database_key: database_key.cloned(),
         };
 
         let network_details = network_env.nym_network_details();
@@ -725,6 +733,7 @@ impl NymVpnService {
             statistics_controller_config,
             stats_api_client,
             paths.network_data_dir.clone(),
+            database_key,
             services_shutdown_token.child_token(),
         )
         .await;
@@ -869,6 +878,7 @@ impl NymVpnService {
             event_sender,
             nym_config,
             default_dns_servers: default_dns_servers.clone(),
+            storage_keys: storage_keys.clone(),
             tunnel_settings,
             tunnel_constants,
             account_command_tx: account_command_tx.clone(),
@@ -904,6 +914,7 @@ impl NymVpnService {
 
         Ok(Self {
             paths,
+            storage_keys,
             network_tx,
             user_agent: parameters.user_agent,
             vpn_command_rx,
@@ -2258,6 +2269,7 @@ impl NymVpnService {
                 topology_service: Some(self.topology_service.clone()),
                 vpn_exit_gateway_identity, // Exclude VPN exit gateway during random selection
                 bandwidth_command_tx: self.bandwidth_command_tx.clone(),
+                storage_keys: self.storage_keys.clone(),
             })
             .await?;
 
@@ -2870,7 +2882,14 @@ impl NymVpnService {
         if params.storage_path.is_none() {
             params.storage_path = Some(self.paths.network_data_dir.clone());
         }
-        let report = Box::pin(DiagnosticHandler::register(network, params)).await;
+        let report = Box::pin(DiagnosticHandler::register(
+            network,
+            params,
+            self.storage_keys
+                .as_ref()
+                .map(|keys| keys.database_key.clone()),
+        ))
+        .await;
         match serde_json::to_string_pretty(&report) {
             Ok(report_log) => tracing::info!("{report_log}"),
             Err(e) => tracing::error!("Error serializing report :{e}"),

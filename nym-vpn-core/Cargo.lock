@@ -6213,6 +6213,7 @@ dependencies = [
  "nym-registration-client",
  "nym-registration-common",
  "nym-sdk",
+ "nym-sqlcipher",
  "nym-topology",
  "nym-validator-client",
  "nym-vpn-api-client",
@@ -7623,6 +7624,7 @@ version = "2027.1.0-beta.1"
 dependencies = [
  "futures",
  "nym-bin-common",
+ "nym-sqlcipher",
  "nym-statistics-api-client",
  "nym-statistics-common",
  "nym-vpn-lib-types",
@@ -7925,6 +7927,7 @@ dependencies = [
  "nym-credentials",
  "nym-credentials-interface",
  "nym-ecash-time",
+ "nym-sqlcipher",
  "nym-upgrade-mode-check",
  "nym-validator-client",
  "nym-vpn-api-client",

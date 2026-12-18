@@ -163,7 +163,8 @@ where
         let vpn_api_account = account_storage.load_vpn_account().await?;
         let device_keys = account_storage.load_device_keys().await?;
         let wireguard_keys_storage =
-            WireguardKeysDb::init(Some(config.data_dir.clone()), None).await?;
+            WireguardKeysDb::init(Some(config.data_dir.clone()), config.database_key.as_ref())
+                .await?;
 
         // Load the cached account summary (if any) so it is available before the first network
         // sync completes. A read failure is non-critical - treat it as no cache.

@@ -253,6 +253,9 @@ impl TestBench {
             data_dir: tempdir.path().to_owned(),
             storage_paths: nym_sdk::mixnet::StoragePaths::new_from_dir(tempdir.path())?,
             network_env,
+            database_key: Some(nym_vpn_store::master_key::DatabaseKey::generate(
+                &mut rand::rng(),
+            )),
         };
 
         let credential_proxy = MockCredentialProxy::new()?;
