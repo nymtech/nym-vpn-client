@@ -209,7 +209,7 @@ bool NTAPI ApplyFinalizeTargetSettings(ST_DEVICE_CONTEXT* Context, procregistry:
 bool NTAPI PropagateApplyTargetSettings(procregistry::PROCESS_REGISTRY_ENTRY* Entry, void* Context) {
     auto context = (ST_DEVICE_CONTEXT*)Context;
 
-    if (!util::SplittingEnabled(Entry->TargetSettings.Split)) {
+    if (!util::SplittingEnabled(Entry->TargetSettings.Split) && !util::HybridEnabled(Entry->TargetSettings.Split)) {
         auto currentEntry = Entry;
 
         //
@@ -220,7 +220,8 @@ bool NTAPI PropagateApplyTargetSettings(procregistry::PROCESS_REGISTRY_ENTRY* En
         for (;;) {
             auto const parent = procregistry::GetParentEntry(context->ProcessRegistry.Instance, currentEntry);
 
-            if (parent == NULL) {
+            // A hybrid ancestor stops inheritance, as on process arrival.
+            if (parent == NULL || util::HybridEnabled(parent->TargetSettings.Split)) {
                 break;
             }
 
