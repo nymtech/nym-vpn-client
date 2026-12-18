@@ -29,6 +29,7 @@ export function AutologinProvider({ children }: { children: React.ReactNode }) {
         setPinCode(response['pin-code']);
         setUrl(response.url);
         setOpen(true);
+        return true;
       } catch (error) {
         console.error('Failed to get autologin deeplink', error);
         add({
@@ -36,6 +37,7 @@ export function AutologinProvider({ children }: { children: React.ReactNode }) {
           description: t('autologin.initialization-error', { ns: 'errors' }),
           type: 'error',
         });
+        return false;
       }
     },
     [i18n.language, add, t],

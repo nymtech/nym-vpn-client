@@ -7,7 +7,7 @@ import { routes } from '../../router';
 import { CheckCircleIcon } from '../../assets';
 import { useAutologin } from '../../contexts/autologin/context';
 import { useDeepLink, useToast } from '../../hooks';
-import { DeeplinkTimeout } from '../../errors';
+import { DeeplinkCancelled, DeeplinkTimeout } from '../../errors';
 
 function Feature({ icon, title }: { icon: string; title: string }) {
   return (
@@ -31,7 +31,7 @@ function SelectPlan() {
 
     setAutologinLoading(true);
     try {
-      await autologin('autologinRenew');
+      if (!(await autologin('autologinRenew'))) return;
 
       await startListening(600000);
 
@@ -39,6 +39,7 @@ function SelectPlan() {
       closeDialog();
       navigate(routes.root);
     } catch (error: unknown) {
+      if (error instanceof DeeplinkCancelled) return;
       console.error('Select plan error: ', error);
       if (error instanceof DeeplinkTimeout) {
         add({

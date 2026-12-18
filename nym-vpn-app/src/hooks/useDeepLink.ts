@@ -1,76 +1,69 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { onOpenUrl } from '@tauri-apps/plugin-deep-link';
-import { DeeplinkTimeout } from '../errors';
+import { DeeplinkCancelled, DeeplinkTimeout } from '../errors';
 
+/**
+ * Waits for the next deep link. One call is pending at a time per hook
+ * instance: a new call, or unmounting, cancels the pending one, which rejects
+ * with `DeeplinkCancelled`, as does a call made after unmount. A call that
+ * settles leaves no listener or timer.
+ */
 const useDeepLink = () => {
-  const unlistenRef = useRef<(() => void) | null>(null);
-  const isCleanedUpRef = useRef(false);
-
-  const cleanup = useCallback(() => {
-    if (unlistenRef.current && !isCleanedUpRef.current) {
-      unlistenRef.current();
-      unlistenRef.current = null;
-      isCleanedUpRef.current = true;
-    }
-  }, []);
+  const cancelRef = useRef<(() => void) | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    return cleanup;
-  }, [cleanup]);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cancelRef.current?.();
+    };
+  }, []);
 
-  const startListening = useCallback(
-    (timeoutMs?: number): Promise<string> => {
-      isCleanedUpRef.current = false;
-      unlistenRef.current = null;
+  const startListening = useCallback((timeoutMs?: number): Promise<string> => {
+    cancelRef.current?.();
+    // the caller awaited something else and its screen closed meanwhile
+    if (!mountedRef.current) return Promise.reject(new DeeplinkCancelled());
 
-      const basePromise = new Promise<string>((resolve, reject) => {
-        onOpenUrl((urls) => {
-          if (isCleanedUpRef.current) return;
-          if (!urls || urls.length === 0) return;
-          const url = urls[0];
+    return new Promise<string>((resolve, reject) => {
+      let settled = false;
+      let unlisten: (() => void) | null = null;
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
-          cleanup();
-          resolve(url);
+      // true only for the first caller, which then owns the outcome
+      const settle = () => {
+        if (settled) return false;
+        settled = true;
+        unlisten?.();
+        clearTimeout(timeoutId);
+        if (cancelRef.current === cancel) cancelRef.current = null;
+        return true;
+      };
+      const cancel = () => {
+        if (settle()) reject(new DeeplinkCancelled());
+      };
+      cancelRef.current = cancel;
+
+      onOpenUrl((urls) => {
+        if (urls?.length && settle()) resolve(urls[0]);
+      })
+        .then((unlistenFn) => {
+          if (settled) unlistenFn();
+          else unlisten = unlistenFn;
         })
-          .then((unlistenFn) => {
-            if (isCleanedUpRef.current) {
-              unlistenFn();
-              return;
-            }
-            unlistenRef.current = unlistenFn;
-          })
-          .catch((error: unknown) => {
-            if (!isCleanedUpRef.current) {
-              cleanup();
-              reject(error instanceof Error ? error : new Error(String(error)));
-            }
-          });
-      });
-
-      if (timeoutMs === undefined) {
-        return basePromise;
-      }
-
-      let timeoutId: ReturnType<typeof setTimeout> | null = null;
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => {
-          cleanup();
-          if (!isCleanedUpRef.current) {
-            isCleanedUpRef.current = true;
+        .catch((error: unknown) => {
+          if (settle()) {
+            reject(error instanceof Error ? error : new Error(String(error)));
           }
-          reject(new DeeplinkTimeout());
-        }, timeoutMs);
-      });
+        });
 
-      return Promise.race([basePromise, timeoutPromise]).finally(() => {
-        if (timeoutId !== null) {
-          clearTimeout(timeoutId);
-          timeoutId = null;
-        }
-      });
-    },
-    [cleanup],
-  );
+      if (timeoutMs !== undefined) {
+        timeoutId = setTimeout(() => {
+          if (settle()) reject(new DeeplinkTimeout());
+        }, timeoutMs);
+      }
+    });
+  }, []);
 
   return { startListening };
 };
