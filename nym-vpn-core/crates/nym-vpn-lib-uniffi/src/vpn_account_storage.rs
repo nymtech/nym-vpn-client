@@ -362,7 +362,7 @@ impl NymVpnAccountStorage {
         {
             Ok(account_summary) => {
                 // Best effort, let's not fail to return it even though we have it
-                let _ = self.storage.store_summary(account_summary.clone()).await;
+                let _ = self.storage.store_summary(&account_summary).await;
                 Ok(Some(account_summary))
             }
             Err(e) => {

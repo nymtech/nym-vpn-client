@@ -1443,44 +1443,18 @@ impl TunnelMonitor {
 
         let wintun_entry_interface = tunnel_handle
             .entry_wintun_interface()
-            .expect("failed to obtain wintun entry interface");
+            .expect("failed to obtain wintun entry interface")
+            .clone();
         let wintun_exit_interface = tunnel_handle
             .exit_wintun_interface()
-            .expect("failed to obtain wintun exit interface");
+            .expect("failed to obtain wintun exit interface")
+            .clone();
 
         tracing::info!(
             "Created entry wintun device: {}",
             wintun_entry_interface.name
         );
         tracing::info!("Created exit wintun device: {}", wintun_exit_interface.name);
-
-        wintun::setup_wintun_adapter(wintun_entry_interface.windows_luid(), entry_adapter_config)?;
-        wintun::setup_wintun_adapter(wintun_exit_interface.windows_luid(), exit_adapter_config)?;
-
-        wintun::wait_for_interfaces(
-            wintun_entry_interface.windows_luid(),
-            true,
-            self.enable_ipv6(),
-        )
-        .await?;
-        wintun::wait_for_interfaces(
-            wintun_exit_interface.windows_luid(),
-            true,
-            self.enable_ipv6(),
-        )
-        .await?;
-        wintun::initialize_interfaces(
-            wintun_entry_interface.windows_luid(),
-            Some(entry_tun_mtu),
-            self.enable_ipv6().then_some(entry_tun_mtu),
-        )?;
-        wintun::initialize_interfaces(
-            wintun_exit_interface.windows_luid(),
-            Some(exit_tun_mtu),
-            self.enable_ipv6().then_some(exit_tun_mtu),
-        )?;
-        wintun::wait_for_addresses(wintun_entry_interface.windows_luid()).await?;
-        wintun::wait_for_addresses(wintun_exit_interface.windows_luid()).await?;
 
         // Update interface names in tunnel metadata
         entry_tunnel_metadata.interface = wintun_entry_interface.name.clone();
@@ -1504,7 +1478,46 @@ impl TunnelMonitor {
             exit_gateway_address,
         };
 
-        if let Err(err) = self.set_routes(routing_config, self.enable_ipv6()).await {
+        let setup_result: Result<()> = async {
+            wintun::setup_wintun_adapter(
+                wintun_entry_interface.windows_luid(),
+                entry_adapter_config,
+            )?;
+            wintun::setup_wintun_adapter(
+                wintun_exit_interface.windows_luid(),
+                exit_adapter_config,
+            )?;
+
+            wintun::wait_for_interfaces(
+                wintun_entry_interface.windows_luid(),
+                true,
+                self.enable_ipv6(),
+            )
+            .await?;
+            wintun::wait_for_interfaces(
+                wintun_exit_interface.windows_luid(),
+                true,
+                self.enable_ipv6(),
+            )
+            .await?;
+            wintun::initialize_interfaces(
+                wintun_entry_interface.windows_luid(),
+                Some(entry_tun_mtu),
+                self.enable_ipv6().then_some(entry_tun_mtu),
+            )?;
+            wintun::initialize_interfaces(
+                wintun_exit_interface.windows_luid(),
+                Some(exit_tun_mtu),
+                self.enable_ipv6().then_some(exit_tun_mtu),
+            )?;
+            wintun::wait_for_addresses(wintun_entry_interface.windows_luid()).await?;
+            wintun::wait_for_addresses(wintun_exit_interface.windows_luid()).await?;
+
+            self.set_routes(routing_config, self.enable_ipv6()).await
+        }
+        .await;
+
+        if let Err(err) = setup_result {
             tunnel_handle.cancel();
             tunnel_handle.wait().await.ok();
             return Err(err);

@@ -15,10 +15,8 @@ use crate::{
 };
 use futures::{FutureExt, future::Fuse};
 use nym_offline_monitor::ConnectivityMonitor;
-use nym_vpn_api_client::{
-    VpnApiClient,
-    types::{Device, VpnAccount},
-};
+use nym_vpn_account::VpnAccount;
+use nym_vpn_api_client::{VpnApiClient, types::Device};
 use nym_vpn_lib_types::{AccountControllerErrorStateReason, VpnAccountSummary};
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::{CancellationToken, DropGuard};

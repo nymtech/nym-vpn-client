@@ -22,7 +22,7 @@ pub struct VpnClientOnDiskStorage {
 impl VpnClientOnDiskStorage {
     pub fn new<P: AsRef<Path>>(base_data_directory: P) -> Self {
         let device_key_paths = DeviceKeysPaths::new(&base_data_directory);
-        let key_store = nym_vpn_store::keys::device::OnDiskKeys::new(device_key_paths);
+        let key_store = nym_vpn_store::keys::device::OnDiskKeys::new(device_key_paths, None);
 
         let mnemonic_storage_path = base_data_directory.as_ref().join(MNEMONIC_FILE_NAME);
         let mnemonic_storage =
@@ -32,6 +32,7 @@ impl VpnClientOnDiskStorage {
         let summary_storage =
             nym_vpn_store::account_summary::on_disk::OnDiskAccountSummaryStorage::new(
                 summary_storage_path,
+                nym_vpn_store::store_ciphers::noop_cipher::NoopStoreCipher,
             );
 
         VpnClientOnDiskStorage {
@@ -94,8 +95,8 @@ impl AccountSummaryStorage for VpnClientOnDiskStorage {
         self.summary_storage.load_summary().await
     }
 
-    async fn store_summary(&self, account: VpnAccountSummary) -> Result<(), Self::StorageError> {
-        self.summary_storage.store_summary(account).await
+    async fn store_summary(&self, summary: &VpnAccountSummary) -> Result<(), Self::StorageError> {
+        self.summary_storage.store_summary(summary).await
     }
 
     async fn remove_summary(&self) -> Result<(), Self::StorageError> {

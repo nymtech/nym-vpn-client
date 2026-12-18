@@ -181,7 +181,6 @@ let package = Package(
             name: "GatewayManager",
             dependencies: [
                 .target(name: "NymVpnApiClientStore", condition: .when(platforms: [.iOS])),
-                "AppSettings",
                 .product(name: "Constants", package: "ServicesMutual"),
                 "ConfigurationManager",
                 .product(name: "AppVersionProvider", package: "ServicesMutual"),

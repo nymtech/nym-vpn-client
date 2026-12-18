@@ -62,6 +62,11 @@ pub enum Command {
     /// Start windows service
     StartService,
 
+    #[cfg(target_os = "macos")]
+    /// Check whether the daemon has full-disk access and exit
+    #[command(name = crate::full_disk_access::CHECK_FULL_DISK_ACCESS_COMMAND, hide = true)]
+    CheckFullDiskAccess,
+
     /// Run daemon as a system service
     RunAsService(RunArgs),
 

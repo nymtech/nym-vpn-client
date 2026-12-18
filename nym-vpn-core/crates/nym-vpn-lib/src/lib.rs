@@ -25,6 +25,8 @@ pub mod tunnel_state_machine;
 pub mod wake_signal;
 mod wg_config;
 
+#[cfg(target_os = "macos")]
+pub use nym_split_tunnel::has_full_disk_access;
 #[cfg(target_os = "windows")]
 pub use nym_split_tunnel::install_driver_service as install_split_tunnel_driver_service;
 #[cfg(target_os = "windows")]
