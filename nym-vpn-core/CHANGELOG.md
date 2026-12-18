@@ -7,12 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- [Windows] A connection that fails while setting up its network adapters no longer leaves its tunnels and adapters behind, so later attempts no longer keep failing until reboot (https://github.com/nymtech/nym-vpn-client/pull/7509)
+- [macOS] Restart the daemon once full disk access is granted, so split tunneling starts working without a manual restart. Restart happens when user opens split tunnel view in the app or during the next call to `nym-vpnc split-tunnel get` which both trigger permission check. (https://github.com/nymtech/nym-vpn-client/pull/7535)
+
 ### Removed
 
 - [Desktop] Remove the netstack two-hop mode: the `netstack` setting and `nym-vpnc tunnel set --netstack` are gone, and two-hop always uses two tunnel interfaces (https://github.com/nymtech/nym-vpn-client/pull/7505)
 
+### Fixed
 
-## [2026.18.0] - TBD
+- [Windows] `nym-vpnd uninstall-service` now fails when either the service or the split tunnel driver can't be uninstalled, instead of reporting success unless both fail (https://github.com/nymtech/nym-vpn-client/pull/7532)
+
+
+## [2026.18.0] - 2026-12-16
 
 ### Added
 
@@ -30,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- [Android] The exit check in Fast mode no longer fails on phones that refuse to bind a socket to the VPN interface after recent Android updates. It now tries the bind first and uses the tunnel address only when the bind is refused
 - A new connection now uses the refreshed VPN API addresses for its gateway lookup instead of the ones the service started with
 - The VPN API client no longer sends the nym HTTP client internal host marker header on the wire (https://github.com/nymtech/nym-vpn-client/pull/7419)
 - Changing the bridge mode no longer disconnects and reconnects the tunnel in Mixnet mode, where bridges are not used

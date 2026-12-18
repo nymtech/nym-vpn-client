@@ -5,10 +5,11 @@ use std::sync::Arc;
 
 use crate::{Error, SharedAccountState, commands::ReturnSender, storage::AccountStorageOp};
 use nym_offline_monitor::ConnectivityMonitor;
+use nym_vpn_account::{VpnAccount, generate_mnemonic};
 use nym_vpn_api_client::{
     error::UNREGISTER_NON_EXISTENT_DEVICE_CODE_ID,
     response::extract_error_response,
-    types::{DeviceStatus, Platform, VpnAccount},
+    types::{DeviceStatus, Platform, VpnAccountMode},
 };
 use nym_vpn_lib_types::{QrPairingConfirmation, QrUrl, RegisterAccountResponse, StorableAccount};
 use nym_vpn_store::keys::wireguard::WireguardKeyStore;
@@ -78,7 +79,9 @@ pub(crate) async fn handle_create_account<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     freepass: Option<String>,
 ) -> Result<(), Error> {
-    let (vpn_account, mnemonic) = VpnAccount::generate_new().map_err(Error::internal)?;
+    let mnemonic = generate_mnemonic().map_err(Error::internal)?;
+    let vpn_account =
+        VpnAccount::new(mnemonic.clone(), VpnAccountMode::Api).map_err(Error::internal)?;
 
     // Redeemed before storing, so a rejected free pass leaves no account behind.
     if let Some(code) = freepass {
@@ -118,7 +121,7 @@ pub(crate) async fn handle_register_account<C: ConnectivityMonitor>(
         VpnAccount::try_from(account.clone()).map_err(|e| Error::InvalidMnemonic(e.into()))?;
     let account_token = shared_state
         .vpn_api_client
-        .register_account(&vpn_account, platform)
+        .register_account(&vpn_account, vpn_account.kind(), platform)
         .await?
         .account_token;
 
@@ -169,7 +172,7 @@ pub(crate) async fn handle_delete_account<C: ConnectivityMonitor>(
 
     let account = shared_state
         .vpn_api_account
-        .as_ref()
+        .as_deref()
         .ok_or(Error::NoAccountStored)?;
 
     match shared_state.vpn_api_client.delete_account(account).await {
@@ -275,7 +278,7 @@ pub(crate) async fn handle_link_account<C: ConnectivityMonitor>(
 
         let _status_ok = shared_state
             .vpn_api_client
-            .link_account(current_account, &privy_vpn_account, "Social login")
+            .link_account(current_account.as_ref(), &privy_vpn_account, "Social login")
             .await
             .inspect_err(|err| {
                 tracing::error!("Failed to link Privy account with API account: {err:?}")
@@ -382,12 +385,12 @@ pub(crate) async fn handle_unregister_device<C: ConnectivityMonitor>(
 
     let account = shared_state
         .vpn_api_account
-        .as_ref()
+        .as_deref()
         .ok_or(Error::NoAccountStored)?;
 
     shared_state
         .vpn_api_client
-        .update_device(account, device, DeviceStatus::DeleteMe)
+        .update_device(&account.id(), device, DeviceStatus::DeleteMe)
         .await
         .map(|_| ())
         .or_else(|err| {

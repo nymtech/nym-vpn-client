@@ -41,20 +41,27 @@ struct LazyMetadataClient {
 }
 
 #[cfg(target_os = "android")]
-// Kernel after version 5.7 supports binding without root or `CAP_NET_RAW` capability
-// Linux is already ran as root so the version only needs to be > 2.0.30 (released in 1997)
-// so we don't check for that
-fn kernel_supports_interface_binding() -> bool {
-    let Ok(uts_name) = nix::sys::utsname::uname() else {
-        return false;
-    };
-    let Some(release_str) = uts_name.release().to_str() else {
-        return false;
-    };
-    let Ok(version) = semver::Version::parse(release_str) else {
-        return false;
-    };
-    version >= semver::Version::new(5, 7, 0)
+// Some kernels and Android 16+ builds refuse SO_BINDTODEVICE (EPERM), so test it instead of guessing from uname
+fn interface_binding_permitted(interface: &str) -> bool {
+    use nix::sys::socket::{AddressFamily, SockFlag, SockType, setsockopt, socket, sockopt};
+
+    socket(
+        AddressFamily::Inet,
+        SockType::Stream,
+        SockFlag::SOCK_CLOEXEC,
+        None,
+    )
+    .and_then(|fd| {
+        setsockopt(
+            &fd,
+            sockopt::BindToDevice,
+            &std::ffi::OsString::from(interface),
+        )
+    })
+    .inspect_err(|err| {
+        tracing::warn!("Binding to {interface} not permitted, using local address only: {err}")
+    })
+    .is_ok()
 }
 
 impl LazyMetadataClient {
@@ -73,7 +80,7 @@ impl LazyMetadataClient {
                 #[cfg(any(target_os = "linux", target_os = "ios"))]
                 let reqwest_builder = reqwest_builder.interface(&interface);
                 #[cfg(target_os = "android")]
-                let reqwest_builder = if kernel_supports_interface_binding() {
+                let reqwest_builder = if interface_binding_permitted(&interface) {
                     reqwest_builder.interface(&interface)
                 } else {
                     reqwest_builder
@@ -104,7 +111,11 @@ impl LazyMetadataClient {
                     .build()
             })
             .map_err(Box::new)?;
-        let response = inner.version().await.map_err(Box::new);
+        let response = inner
+            .version()
+            .await
+            .inspect_err(|err| tracing::warn!("Metadata endpoint version request failed: {err}"))
+            .map_err(Box::new);
 
         let endpoint_reachable = response.is_ok();
         let _ = sent_data

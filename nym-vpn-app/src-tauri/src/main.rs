@@ -280,6 +280,7 @@ async fn main() -> Result<()> {
 
             app.manage(Mutex::new(fs_config));
             app.manage(vpnd.clone());
+            app.manage(cmd_diag::CancelledDiagnostic::default());
 
             let tray_manager = TrayManager::new(app.handle())?;
             app.manage(tray_manager);
@@ -419,6 +420,7 @@ async fn main() -> Result<()> {
             cmd_socks5::disable_socks5,
             cmd_socks5::get_socks5_status,
             cmd_diag::run_diagnostic,
+            cmd_diag::cancel_diagnostic,
             cmd_diag::share_diagnostic,
             cmd_diag::share_diagnostics_and_logs,
             #[cfg(windows)]
