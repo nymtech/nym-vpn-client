@@ -4,8 +4,18 @@ name: ci-openspec
 # well-formed ids below the lock (check_ids.py), spec folder names
 # (check_names.py), and an INDEX.md that matches the specs (gen_index.py). Also
 # docs/specs/ against the codex taxonomy (retrieval-openspec specs check).
+# The push to develop runs them again: two PRs can each pass and still merge
+# into duplicate ids or a stale INDEX.md.
 on:
   pull_request:
+    paths:
+      - "openspec/**"
+      - "docs/specs/**"
+      - ".github/indexer/package.json"
+      - ".github/indexer/pnpm-lock.yaml"
+      - ".github/workflows/ci-openspec.yml"
+  push:
+    branches: [develop]
     paths:
       - "openspec/**"
       - "docs/specs/**"
