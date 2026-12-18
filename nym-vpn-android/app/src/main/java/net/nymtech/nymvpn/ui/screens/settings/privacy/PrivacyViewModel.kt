@@ -6,7 +6,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import net.nymtech.nymvpn.NymVpn
 import net.nymtech.nymvpn.data.SettingsRepository
 import net.nymtech.nymvpn.data.config.VpnConfigRepository
 import net.nymtech.nymvpn.ui.screens.settings.privacy.components.LoggingLevel
@@ -47,12 +46,6 @@ class PrivacyViewModel @Inject constructor(private val vpnConfigRepository: VpnC
 				Timber.e(it, "Failed to update logging level")
 			}
 		}
-	}
-
-	/** The core picks up a debug change only when the process restarts, in either direction. */
-	fun isRestartPending(level: LoggingLevel): Boolean {
-		val debugAtStart = NymVpn.coreDebugLogAtStart ?: return false
-		return debugAtStart != (level == LoggingLevel.DEBUG)
 	}
 
 	private suspend fun applyDebugLog(enabled: Boolean): Boolean {

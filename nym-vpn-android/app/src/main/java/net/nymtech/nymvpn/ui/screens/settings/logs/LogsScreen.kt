@@ -69,11 +69,6 @@ import net.nymtech.nymvpn.ui.theme.Theme
 import net.nymtech.nymvpn.util.extensions.scaledHeight
 import net.nymtech.nymvpn.util.extensions.scaledWidth
 
-/** What the screen shows. The logging level itself is set on Data, privacy & logs. */
-data class LogsViewState(val logsEnabled: Boolean, val busy: Boolean, val showLive: Boolean, val selectedTab: Int, val currentLogs: List<LogMessage>, val currentScrollState: LazyListState)
-
-class LogsActions(val onShare: () -> Unit, val onSave: () -> Unit, val onDelete: () -> Unit, val onToggleLive: () -> Unit, val onSelectTab: (Int) -> Unit)
-
 @Composable
 fun LogsScreen(appUiState: AppUiState, viewModel: LogsViewModel = hiltViewModel()) {
 	var selectedTab by remember { mutableIntStateOf(0) }
@@ -118,21 +113,17 @@ fun LogsScreen(appUiState: AppUiState, viewModel: LogsViewModel = hiltViewModel(
 	}
 
 	LogsScreenContent(
-		state = LogsViewState(
-			logsEnabled = appUiState.settings.logsEnabled,
-			busy = busy,
-			showLive = showLive,
-			selectedTab = selectedTab,
-			currentLogs = currentLogs,
-			currentScrollState = currentScrollState,
-		),
-		actions = LogsActions(
-			onShare = { viewModel.shareLogs(context) },
-			onSave = { viewModel.downloadLogs(context) },
-			onDelete = { showDelete = true },
-			onToggleLive = { showLive = !showLive },
-			onSelectTab = { selectedTab = it },
-		),
+		logsEnabled = appUiState.settings.logsEnabled,
+		busy = busy,
+		showLive = showLive,
+		selectedTab = selectedTab,
+		currentLogs = currentLogs,
+		currentScrollState = currentScrollState,
+		onShare = { viewModel.shareLogs(context) },
+		onSave = { viewModel.downloadLogs(context) },
+		onDelete = { showDelete = true },
+		onToggleLive = { showLive = !showLive },
+		onSelectTab = { selectedTab = it },
 	)
 
 	// Deleting can't be undone, so it keeps its confirm step.
@@ -150,38 +141,52 @@ fun LogsScreen(appUiState: AppUiState, viewModel: LogsViewModel = hiltViewModel(
 	)
 }
 
+/** The logging level itself is set on Data, privacy & logs. */
 @Composable
-fun LogsScreenContent(state: LogsViewState, actions: LogsActions, modifier: Modifier = Modifier) {
-	var didInitialScroll by remember(state.currentScrollState) { mutableStateOf(false) }
-	val viewerOpen = state.logsEnabled && state.showLive
+fun LogsScreenContent(
+	logsEnabled: Boolean,
+	busy: Boolean,
+	showLive: Boolean,
+	selectedTab: Int,
+	currentLogs: List<LogMessage>,
+	currentScrollState: LazyListState,
+	onShare: () -> Unit,
+	onSave: () -> Unit,
+	onDelete: () -> Unit,
+	onToggleLive: () -> Unit,
+	onSelectTab: (Int) -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	var didInitialScroll by remember(currentScrollState) { mutableStateOf(false) }
+	val viewerOpen = logsEnabled && showLive
 
-	val isPinnedToBottom = remember(state.currentScrollState) {
+	val isPinnedToBottom = remember(currentScrollState) {
 		derivedStateOf {
-			val total = state.currentScrollState.layoutInfo.totalItemsCount
+			val total = currentScrollState.layoutInfo.totalItemsCount
 			if (total == 0) return@derivedStateOf true // treat empty as pinned
-			val lastVisible = state.currentScrollState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
+			val lastVisible = currentScrollState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
 			lastVisible == total - 1
 		}
 	}
 
-	LaunchedEffect(viewerOpen, state.selectedTab) {
+	LaunchedEffect(viewerOpen, selectedTab) {
 		didInitialScroll = false
 	}
 
-	LaunchedEffect(state.currentLogs.size, viewerOpen, state.selectedTab) {
-		if (!viewerOpen || didInitialScroll || state.currentLogs.isEmpty()) return@LaunchedEffect
+	LaunchedEffect(currentLogs.size, viewerOpen, selectedTab) {
+		if (!viewerOpen || didInitialScroll || currentLogs.isEmpty()) return@LaunchedEffect
 
 		withFrameNanos { }
 
-		state.currentScrollState.scrollToItem(state.currentLogs.lastIndex)
+		currentScrollState.scrollToItem(currentLogs.lastIndex)
 		didInitialScroll = true
 	}
 
-	LaunchedEffect(state.currentLogs.size) {
+	LaunchedEffect(currentLogs.size) {
 		if (!viewerOpen || !didInitialScroll) return@LaunchedEffect
 
-		if (isPinnedToBottom.value && state.currentLogs.isNotEmpty()) {
-			state.currentScrollState.scrollToItem(state.currentLogs.lastIndex)
+		if (isPinnedToBottom.value && currentLogs.isNotEmpty()) {
+			currentScrollState.scrollToItem(currentLogs.lastIndex)
 		}
 	}
 
@@ -193,7 +198,7 @@ fun LogsScreenContent(state: LogsViewState, actions: LogsActions, modifier: Modi
 			.padding(horizontal = 24.dp.scaledWidth())
 			.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom)),
 	) {
-		if (!state.logsEnabled) {
+		if (!logsEnabled) {
 			Text(
 				text = stringResource(R.string.logs_off_hint),
 				style = MaterialTheme.typography.bodyMedium,
@@ -201,7 +206,7 @@ fun LogsScreenContent(state: LogsViewState, actions: LogsActions, modifier: Modi
 				modifier = Modifier.padding(top = 24.dp),
 			)
 			// Files from before logging was turned off stay on the device, so they can still be deleted.
-			DeleteLogsButton(onClick = actions.onDelete, modifier = Modifier.fillMaxWidth())
+			DeleteLogsButton(onClick = onDelete, modifier = Modifier.fillMaxWidth())
 			return@Column
 		}
 
@@ -210,8 +215,8 @@ fun LogsScreenContent(state: LogsViewState, actions: LogsActions, modifier: Modi
 			modifier = Modifier.padding(top = 16.dp),
 		) {
 			MainStyledButton(
-				onClick = actions.onShare,
-				enabled = !state.busy,
+				onClick = onShare,
+				enabled = !busy,
 				content = {
 					Row(
 						verticalAlignment = Alignment.CenterVertically,
@@ -241,8 +246,8 @@ fun LogsScreenContent(state: LogsViewState, actions: LogsActions, modifier: Modi
 			modifier = Modifier.fillMaxWidth(),
 		) {
 			OutlineStyledButton(
-				onClick = actions.onSave,
-				enabled = !state.busy,
+				onClick = onSave,
+				enabled = !busy,
 				content = {
 					Text(
 						text = stringResource(R.string.logs_save_logs),
@@ -256,11 +261,11 @@ fun LogsScreenContent(state: LogsViewState, actions: LogsActions, modifier: Modi
 					.height(44.dp.scaledHeight()),
 				shape = RoundedCornerShape(12.dp),
 			)
-			DeleteLogsButton(onClick = actions.onDelete, modifier = Modifier.weight(1f))
+			DeleteLogsButton(onClick = onDelete, modifier = Modifier.weight(1f))
 		}
 
 		Card(
-			modifier = if (state.showLive) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth(),
+			modifier = if (showLive) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth(),
 			shape = RoundedCornerShape(8.dp),
 			colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
 		) {
@@ -269,7 +274,7 @@ fun LogsScreenContent(state: LogsViewState, actions: LogsActions, modifier: Modi
 				verticalAlignment = Alignment.CenterVertically,
 				modifier = Modifier
 					.fillMaxWidth()
-					.toggleable(value = state.showLive, role = Role.Switch, onValueChange = { actions.onToggleLive() })
+					.toggleable(value = showLive, role = Role.Switch, onValueChange = { onToggleLive() })
 					.padding(16.dp),
 			) {
 				Text(
@@ -278,16 +283,16 @@ fun LogsScreenContent(state: LogsViewState, actions: LogsActions, modifier: Modi
 					color = MaterialTheme.colorScheme.onPrimaryContainer,
 				)
 				Icon(
-					imageVector = if (state.showLive) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+					imageVector = if (showLive) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
 					contentDescription = null,
 					tint = MaterialTheme.colorScheme.onBackground,
 				)
 			}
 
-			if (state.showLive) {
+			if (showLive) {
 				LogsPagerTabs(
-					selectedTab = state.selectedTab,
-					onSelectTab = actions.onSelectTab,
+					selectedTab = selectedTab,
+					onSelectTab = onSelectTab,
 				)
 
 				Box(
@@ -295,12 +300,12 @@ fun LogsScreenContent(state: LogsViewState, actions: LogsActions, modifier: Modi
 						.padding(8.dp)
 						.fillMaxWidth(),
 				) {
-					if (state.currentLogs.isEmpty()) {
+					if (currentLogs.isEmpty()) {
 						EmptyLogsPlaceholder()
 					} else {
 						LogsList(
-							logs = state.currentLogs,
-							lazyColumnListState = state.currentScrollState,
+							logs = currentLogs,
+							lazyColumnListState = currentScrollState,
 							modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer),
 						)
 					}
@@ -358,15 +363,17 @@ internal fun PreviewLogsScreenContent() {
 				.background(MaterialTheme.colorScheme.background),
 		) {
 			LogsScreenContent(
-				state = LogsViewState(
-					logsEnabled = true,
-					busy = false,
-					showLive = true,
-					selectedTab = 0,
-					currentLogs = mockLogs,
-					currentScrollState = rememberLazyListState(),
-				),
-				actions = LogsActions(onShare = {}, onSave = {}, onDelete = {}, onToggleLive = {}, onSelectTab = {}),
+				logsEnabled = true,
+				busy = false,
+				showLive = true,
+				selectedTab = 0,
+				currentLogs = mockLogs,
+				currentScrollState = rememberLazyListState(),
+				onShare = {},
+				onSave = {},
+				onDelete = {},
+				onToggleLive = {},
+				onSelectTab = {},
 			)
 		}
 	}

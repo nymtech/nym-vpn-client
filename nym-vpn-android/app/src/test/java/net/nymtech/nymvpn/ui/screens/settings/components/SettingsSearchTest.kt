@@ -107,6 +107,7 @@ class SettingsSearchTest {
 		R.string.censorship_quic_title to "Disguise your traffic",
 		R.string.mixnet_tuning_traffic_off_title to "Background cover traffic rate",
 		R.string.mixnet_tuning_delays_title to "Packet mixing",
+		R.string.logs_level_title to "Your app logs",
 		R.string.optin_monitoring_title to "Your app errors & crashes",
 		R.string.diagnostic_run_button to "Run diagnostics",
 		R.string.dark_theme to "Dark theme",

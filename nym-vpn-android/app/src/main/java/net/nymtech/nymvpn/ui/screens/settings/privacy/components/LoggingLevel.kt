@@ -14,6 +14,12 @@ enum class LoggingLevel(@StringRes val labelRes: Int, @StringRes val description
 	DEBUG(R.string.logs_level_debug, R.string.logs_level_debug_description),
 	;
 
+	/**
+	 * The core reads its debug flag once per process, so a change in either direction waits for a restart.
+	 * [debugLogActive] is null until the core starts; it will then start at the chosen level.
+	 */
+	fun needsRestart(debugLogActive: Boolean?): Boolean = debugLogActive != null && debugLogActive != (this == DEBUG)
+
 	companion object {
 		fun from(logsEnabled: Boolean, debugEnabled: Boolean): LoggingLevel = when {
 			!logsEnabled -> OFF

@@ -53,7 +53,7 @@ fun PrivacyScreen(appUiState: AppUiState, viewModel: PrivacyViewModel = hiltView
 			statsEnabled = appUiState.settings.statsEnabled,
 			sentryEnabled = appUiState.vpnConfig.sentry,
 			loggingLevel = loggingLevel,
-			loggingRestartPending = viewModel.isRestartPending(loggingLevel),
+			loggingRestartPending = loggingLevel.needsRestart(appUiState.vpnConfig.debugLogActive),
 		),
 		onNetworkStatsEnable = {
 			viewModel.onNetworkStatsEnabled(it)
