@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Data, privacy & logs: debug logging moved here from the Logs screen as "Your debug logs", next to the other data choices (https://github.com/nymtech/nym-vpn-client/pull/7243)
 - Logs is now "View & share logs", with a line saying logs stay on this device. Share logs and Delete logs are buttons on the page instead of in the menu. Share logs saves a zip of the app and daemon logs straight away; Delete logs still asks first (https://github.com/nymtech/nym-vpn-client/pull/7243)
 
+### Fixed
+
+- _pending changelog_
+
 ## [2026.18.0] - 2026-12-16
 
 ### Added
