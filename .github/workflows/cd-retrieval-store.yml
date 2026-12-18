@@ -52,9 +52,6 @@ jobs:
       tag: ${{ steps.release.outputs.tag }}
       stale: ${{ steps.release.outputs.stale }}
     steps:
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
       - name: Check that the tag is the newest release
         id: release
         env:
@@ -63,24 +60,21 @@ jobs:
           # The start of this attempt, so a rerun after the publish writes nothing.
           RUN_STARTED_AT: ${{ github.event.workflow_run.run_started_at || github.event.workflow_run.created_at }}
         run: |
-          node --input-type=module -e '
-            const res = await fetch(`${process.env.GITHUB_API_URL}/repos/${process.env.GITHUB_REPOSITORY}/releases/latest`, {
-              headers: { authorization: `Bearer ${process.env.GH_TOKEN}`, accept: "application/vnd.github+json" },
-            });
-            if (!res.ok) throw new Error(`could not read the latest release: HTTP ${res.status}`);
-            const { tag_name: latest, published_at } = await res.json();
-            const tag = process.env.TAG || latest;
-            const out = [`tag=${tag}`];
-            if (!tag.startsWith("nym-vpn-v")) throw new Error(`${tag} is not a nym-vpn-v* release`);
-            if (tag !== latest) {
-              console.log(`::notice::${tag} is not the newest release (${latest}), so this run does not write the store.`);
-              out.push("stale=1");
-            } else if (process.env.RUN_STARTED_AT && published_at < process.env.RUN_STARTED_AT) {
-              console.log(`::notice::${latest} was published before this release-all-platforms run started, so this run does not write the store.`);
-              out.push("stale=1");
-            }
-            (await import("node:fs")).appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
-          '
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '"\(.tag_name) \(.published_at)"')
+          read -r latest published_at <<< "$release"
+          tag="${TAG:-$latest}"
+          if [[ "$tag" != nym-vpn-v* ]]; then
+            echo "::error::$tag is not a nym-vpn-v* release"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "$tag" != "$latest" ]; then
+            echo "::notice::$tag is not the newest release ($latest), so this run does not write the store."
+            echo "stale=1" >> "$GITHUB_OUTPUT"
+          elif [[ -n "$RUN_STARTED_AT" && "$published_at" < "$RUN_STARTED_AT" ]]; then
+            echo "::notice::$latest was published before this release-all-platforms run started, so this run does not write the store."
+            echo "stale=1" >> "$GITHUB_OUTPUT"
+          fi
 
   write:
     needs: check
@@ -102,6 +96,17 @@ jobs:
         with:
           # The token is not needed (the repository is public), and install scripts run later.
           persist-credentials: false
+      # A newer release can come out while this job waits for the slot.
+      - name: Check that the tag is still the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$TAG" != "$latest" ]; then
+            echo "::error::$TAG is no longer the newest release ($latest), so this run does not write the store."
+            exit 1
+          fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
