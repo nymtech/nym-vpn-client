@@ -1,18 +1,20 @@
 name: release-store-notes
 
-# STAGE 4 (final release) ONLY — not betas.
+# Store copy for the FINAL release, drafted when the release branch is cut.
 # Derive the app-store "What's new" from the release's changelog, translate it into every Google
 # Play / App Store locale (DeepL round-1, brand/protocol terms kept Latin, Android auto-fit <=500),
 # and open ONE proofread PR carrying the fastlane metadata. The PR is the translation-QA gate and is
 # NEVER auto-merged.
 #
 # The per-PR changelog (author-pr-changelog.yml) keeps the English CHANGELOG.md files current through
-# cut + every beta; this lane runs once, at the final release, to produce the translated store copy.
+# cut + every beta. This lane drafts the translated store copy at the cut, so the proofread happens
+# during the betas instead of on release day. A ship run of release-all-platforms fails until the PR
+# is merged. Re-dispatch it on the release branch if a cherry-pick changes what ships.
 # Core CHANGELOG.md files are English-only and are not touched here.
-#
-# Invoke via workflow_dispatch, or workflow_call from the final-release flow.
 
 on:
+  # A release branch is cut -> draft the store notes (same trigger as release-testflight-notes).
+  create:
   workflow_dispatch:
     inputs:
       release_branch:
@@ -35,6 +37,10 @@ permissions:
 
 jobs:
   store-notes:
+    # only for release/* branch creations (create also fires for tags/other branches) or manual runs
+    if: >-
+      github.event_name != 'create' ||
+      (github.event.ref_type == 'branch' && startsWith(github.event.ref, 'release/'))
     runs-on: arc-linux-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,9 +69,20 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}  # only for org-scoped keys
           ANTHROPIC_MODEL: claude-opus-4-8
-        # --final: this is the final release (post-stamp), so an empty [Unreleased] may fall back to
-        # the just-stamped section. Betas must never pass --final (they'd grab the previous release).
-        run: python scripts/release-changelog/author_store.py --final
+        # --final lets an empty [Unreleased] fall back to the newest stamped section. That is only
+        # this release's section after the final bump; before it (a cut or beta: VERSION_NAME has a
+        # -beta suffix) it would be the PREVIOUS release's, so --final is passed only after the bump.
+        run: |
+          set -euo pipefail
+          name=$(sed -nE 's/.*VERSION_NAME *= *"([^"]+)".*/\1/p' nym-vpn-android/buildSrc/src/main/kotlin/Constants.kt)
+          if [ -z "$name" ]; then
+            echo "::error::VERSION_NAME not found in Constants.kt"; exit 1
+          fi
+          case "$name" in
+            *-*) echo "::notice::$name is pre-release: no fallback to a stamped section"
+                 python scripts/release-changelog/author_store.py ;;
+            *)   python scripts/release-changelog/author_store.py --final ;;
+          esac
 
       - name: Translate + auto-fit the store copy
         env:
