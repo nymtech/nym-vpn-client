@@ -13,7 +13,7 @@ import net.nymtech.nymvpn.R
 internal object SearchKeywords {
 	val antiCensorship = listOf(R.string.censorship_quic_title)
 	val mixnetTuning = listOf(R.string.mixnet_tuning_traffic_off_title, R.string.mixnet_tuning_delays_title)
-	val logsAndData = listOf(R.string.optin_monitoring_title, R.string.privacy_diagnostic_tool)
+	val logsAndData = listOf(R.string.logs_level_title, R.string.optin_monitoring_title, R.string.diagnostic_run_button)
 	val appearance = listOf(R.string.dark_theme, R.string.light_theme, R.string.language, R.string.app_icon_title)
 }
 

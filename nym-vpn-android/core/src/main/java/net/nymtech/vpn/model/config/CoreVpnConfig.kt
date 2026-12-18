@@ -37,6 +37,8 @@ data class CoreVpnConfig(
 
 	val network: Tunnel.Environment = Tunnel.Environment.MAINNET,
 	val debugLog: Boolean = false,
+	/** Whether the core logger started at debug level in this process; null until the core starts. The core reads [debugLog] once per process. */
+	val debugLogActive: Boolean? = null,
 	val sentry: Boolean = false,
 	val adBlockingEnabled: Boolean = false,
 	val stealthMode: Boolean = false,

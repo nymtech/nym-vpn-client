@@ -69,6 +69,7 @@ fun SettingsSection(
 							Icon(
 								Icons.Outlined.Info,
 								contentDescription = stringResource(R.string.optin_info_accessibility, stringResource(R.string.optin_connection_title)),
+								modifier = Modifier.size(18.dp),
 								tint = MaterialTheme.colorScheme.onBackground,
 							)
 						}
@@ -112,6 +113,7 @@ fun SettingsSection(
 							Icon(
 								Icons.Outlined.Info,
 								contentDescription = stringResource(R.string.optin_info_accessibility, stringResource(R.string.optin_monitoring_title)),
+								modifier = Modifier.size(18.dp),
 								tint = MaterialTheme.colorScheme.onBackground,
 							)
 						}
