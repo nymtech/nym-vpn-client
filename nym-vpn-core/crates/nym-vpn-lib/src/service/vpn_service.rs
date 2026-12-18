@@ -593,7 +593,7 @@ impl NymVpnService {
         let storage_config =
             storage_config.secure_enclave(crate::service::secure_enclave::create_secure_enclave(
                 #[cfg(windows)]
-                paths.network_data_dir.join(&network_name),
+                &paths.network_data_dir,
             )?);
         let storage = VpnClientOnDiskStorage::new(storage_config.build())
             .await
