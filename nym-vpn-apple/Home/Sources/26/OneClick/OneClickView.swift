@@ -371,9 +371,11 @@ private extension OneClickView {
         enum DrawerHandle {
             static let width: CGFloat = 32
             static let height: CGFloat = 4
-            static let layoutHeight: CGFloat = 24
-            /// Grows the 24 pt handle row to the 44 pt minimum tap target.
-            static let tapOverhang: CGFloat = 10
+            /// With the card's 12 pt top padding, puts the pill 16 pt from the card top and 12 pt
+            /// above the server row, as on Android.
+            static let layoutHeight: CGFloat = 12
+            /// Grows the 12 pt handle row to the 44 pt minimum tap target.
+            static let tapOverhang: CGFloat = 16
         }
         enum ConnectButton {
             static let cornerRadius: CGFloat = 100
