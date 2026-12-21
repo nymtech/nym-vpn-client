@@ -1,0 +1,32 @@
+## Locked renderings (ar)
+- bridge → **جسر / الجسور**
+- Disguise your traffic → **تمويه حركة المرور** (quoted «تمويه حركة المرور»)
+- Disguise your Nym connection → **تمويه اتصال Nym**
+- Anti-censorship (settings) → **مكافحة الرقابة** (إعدادات مكافحة الرقابة)
+- Enhanced connection → **الاتصال المُحسَّن**
+- Geo-exclusion → **الاستبعاد الجغرافي**
+- Auto / On / Off → **«تلقائي» / «تشغيل» / «إيقاف»**
+- entry server → **خادم الدخول**
+- Scan QR code → **مسح رمز QR**
+- credentials → **شهادات الوصول** (flagged)
+- free pass → **التصريح المجاني**
+- passphrase → **عبارة المرور**
+- code → **الرمز** (DeepL mixed الكود/الرمز)
+- Progress steps → "جارٍ" + verbal noun: جارٍ تهيئة تطبيقك · جارٍ إنشاء مفاتيح التشفير · جارٍ إنشاء هويتك المجهولة · جارٍ تشفير… · جارٍ تأمين… · جارٍ طلب zk-nyms
+- NYM → New York artifact: grepped; none in the draft or output.
+
+## Locked renderings (ar)
+- pin (transport) → **اختيار يدوي** (verb: اختر … يدويًا)
+- bridge transport → **بروتوكول نقل الجسر**; transport → **بروتوكول النقل**; Android "protocol" → **البروتوكول**
+- QUIC / TLS / SSH → unchanged; option descriptions → "استخدام QUIC دائمًا." (matches 11-16 "استخدام جسر دائمًا.")
+- Your troubleshooting detail → **تفاصيل التشخيص الخاصة بك**
+- Your app errors & crashes (quoted) → **«أخطاء التطبيق وأعطاله»**
+- Auto (bridge mode) → **«تلقائي»**; bridge → **جسر** (11-16)
+- credentials → **شهادات الوصول (المجهولة)** (11-16)
+- zk-nyms → **zk-nyms** (Latin)
+- Kill switch → **مفتاح الإيقاف الفوري** (live)
+- Direct (Android split tunnel) → **مباشر**; Excluded → **المستثناة**; DNS lookups → **استعلامات DNS**
+- QR code → **رمز QR**; flashlight → **المصباح**; iOS Settings → **«الإعدادات»**
+- pairing → **الإقران** (DeepL الاقتران rejected); redeem → **استرداد** (11-16)
+- Settings sections: الحماية · الاتصال · التوجيه · المساعدة والبيانات · حسابك
+- Progress steps → جارٍ تهيئة NymVPN · جارٍ إعداد حسابك · جارٍ تنزيل zk-nyms · جارٍ التسجيل لدى الخوادم بشكل مجهول · جارٍ إنشاء الاتصال بالخادم · جارٍ تجهيز شهادات الوصول المجهولة

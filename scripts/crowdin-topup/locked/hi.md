@@ -1,0 +1,34 @@
+## Locked renderings (hi)
+- **bridge** → ब्रिज (plural ब्रिज); "anti-censorship bridges" → एंटी-सेंसरशिप ब्रिज (rejected DeepL पुल / प्रति-सेंसरशिप)
+- **Disguise your traffic** → “अपना ट्रैफ़िक छिपाएँ”
+- **Disguise your Nym connection** → अपना Nym कनेक्शन छिपाएँ
+- **Anti-censorship (settings)** → एंटी-सेंसरशिप सेटिंग्स (approved)
+- **Enhanced connection** → “एन्हांस्ड कनेक्शन”
+- **Auto / On / Off** → ऑटो / ऑन / ऑफ
+- **Geo-exclusion** → जियो-एक्सक्लूज़न
+- **Scan QR code** → QR कोड स्कैन करें
+- **entry server / exit server** → एंट्री सर्वर / एग्ज़िट सर्वर (approved)
+- **credentials** → क्रेडेंशियल
+- **free pass / free pass code** → फ़्री पास / फ़्री पास कोड
+- **passphrase** → पासफ़्रेज़
+- **anonymous** → गुमनाम (DeepL's अज्ञात = "unknown" rejected)
+- **account / subscription / plan** → अकाउंट / सब्सक्रिप्शन / प्लान (approved; rejected DeepL खाता / सदस्यता / योजना)
+- **pair / pairing** → पेयर / पेयरिंग
+- **Mixnet** → मिक्सनेट; **zk-nyms** stays Latin (DeepL had "zk-नामों")
+- **Progress steps** → passive progressive "…किया जा रहा है / की जा रही है / बनाई जा रही है"
+- Quotes “…”; register आप/-एँ imperatives
+
+## Locked renderings (hi)
+- pin (transport) → **मैन्युअल रूप से चुनना** (noun: मैन्युअल चुनाव)
+- bridge transport → **ब्रिज ट्रांसपोर्ट**; transport → **ट्रांसपोर्ट**; Android "protocol" → **प्रोटोकॉल**
+- QUIC / TLS / SSH → unchanged; option descriptions → "हमेशा QUIC का उपयोग करें।" (matches 11-16 "हमेशा ब्रिज का उपयोग करें।")
+- Your troubleshooting detail → **आपकी डायग्नोस्टिक जानकारी**
+- Your app errors & crashes (quoted) → **“आपके ऐप की एरर & क्रैश”**
+- Auto → **ऑटो**; bridge → **ब्रिज**; Geo-exclusion → **जियो-एक्सक्लूज़न**; account → **अकाउंट** (11-16)
+- credentials → **क्रेडेंशियल** (11-16; DeepL प्रमाण-पत्र rejected)
+- zk-nyms → **zk-nyms** (Latin)
+- Kill switch → **किल स्विच** (live)
+- Direct → **डाइरेक्ट**; Excluded → **बाहर रखे गए**; DNS lookups → **DNS लुकअप**
+- QR code → **QR कोड**; flashlight → **फ़्लैशलाइट**; iOS Settings → **सेटिंग्ज़** (flagged)
+- Settings sections: सुरक्षा · कनेक्शन · रूटिंग · सहायता और डेटा · आपका अकाउंट
+- Progress steps → NymVPN शुरू किया जा रहा है · आपका अकाउंट सेट अप किया जा रहा है · zk-nyms डाउनलोड किए जा रहे हैं · सर्वरों के साथ गुमनाम रूप से पंजीकरण किया जा रहा है · सर्वर से कनेक्शन स्थापित किया जा रहा है · क्रेडेंशियल तैयार किए जा रहे हैं

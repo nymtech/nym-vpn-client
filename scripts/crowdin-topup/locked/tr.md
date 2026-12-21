@@ -1,0 +1,31 @@
+## Locked renderings (tr)
+- bridge → **köprü** (Köprüler; "%1$s köprüsü")
+- Disguise your traffic → **Trafiğinizi gizleyin** (quoted “Trafiğinizi gizleyin” seçeneği)
+- Disguise your Nym connection → **Nym bağlantınızı gizleyin**
+- Anti-censorship (settings) → **Sansür Karşıtı** (Sansür Karşıtı ayarlarında)
+- Enhanced connection → **İyileştirilmiş bağlantı**
+- Auto / On / Off → **Otomatik / Açık / Kapalı**
+- entry server → **giriş sunucusu**
+- Scan QR code → **QR kodunu tara**
+- credentials → **erişim kimlik bilgileri** (flagged)
+- free pass → **ücretsiz kullanım hakkı**
+- passphrase → **kurtarma ifadesi**
+- Progress steps → passive progressive (-iliyor): Uygulamanız başlatılıyor · Kriptografik anahtarlar oluşturuluyor · Anonim kimliğiniz oluşturuluyor · … şifreleniyor · … güvence altına alınıyor
+- Apostrophe: straight ' (matches the human's current batch)
+
+## Locked renderings (tr)
+- pin (transport) → **sabitlemek** (sabitleyin · sabitlediğiniz protokol)
+- transport / Bridge transport → **taşıma protokolü / Köprü taşıma protokolü**; Android "protocol" → **protokol**
+- QUIC / TLS / SSH → unchanged; Default → **Varsayılan**; Auto → **Otomatik**; bridge → **köprü**
+- Your troubleshooting detail → **Tanılama ayrıntılarınız**; Always on in TestFlight → her zaman açıktır
+- Your app errors & crashes → **“Uygulama hataları ve çökmeleri”** (live 11-16)
+- Kill switch → **Kill switch** (live)
+- credentials → **erişim kimlik bilgileri** (11-16 lock, flagged)
+- zk-nyms → **zk-nyms**
+- Progress steps → NymVPN başlatılıyor · Hesabınız hazırlanıyor · zk-nyms indiriliyor · Sunucularla anonim bağlantı kaydı yapılıyor · Sunucu bağlantısı kuruluyor · Erişim kimlik bilgileri hazırlanıyor
+- Always-on VPN → **“Her zaman açık VPN”**; Block connections without VPN → **“VPN olmadan bağlantıları engelle”**; Private DNS → **Özel DNS** (all verify); iOS Settings → **Ayarlar**
+- QR code → **QR kodu**; camera → **kamera**; flashlight → **el feneri**
+- Direct → **Doğrudan**; Excluded → **Hariç tutulan**; DNS lookups → **DNS sorguları**
+- Geo-exclusion → **Bölgesel hariç tutma** (matches the live error string)
+- Android settings headers → Koruma · Bağlantı · Yönlendirme · Yardım ve veriler · Hesabınız · Ayarlarda ara (placeholder)
+- passphrase → **kurtarma ifadesi** (not in this batch)

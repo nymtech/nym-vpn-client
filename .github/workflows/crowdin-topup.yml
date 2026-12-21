@@ -1,0 +1,152 @@
+name: crowdin-topup
+
+# Brings the NymVPN apps' translations (Crowdin 765011) to 100% when a release branch is cut.
+# Per language: DeepL drafts (glossary from the Crowdin glossary 566170) -> Claude reviewer (rule book, glossary,
+# two passes) -> code guards and gates -> approved in Crowdin. Anything that fails a gate is held for a person,
+# never written. New translations get the label mt-unreviewed-<lang> for the proofreaders.
+# Scripts and rules: scripts/crowdin-topup/ (README.md there).
+#
+# Safe by default: every run is a DRY RUN (reads Crowdin only: no DeepL, no model, no writes) unless the repository
+# variable CROWDIN_TOPUP_LIVE is "true" and the run was not started with dry_run.
+
+on:
+  create:
+  workflow_dispatch:
+    inputs:
+      languages:
+        description: "Comma-separated Crowdin language ids (blank = all 18)"
+        required: false
+        type: string
+      dry_run:
+        description: "Read Crowdin only: no DeepL, no model, no writes"
+        required: true
+        type: boolean
+        default: true
+
+concurrency:
+  group: crowdin-topup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    # create fires for every new branch and tag: only release branches start a top-up
+    if: github.event_name == 'workflow_dispatch' || (github.ref_type == 'branch' && startsWith(github.ref_name, 'release/'))
+    runs-on: arc-linux-latest
+    outputs:
+      languages: ${{ steps.plan.outputs.languages }}
+      dry_run: ${{ steps.plan.outputs.dry_run }}
+      label: ${{ steps.plan.outputs.label }}
+    steps:
+      - name: Languages and mode
+        id: plan
+        env:
+          LANGS: ${{ inputs.languages }}
+          LIVE: ${{ vars.CROWDIN_TOPUP_LIVE }}
+          DRY_INPUT: ${{ inputs.dry_run }}
+          HAS_MODEL_AUTH: ${{ vars.ANTHROPIC_WIF_RELEASE_RULE_ID != '' && vars.ANTHROPIC_ORGANIZATION_ID != '' }}
+          HAS_WRITER: ${{ secrets.CROWDIN_TOPUP_TOKEN != '' }}
+          REF: ${{ github.ref_name }}
+        run: |
+          all="ar bn de es-ES fa fr hi id it ja pt-BR ru tr uk vi zh-CN zh-TW zh-HK"
+          list="${LANGS:-$all}"
+          list="$(echo "$list" | tr ',' ' ')"
+          for l in $list; do
+            case " $all " in *" $l "*) ;; *) echo "::error::Unknown language: $l"; exit 2 ;; esac
+          done
+          echo "languages=$(echo "$list" | tr ' ' '\n' | grep -v '^$' | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+          dry=true
+          if [ "$LIVE" = "true" ] && [ "$DRY_INPUT" != "true" ]; then
+            if [ "$HAS_MODEL_AUTH" != "true" ] || [ "$HAS_WRITER" != "true" ]; then
+              echo "::warning::CROWDIN_TOPUP_LIVE is true but the Anthropic federation variables or CROWDIN_TOPUP_TOKEN are missing: dry run"
+            else
+              dry=false
+            fi
+          fi
+          echo "dry_run=$dry" >> "$GITHUB_OUTPUT"
+          echo "label=ci-topup-$(echo "$REF" | tr -c 'A-Za-z0-9.\n-' '-')" >> "$GITHUB_OUTPUT"
+          echo "Languages: $list | dry run: $dry"
+
+  topup:
+    needs: plan
+    runs-on: arc-linux-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write  # GitHub identity token, exchanged for a short-lived Anthropic token (no API key)
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        lang: ${{ fromJSON(needs.plan.outputs.languages) }}
+    env:
+      TOPUP_LANGS: ${{ matrix.lang }}
+      TOPUP_DRY_RUN: ${{ needs.plan.outputs.dry_run == 'true' && '1' || '0' }}
+      TOPUP_WORK: ${{ github.workspace }}/topup-work
+      TOPUP_LABEL: ${{ needs.plan.outputs.label }}
+      # a dry run only reads, so it can use the existing read token until the writer account exists
+      CROWDIN_TOKEN: ${{ needs.plan.outputs.dry_run == 'true' && (secrets.CROWDIN_TOPUP_TOKEN || secrets.CROWDIN_PERSONAL_TOKEN) || secrets.CROWDIN_TOPUP_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install -r scripts/crowdin-topup/requirements.txt
+
+      - name: Offline tests
+        run: python scripts/crowdin-topup/tests/test_topup.py
+
+      - name: Read Crowdin, draft with DeepL
+        env:
+          DEEPL_AUTH_KEY: ${{ secrets.DEEPL_AUTH_KEY }}
+        run: python scripts/crowdin-topup/prepare.py
+
+      - name: Glossary for the reviewer, and the glossary-change sweep
+        run: |
+          python scripts/crowdin-topup/fetch_glossary.py 765011 "$TOPUP_LANGS"
+          python scripts/crowdin-topup/glossary_sweep.py 765011 "$TOPUP_LANGS"
+
+      - name: Review
+        env:
+          # workload identity federation: the SDK reads these and exchanges the GitHub token itself
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_WIF_RELEASE_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_WIF_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WIF_WORKSPACE_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/gha-oidc-jwt
+        run: |
+          if [ "$TOPUP_DRY_RUN" = "0" ]; then
+            fetch_token() {
+              curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" \
+                | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.tmp" \
+                && mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.tmp" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+            }
+            fetch_token
+            # GitHub's token lasts ~5 minutes and the SDK re-reads the file at each refresh: keep it fresh
+            ( while sleep 240; do fetch_token || echo "::warning::GitHub identity token refresh failed"; done ) &
+          fi
+          python scripts/crowdin-topup/reviewer.py
+
+      - name: Write to Crowdin
+        if: env.TOPUP_DRY_RUN == '0'
+        run: python scripts/crowdin-topup/write.py
+
+      - name: Summary
+        if: always()
+        run: python scripts/crowdin-topup/summary.py >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep inputs, reviewer output, held items
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crowdin-topup-${{ matrix.lang }}
+          path: topup-work/
+          retention-days: 90

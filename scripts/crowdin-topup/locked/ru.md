@@ -1,0 +1,12 @@
+## Locked renderings (ru)
+- Register → **вы**
+- Kill switch → **Аварийный выключатель** (live)
+- Always-on VPN → **«Постоянная VPN»** (verify)
+- Block connections without VPN → **«Блокировать соединения без VPN»** (verify)
+- Private DNS → **«Персональный DNS-сервер»** (verify)
+- credentials → **анонимные пропуски** (Подготовка анонимных пропусков)
+- zk-nyms → **zk-nyms** (Latin)
+- Geo-exclusion → **гео-исключение**
+- Progress steps (verbal nouns) → Инициализация NymVPN · Настройка вашей учётной записи · Загрузка zk-nyms · Анонимная регистрация на серверах · Установка соединения с сервером · Подготовка анонимных пропусков
+- Android settings headers → Защита · Подключение · Маршрутизация · Справка и данные · Ваш аккаунт · Поиск по настройкам (placeholder)
+- Already live, not in this batch (human): pin → «Зафиксируйте …» / «ваш выбор»; Bridge transport → **Транспорт моста**; Your troubleshooting detail → **Данные вашей диагностики**

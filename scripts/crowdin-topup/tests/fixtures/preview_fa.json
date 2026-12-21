@@ -1,0 +1,144 @@
+{
+ "lang": "fa",
+ "pairs": {
+  "At least %1$s ms": "حداقل %1$s میلی‌ثانیه",
+  "Bridge": "پل",
+  "Choose which transport your bridge connection uses. Auto tries QUIC first and falls back to TLS or SSH if it fails.": "انتخاب کنید که اتصال پل شما از کدام روش حمل‌ونقل استفاده می‌کند. حالت خودکار ابتدا QUIC را امتحان می‌کند و در صورت شکست به TLS یا SSH بازمی‌گردد.",
+  "Couldn't log out. Try again.": "نمی‌توان خروج را ثبت کرد. دوباره تلاش کنید.",
+  "Couldn't save mixnet tuning settings. Try again.": "نمی‌توان تنظیمات میکس‌نت را ذخیره کرد. دوباره تلاش کنید.",
+  "Custom": "سفارشی",
+  "DNS": "DNS",
+  "Default\\n%1$s ms": "پیش‌فرض\\n%1$s میلی‌ثانیه",
+  "Excluded": "استثنا شده",
+  "Exit IP": "آدرس IP خروجی",
+  "Get a subscription": "اشتراک تهیه کنید",
+  "High\\n%1$s ms": "بالا\\n%1$s میلی‌ثانیه",
+  "Includes %1$s": "شامل %1$s",
+  "Includes %@": "شامل %@",
+  "Includes {{keyword}}": "شامل {{keyword}}"
+ },
+ "held": [],
+ "meta": {
+  "At least %1$s ms": [
+   [
+    761642,
+    "mixnet_tuning_latency_at_least",
+    3738,
+    "mixnet_tuning_latency_at_least"
+   ]
+  ],
+  "Bridge": [
+   [
+    761664,
+    "home_pill_bridge",
+    3738,
+    "home_pill_bridge"
+   ]
+  ],
+  "Choose which transport your bridge connection uses. Auto tries QUIC first and falls back to TLS or SSH if it fails.": [
+   [
+    761390,
+    "anti-censorship.transport-preference.description",
+    3858,
+    "anti-censorship -> transport-preference -> description"
+   ]
+  ],
+  "Couldn't log out. Try again.": [
+   [
+    761386,
+    "log_out_failed",
+    3738,
+    "log_out_failed"
+   ]
+  ],
+  "Couldn't save mixnet tuning settings. Try again.": [
+   [
+    761660,
+    "mixnet_tuning_save_failed",
+    3738,
+    "mixnet_tuning_save_failed"
+   ]
+  ],
+  "Custom": [
+   [
+    761674,
+    "home_pill_custom",
+    3738,
+    "home_pill_custom"
+   ]
+  ],
+  "DNS": [
+   [
+    761672,
+    "home_pill_dns",
+    3738,
+    "home_pill_dns"
+   ]
+  ],
+  "Default\\n%1$s ms": [
+   [
+    761656,
+    "mixnet_tuning_delays_default_value",
+    3738,
+    "mixnet_tuning_delays_default_value"
+   ]
+  ],
+  "Excluded": [
+   [
+    761670,
+    "home_pill_excluded",
+    3738,
+    "home_pill_excluded"
+   ]
+  ],
+  "Exit IP": [
+   [
+    761662,
+    "exit_ip",
+    3738,
+    "exit_ip"
+   ]
+  ],
+  "Get a subscription": [
+   [
+    761394,
+    "account_info_get_subscription_auth_title",
+    3738,
+    "account_info_get_subscription_auth_title"
+   ]
+  ],
+  "High\\n%1$s ms": [
+   [
+    761654,
+    "mixnet_tuning_delays_max",
+    3738,
+    "mixnet_tuning_delays_max"
+   ]
+  ],
+  "Includes %1$s": [
+   [
+    761682,
+    "settings_search_includes",
+    3738,
+    "settings_search_includes"
+   ]
+  ],
+  "Includes %@": [
+   [
+    761690,
+    "settings.search.includes",
+    12721,
+    "Shown under a settings row found through a setting on the page it opens. %@ is that setting's name, for example Dark theme."
+   ]
+  ],
+  "Includes {{keyword}}": [
+   [
+    761688,
+    "search.includes",
+    3858,
+    "search -> includes"
+   ]
+  ]
+ },
+ "copy": []
+}
