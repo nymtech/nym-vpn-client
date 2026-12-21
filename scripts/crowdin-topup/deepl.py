@@ -53,6 +53,15 @@ def build_glossaries():
             by.setdefault(t["conceptId"], {})[t["languageId"]] = t["text"].strip()
     clean = lambda s: " ".join(s.replace("\t", " ").split())
     out = {}
+    try:
+        _build(GROUPS, by, concepts, clean, out)
+    except Exception:
+        delete_glossaries(out)
+        raise
+    return out
+
+
+def _build(GROUPS, by, concepts, clean, out):
     for name, group in GROUPS.items():
         dicts = []
         for L, tgt in group.items():
@@ -69,7 +78,6 @@ def build_glossaries():
                                             "dictionaries": dicts})
         for L in group:
             out[L] = g["glossary_id"]
-    return out
 
 
 def delete_glossaries(ids):

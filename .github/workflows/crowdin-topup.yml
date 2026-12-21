@@ -52,8 +52,8 @@ jobs:
           REF: ${{ github.ref_name }}
         run: |
           all="ar bn de es-ES fa fr hi id it ja pt-BR ru tr uk vi zh-CN zh-TW zh-HK"
-          list="${LANGS:-$all}"
-          list="$(echo "$list" | tr ',' ' ')"
+          list="$(echo "$LANGS" | tr ',' ' ' | xargs)"  # commas and spaces only count as blank
+          list="${list:-$all}"
           for l in $list; do
             case " $all " in *" $l "*) ;; *) echo "::error::Unknown language: $l"; exit 2 ;; esac
           done

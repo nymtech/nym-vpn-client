@@ -256,6 +256,12 @@ def main(L):
             out[k] = apply_human(k, f["text"], f["reason"]) if k in existing else f["text"]
         return out
     texts, held = gate_retry_hold(texts, srcs, retry)
+    # pass 2 found an error but its correction was rejected as a cross-segment edit: a person decides, the
+    # pass-1 text is not approved
+    for c in rejected2:
+        k = (c["section"], c["id"])
+        if k in texts:
+            held[k] = {"codes": ["CROSS_SEGMENT_PASS2"], "text": texts.pop(k), "proposed": c["text"]}
     # a plural string is written whole or not at all: one held category holds all its categories
     for sid in {k[1].rsplit(":", 1)[0] for k in held if k[0] == "plurals"}:
         for k in [k for k in texts if k[0] == "plurals" and k[1].rsplit(":", 1)[0] == sid]:

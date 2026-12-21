@@ -1,8 +1,9 @@
 # Crowdin top-up at release cut
 
 When a `release/*` branch is cut, `.github/workflows/crowdin-topup.yml` brings the NymVPN apps' translations
-(Crowdin project 765011, 18 languages) to 100% and approves them, so the release builds pull complete strings.
-One job per language.
+(Crowdin project 765011, 18 languages) up to date: it fills in and approves what passes review, and holds the rest
+for a person. One job per language. When every language has finished, it starts `crowdin-android-download`, so the
+Android translations PRs include the top-up.
 
 ```
 prepare.py ─→ fetch_glossary.py ─→ glossary_sweep.py ─→ reviewer.py ─→ write.py ─→ summary.py

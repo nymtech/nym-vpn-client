@@ -8,7 +8,8 @@
                                          approved translation; sweep items (already approved) are written only if changed
 
 Never written: anything in out/held_<L>.json, anything that fails a gate here (the same gates as the reviewer), and a
-string a person approved after prepare.py read it. New translations get the label mt-unreviewed-<L> (proofreader queue)
+string a person changed or approved after prepare.py read it: each string's live state is re-read just before its write.
+A plural that fails part-way is rolled back (this run's approvals and new translations for it are deleted). New translations get the label mt-unreviewed-<L> (proofreader queue)
 and, if TOPUP_LABEL is set, that run label too. Report: out/write_<L>.json. Refuses to run with TOPUP_DRY_RUN=1.
 """
 import collections
@@ -19,7 +20,7 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import DRY, IN, OUT, PID, api, dump, held_from_reviewer, js, langs, pageall
+from common import DRY, IN, NYMINFRA, OUT, PID, api, dump, held_from_reviewer, js, langs, pageall, uid
 from guards import gate
 
 WORKERS = 8
@@ -50,7 +51,16 @@ def create(sid, L, text, category=None):
 
 
 def approve(tid):
-    return api("POST", f"/projects/{PID}/approvals", {"translationId": tid})[1] is None
+    """Approval id, or None if it failed."""
+    d, err = api("POST", f"/projects/{PID}/approvals", {"translationId": tid})
+    return d["data"]["id"] if err is None else None
+
+
+def fresh(sid, L):
+    """The string's live translations and the ids of the approved ones, read just before a write."""
+    rows = pageall(f"/projects/{PID}/translations", stringId=sid, languageId=L)
+    ap = {a["translationId"] for a in pageall(f"/projects/{PID}/approvals", stringId=sid, languageId=L)}
+    return rows, ap
 
 
 def write_lang(L):
@@ -61,9 +71,6 @@ def write_lang(L):
             res[kind] += 1
             events.append([kind, sid, detail])
 
-    live = {t["stringId"]: t for t in pageall(f"/projects/{PID}/languages/{L}/translations")}
-    approved_now = {a["stringId"] for a in pageall(f"/projects/{PID}/approvals", languageId=L)}
-
     def put(sid, text, src, section, category=None, kept_tid=None):
         """Gate, create (unless kept_tid), approve. Returns True if written."""
         codes = gate(section, src, text)
@@ -72,11 +79,11 @@ def write_lang(L):
         tid = kept_tid or create(sid, L, text, category)
         if not tid:
             note("failed_create", sid); return False
-        if not approve(tid):
-            note("failed_approve", sid); return False
         if not kept_tid:
             with lock:
-                created.add(sid)
+                created.add(sid)  # labelled even if the approval fails: it is machine text for the proofreaders
+        if not approve(tid):
+            note("failed_approve", sid); return False
         return True
 
     # ---- pairs + copy ----
@@ -96,8 +103,11 @@ def write_lang(L):
 
     def run_pair(t):
         sid, text, src = t
-        if sid in approved_now:
+        rows, ap = fresh(sid, L)
+        if ap:
             note("approved_meanwhile", sid); return
+        if any(uid(r) != NYMINFRA for r in rows):  # a person translated it since prepare.py: that is QA's next run
+            note("changed_meanwhile", sid); return
         if put(sid, text, src, "pairs"):
             note("pair_written", sid)
 
@@ -107,13 +117,19 @@ def write_lang(L):
         strings = {s["id"]: s for s in pageall(f"/projects/{PID}/strings")}
         for sid in copy:
             src = strings.get(sid, {}).get("text")
-            if sid in approved_now or not isinstance(src, str):
+            if not isinstance(src, str):
                 continue
+            rows, ap = fresh(sid, L)
+            if ap or any(uid(r) != NYMINFRA for r in rows):
+                note("changed_meanwhile", sid); continue
             tid = create(sid, L, src)
-            if tid and approve(tid):
+            if not tid:
+                note("failed_create", sid); continue
+            created.add(sid)
+            if approve(tid):
                 note("url_copied", sid)
             else:
-                note("failed_create", sid)
+                note("failed_approve", sid)
 
     # ---- plurals: whole string or nothing ----
     PL = js(os.path.join(IN, f"plural_{L}.json"))
@@ -128,19 +144,40 @@ def write_lang(L):
         bad = {c: gate("plurals", srcs.get(c) or srcs["other"], t) for c, t in cats.items()}
         if any(bad.values()):
             note("held_gate", s, str({c: b for c, b in bad.items() if b})); continue
-        rows = pageall(f"/projects/{PID}/translations", stringId=s, languageId=L)
-        ap = {a["translationId"] for a in pageall(f"/projects/{PID}/approvals", stringId=s, languageId=L)}
+        rows, ap = fresh(s, L)
+        # a person approved different text for a category since prepare.py: leave the whole plural to them
+        was = {c: e["text"] for c, e in PL["strings"][sid].get("existing", {}).items() if e.get("approved")}
+        now = {r.get("pluralCategoryName"): r["text"] for r in rows if r["id"] in ap}
+        if any(was.get(c) != t and cats.get(c) != t for c, t in now.items()):
+            note("approved_meanwhile", s); continue
+        done, new_tids, new_aids, failed = [], [], [], None
         for c, text in cats.items():
             same = [r for r in rows if r.get("pluralCategoryName") == c and r["text"] == text]
             if any(r["id"] in ap for r in same):
-                note("plural_already", s, c); continue
+                done.append(("plural_already", c)); continue
             tid = same[0]["id"] if same else create(s, L, text, c)
-            if tid and approve(tid):
-                note("plural_kept" if same else "plural_written", s, c)
-                if not same:
-                    created.add(s)
-            else:
-                note("failed_create", s, c)
+            if not tid:
+                failed = ("failed_create", c); break
+            if not same:
+                new_tids.append(tid)
+            aid = approve(tid)
+            if not aid:
+                failed = ("failed_approve", c); break
+            new_aids.append(aid)
+            done.append(("plural_kept" if same else "plural_written", c))
+        if failed:
+            # whole or nothing: undo this run's approvals and new translations for the string
+            undone = all(api("DELETE", f"/projects/{PID}/approvals/{a}")[1] is None for a in new_aids) and \
+                all(api("DELETE", f"/projects/{PID}/translations/{t}")[1] is None for t in new_tids)
+            note(failed[0], s, failed[1])
+            note("rolled_back_plural" if undone else "failed_rollback", s)
+            if not undone:
+                created.add(s)  # what is left is machine text: label it
+            continue
+        for kind, c in done:
+            note(kind, s, c)
+        if new_tids:
+            created.add(s)
 
     # ---- qa: human work checked; sweep items ----
     Q = js(os.path.join(IN, f"qa_{L}.json"), {})
@@ -153,11 +190,12 @@ def write_lang(L):
         if sid in hq:
             note("held_reviewer", sid); return
         s = int(sid)
+        rows, ap = fresh(s, L)
         if sid in Q:
             q = Q[sid]
-            if s in approved_now:
+            if ap:
                 note("approved_meanwhile", s); return
-            if live.get(s, {}).get("text") != q["existing"]:
+            if not any(r["id"] == q["tid"] and r["text"] == q["existing"] for r in rows):
                 note("changed_meanwhile", s); return
             kept = text == q["existing"] and q.get("provider") != "tm"
             if put(s, text, q["src"], "qa", kept_tid=q["tid"] if kept else None):
@@ -166,7 +204,7 @@ def write_lang(L):
             v = SW[sid]
             if text == v["existing"]:
                 note("sweep_kept", s); return
-            if live.get(s, {}).get("text") != v["existing"]:
+            if {r["text"] for r in rows if r["id"] in ap} != {v["existing"]}:
                 note("changed_meanwhile", s); return
             if put(s, text, v["src"], "qa"):
                 note("sweep_updated", s, str(v.get("glossary_change")))
@@ -177,14 +215,19 @@ def write_lang(L):
         list(ex.map(run_qa, QR.items()))
 
     # ---- labels ----
-    ids = sorted(created)
+    ids, unlabelled = sorted(created), {}
     for title in [f"mt-unreviewed-{L}"] + ([os.environ["TOPUP_LABEL"]] if os.environ.get("TOPUP_LABEL") else []):
         if ids:
             lid = label_id(title)
             for i in range(0, len(ids), 100):
-                api("POST", f"/projects/{PID}/labels/{lid}/strings", {"stringIds": ids[i:i + 100]})
-    dump({"lang": L, "counts": dict(res), "labelled": len(ids), "events": events}, os.path.join(OUT, f"write_{L}.json"))
-    print(f"[{L}] WRITE {dict(res)} labelled={len(ids)}", flush=True)
+                chunk = ids[i:i + 100]
+                d, err = api("POST", f"/projects/{PID}/labels/{lid}/strings", {"stringIds": chunk})
+                if err is not None:
+                    unlabelled.setdefault(title, []).extend(chunk)
+                    note("failed_label", None, f"{title}: {err} {str(d)[:120]}")
+    dump({"lang": L, "counts": dict(res), "labelled": len(ids), "unlabelled": unlabelled, "events": events},
+         os.path.join(OUT, f"write_{L}.json"))
+    print(f"[{L}] WRITE {dict(res)} labelled={len(ids)} unlabelled={ {k: len(v) for k, v in unlabelled.items()} }", flush=True)
     return res
 
 
@@ -197,7 +240,7 @@ def main():
         if not os.path.exists(os.path.join(OUT, f"flags_{L}.json")):
             print(f"[{L}] skipped: no reviewer output", flush=True); failed.append(L); continue
         res = write_lang(L)
-        if res["failed_create"] or res["failed_approve"]:
+        if res["failed_create"] or res["failed_approve"] or res["failed_label"] or res["failed_rollback"]:
             failed.append(L)
     if failed:
         sys.exit(f"write incomplete for: {', '.join(failed)}")

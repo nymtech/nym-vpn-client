@@ -43,7 +43,7 @@ def prepare(L, S, glossary_ids):
     A = {a["stringId"] for a in pageall(f"/projects/{PID}/approvals", languageId=L)}
 
     dump({str(sid): {"src": S[sid]["text"], "identifier": S[sid].get("identifier"), "text": T[sid]["text"]}
-          for sid in A if sid in S and isinstance(S[sid].get("text"), str) and isinstance(T[sid].get("text"), str)},
+          for sid in A if sid in S and sid in T and isinstance(S[sid].get("text"), str) and isinstance(T[sid].get("text"), str)},
          os.path.join(IN, f"snap_{PID}_{L}.json"))
 
     untr = [sid for sid, m in S.items() if sid not in T and translatable(m)]
@@ -54,13 +54,14 @@ def prepare(L, S, glossary_ids):
     cand = sorted(set(untr) | set(stale))
     copy = [s for s in cand if whole_url(S[s]) and isinstance(S[s]["text"], str) and S[s]["text"].strip()]
     icu = [s for s in cand + human if S[s].get("isIcu")]
+    # every plural, partly approved ones included: the completeness check below skips the fully approved
     plural = sorted({s for s in cand + human if is_plural(S[s])} |
-                    {s for s, m in S.items() if is_plural(m) and translatable(m) and s not in A})
+                    {s for s, m in S.items() if is_plural(m) and translatable(m)})
     text = [s for s in cand if s not in copy and s not in icu and s not in plural and isinstance(S[s]["text"], str) and S[s]["text"].strip()]
 
     # pairs: one draft per unique source text
     uniq = sorted({S[s]["text"] for s in text})
-    corpus = [T[s]["text"] for s in A if isinstance(T[s].get("text"), str) and uid(T[s]) != NYMINFRA]
+    corpus = [T[s]["text"] for s in A if s in T and isinstance(T[s].get("text"), str) and uid(T[s]) != NYMINFRA]
     context = " ".join(corpus[:150])[:2400]
     pairs, held = {}, []
     if not DRY:

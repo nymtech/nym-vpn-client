@@ -122,8 +122,11 @@ class Pipeline(unittest.TestCase):
         reviewer.main("fa")
         out = os.path.join(self.tmp, "out")
         q = json.load(open(os.path.join(out, "qa_reviewed_fa.json")))
-        self.assertEqual(q["597558"], Q["597558"]["existing"])
-        self.assertEqual(q["597556"], Q["597556"]["existing"])
+        # the cross-segment pass-2 edit is rejected and both fragments are held for a person, not approved
+        held = {(h["section"], h["id"]): h for h in json.load(open(os.path.join(out, "held_fa.json")))}
+        for i in ("597558", "597556"):
+            self.assertNotIn(i, q)
+            self.assertEqual(held[("qa", i)]["codes"], ["CROSS_SEGMENT_PASS2"])
         self.assertEqual(q[victim], Q[victim]["existing"])
         self.assertLessEqual(calls.count(["fixes"]), 1)
         pr = json.load(open(os.path.join(out, "plural_reviewed_fa.json")))
@@ -185,6 +188,28 @@ class Prompt(unittest.TestCase):
         for local, shared in (("RULEBOOK.md", "nym-translation-rulebook.md"), ("KB.md", "nym-localization-kb.md")):
             self.assertEqual(open(os.path.join(PKG, local)).read(), open(os.path.join(ref, shared)).read(), local)
 
+
+
+class ReviewFixes(unittest.TestCase):
+    def test_edge_space_and_brands_in_every_section(self):
+        self.assertIn("EDGE_SPACE", gate("qa", " security", "Sicherheit"))
+        self.assertIn("EDGE_SPACE", gate("plurals", "%d apps ", "%d Apps"))
+        self.assertIn("BRAND:Nym", gate("qa", "connect Nym support.", "kontaktiere den Support."))
+
+    def test_link_label_is_not_a_url(self):
+        from urlguard import whole_url
+        self.assertFalse(whole_url({"identifier": "node_families_description_link", "text": "notification settings"}))
+        self.assertTrue(whole_url({"identifier": "pricing_slug", "text": "pricing"}))
+        self.assertTrue(whole_url({"identifier": "x", "text": "https://nym.com/pricing"}))
+
+    def test_sweep_new_term_inside_removed_term(self):
+        import glossary_sweep as g
+        snap = {"1": {"src": "Your credential", "text": "Dein Berechtigungsnachweis"}}
+        qa, _ = g.sweep(snap, [("c", ["credential"], False, ["Berechtigungsnachweis"], ["Nachweis"])])
+        self.assertIn("1", qa)
+        snap = {"1": {"src": "Your credential", "text": "Dein Nachweis"}}
+        qa, _ = g.sweep(snap, [("c", ["credential"], False, ["Berechtigungsnachweis"], ["Nachweis"])])
+        self.assertNotIn("1", qa)
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

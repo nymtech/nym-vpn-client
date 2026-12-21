@@ -1,6 +1,6 @@
 ## Locked renderings (fr)
 - **bridge** → pont(s) · Connecté via le pont %1$s
-- **Disguise your traffic** → « Camoufler ton trafic » · **Disguise your Nym connection** → « Camoufler ta connexion Nym » · Disguise WireGuard → « Camoufle WireGuard avec … »
+- **Disguise your traffic** → « Camoufler votre trafic » · **Disguise your Nym connection** → « Camoufler votre connexion Nym » · Disguise WireGuard → « Camoufle WireGuard avec … »
 - **Anti-censorship** → Anti-censure (paramètres Anti-censure; ponts anti-censure)
 - **Enhanced connection** → « Connexion améliorée »
 - **Auto / On / Off** → « Auto » / « Activé » / « Désactivé »
@@ -11,7 +11,7 @@
 - **plan / subscription** → abonnement (approved merge)
 - **pair / pairing** → associer / association (the draft's appairer/couplage mix is gone)
 - **app** → application (approved), not „appli“
-- **Progress steps** → noun form: Initialisation de ton application · Génération des clés cryptographiques · Création de ton identité anonyme · Chiffrement des attestations d'accès … · Sécurisation locale de tes attestations d'accès · Demande de zk-nyms
+- **Progress steps** → noun form: Initialisation de votre application · Génération des clés cryptographiques · Création de votre identité anonyme · Chiffrement des attestations d'accès … · Sécurisation locale de vos attestations d'accès · Demande de zk-nyms
 
 ## Locked renderings (fr)
 - **pin (transport)**: fixer (noun: « le protocole que vous avez fixé »). Never « code PIN ».

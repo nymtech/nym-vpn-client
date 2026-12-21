@@ -85,7 +85,12 @@ def sweep(snap, changes):
             t = v["text"]
             if not uses_concept(v["src"], en, short): continue
             hit = [r for r in removed if r and r.lower() in t.lower()]
-            if not hit or any(n.lower() in t.lower() for n in new_terms): continue
+            if not hit: continue
+            # already uses the new term, outside the removed one (Nachweis inside Berechtigungsnachweis is no proof)
+            rest = t
+            for r in hit:
+                rest = re.sub(re.escape(r), " ", rest, flags=re.I)
+            if any(n.lower() in rest.lower() for n in new_terms): continue
             item = qa.setdefault(sid, {"src": v["src"], "existing": t, "author": "", "identifier": v.get("identifier"),
                                        "context": "", "glossary_change": []})
             item["glossary_change"].append({"en": en[0], "old": hit[0], "new": new_terms[0] if new_terms else None})
@@ -108,7 +113,14 @@ def main(pid, langs, save):
         print(f"{L}: {len(changes)} glossary changes, {len(qa)} strings to review, {len(added)} new terms (report only)")
         for a in added: print(f"   new term: {a['en'][0]} -> {a['new']}")
     if save:
-        json.dump(new, open(STATE, "w"), ensure_ascii=False); print("state saved")
+        # advance the baseline only for the languages swept here: other languages keep their pending changes
+        merged = {}
+        for cid, c in new.items():
+            o = old.get(cid) or {}
+            lg = {k: v for k, v in (o.get("langs") or {}).items() if k not in langs}
+            lg.update({k: v for k, v in c["langs"].items() if k in langs})
+            merged[cid] = dict(c, langs=lg)
+        json.dump(merged, open(STATE, "w"), ensure_ascii=False); print(f"state saved for {', '.join(langs)}")
 
 
 if __name__ == "__main__":

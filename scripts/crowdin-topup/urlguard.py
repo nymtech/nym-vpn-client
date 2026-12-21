@@ -18,8 +18,11 @@ def is_bareslug(t):
     return isinstance(t,str) and bool(re.match(r'^[a-z0-9]+(-[a-z0-9]+)+$',t.strip()))
 def whole_url(m):
     """True => string is itself a URL/path/slug; must NOT be translated at all."""
-    if IDENT.search((m.get('identifier') or '')+" "+(m.get('key') or '')):return True
     t=m.get('text')
+    # an identifier like *_link also names visible link labels ("notification settings"): only a single
+    # lowercase token (a slug or path segment) is taken as a URL on the identifier's word
+    if IDENT.search((m.get('identifier') or '')+" "+(m.get('key') or '')) and isinstance(t,str) \
+            and re.match(r'^[a-z0-9][a-z0-9._/-]*$',t.strip()):return True
     return is_url_text(t) or is_bareslug(t)
 def xesc(s):
     """Escape XML metachars so tag_handling=xml never 400s on raw < & > in text/context."""

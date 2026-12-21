@@ -35,10 +35,9 @@ def gate(section, src, t):
     if PCT(src) != PCT(t): bad.append("PERCENT")
     if TAG(src) != TAG(t): bad.append("TAG")
     if src.count("\n") != t.count("\n") or src.count("\\n") != t.count("\\n"): bad.append("NEWLINE")
-    if section == "pairs":  # validate_reviewed.py: edge whitespace must match the source exactly
-        if (src[:1].isspace(), src[-1:].isspace()) != (t[:1].isspace(), t[-1:].isspace()): bad.append("EDGE_SPACE")
-    elif t != t.strip() and src == src.strip():  # validate_extra.py: no edge whitespace the source doesn't have
-        bad.append("EDGE_SPACE")
+    # edge whitespace present where the source has it, absent where it doesn't (fragments keep their separators).
+    # Which space character is not compared: some languages use a no-break space there.
+    if (src[:1].isspace(), src[-1:].isspace()) != (t[:1].isspace(), t[-1:].isspace()): bad.append("EDGE_SPACE")
     if t.strip() == src.strip() and src.strip() not in EQ_OK: bad.append("UNTRANSLATED")
     if "&amp;" in src and "&amp;" not in t: bad.append("ENTITY")
     # app formatting (rule book §7)
@@ -48,8 +47,7 @@ def gate(section, src, t):
     if src.lstrip().startswith("•") != t.lstrip().startswith("•") or src.count("•") != t.count("•"): bad.append("BULLET")
     if EMOJI(src) != EMOJI(t): bad.append("EMOJI")
     if "…" in src and "..." in t and "…" not in t: bad.append("ELLIPSIS")
-    if section == "pairs":
-        bad += [f"BRAND:{b}" for b in BRANDS if b in src and b not in t]
+    bad += [f"BRAND:{b}" for b in BRANDS if b in src and b not in t]
     return bad
 
 

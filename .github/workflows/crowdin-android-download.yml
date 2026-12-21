@@ -31,7 +31,8 @@ concurrency:
 jobs:
   topup-done:
     name: Check the Crowdin top-up has finished
-    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'release/') && !inputs.skip_topup_check
+    # only a manual run of this workflow itself: when crowdin-topup calls it (release_branch set), the top-up is done
+    if: github.event_name == 'workflow_dispatch' && !inputs.release_branch && startsWith(github.ref_name, 'release/') && !inputs.skip_topup_check
     runs-on: arc-linux-latest
     permissions:
       actions: read
