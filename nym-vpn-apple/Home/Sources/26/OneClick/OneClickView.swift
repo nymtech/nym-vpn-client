@@ -70,6 +70,7 @@ public struct OneClickView: View {
 private extension OneClickView {
     var baseSection: some View {
         VStack(spacing: 0) {
+            drawerHandle
             VStack(alignment: .leading, spacing: 0) {
                 if animatedDisplayMode == .nerd {
                     exitNodeLabel
@@ -91,17 +92,42 @@ private extension OneClickView {
     }
 
     var exitNodeLabel: some View {
-        HStack(alignment: .center, spacing: NymSpacing.medium) {
-            Text("oneClick.exitNode.label".localizedString)
-                .nymTextStyle(.bodySmall)
-                .foregroundStyle(Color.Nym.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityHidden(viewModel.displayMode != .nerd)
-            if animatedDisplayMode.caretSlot == .exitLabel {
-                caretColumn
-                    .frame(width: Constants.InfoIcon.size, alignment: .center)
+        Text("oneClick.exitNode.label".localizedString)
+            .nymTextStyle(.bodySmall)
+            .foregroundStyle(Color.Nym.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityHidden(viewModel.displayMode != .nerd)
+            .padding(.bottom, NymSpacing.small)
+    }
+
+    var drawerHandle: some View {
+        let isExpanded = viewModel.displayMode == .nerd
+        let label = isExpanded
+            ? "oneClick.downCaret.accessibilityLabel".localizedString
+            : "oneClick.upCaret.accessibilityLabel".localizedString
+        let hint = isExpanded
+            ? "oneClick.downCaret.accessibilityHint".localizedString
+            : "oneClick.upCaret.accessibilityHint".localizedString
+        return Button {
+            if isExpanded {
+                viewModel.downCaretTapped()
+            } else {
+                viewModel.upCaretTapped()
             }
+        } label: {
+            Capsule()
+                .fill(Color.Nym.textSecondary.opacity(0.4))
+                .frame(width: Constants.DrawerHandle.width, height: Constants.DrawerHandle.height)
+                .frame(maxWidth: .infinity, minHeight: Constants.DrawerHandle.layoutHeight)
         }
+        .buttonStyle(.plain)
+        .contentShape(Rectangle().inset(by: -Constants.DrawerHandle.tapOverhang))
+        .focusEffectDisabled(!voiceOverEnabled)
+#if os(macOS)
+        .focusable(voiceOverEnabled)
+#endif
+        .accessibilityLabel(Text(label))
+        .accessibilityHint(Text(hint))
         .padding(.bottom, NymSpacing.small)
     }
 
@@ -109,15 +135,9 @@ private extension OneClickView {
         Group {
             switch viewModel.selectionPhase {
             case .selecting:
-                selectingRowCompact(
-                    score: .offline,
-                    showCarets: animatedDisplayMode.caretSlot == .exitInfoStack
-                )
+                selectingRowCompact(score: .offline)
             case let .selected(info):
-                selectedRowCompact(
-                    info: info,
-                    showCarets: animatedDisplayMode.caretSlot == .exitInfoStack
-                )
+                selectedRowCompact(info: info)
             }
         }
         .contentShape(Rectangle())
@@ -125,7 +145,7 @@ private extension OneClickView {
         .accessibilityAddTraits(.isButton)
     }
 
-    func selectingRowCompact(score: OneClickServerScore, showCarets: Bool) -> some View {
+    func selectingRowCompact(score: OneClickServerScore) -> some View {
         HStack(alignment: .center, spacing: NymSpacing.medium) {
             scoreBars(score: score)
             randomGlyph
@@ -133,9 +153,6 @@ private extension OneClickView {
                 .nymTextStyle(.bodySmall)
                 .foregroundStyle(Color.Nym.textPrimary)
             Spacer()
-            if showCarets {
-                exitInfoStack { EmptyView() }
-            }
         }
     }
 
@@ -146,15 +163,7 @@ private extension OneClickView {
             .accessibilityHidden(true)
     }
 
-    @ViewBuilder var caretColumn: some View {
-        if animatedDisplayMode == .nerd {
-            downCaretView
-        } else {
-            upCaretView
-        }
-    }
-
-    func selectedRowCompact(info: OneClickServerInfo, showCarets: Bool) -> some View {
+    func selectedRowCompact(info: OneClickServerInfo) -> some View {
         let primaryText = info.title
         let secondaryText: String? = (info.subtitle?.isEmpty ?? true) ? nil : info.subtitle
         return HStack(alignment: .center, spacing: NymSpacing.medium) {
@@ -188,13 +197,7 @@ private extension OneClickView {
                 }
             }
             Spacer()
-            if showCarets {
-                exitInfoStack {
-                    exitInfoButton(info)
-                }
-            } else {
-                exitInfoButton(info)
-            }
+            exitInfoButton(info)
         }
     }
 
@@ -203,14 +206,6 @@ private extension OneClickView {
         if info.showsInfoButton, let gateway = info.gateway, let hopType = info.hopType {
             gatewayDetailsButton(gateway: gateway, hopType: hopType)
         }
-    }
-
-    func exitInfoStack<InfoButton: View>(@ViewBuilder infoButton: () -> InfoButton) -> some View {
-        VStack(spacing: NymSpacing.small) {
-            caretColumn
-            infoButton()
-        }
-        .frame(width: Constants.InfoIcon.size, alignment: .center)
     }
 
     func gatewayDetailsButton(gateway: GatewayNode, hopType: HopType) -> some View {
@@ -277,34 +272,6 @@ private extension OneClickView {
             .accessibilityHidden(true)
     }
 
-    var upCaretView: some View {
-        ImageButton(
-            systemImageName: "chevron.up",
-            imageSize: Constants.CaretButton.imageSize,
-            accessibilityLabel: "oneClick.upCaret.accessibilityLabel".localizedString,
-            renderSize: Constants.CaretButton.renderSize,
-            layoutSize: Constants.CaretButton.layoutSize,
-            accessibilityHint: "oneClick.upCaret.accessibilityHint".localizedString
-        ) {
-            viewModel.upCaretTapped()
-        }
-        .foregroundStyle(Color.Nym.textTertiary)
-    }
-
-    var downCaretView: some View {
-        ImageButton(
-            systemImageName: "chevron.down",
-            imageSize: Constants.CaretButton.imageSize,
-            accessibilityLabel: "oneClick.downCaret.accessibilityLabel".localizedString,
-            renderSize: Constants.CaretButton.renderSize,
-            layoutSize: Constants.CaretButton.layoutSize,
-            accessibilityHint: "oneClick.downCaret.accessibilityHint".localizedString
-        ) {
-            viewModel.downCaretTapped()
-        }
-        .foregroundStyle(Color.Nym.textTertiary)
-    }
-
     @ViewBuilder var nerdEntrySection: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("oneClick.entryNode.label".localizedString)
@@ -318,7 +285,7 @@ private extension OneClickView {
                 case .selecting:
                     selectingEntryRowCompact
                 case let .selected(info):
-                    selectedRowCompact(info: info, showCarets: false)
+                    selectedRowCompact(info: info)
                 }
             }
             .contentShape(Rectangle())
@@ -401,10 +368,12 @@ private extension OneClickView {
         enum InfoIcon {
             static let size: CGFloat = 20
         }
-        enum CaretButton {
-            static let imageSize: CGFloat = 20
-            static let renderSize: CGFloat = 10
-            static let layoutSize: CGFloat = 24
+        enum DrawerHandle {
+            static let width: CGFloat = 32
+            static let height: CGFloat = 4
+            static let layoutHeight: CGFloat = 24
+            /// Grows the 24 pt handle row to the 44 pt minimum tap target.
+            static let tapOverhang: CGFloat = 10
         }
         enum ConnectButton {
             static let cornerRadius: CGFloat = 100
