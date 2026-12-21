@@ -36,4 +36,10 @@ pub enum GatewayProviderError {
 
     #[error("auto is not possible when device geo location information is missing")]
     NeedsDeviceLocation,
+
+    #[error("selection algorithm shut down")]
+    AlgorithmShutDown,
+
+    #[error("internal logic error")]
+    AlgorithmInternal,
 }

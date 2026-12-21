@@ -46,13 +46,13 @@ use crate::tunnel_state_machine::blocking_tun::{
     BLOCKING_INTERFACE_ADDRS, blocking_tunnel_settings,
 };
 
-use crate::adblocker;
 #[cfg(not(target_os = "android"))]
 use crate::resolver;
 #[cfg(not(target_os = "ios"))]
 use crate::socks5_proxy::Socks5ProxyManager;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use crate::socks5_proxy::find_proxy_binary;
+use crate::{adblocker, tunnel_state_machine::tunnel::gateway_provider::GatewayProviderSettings};
 
 use crate::{
     GatewayProviderError, UserAgent, bandwidth_monitor::Error as BandwidthMonitorError,
@@ -505,7 +505,7 @@ pub struct MixnetTunnelOptions {
     pub mtu: Option<u16>,
 }
 
-#[derive(Debug, Default, Clone, Eq, PartialEq)]
+#[derive(Debug, Default, Clone, Copy, Eq, PartialEq)]
 pub struct WireguardTunnelOptions {
     pub bridge_mode: BridgeMode,
     pub transport_preference: Option<BridgeTransport>,
@@ -1022,14 +1022,14 @@ impl SharedState {
         {
             self.bridge_failover.clear();
         }
-        self.tunnel_settings = tunnel_settings.clone();
         if let Err(err) = self
             .gateway_provider
-            .set_tunnel_settings(tunnel_settings, use_bridges)
+            .set_tunnel_settings(GatewayProviderSettings::from(&tunnel_settings), use_bridges)
             .await
         {
             tracing::error!("Could not update gateway provider with new tunnel settings: {err:?}");
         }
+        self.tunnel_settings = tunnel_settings;
     }
 
     #[cfg(not(target_os = "ios"))]

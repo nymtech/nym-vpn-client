@@ -604,10 +604,7 @@ impl VpnServiceConfigManager {
             default_dns: self.config.default_dns,
             split_tunnel,
             geo_exclusion_settings,
-            gateway_selection_algorithm_config: self
-                .config
-                .gateway_selection_algorithm_config
-                .clone(),
+            gateway_selection_algorithm_config: self.config.gateway_selection_algorithm_config,
             gateway_independence: self.config.gateway_independence,
         }
     }
