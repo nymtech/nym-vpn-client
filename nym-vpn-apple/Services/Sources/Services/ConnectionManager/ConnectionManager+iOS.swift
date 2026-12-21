@@ -136,9 +136,9 @@ extension ConnectionManager {
     }
 
     @MainActor
-    public func runDiagnostic() async -> String? {
+    public func runDiagnostic() async throws -> String? {
         guard let environment = ConfigurationManager.shared.networkEnv else { return nil }
-        return try? await NymVPNLib.runDiagnostic(
+        return try await NymVPNLib.runDiagnostic(
             params: DiagnosticRunParams(
                 gateway: nil,
                 skipDns: false,

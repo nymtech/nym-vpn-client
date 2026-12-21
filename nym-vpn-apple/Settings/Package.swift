@@ -33,7 +33,8 @@ let package = Package(
         .package(path: "../ServicesMutual"),
         .package(path: "../UIComponents"),
         .package(path: "../Theme"),
-        .package(url: "https://github.com/vtourraine/AcknowList", from: "3.2.0")
+        .package(url: "https://github.com/vtourraine/AcknowList", from: "3.2.0"),
+        .package(url: "https://github.com/apple/swift-log", from: "1.5.4")
     ],
     targets: [
         .target(
@@ -60,6 +61,7 @@ let package = Package(
                 .product(name: "SnackbarManager", package: "Services"),
                 .product(name: "TunnelStatus", package: "ServicesMutual"),
                 .product(name: "NymLogger", package: "ServicesMutual"),
+                .product(name: "Logging", package: "swift-log"),
                 .product(name: "Routes", package: "Routes"),
                 .product(name: "Theme", package: "Theme"),
                 .product(name: "UIComponents", package: "UIComponents"),
