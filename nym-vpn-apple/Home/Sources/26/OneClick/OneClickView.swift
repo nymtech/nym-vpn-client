@@ -82,18 +82,12 @@ private extension OneClickView {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
-            connectDivider
             connectButton
+                .padding(.top, NymSpacing.standard)
         }
         .padding(.horizontal, NymSpacing.standard)
         .padding(.top, NymSpacing.medium)
         .padding(.bottom, NymSpacing.component)
-    }
-
-    var connectDivider: some View {
-        Divider()
-            .background(Color.Nym.textTertiary.opacity(0.35))
-            .padding(.vertical, NymSpacing.standard)
     }
 
     var exitNodeLabel: some View {
@@ -213,8 +207,8 @@ private extension OneClickView {
 
     func exitInfoStack<InfoButton: View>(@ViewBuilder infoButton: () -> InfoButton) -> some View {
         VStack(spacing: NymSpacing.small) {
-            infoButton()
             caretColumn
+            infoButton()
         }
         .frame(width: Constants.InfoIcon.size, alignment: .center)
     }
