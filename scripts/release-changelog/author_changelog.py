@@ -436,7 +436,7 @@ def stub_line(patch):
     """New-file line number of the dev's `_pending changelog_` stub within this file's diff,
     preferring an added (+) line; None if the stub isn't in the diff (nothing to anchor to)."""
     new_ln, added_hit, ctx_hit = 0, None, None
-    for ln in (patch or "").splitlines():
+    for ln in (patch or "").split("\n"):  # not splitlines(): see gh_list
         h = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)", ln)
         if h:
             new_ln = int(h.group(1))
