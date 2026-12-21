@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The home-screen server box now folds and unfolds with a handle, as on Android, and the server info button sits level with the server name (https://github.com/nymtech/nym-vpn-client/pull/7572)
 - Gateway lists are no longer stored on device or shipped with the app; they are now fetched from the Nym gateway cache on iOS and from the daemon on macOS, fixing a macOS error when the saved list exceeded the system storage limit (https://github.com/nymtech/nym-vpn-client/pull/7547)
 
 
