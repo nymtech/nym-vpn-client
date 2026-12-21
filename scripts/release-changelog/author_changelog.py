@@ -422,7 +422,8 @@ def gh_write(path, payload, method="POST"):
 def gh_list(path):
     """GET a paginated list endpoint as a Python list (one compact JSON value per element)."""
     out = subprocess.check_output(["gh", "api", "--paginate", path, "--jq", ".[] | @json"]).decode()
-    return [json.loads(line) for line in out.splitlines() if line.strip()]
+    # split on "\n" only: splitlines() also breaks at U+2028 and other separators that @json leaves unescaped
+    return [json.loads(line) for line in out.split("\n") if line.strip()]
 
 
 def pr_file_patches(number):
