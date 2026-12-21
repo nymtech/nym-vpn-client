@@ -68,22 +68,22 @@ The `ci-openspec` workflow runs the three checks on each pull request that chang
 
 ## Push to codex
 
-codex is the archive that collects the specifications of each Nym repository. The push writes three paths into a codex checkout:
+codex is the archive that collects the specifications of each Nym repository. The push writes four paths into a codex checkout:
 
 | Path in codex | Content |
 |---|---|
 | `openspec/nym-vpn-client/specs/` | Each `specs/<spec>/spec.md` as it is |
 | `records/nym-vpn-client/openspec.jsonl` | One record for each requirement, with the id `nym-vpn-client/openspec/<number>`, for example `nym-vpn-client/openspec/NYM-VPN-REQ-00480` |
+| `specifications/nym-vpn-client/` | A copy of `docs/specs/`, the specifications tree in the codex taxonomy (`codex/taxonomy/` in codex). The push checks it first, and `ci-openspec` checks it on each PR (`pnpm exec retrieval-openspec specs check --repo nym-vpn-client --root ../..` in `.github/indexer`) |
 | `snippets/nym-vpn-client/manifest.json` | The repository name, its GitHub URL and its enforced list from `.nym-codex/manifest.json`, and the commit of HEAD |
 
-```sh
-cd .github/indexer
-pnpm install
-pnpm run codex-push <absolute path of a codex checkout>
-```
+The workflow `cd-codex-push` pushes on each merge to `develop` that changes `openspec/specs/`, `docs/specs/`, the manifest or the indexer package. It runs two commands in `.github/indexer`:
 
-The script runs in `.github/indexer`, so give the codex checkout as an absolute path.
+| Step | Command | What it does |
+|---|---|---|
+| Write | `pnpm run codex-push <absolute path of a codex checkout>` | Writes the four paths into a checkout of codex `main` |
+| Publish | `pnpm exec retrieval-openspec publish --target <codex checkout> --repo nym-vpn-client` | Stops when this repository is not on the codex public list, or when codex holds a commit of it that is not an ancestor of HEAD. Otherwise it commits the four paths, pushes the branch `push/nym-vpn-client/<commit>`, waits for the codex checks, fast-forwards codex `main` and deletes the branch |
 
-In the codex checkout, commit the three paths on a branch named `push/nym-vpn-client/<commit>`, where `<commit>` is the full commit of HEAD. Push that branch, and merge it into codex `main` when the codex checks pass. A push branch may change only the paths that `nym-vpn-client` owns in codex.
+The workflow reads the secret `CODEX_PUSH_TOKEN`, which can write to codex and read its Actions runs. A push branch may change only the paths that `nym-vpn-client` owns in codex. To push again by hand, run the workflow from `develop` with a dispatch.
 
-The push refuses uncommitted changes to `openspec/specs/` or `.nym-codex/manifest.json`, and writes nothing when a requirement has no id or shares one. codex builds the records again from the specifications and fails when they differ. The `retrieval-openspec` command comes from the `@nymproject/retrieval-indexer` package, and its README describes the records.
+The push refuses uncommitted changes to `openspec/specs/`, `docs/specs/` or `.nym-codex/manifest.json`, and writes nothing when a requirement has no id or shares one, or when `docs/specs/` breaks the taxonomy. codex builds the records again from the specifications and fails when they differ. The `retrieval-openspec` command comes from the `@nymproject/retrieval-indexer` package, and its README describes the records.
