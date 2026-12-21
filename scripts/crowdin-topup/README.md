@@ -21,6 +21,11 @@ prepare.py ─→ fetch_glossary.py ─→ glossary_sweep.py ─→ reviewer.py 
   old term are updated where they use it in that sense.
 - **Not handled**: ICU strings (listed in `in/flags_<lang>.json`), store descriptions.
 
+**Order at the cut:** when every language is done on a release branch, the workflow starts
+`crowdin-android-download` for that branch, so the Android translations PRs (release branch and develop) include
+the top-up. `cut-release-branch` no longer starts the download itself, and a manual download on a release branch
+refuses until the top-up there has finished (`skip_topup_check` overrides).
+
 ## What protects the output
 
 - The reviewer sees the rule book (`RULEBOOK.md`), the Crowdin glossary for its language, the latest batch briefs

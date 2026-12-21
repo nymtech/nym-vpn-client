@@ -1,7 +1,9 @@
 name: crowdin-android-download
 
 # One translations PR per target branch, each built on its own branch.
-# Release cut: release branch + develop. Manual: selected branch (+ develop if ticked).
+# Release cut: release branch + develop, started by crowdin-topup.yml once the Crowdin top-up has finished.
+# Manual: selected branch (+ develop if ticked). On a release branch a manual run refuses until the top-up there
+# has finished, so a pull never goes out without the top-up's translations.
 
 on:
   workflow_dispatch:
@@ -10,6 +12,10 @@ on:
         description: "Also open a PR with the latest translations into develop (ignored when running on develop)"
         type: boolean
         default: true
+      skip_topup_check:
+        description: "Pull even if the Crowdin top-up on this release branch hasn't finished (emergency only)"
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       release_branch:
@@ -23,7 +29,32 @@ concurrency:
   queue: max
 
 jobs:
+  topup-done:
+    name: Check the Crowdin top-up has finished
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'release/') && !inputs.skip_topup_check
+    runs-on: arc-linux-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Latest crowdin-topup run on this branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          state=$(gh run list -R "$GITHUB_REPOSITORY" --workflow crowdin-topup.yml --branch "$BRANCH" --limit 1 \
+            --json status,conclusion,url --jq '.[0] // empty | "\(.status) \(.conclusion) \(.url)"')
+          case "$state" in
+            completed\ *) echo "Top-up on $BRANCH has finished: $state" ;;
+            "") echo "::error::No Crowdin top-up has run on $BRANCH. Run crowdin-topup on it (it pulls the translations when it finishes), or start this with skip_topup_check."
+                exit 1 ;;
+            *) echo "::error::The Crowdin top-up on $BRANCH is still running: $state. It pulls the translations itself when it finishes."
+               exit 1 ;;
+          esac
+
   crowdin-download:
+    needs: topup-done
+    if: ${{ !cancelled() && needs.topup-done.result != 'failure' }}
     runs-on: arc-linux-latest-dind
 
     permissions:

@@ -4,7 +4,8 @@ name: crowdin-topup
 # Per language: DeepL drafts (glossary from the Crowdin glossary 566170) -> Claude reviewer (rule book, glossary,
 # two passes) -> code guards and gates -> approved in Crowdin. Anything that fails a gate is held for a person,
 # never written. New translations get the label mt-unreviewed-<lang> for the proofreaders.
-# Scripts and rules: scripts/crowdin-topup/ (README.md there).
+# Scripts and rules: scripts/crowdin-topup/ (README.md there). When it finishes on a release branch, it starts
+# crowdin-android-download for that branch, so the Android translations PR includes the top-up.
 #
 # Safe by default: every run is a DRY RUN (reads Crowdin only: no DeepL, no model, no writes) unless the repository
 # variable CROWDIN_TOPUP_LIVE is "true" and the run was not started with dry_run.
@@ -150,3 +151,19 @@ jobs:
           name: crowdin-topup-${{ matrix.lang }}
           path: topup-work/
           retention-days: 90
+
+  # The Android translations are pulled into the release branch (and develop) only after every language
+  # has been topped up, so the pull carries the new translations. Runs on a dry run and when a language
+  # failed too: the cut always gets its pull. cut-release-branch no longer calls the download itself.
+  android-download:
+    name: Pull Android translations
+    needs: [plan, topup]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && startsWith(github.ref_name, 'release/') }}
+    permissions:
+      actions: read       # the download's top-up check (skipped when called from here)
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/crowdin-android-download.yml
+    with:
+      release_branch: ${{ github.ref_name }}
+    secrets: inherit
