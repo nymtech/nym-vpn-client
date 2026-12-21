@@ -1,0 +1,107 @@
+# openspec/config.yaml
+#
+# Governance configuration for the NymVPN OpenSpec spec set.
+# Read by tooling and by humans/agents authoring or auditing specs under
+# openspec/specs/. Defines the shared context and the spec naming rule. The id
+# rules are in openspec/README.md.
+
+context: |
+  This directory holds specifications for the NymVPN apps and
+  nym-vpn-client monorepo — the core Rust VPN libraries (shared crates) and daemon
+  (background service that owns and operates the tunnel), apps for each platform:
+    - Tauri app (Linux, Windows): Tauri, Rust, Typescript, Tailwind
+    - Apple (MacOS, iOS): Swift and Swift UI
+    - Android (Google Play / GrapheneOS / fdroid): Kotlin and Android SDK
+
+  Layout: one `spec.md` per domain under `openspec/specs/<spec-id>/`, where the
+  `<spec-id>` directory name is grouped by concern via a naming convention
+  (`apps-<platform>-<name>` or `core-<name>`; see `spec_naming` below). Each
+  spec is structured as:
+    - `## Purpose`      — what the domain covers and who consumes it.
+    - `## Requirements`  — `### Requirement:` entries (SHALL statements) each
+                           anchored to source via `- **Implementation**:` lines.
+    - `#### Scenario:`   — WHEN/THEN behaviours nested under a requirement.
+    - `## Decisions`     — `### Decision:` entries recording significant design
+                           choices (rationale + consequences).
+
+  Every scenario, requirement, and decision is a governed artifact and MUST
+  carry a globally unique, stable identifier so it can be referenced,
+  cross-linked, and traced across specs and commits. Identifiers are assigned
+  once and never reused, renumbered, or recycled — even when an item is deleted,
+  its number is retired. Never pick a number: write new headings with no id and,
+  once they are in `openspec/specs/`, run
+  `python3 openspec/scripts/check_ids.py assign`.
+
+# ---------------------------------------------------------------------------
+# Spec naming — how spec directories are grouped by concern
+# ---------------------------------------------------------------------------
+# A spec's directory name (its id) encodes its group so the flat OpenSpec spec
+# namespace reads as a tree. OpenSpec does not nest spec directories and its
+# CLI validates STRUCTURE only, so this convention is enforced by the checker
+# below (openspec/scripts/check_names.py), not by `openspec validate`.
+#
+# `pattern` is the single source of truth: check_names.py reads this exact regex
+# and every `openspec/specs/*/` directory name must match it. New specs and
+# change proposals MUST pick a conforming id.
+
+spec_naming:
+  # Enforced regex (full-match). Lowercase kebab-case, prefixed by a top group.
+  pattern: '^(apps|core)-[a-z0-9]+(-[a-z0-9]+)*$'
+  top_groups:
+    apps: >
+      Platform-facing applications, daemons, and app-adjacent services.
+      Prefer a platform segment: apps-<platform>-<name>. A cross-platform or
+      platform-agnostic app concern may omit it (apps-<name>).
+    core: >
+      Shared Rust VPN libraries and cross-cutting domains consumed by the apps
+      and the daemon. No platform segment: core-<name>.
+  platforms:                 # valid <platform> segment under `apps-`
+    - tauri                  # Tauri desktop app (Linux, Windows)
+    - apple                  # macOS / iOS (Swift, SwiftUI)
+    - android                # Android (Kotlin, Android SDK)
+    - windows                # Windows-native components (service, WFP, ...)
+  examples:
+    - apps-tauri-tray        # apps > tauri
+    - apps-apple-xpc         # apps > apple
+    - apps-android-billing   # apps > android
+    - apps-windows-winfw     # apps > windows
+    - apps-nym-vpnd          # apps > shared (no platform segment)
+    - core-nym-dns           # core
+  index:                     # the grouped, human-facing view
+    file: openspec/specs/INDEX.md
+    generator: openspec/scripts/gen_index.py   # write | check
+    note: >
+      gen_index.py derives the apps/<platform>, apps/shared, and core sections
+      directly from these ids, so a conforming new spec is placed automatically.
+
+# ---------------------------------------------------------------------------
+# Enforcement — how the rules above are kept true
+# ---------------------------------------------------------------------------
+# The OpenSpec CLI validates spec STRUCTURE only; the NYM-VPN id rules in
+# openspec/README.md are enforced by the tooling below.
+
+enforcement:
+  registry: openspec/ids.lock.json          # high-water marks (machine-owned)
+  id_checker: openspec/scripts/check_ids.py    # check | assign | report
+  name_checker: openspec/scripts/check_names.py  # check (reads spec_naming.pattern)
+  index_generator: openspec/scripts/gen_index.py # write | check
+  checks:
+    # ids (check_ids.py)
+    - well-formed id on every requirement/scenario/decision heading
+    - globally unique (no duplicates across all specs)
+    - no id above the registry high-water mark (no hand-picked numbers)
+    - no un-numbered heading
+    # names (check_names.py)
+    - every specs/<id>/ directory name matches spec_naming.pattern
+    # index (gen_index.py check)
+    - openspec/specs/INDEX.md is regenerated in step with the specs
+  hooks:
+    post_tool_use:                           # agent-facing, live in-session
+      wired_in: .claude/settings.json
+      runner: openspec/scripts/hook_posttooluse.py
+      behavior: >
+        After an Edit/Write to openspec/specs/**, runs the id checker and the
+        name checker; on a violation it returns the message to the agent
+        (exit 2) to self-correct. When both pass it regenerates INDEX.md.
+  # Commit-time enforcement can be added later by running the checkers (and
+  # `openspec validate --specs --strict`) from a pre-commit hook.
