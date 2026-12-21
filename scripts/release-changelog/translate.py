@@ -20,7 +20,7 @@ up to AUTO_FIT_TRIES times. A bullet is never dropped. If a locale is still over
 written anyway with an ::error:: naming it, for the proofread PR to trim. The shortened English
 is written back to out/android.en.txt so the PR shows the source of the translations.
 
-Env: DEEPL_AUTH_KEY (required); ANTHROPIC_API_KEY (auto-fit only, as for author_store.py).
+Env: DEEPL_AUTH_KEY (required); Anthropic sign-in (auto-fit only, as for author_store.py).
 """
 import json
 import os
@@ -29,6 +29,7 @@ import sys
 import urllib.parse
 import urllib.request
 
+import anthropic_auth
 import author_store
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -153,8 +154,8 @@ def shorten(bullets, longest, limit):
 
     Translations grow roughly in proportion to the English, so the English budget is scaled by
     the longest locale's overshoot, with a 10% margin."""
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        print("::warning::[auto-fit] ANTHROPIC_API_KEY not set; can't shorten the English")
+    if not anthropic_auth.configured():
+        print("::warning::[auto-fit] no Anthropic sign-in configured; can't shorten the English")
         return None
     budget = int(sum(map(len, bullets)) * limit / longest * 0.9)
     try:

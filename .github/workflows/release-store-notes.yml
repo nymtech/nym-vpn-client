@@ -32,6 +32,7 @@ permissions:
   contents: write
   pull-requests: write
   issues: write   # creating the needs-proofread label uses the labels (issues) API
+  id-token: write # Anthropic sign-in by workload identity federation (a caller must grant it too)
 
 jobs:
   store-notes:
@@ -61,7 +62,11 @@ jobs:
       - name: Derive app-store copy from the release changelog
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}  # only for org-scoped keys
+          # workload identity federation (anthropic_auth.py); ANTHROPIC_API_KEY is the fallback until it's removed
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_WIF_RELEASE_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_WIF_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WIF_WORKSPACE_ID }}
           ANTHROPIC_MODEL: claude-opus-4-8
         # --final: this is the final release (post-stamp), so an empty [Unreleased] may fall back to
         # the just-stamped section. Betas must never pass --final (they'd grab the previous release).
@@ -72,7 +77,11 @@ jobs:
           DEEPL_AUTH_KEY: ${{ secrets.DEEPL_AUTH_KEY }}
           # auto-fit asks the model to shorten the English when a translation is over Play's limit
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          # workload identity federation (anthropic_auth.py); ANTHROPIC_API_KEY is the fallback until it's removed
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_WIF_RELEASE_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_WIF_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WIF_WORKSPACE_ID }}
           ANTHROPIC_MODEL: claude-opus-4-8
         run: python scripts/release-changelog/translate.py
 

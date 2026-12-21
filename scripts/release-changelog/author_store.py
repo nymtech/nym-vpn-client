@@ -11,7 +11,7 @@ user-facing/ranking/routing decisions. The store stage still REWRITES for consum
 Writes one bullet per line to out/android.en.txt and out/apple.en.txt (translate.py renders the
 per-locale fastlane files from these).
 
-Env: ANTHROPIC_API_KEY (required unless --no-llm), ANTHROPIC_MODEL (optional).
+Env: Anthropic sign-in (required unless --no-llm; see anthropic_auth.py), ANTHROPIC_MODEL (optional).
 Flags: --dry-run (print, write nothing) · --no-llm (pass the raw changelog bullets through, for a
 plumbing smoke test only — not real store copy).
 """
@@ -22,6 +22,8 @@ import re
 import sys
 import urllib.error
 import urllib.request
+
+import anthropic_auth
 
 ROOT = os.environ.get("GITHUB_WORKSPACE", os.getcwd())
 MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-opus-4-8")
@@ -182,11 +184,10 @@ def call_anthropic(sources, system=SYSTEM, user=None):
         "system": system + (f"\n\n{STYLE}" if STYLE else ""),
         "messages": [{"role": "user", "content": user}],
     }
-    headers = {"x-api-key": os.environ["ANTHROPIC_API_KEY"],
-               "anthropic-version": "2023-06-01", "content-type": "application/json"}
-    ws = os.environ.get("ANTHROPIC_WORKSPACE_ID")  # needed only for org-scoped keys
-    if ws:
-        headers["anthropic-workspace-id"] = ws
+    try:
+        headers = anthropic_auth.headers()
+    except anthropic_auth.AuthError as e:
+        sys.exit(str(e))
     req = urllib.request.Request(
         "https://api.anthropic.com/v1/messages",
         data=json.dumps(body).encode("utf-8"), headers=headers)
