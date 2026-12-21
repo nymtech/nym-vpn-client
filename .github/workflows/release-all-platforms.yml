@@ -57,7 +57,7 @@ on:
         type: string
         default: ""
       skip_release_checks:
-        description: "Ship even if store notes or Android translations aren't merged (emergency only)"
+        description: "Ship even if PRs into the release branch are still open (emergency only)"
         type: boolean
         default: false
   workflow_call:
@@ -316,91 +316,22 @@ jobs:
             exit 1
           fi
 
-      # Store notes and Android translations are produced by PRs that a person has to merge.
-      # Ship fails until they are; a beta only warns, so the gap shows while there is time.
-      - name: Check store notes and Android translations are merged
-        if: needs.resolve.outputs.channel == 'ship' || needs.resolve.outputs.channel == 'beta'
+      # Store notes and Android translations reach the release branch through PRs that a person merges
+      # (release-store-notes and crowdin-android-download open them at the cut). A stable release fails
+      # while any PR into the release branch is still open. Betas aren't checked.
+      - name: Check no PRs into the release branch are open
+        if: needs.resolve.outputs.channel == 'ship' && !inputs.skip_release_checks
         env:
           GH_TOKEN: ${{ github.token }}
-          CHANNEL: ${{ needs.resolve.outputs.channel }}
-          ANDROID: ${{ needs.resolve.outputs.android }}
-          FDROID: ${{ needs.resolve.outputs.fdroid }}
-          IOS: ${{ needs.resolve.outputs.ios }}
-          SKIP: ${{ inputs.skip_release_checks }}
           BRANCH: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [ "$CHANNEL" = ship ] && [ "$SKIP" != true ]; then LEVEL=error; else LEVEL=warning; fi
-          problems=0
-          problem() { echo "::$LEVEL:: $1"; problems=$((problems + 1)); }
-          repo="$GITHUB_REPOSITORY"
-          # A failed lookup is a problem at the same level, so a beta or a skipped check never
-          # stops on a GitHub API error, and a ship never passes on one.
-          prs() {  # prs <head>: "<state> <url> <merge sha|->" per PR from <head> into $BRANCH (state: OPEN|MERGED|CLOSED)
-            gh pr list -R "$repo" --base "$BRANCH" --head "$1" --state all --limit 100 \
-              --json state,url,mergeCommit --jq '.[] | "\(.state) \(.url) \(.mergeCommit.oid // "-")"'
-          }
-
-          if [ "$ANDROID" = true ] || [ "$IOS" = true ]; then
-            # Both stores' notes come from one release-store-notes PR, named by the Android versionCode.
-            if code=$(gh api "repos/$repo/contents/nym-vpn-android/buildSrc/src/main/kotlin/Constants.kt?ref=$SHA" \
-                 --jq .content | base64 -d | sed -nE 's/.*VERSION_CODE *= *([0-9]+).*/\1/p') && [ -n "$code" ]; then
-              notes="fastlane/metadata/android/en-US/changelogs/${code}.txt"
-              if ! gh api "repos/$repo/contents/$notes?ref=$SHA" --silent 2>/dev/null; then
-                problem "No store notes found for this release ($notes). Run release-store-notes on $BRANCH, proofread and merge its PR, then start a new release run."
-              fi
-            else
-              problem "Couldn't read VERSION_CODE, so the store notes weren't checked."
-            fi
-            if notes_prs=$(prs "l10n/store-notes-${BRANCH//\//-}"); then
-              open=$(awk '$1 == "OPEN" {print $2}' <<< "$notes_prs")
-              if [ -n "$open" ]; then
-                problem "The store-notes PR isn't merged: $open. Proofread and merge it, then start a new release run."
-              fi
-            else
-              problem "Couldn't list store-notes PRs (GitHub API error)."
-            fi
-          fi
-
-          if [ "$ANDROID" = true ] || [ "$FDROID" = true ]; then
-            # Android builds ship the translations committed to the branch, not a live Crowdin pull.
-            # Pulled = a merged translations PR whose merge is in the commit being built ($SHA), or,
-            # when no PR was ever opened, a successful download run (Crowdin had nothing new).
-            # A PR closed without merging is not pulled.
-            if l10n_prs=$(prs "l10n_crowdin_android_${BRANCH}") &&
-               ran=$(gh api "repos/$repo/actions/workflows/crowdin-android-download.yml/runs?branch=$BRANCH&status=success&per_page=1" \
-                 --jq .total_count); then
-              open=$(awk '$1 == "OPEN" {print $2}' <<< "$l10n_prs")
-              merged=$(( $(awk '$1 == "MERGED"' <<< "$l10n_prs" | wc -l) ))
-              closed=$(awk '$1 == "CLOSED" {print $2}' <<< "$l10n_prs")
-              # A merge after this run started isn't in the build. Merge base == merge commit
-              # means the merge is an ancestor of (or is) $SHA.
-              in_build=0
-              while read -r m; do
-                [ -n "$m" ] || continue
-                if ! base=$(gh api "repos/$repo/compare/$m...$SHA" --jq .merge_base_commit.sha); then
-                  problem "Couldn't check whether the Android translations merge is in this build (GitHub API error)."
-                  in_build=1; break
-                fi
-                if [ "$base" = "$m" ]; then in_build=1; break; fi
-              done < <(awk '$1 == "MERGED" {print $3}' <<< "$l10n_prs")
-              if [ -n "$open" ]; then
-                problem "The Android translations PR isn't merged: $open"
-              elif [ "$merged" -gt 0 ] && [ "$in_build" -eq 0 ]; then
-                problem "The Android translations PR was merged after this release run started, so this build doesn't have it. Start a new release run."
-              elif [ "$merged" -eq 0 ] && [ -n "$closed" ]; then
-                problem "The Android translations PR was closed without merging ($closed). Run crowdin-android-download on $BRANCH and merge its PR."
-              elif [ "$merged" -eq 0 ] && [ "$ran" -eq 0 ]; then
-                problem "Android translations were never pulled into $BRANCH. Run crowdin-android-download on $BRANCH and merge its PR."
-              fi
-            else
-              problem "Couldn't check the Android translations (GitHub API error)."
-            fi
-          fi
-
-          if [ "$problems" -gt 0 ] && [ "$LEVEL" = error ]; then
-            echo "::error:: Release blocked by the problem(s) above. To ship anyway, start the run with skip_release_checks."
+          open=$(gh pr list -R "$GITHUB_REPOSITORY" --base "$BRANCH" --state open --limit 100 \
+            --json number,title,url --jq '.[] | "#\(.number) \(.title) \(.url)"')
+          if [ -n "$open" ]; then
+            echo "::error:: Merge or close the open PRs into $BRANCH before a stable release:"
+            while read -r pr; do echo "::error:: $pr"; done <<< "$open"
+            echo "::error:: To ship anyway, start the run with skip_release_checks."
             exit 1
           fi
 
