@@ -118,7 +118,8 @@ the folder `publish-nym-vpn-ios-metadata` uploads with `deliver` (see `fastlane/
 
 ```sh
 # per-PR changelog (lane 1)
-PR_NUMBER=6876 GH_TOKEN=$(gh auth token) ANTHROPIC_API_KEY=… \   # locally: an API key
+# locally: sign in with an API key
+PR_NUMBER=6876 GH_TOKEN=$(gh auth token) ANTHROPIC_API_KEY=… \
   python scripts/release-changelog/author_changelog.py          # --dry-run / --no-llm available
 
 # final store notes (lane 2)
