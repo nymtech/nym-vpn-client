@@ -20,10 +20,9 @@ Posting/writing is idempotent, keyed by the PR URL (file-write) or a per-compone
 
 Env:
     PR_NUMBER          (required) the PR to author for
-    ANTHROPIC_API_KEY  (required unless --no-llm)
+    Anthropic sign-in  (required unless --no-llm) federation in CI, else ANTHROPIC_API_KEY: see anthropic_auth.py
     GH_TOKEN           (for `gh`)
     ANTHROPIC_MODEL    (optional; pin a dated snapshot in CI)
-    ANTHROPIC_WORKSPACE_ID (optional; only for org-scoped keys)
     REPO               (optional; default nymtech/nym-vpn-client)
     ACTIVE_MILESTONE   (optional) require the PR's milestone to equal this exact title; if unset,
                        any non-empty milestone qualifies (the team tags release milestones reliably)
@@ -45,6 +44,8 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+
+import anthropic_auth
 
 REPO = os.environ.get("REPO", "nymtech/nym-vpn-client")
 MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-opus-4-8")
@@ -231,15 +232,12 @@ def api_error_detail(e):
 
 
 def call_anthropic(system, user, max_tokens=1500):
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        raise LLMUnavailable("ANTHROPIC_API_KEY is not set")
     body = {"model": MODEL, "max_tokens": max_tokens, "system": system,
             "messages": [{"role": "user", "content": user}]}
-    headers = {"x-api-key": os.environ["ANTHROPIC_API_KEY"],
-               "anthropic-version": "2023-06-01", "content-type": "application/json"}
-    ws = os.environ.get("ANTHROPIC_WORKSPACE_ID")
-    if ws:
-        headers["anthropic-workspace-id"] = ws
+    try:
+        headers = anthropic_auth.headers()
+    except anthropic_auth.AuthError as e:
+        raise LLMUnavailable(str(e)) from e
     req = urllib.request.Request("https://api.anthropic.com/v1/messages",
                                  data=json.dumps(body).encode("utf-8"), headers=headers)
     try:

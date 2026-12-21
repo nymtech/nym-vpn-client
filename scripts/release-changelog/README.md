@@ -101,11 +101,15 @@ before it opens its PR. Replaces the old changelog-only, develop-only `check-cha
 4. **Final** → `release-store-notes.yml` produces the translated store copy; human QA at PR approval.
    After the final stamp, the release-close gate rejects any PR still milestoned to it.
 
-## Secrets
+## Sign-in and secrets
 
-`ANTHROPIC_API_KEY` (a **workspace-scoped** key needs no header; an org-scoped key also needs
-`ANTHROPIC_WORKSPACE_ID`) — used by lane 1, lane 2, and lane 3's *draft* step
-(`release-testflight-notes.yml`) — and `DEEPL_AUTH_KEY` (lane 2). The iOS **publish** workflow no
+**Anthropic sign-in:** workload identity federation, no stored key (`anthropic_auth.py`). The job's GitHub
+identity token (`permissions: id-token: write`) is exchanged for a short-lived Anthropic token. Repository
+variables: `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_WIF_SERVICE_ACCOUNT_ID`, `ANTHROPIC_WIF_WORKSPACE_ID`, and the
+rule id: `ANTHROPIC_WIF_RELEASE_RULE_ID` for lanes 2 and 3 (they run on `release/*` branches) and
+`ANTHROPIC_WIF_PR_RULE_ID` for lane 1 (it runs as a pull-request job). A workflow whose rule id is empty falls back
+to the `ANTHROPIC_API_KEY` secret, which can be deleted once all three lanes have run on federation. Lane 2 also
+needs `DEEPL_AUTH_KEY`. Used by lane 1, lane 2, and lane 3's *draft* step (`release-testflight-notes.yml`). The iOS **publish** workflow no
 longer calls the LLM: it reads the human-approved `whats-new.txt`, and with none present falls back
 to the build-metadata note. Lane 2 writes App Store notes to `fastlane/metadata/ios/<locale>/release_notes.txt`,
 the folder `publish-nym-vpn-ios-metadata` uploads with `deliver` (see `fastlane/Deliverfile`).
@@ -114,6 +118,7 @@ the folder `publish-nym-vpn-ios-metadata` uploads with `deliver` (see `fastlane/
 
 ```sh
 # per-PR changelog (lane 1)
+# locally: sign in with an API key
 PR_NUMBER=6876 GH_TOKEN=$(gh auth token) ANTHROPIC_API_KEY=… \
   python scripts/release-changelog/author_changelog.py          # --dry-run / --no-llm available
 
