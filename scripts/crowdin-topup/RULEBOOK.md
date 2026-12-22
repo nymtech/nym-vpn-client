@@ -8,7 +8,7 @@ The shared copy is `nym-crowdin-translate/references/nym-translation-rulebook.md
 
 1. **Word choices come from the Crowdin glossary** (Nym Glossary 566170). It overrides approved strings, earlier runs and your own preference. Where a concept has no term in your language yet, use the established live rendering. *(2026-12-16)*
 2. **This rule book comes next**, then approved live strings, then your own judgement.
-3. **Language questions belong to the native translators**, not to us. Open ones today: French and Russian register, "mixnet" in Latin or in the local script, "Bridge transport" wording, German "Tuning". Until a translator answers, leave the live strings as they are: don't switch them either way. *(2026-12-17)*
+3. **Language questions belong to the native translators**, not to us. The German, Hindi, Brazilian Portuguese, Russian and Turkish translators answered on 2026-12-22; their answers are in rule 13, the glossary and the locks. Still open: French register, Russian "Mixnet mode" («режим Mixnet» or with «микснет»), and "mixnet" script and "Bridge transport" wording in the other languages. Until a translator answers, leave the live strings as they are: don't switch them either way. *(2026-12-22)*
 
 ## 2. Human translations
 
@@ -29,17 +29,21 @@ The shared copy is `nym-crowdin-translate/references/nym-translation-rulebook.md
 
 ## 4. Register
 
-13. **Keep each project's live register. Don't flip the register of existing strings.** *(2026-12-17)*
+13. **Keep each project's live register. Don't flip the register of existing strings unless the translator has ruled.** *(2026-12-22)*
 
     | Language | Apps (765011) | nym.com (773696) |
     |---|---|---|
     | French | vous | vous |
-    | Russian | ты | вы |
+    | Russian | вы | вы |
+    | German | du | du |
+    | Brazilian Portuguese | você | você |
+    | Hindi | आप | आप |
+    | Turkish | siz | siz |
     | Simplified Chinese | 您 | 您 |
     | Arabic | formal | formal |
     | Japanese | polite | polite |
 
-    French and Russian register is with the translators (rule 3).
+    French register is with the translators (rule 3).
 
 ## 5. Form
 

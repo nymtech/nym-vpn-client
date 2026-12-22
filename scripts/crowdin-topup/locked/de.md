@@ -17,7 +17,7 @@
 
 ## Locked renderings (de)
 - **pin (transport)**: festlegen (noun: „dein festgelegtes Protokoll“). Never „PIN“.
-- **bridge transport / transport (bridge sense) / protocol (Android)**: Bridge-Protokoll / Protokoll. Error/snackbar: „Einstellung für das Bridge-Protokoll“.
+- **bridge transport / transport (bridge sense) / protocol (Android)**: Transportprotokoll (translator, 2026-12-22); Android "protocol": Protokoll. Error/snackbar: „Einstellung für das Transportprotokoll“.
 - **Your troubleshooting detail**: „Deine Diagnosedetails“ (pronoun „sie“).
 - **bridge**: Bridge (11-16 lock). **Auto**: „Auto“. **credentials**: Berechtigungsnachweise. **Geo-exclusion**: Geo-Ausschluss.
 - **Your app errors & crashes**: „Fehler & Abstürze deiner App“ (live).

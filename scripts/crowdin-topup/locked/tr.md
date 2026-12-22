@@ -15,7 +15,7 @@
 
 ## Locked renderings (tr)
 - pin (transport) → **sabitlemek** (sabitleyin · sabitlediğiniz protokol)
-- transport / Bridge transport → **taşıma protokolü / Köprü taşıma protokolü**; Android "protocol" → **protokol**
+- transport / Bridge transport → **taşıma protokolü** (both; translator, 2026-12-22); Android "protocol" → **protokol**
 - QUIC / TLS / SSH → unchanged; Default → **Varsayılan**; Auto → **Otomatik**; bridge → **köprü**
 - Your troubleshooting detail → **Tanılama ayrıntılarınız**; Always on in TestFlight → her zaman açıktır
 - Your app errors & crashes → **“Uygulama hataları ve çökmeleri”** (live 11-16)
@@ -29,3 +29,4 @@
 - Geo-exclusion → **Bölgesel hariç tutma** (matches the live error string)
 - Android settings headers → Koruma · Bağlantı · Yönlendirme · Yardım ve veriler · Hesabınız · Ayarlarda ara (placeholder)
 - passphrase → **kurtarma ifadesi** (not in this batch)
+- Next → **İleri** (translator, 2026-12-22)

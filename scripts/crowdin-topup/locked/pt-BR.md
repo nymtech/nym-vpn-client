@@ -17,7 +17,7 @@
 
 ## Locked renderings (pt-BR)
 - **pin (transport)**: fixar (noun: « o protocolo que você fixou »). Never « PIN ».
-- **bridge transport / transport (bridge sense) / protocol (Android)**: protocolo da ponte / protocolo. **bridge connection**: conexão via ponte. **transport preference**: protocolo preferido.
+- **bridge transport / transport (bridge sense) / protocol (Android)**: protocolo de transporte (translator, 2026-12-22); Android "protocol": protocolo. **bridge connection**: conexão via ponte. **transport preference**: protocolo de transporte preferido.
 - **Your troubleshooting detail**: “Suas informações de diagnóstico” (pronoun: elas / enviá-las).
 - **bridge**: ponte (11-16). **Auto**: Automático. **credentials**: credenciais anônimas. **Geo-exclusion**: exclusão geográfica. **pair**: emparelhar / código de emparelhamento.
 - **Your app errors & crashes**: “Erros e falhas do seu app” (live).

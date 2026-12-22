@@ -211,5 +211,12 @@ class ReviewFixes(unittest.TestCase):
         qa, _ = g.sweep(snap, [("c", ["credential"], False, ["Berechtigungsnachweis"], ["Nachweis"])])
         self.assertNotIn("1", qa)
 
+    def test_sweep_removed_term_inside_new_term(self):
+        import glossary_sweep as g
+        change = [("c", ["transport"], False, ["Protokoll"], ["Transportprotokoll"])]
+        snap = {"1": {"src": "Bridge transport", "text": "Transportprotokoll"},
+                "2": {"src": "Bridge transport", "text": "Bridge-Protokoll"}}
+        self.assertEqual(sorted(g.sweep(snap, change)[0]), ["2"])
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

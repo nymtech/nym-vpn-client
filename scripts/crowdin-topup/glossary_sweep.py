@@ -84,10 +84,15 @@ def sweep(snap, changes):
         for sid, v in snap.items():
             t = v["text"]
             if not uses_concept(v["src"], en, short): continue
-            hit = [r for r in removed if r and r.lower() in t.lower()]
+            # a new term that contains the removed one (Protokoll -> Transportprotokoll) is not a use of the old one
+            t_old = t
+            for n in new_terms:
+                if any(r and r.lower() in n.lower() for r in removed):
+                    t_old = re.sub(re.escape(n), " ", t_old, flags=re.I)
+            hit = [r for r in removed if r and r.lower() in t_old.lower()]
             if not hit: continue
             # already uses the new term, outside the removed one (Nachweis inside Berechtigungsnachweis is no proof)
-            rest = t
+            rest = t_old
             for r in hit:
                 rest = re.sub(re.escape(r), " ", rest, flags=re.I)
             if any(n.lower() in rest.lower() for n in new_terms): continue
