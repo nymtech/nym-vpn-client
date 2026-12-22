@@ -303,12 +303,12 @@ pub enum VpnServiceCommand {
         DiagnosticRegisterParams,
     ),
     GetTentativeGateways(oneshot::Sender<TentativeGateways>, ()),
-    #[cfg(any(target_os = "ios", target_os = "android"))]
+    #[cfg(target_os = "android")]
     UnlockKeychain(
         oneshot::Sender<Result<(), nym_secure_enclave::SecureEnclaveError>>,
         String,
     ),
-    #[cfg(any(target_os = "ios", target_os = "android"))]
+    #[cfg(target_os = "android")]
     LockKeychain(
         oneshot::Sender<Result<(), nym_secure_enclave::SecureEnclaveError>>,
         (),
@@ -524,7 +524,7 @@ pub struct NymVpnService {
     split_tunnel_pid_manager: nym_split_tunnel::PidManager,
 
     // Secure enclave shared with storage
-    #[cfg(any(target_os = "ios", target_os = "android"))]
+    #[cfg(target_os = "android")]
     secure_enclave: Arc<nym_secure_enclave::SecureEnclave>,
 
     // Unlocked with the authorization token obtained in the user's session
@@ -617,20 +617,25 @@ impl NymVpnService {
             .await
             .map_err(Error::PathsSetup)?;
 
-        #[cfg(target_os = "ios")]
-        let local_auth = nym_secure_enclave::LocalAuthentication::default();
-
         #[cfg(any(target_os = "android", target_os = "windows", target_os = "linux"))]
-        let secure_enclave = crate::service::secure_enclave::create_secure_enclave(
+        let secure_enclave = {
+            let config = nym_secure_enclave::SecureEnclaveConfig::builder();
+            #[cfg(target_os = "android")]
+            let config = config.provider(parameters.secure_enclave_provider);
             #[cfg(windows)]
-            paths.network_data_dir.join(&network_name),
-        )?;
+            let config = config.config_dir(&paths.network_data_dir);
+
+            nym_secure_enclave::SecureEnclave::new(config.build())
+                .map(Arc::new)
+                .map_err(Error::CreateSecureEnclave)?
+        };
 
         let storage_config = StorageConfig::builder().base_data_directory(&paths.network_data_dir);
         #[cfg(any(target_os = "ios", target_os = "macos"))]
         let storage_config = storage_config.network_name(network_name.clone());
         #[cfg(target_os = "ios")]
-        let storage_config = storage_config.local_auth(local_auth.clone());
+        // The network extension can't prompt the user, so keychain access is never interactive.
+        let storage_config = storage_config.local_auth(None);
         #[cfg(any(target_os = "android", target_os = "windows", target_os = "linux"))]
         let storage_config = storage_config.secure_enclave(secure_enclave.clone());
         let storage = VpnClientOnDiskStorage::new(storage_config.build())
@@ -996,7 +1001,7 @@ impl NymVpnService {
             excluded_gateway_selectors_manager,
             #[cfg(target_os = "linux")]
             split_tunnel_pid_manager,
-            #[cfg(any(target_os = "ios", target_os = "android"))]
+            #[cfg(target_os = "android")]
             secure_enclave,
             #[cfg(target_os = "macos")]
             authorization_service: AuthorizationService::default(),
@@ -1607,11 +1612,11 @@ impl NymVpnService {
             VpnServiceCommand::GetTentativeGateways(tx, _) => {
                 let _ = tx.send(self.handle_get_tentative_gateways().await);
             }
-            #[cfg(any(target_os = "ios", target_os = "android"))]
+            #[cfg(target_os = "android")]
             VpnServiceCommand::UnlockKeychain(tx, reason) => {
                 self.handle_unlock_keychain(reason, tx);
             }
-            #[cfg(any(target_os = "ios", target_os = "android"))]
+            #[cfg(target_os = "android")]
             VpnServiceCommand::LockKeychain(tx, ()) => {
                 let _ = tx.send(self.handle_lock_keychain().await);
             }
@@ -2906,7 +2911,7 @@ impl NymVpnService {
         self.stats_control_commands_sender.get_seed().await
     }
 
-    #[cfg(any(target_os = "ios", target_os = "android"))]
+    #[cfg(target_os = "android")]
     fn handle_unlock_keychain(
         &self,
         reason: String,
@@ -2922,7 +2927,7 @@ impl NymVpnService {
         });
     }
 
-    #[cfg(any(target_os = "ios", target_os = "android"))]
+    #[cfg(target_os = "android")]
     async fn handle_lock_keychain(&self) -> Result<(), nym_secure_enclave::SecureEnclaveError> {
         self.secure_enclave.lock().await
     }
