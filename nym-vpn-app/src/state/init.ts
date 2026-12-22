@@ -12,7 +12,7 @@ import {
   Favorites,
   FeatureFlags,
   NetworkCompat,
-  Selector,
+  GatewaySelector,
   TAccountMode,
   TAccountState,
   TAccountSummary,
@@ -262,9 +262,9 @@ export async function initSecondBatch() {
     },
   };
 
-  const getExcludedRq: TauriReq<() => Promise<Selector[]>> = {
+  const getExcludedRq: TauriReq<() => Promise<GatewaySelector[]>> = {
     name: 'getExcludedRq',
-    request: () => invoke<Selector[]>('get_excluded'),
+    request: () => invoke<GatewaySelector[]>('get_excluded'),
     onFulfilled: (excluded) => {
       useExcludedStore.getState().hydrate(excluded);
     },

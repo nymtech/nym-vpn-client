@@ -30,7 +30,7 @@ import nym_vpn_lib_types.ParsedAccountLinks
 import nym_vpn_lib_types.QrPairingConfirmation
 import nym_vpn_lib_types.QrUrl
 import nym_vpn_lib_types.RegisterAccountRequest
-import nym_vpn_lib_types.Selector
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.StoreAccountRequest
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.SystemMessage
@@ -121,14 +121,14 @@ internal class VpnServiceApiImpl(private val core: VpnCoreController, override v
 		)
 	}
 
-	override suspend fun getExcludedSelectors(): List<Selector>? = core.tryWithCoreSender { it.getExcludedSelectors().excluded }
+	override suspend fun getExcludedGatewaySelectors(): List<GatewaySelector>? = core.tryWithCoreSender { it.getExcludedGatewaySelectors().excluded }
 
-	override suspend fun addExcludedSelector(selector: Selector) {
-		core.requireCoreSender { it.addExcludedSelector(selector) }
+	override suspend fun addExcludedGatewaySelector(selector: GatewaySelector) {
+		core.requireCoreSender { it.addExcludedGatewaySelector(selector) }
 	}
 
-	override suspend fun removeExcludedSelector(selector: Selector) {
-		core.requireCoreSender { it.removeExcludedSelector(selector) }
+	override suspend fun removeExcludedGatewaySelector(selector: GatewaySelector) {
+		core.requireCoreSender { it.removeExcludedGatewaySelector(selector) }
 	}
 
 	override suspend fun getAppCompatibility(): AppCompatibility? = core.tryWithCoreSender { it.getAppCompatibility() }

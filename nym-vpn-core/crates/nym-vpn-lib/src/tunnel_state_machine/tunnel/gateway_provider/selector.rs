@@ -8,9 +8,9 @@ use nym_gateway_directory::{
     BlacklistedGateways, EntryPoint, ExitPoint, Gateway, GatewayFilter, GatewayFilters,
     GatewayList, GatewayType, Location,
 };
+use nym_gateway_selectors::{GatewaySelectorsManager, exclusion::SharedExcludedGatewaySelectors};
 use nym_registration_client::RegistrationNymNode;
 use nym_registration_common::{NymNodeInformation, NymNodeLPInformation};
-use nym_selectors::{SelectorsManager, exclusion::SharedExcludedSelectors};
 use nym_vpn_store::keys::wireguard::{WireguardKeyStore, WireguardKeysDb};
 
 use crate::tunnel_state_machine::{
@@ -98,7 +98,7 @@ impl std::fmt::Debug for GatewayWithKeys {
 
 pub(crate) struct NonSelectors {
     pub(crate) blacklisted_gateways: BlacklistedGateways,
-    pub(crate) excluded_manager: SelectorsManager<SharedExcludedSelectors>,
+    pub(crate) excluded_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
 }
 
 #[derive(Debug, Clone)]
@@ -602,7 +602,7 @@ mod tests {
     use nym_gateway_directory::{
         Asn, AsnKind, BlacklistReason, BlacklistedGateways, Location, Performance, ScoreValue,
     };
-    use nym_vpn_lib_types::{EntryPoint, ExitPoint, GatewayIndependence, Selector};
+    use nym_vpn_lib_types::{EntryPoint, ExitPoint, GatewayIndependence, GatewaySelector};
     use nym_vpn_store::keys::wireguard::WireguardKeysDb;
     use tokio::sync::RwLock;
 
@@ -860,15 +860,15 @@ mod tests {
     }
 
     /// Every way of excluding the third gateway of [`exclusion_pool`], and only that one.
-    fn selectors_excluding_the_third_gateway() -> [Selector; 3] {
+    fn selectors_excluding_the_third_gateway() -> [GatewaySelector; 3] {
         [
-            Selector::Gateway {
+            GatewaySelector::Gateway {
                 identity: GW_ID_3.parse().unwrap(),
             },
-            Selector::Country {
+            GatewaySelector::Country {
                 two_letter_iso_country_code: "US".to_string(),
             },
-            Selector::Region {
+            GatewaySelector::Region {
                 region: "California".to_string(),
             },
         ]
@@ -883,7 +883,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn excluded_selectors_are_never_used_as_entry_or_exit() {
+    async fn excluded_gateway_selectors_are_never_used_as_entry_or_exit() {
         for selector in selectors_excluding_the_third_gateway() {
             let non_selectors = non_selectors(BlacklistedGateways::new(), [selector.clone()]).await;
 
@@ -917,10 +917,10 @@ mod tests {
         let non_selectors = non_selectors(
             BlacklistedGateways::new(),
             [
-                Selector::Gateway {
+                GatewaySelector::Gateway {
                     identity: GW_ID_1.parse().unwrap(),
                 },
-                Selector::Country {
+                GatewaySelector::Country {
                     two_letter_iso_country_code: "US".to_string(),
                 },
             ],

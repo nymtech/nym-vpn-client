@@ -15,7 +15,7 @@ use std::{sync::Arc, time::Duration};
 use nym_gateway_directory::{
     BlacklistReason, BlacklistedGateways, GatewayClient, Location, NodeIdentity,
 };
-use nym_selectors::{SelectorsManager, exclusion::SharedExcludedSelectors};
+use nym_gateway_selectors::{GatewaySelectorsManager, exclusion::SharedExcludedGatewaySelectors};
 use nym_vpn_lib_types::{
     EntryPoint, ExitPoint, GatewayIndependence, GatewaySelectionAlgorithmConfig, TentativeGateways,
     TunnelType,
@@ -96,7 +96,7 @@ impl<C: GatewayCache> GatewayProvider<C> {
         geo_ip_client: impl GeoIpClient,
         settings: GatewayProviderSettings,
         wg_keys_db: WireguardKeysDb,
-        excluded_manager: SelectorsManager<SharedExcludedSelectors>,
+        excluded_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
         shutdown_token: CancellationToken,
     ) -> (Self, JoinHandle<()>) {
         let blacklisted_gateways = BlacklistedGateways::new();

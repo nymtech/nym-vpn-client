@@ -5,10 +5,10 @@ use tracing::{debug, info, instrument};
 use crate::commands::gateway::Hop;
 use crate::error::BackendError;
 use crate::favorites::{Favorites, FavoritesState};
-use crate::selector::Selector;
+use crate::selector::GatewaySelector;
 
-fn to_selector(favorite: Selector) -> Result<lib::Selector, BackendError> {
-    lib::Selector::try_from(favorite)
+fn to_selector(favorite: GatewaySelector) -> Result<lib::GatewaySelector, BackendError> {
+    lib::GatewaySelector::try_from(favorite)
         .map_err(|e| BackendError::internal_with_detail("invalid favorite selector", e.to_string()))
 }
 
@@ -39,7 +39,7 @@ pub async fn get_favorites(
 #[tauri::command]
 pub async fn add_favorite(
     hop: Hop,
-    favorite: Selector,
+    favorite: GatewaySelector,
     favorites: State<'_, FavoritesState>,
 ) -> Result<(), BackendError> {
     info!("adding favorite {favorite} for {hop:?}");
@@ -58,7 +58,7 @@ pub async fn add_favorite(
 #[tauri::command]
 pub async fn remove_favorite(
     hop: Hop,
-    favorite: Selector,
+    favorite: GatewaySelector,
     favorites: State<'_, FavoritesState>,
 ) -> Result<(), BackendError> {
     info!("removing favorite {favorite} for {hop:?}");

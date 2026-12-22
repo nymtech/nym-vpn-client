@@ -1,13 +1,13 @@
 import { create } from 'zustand';
-import { Selector } from '../types/tauri';
+import { GatewaySelector } from '../types/tauri';
 import { favoriteKey } from '../types/favorites';
 
 // Gateways, countries and regions the daemon must never select.
 type ExcludedStore = {
-  excluded: Selector[];
-  hydrate: (excluded: Selector[]) => void;
-  add: (selector: Selector) => void;
-  remove: (selector: Selector) => void;
+  excluded: GatewaySelector[];
+  hydrate: (excluded: GatewaySelector[]) => void;
+  add: (selector: GatewaySelector) => void;
+  remove: (selector: GatewaySelector) => void;
 };
 
 export const useExcludedStore = create<ExcludedStore>((set, get) => ({

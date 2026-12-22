@@ -13,7 +13,7 @@ use nym_vpn_api_client::{
     VpnApiClient, VpnApiClientProvider, api_urls_to_urls, response::NodeFamily,
 };
 use nym_vpn_lib_types::{
-    EntryPoint, ExitPoint, GatewayIndependence, Selector, TentativeGateways, TunnelType,
+    EntryPoint, ExitPoint, GatewayIndependence, GatewaySelector, TentativeGateways, TunnelType,
 };
 use nym_vpn_store::keys::wireguard::WireguardKeysDb;
 use serde::{Deserialize, Serialize};
@@ -216,11 +216,11 @@ pub fn default_tunnel_settings() -> GatewayProviderSettings {
 /// What the selection must avoid: the given blacklist and excluded selectors.
 pub(crate) async fn non_selectors(
     blacklisted_gateways: BlacklistedGateways,
-    excluded: impl IntoIterator<Item = Selector>,
+    excluded: impl IntoIterator<Item = GatewaySelector>,
 ) -> NonSelectors {
     // Only needed while adding; the selection reads the in-memory list.
     let dir = tempfile::tempdir().unwrap();
-    let mut excluded_manager = SelectorsManager::new_excluded(dir.path()).await;
+    let mut excluded_manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
     for selector in excluded {
         excluded_manager.add_excluded(selector).await.unwrap();
     }
@@ -359,7 +359,7 @@ async fn settings_served_while_initial_location_pending() {
         PendingGeoIpClient::default(),
         default_tunnel_settings(),
         WireguardKeysDb::Ephemeral(Default::default()),
-        SelectorsManager::new_excluded(dir.path()).await,
+        GatewaySelectorsManager::new_excluded(dir.path()).await,
         shutdown_token.child_token(),
     );
     let mut geo_disabled = default_tunnel_settings();
@@ -455,7 +455,7 @@ async fn tentative_gateways_matches_next_selection() {
         MockGeoIpClient::new(),
         tunnel_settings.clone(),
         WireguardKeysDb::Ephemeral(Default::default()),
-        SelectorsManager::new_excluded(dir.path()).await,
+        GatewaySelectorsManager::new_excluded(dir.path()).await,
         shutdown_token.child_token(),
     );
 
@@ -500,7 +500,7 @@ async fn tentative_gateways_reports_selection_errors() {
         MockGeoIpClient::new(),
         tunnel_settings.clone(),
         WireguardKeysDb::Ephemeral(Default::default()),
-        SelectorsManager::new_excluded(dir.path()).await,
+        GatewaySelectorsManager::new_excluded(dir.path()).await,
         shutdown_token.child_token(),
     );
 
@@ -547,7 +547,7 @@ async fn blacklisted_gateway_is_no_longer_selected() {
         MockGeoIpClient::new(),
         tunnel_settings.clone(),
         WireguardKeysDb::Ephemeral(Default::default()),
-        SelectorsManager::new_excluded(dir.path()).await,
+        GatewaySelectorsManager::new_excluded(dir.path()).await,
         shutdown_token.child_token(),
     );
     gw_provider

@@ -27,7 +27,7 @@ members = [
     "crates/nym-socks5-proxy-ipc",
     "crates/nym-statistics",
     "crates/nym-statistics-api-client",
-    "crates/nym-selectors",
+    "crates/nym-gateway-selectors",
     "crates/nym-file-updater",
     "crates/nym-qr-pairing-requests",
     "crates/nym-vpn-account",
@@ -267,7 +267,7 @@ nym-diagnostic = { path = "crates/nym-diagnostic" }
 nym-dbus = { path = "crates/nym-dbus" }
 nym-conflict = { path = "crates/nym-conflict" }
 nym-dns = { path = "crates/nym-dns" }
-nym-selectors = { path = "crates/nym-selectors" }
+nym-gateway-selectors = { path = "crates/nym-gateway-selectors" }
 nym-firewall = { path = "crates/nym-firewall" }
 nym-firewall-config = { path = "crates/nym-firewall-config" }
 nym-gateway-directory = { path = "crates/nym-gateway-directory" }

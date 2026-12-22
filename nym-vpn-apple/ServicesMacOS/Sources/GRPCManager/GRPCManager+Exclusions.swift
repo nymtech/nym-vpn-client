@@ -1,17 +1,16 @@
 import NymVPNLib
 
-// `NymVPNLib.Selector` is spelled out: a bare `Selector` is ambiguous with `ObjectiveC.Selector`.
 extension GRPCManager {
     /// Gateways, countries and regions the daemon never selects.
-    public func excludedSelectors() async throws -> [NymVPNLib.Selector] {
-        try await client.getExcludedSelectors().excluded
+    public func excludedGatewaySelectors() async throws -> [NymVPNLib.GatewaySelector] {
+        try await client.getExcludedGatewaySelectors().excluded
     }
 
-    public func addExcludedSelector(_ selector: NymVPNLib.Selector) async throws {
-        try await client.addExcludedSelector(selector: selector)
+    public func addExcludedGatewaySelector(_ selector: NymVPNLib.GatewaySelector) async throws {
+        try await client.addExcludedGatewaySelector(selector: selector)
     }
 
-    public func removeExcludedSelector(_ selector: NymVPNLib.Selector) async throws {
-        try await client.removeExcludedSelector(selector: selector)
+    public func removeExcludedGatewaySelector(_ selector: NymVPNLib.GatewaySelector) async throws {
+        try await client.removeExcludedGatewaySelector(selector: selector)
     }
 }

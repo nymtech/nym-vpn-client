@@ -33,8 +33,9 @@ use nym_authorization_service::AuthorizationService;
 use nym_authorization_service::Client;
 use nym_common::trace_err_chain;
 use nym_gateway_directory::{GatewayFilter, GatewayFilters, GatewayList};
-use nym_selectors::{
-    RecentsManager, SelectorsError, SelectorsManager, exclusion::SharedExcludedSelectors,
+use nym_gateway_selectors::{
+    GatewaySelectorsError, GatewaySelectorsManager, RecentsManager,
+    exclusion::SharedExcludedGatewaySelectors,
 };
 use nym_statistics::{
     StatisticsCommandsSender, StatisticsController, StatisticsControllerError, StatisticsSender,
@@ -55,13 +56,13 @@ use nym_vpn_lib_types::SplitTunnelExcludedProcessList;
 use nym_vpn_lib_types::{
     AccountBalanceResponse, AccountControllerError, AccountControllerState, AppCompatibility,
     AutologinResponse, DeeplinkClient, DeeplinkKind, DiagnosticRegisterParams, DiagnosticReport,
-    DiagnosticRunParams, DnsServer, EnableSocks5Request, EntryPoint, ExcludedSelectors, ExitPoint,
-    FeatureFlags, Gateway, GetDeeplinkParams, ListGatewaysOptions, LogPath, LookupGatewayFilters,
-    MixnetTrafficConfig, NetworkStatisticsIdentity, NymNetworkDetails, NymVpnDevice, NymVpnNetwork,
-    NymVpnUsage, ParsedAccountLinks, Profile, QrPairingConfirmation, QrUrl, RecentGateways,
-    RegistrationReport, Selector, StorableAccount, StoreAccountRequest, StoredAccountMode,
-    SystemMessage, TargetState, TentativeGateways, TunnelEvent, TunnelState, TunnelType,
-    VpnAccountSummary, VpnServiceConfig, VpnServiceInfo,
+    DiagnosticRunParams, DnsServer, EnableSocks5Request, EntryPoint, ExcludedGatewaySelectors,
+    ExitPoint, FeatureFlags, Gateway, GatewaySelector, GetDeeplinkParams, ListGatewaysOptions,
+    LogPath, LookupGatewayFilters, MixnetTrafficConfig, NetworkStatisticsIdentity,
+    NymNetworkDetails, NymVpnDevice, NymVpnNetwork, NymVpnUsage, ParsedAccountLinks, Profile,
+    QrPairingConfirmation, QrUrl, RecentGateways, RegistrationReport, StorableAccount,
+    StoreAccountRequest, StoredAccountMode, SystemMessage, TargetState, TentativeGateways,
+    TunnelEvent, TunnelState, TunnelType, VpnAccountSummary, VpnServiceConfig, VpnServiceInfo,
 };
 #[cfg(any(target_os = "android", target_os = "ios"))]
 use nym_vpn_lib_types::{RegisterAccountRequest, RegisterAccountResponse};
@@ -332,9 +333,15 @@ pub enum VpnServiceCommand {
     #[cfg(target_os = "macos")]
     NeedFullDiskPermissions(oneshot::Sender<bool>, ()),
     SetProfile(oneshot::Sender<()>, Profile),
-    AddExcludedSelector(oneshot::Sender<Result<(), SelectorsError>>, Selector),
-    RemoveExcludedSelector(oneshot::Sender<Result<(), SelectorsError>>, Selector),
-    GetExcludedSelectors(oneshot::Sender<ExcludedSelectors>, ()),
+    AddExcludedGatewaySelector(
+        oneshot::Sender<Result<(), GatewaySelectorsError>>,
+        GatewaySelector,
+    ),
+    RemoveExcludedGatewaySelector(
+        oneshot::Sender<Result<(), GatewaySelectorsError>>,
+        GatewaySelector,
+    ),
+    GetExcludedGatewaySelectors(oneshot::Sender<ExcludedGatewaySelectors>, ()),
 }
 
 /// Type of service configuration storage used by the VPN service.
@@ -493,7 +500,7 @@ pub struct NymVpnService {
     recents_manager: RecentsManager<GatewayCacheHandle>,
 
     // Manager of excluded selectors
-    excluded_manager: SelectorsManager<SharedExcludedSelectors>,
+    excluded_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
 
     #[cfg(target_os = "linux")]
     split_tunnel_pid_manager: nym_split_tunnel::PidManager,
@@ -842,7 +849,7 @@ impl NymVpnService {
         )
         .await;
         let excluded_manager =
-            SelectorsManager::new_excluded(&nym_config.paths.network_data_dir).await;
+            GatewaySelectorsManager::new_excluded(&nym_config.paths.network_data_dir).await;
 
         let (gateway_provider, gateway_provider_handle) = GatewayProvider::new(
             gateway_cache_handle.clone(),
@@ -1636,14 +1643,14 @@ impl NymVpnService {
                 self.handle_set_profile(profile).await;
                 let _ = tx.send(());
             }
-            VpnServiceCommand::AddExcludedSelector(tx, selector) => {
-                let _ = tx.send(self.handle_add_excluded_selector(selector).await);
+            VpnServiceCommand::AddExcludedGatewaySelector(tx, selector) => {
+                let _ = tx.send(self.handle_add_excluded_gateway_selector(selector).await);
             }
-            VpnServiceCommand::RemoveExcludedSelector(tx, selector) => {
-                let _ = tx.send(self.handle_remove_excluded_selector(selector).await);
+            VpnServiceCommand::RemoveExcludedGatewaySelector(tx, selector) => {
+                let _ = tx.send(self.handle_remove_excluded_gateway_selector(selector).await);
             }
-            VpnServiceCommand::GetExcludedSelectors(tx, ()) => {
-                self.handle_get_excluded_selectors(tx);
+            VpnServiceCommand::GetExcludedGatewaySelectors(tx, ()) => {
+                self.handle_get_excluded_gateway_selectors(tx);
             }
         }
     }
@@ -3019,27 +3026,27 @@ impl NymVpnService {
         });
     }
 
-    async fn handle_add_excluded_selector(
+    async fn handle_add_excluded_gateway_selector(
         &mut self,
-        selector: Selector,
-    ) -> Result<(), SelectorsError> {
+        selector: GatewaySelector,
+    ) -> Result<(), GatewaySelectorsError> {
         self.excluded_manager.add_excluded(selector).await?;
         // Pre-computed selections may use what was just excluded.
         self.gateway_provider.reset_selections().await;
         Ok(())
     }
 
-    async fn handle_remove_excluded_selector(
+    async fn handle_remove_excluded_gateway_selector(
         &mut self,
-        selector: Selector,
-    ) -> Result<(), SelectorsError> {
+        selector: GatewaySelector,
+    ) -> Result<(), GatewaySelectorsError> {
         self.excluded_manager.remove_excluded(selector).await?;
         // Let the next selections use what is allowed again.
         self.gateway_provider.reset_selections().await;
         Ok(())
     }
 
-    fn handle_get_excluded_selectors(&self, tx: oneshot::Sender<ExcludedSelectors>) {
+    fn handle_get_excluded_gateway_selectors(&self, tx: oneshot::Sender<ExcludedGatewaySelectors>) {
         let excluded_manager = self.excluded_manager.clone();
         tokio::spawn(async move {
             let res = excluded_manager.get_cache().read().await.clone();

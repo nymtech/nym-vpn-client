@@ -11,7 +11,7 @@ import {
   GatewaysByCountry,
   NetworkCompat,
   RecentGateways,
-  Selector,
+  GatewaySelector,
   TAccountMode,
   TAccountState,
   TTunnelState,
@@ -178,7 +178,7 @@ export function mockTauriIPC() {
       }
 
       if (cmd === 'get_excluded') {
-        return new Promise<Selector[]>((resolve) => resolve([]));
+        return new Promise<GatewaySelector[]>((resolve) => resolve([]));
       }
 
       if (cmd === 'db_get') {

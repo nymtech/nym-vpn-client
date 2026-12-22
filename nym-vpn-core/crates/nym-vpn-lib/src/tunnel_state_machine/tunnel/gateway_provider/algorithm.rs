@@ -457,9 +457,11 @@ mod tests {
     use std::{assert_matches, sync::Arc, time::Duration};
 
     use nym_gateway_directory::{BlacklistedGateways, Gateway};
+    use nym_gateway_selectors::{
+        GatewaySelectorsManager, exclusion::SharedExcludedGatewaySelectors,
+    };
     use nym_sdk::mixnet::x25519::KeyPair;
-    use nym_selectors::{SelectorsManager, exclusion::SharedExcludedSelectors};
-    use nym_vpn_lib_types::{EntryPoint, ExitPoint, Selector};
+    use nym_vpn_lib_types::{EntryPoint, ExitPoint, GatewaySelector};
     use tempfile::TempDir;
     use tokio::{
         sync::{RwLock, watch},
@@ -500,7 +502,7 @@ mod tests {
         shutdown_token: CancellationToken,
         handle: JoinHandle<()>,
         /// Shares its exclusion list with the running algorithm.
-        excluded_manager: SelectorsManager<SharedExcludedSelectors>,
+        excluded_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
         // keep the location channel open so the geo ip provider doesn't end
         _location_tx: watch::Sender<Option<Location>>,
         // keep the exclusion file's folder, so that exclusions can be added
@@ -523,7 +525,7 @@ mod tests {
             location_tx.send_replace(None);
             let shutdown_token = CancellationToken::new();
             let gateways = Arc::new(RwLock::new(gateways));
-            let excluded_manager = SelectorsManager::new_excluded(dir.path()).await;
+            let excluded_manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
 
             let config = SelectionAlgorithmConfig {
                 non_selectors: NonSelectors {
@@ -619,7 +621,7 @@ mod tests {
             SelectionAlgorithmConfig {
                 non_selectors: NonSelectors {
                     blacklisted_gateways: BlacklistedGateways::new(),
-                    excluded_manager: SelectorsManager::new_excluded(dir.path()).await,
+                    excluded_manager: GatewaySelectorsManager::new_excluded(dir.path()).await,
                 },
                 wg_keys_db: WireguardKeysDb::Ephemeral(Default::default()),
                 settings: default_tunnel_settings(),
@@ -674,7 +676,7 @@ mod tests {
             MockGatewayCache::new(gateways),
             NonSelectors {
                 blacklisted_gateways: BlacklistedGateways::new(),
-                excluded_manager: SelectorsManager::new_excluded(dir.path()).await,
+                excluded_manager: GatewaySelectorsManager::new_excluded(dir.path()).await,
             },
             WireguardKeysDb::Ephemeral(Default::default()),
         );
@@ -799,7 +801,7 @@ mod tests {
 
         let excluded = MANY_GATEWAY_IDS[0];
         algo.excluded_manager
-            .add_excluded(Selector::Gateway {
+            .add_excluded(GatewaySelector::Gateway {
                 identity: excluded.parse().unwrap(),
             })
             .await

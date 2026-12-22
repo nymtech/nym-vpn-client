@@ -1,18 +1,18 @@
 package net.nymtech.nymvpn.manager.favorites
 
 import kotlinx.coroutines.flow.StateFlow
-import nym_vpn_lib_types.Selector
-import nym_vpn_lib_types.FavoriteSelectors
+import nym_vpn_lib_types.GatewaySelector
+import nym_vpn_lib_types.FavoriteGatewaySelectors
 
 interface FavoritesManager {
 
-	val favoritesFlow: StateFlow<FavoriteSelectors>
+	val favoritesFlow: StateFlow<FavoriteGatewaySelectors>
 
-	suspend fun addFavoriteEntry(selector: Selector)
+	suspend fun addFavoriteEntry(selector: GatewaySelector)
 
-	suspend fun addFavoriteExit(selector: Selector)
+	suspend fun addFavoriteExit(selector: GatewaySelector)
 
-	suspend fun removeFavoriteEntry(selector: Selector)
+	suspend fun removeFavoriteEntry(selector: GatewaySelector)
 
-	suspend fun removeFavoriteExit(selector: Selector)
+	suspend fun removeFavoriteExit(selector: GatewaySelector)
 }

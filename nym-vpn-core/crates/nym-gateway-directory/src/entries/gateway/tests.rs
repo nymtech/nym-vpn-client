@@ -263,7 +263,7 @@ fn test_matching_region() {
 }
 
 #[test]
-fn negative_filters_reject_only_the_named_gateway_country_or_region() {
+fn negated_filters_reject_only_the_named_gateway_country_or_region() {
     let id = |s| NodeIdentity::from_base58_string(s).unwrap();
     let this = id("7CWjY3QFoA9dgE535u9bQiXCfzgMZvSpJu842GA1Wn42");
     let other = id("2zHiExNRKiCXVKS35SNKtK4apGfZELMpA1jJ2gVevJoz");

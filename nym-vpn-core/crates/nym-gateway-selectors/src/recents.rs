@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
 use super::io::{parse_from_file, save_to_file};
-use crate::{error::SelectorsError, gateway_cache::RecentGatewayCache};
+use crate::{error::GatewaySelectorsError, gateway_cache::RecentGatewayCache};
 
 const MAX_RECENTS: usize = 20;
 const RECENTS_FILE_NAME: &str = "recents.json";
@@ -158,12 +158,12 @@ impl<C: RecentGatewayCache> RecentsManager<C> {
     pub async fn get_recent(
         &self,
         tunnel_type: TunnelType,
-    ) -> Result<RecentGateways, SelectorsError> {
-        self.inner_get_recent(tunnel_type)
-            .await
-            .map_err(|source| SelectorsError::GetGateways {
+    ) -> Result<RecentGateways, GatewaySelectorsError> {
+        self.inner_get_recent(tunnel_type).await.map_err(|source| {
+            GatewaySelectorsError::GetGateways {
                 tunnel_type,
                 source: Box::new(source),
-            })
+            }
+        })
     }
 }

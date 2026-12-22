@@ -14,13 +14,13 @@ use nym_vpn_lib_types::SplitTunnelExcludedProcessList;
 use nym_vpn_lib_types::{
     AccountBalanceResponse, AccountCommandResponse, AccountControllerState, AppCompatibility,
     AutologinResponse, AvailableTickets, BridgeMode, BridgeTransport, DiagnosticReport, DnsServer,
-    EntryPoint, ExcludedSelectors, ExitPoint, FeatureFlags, FrontingMode, Gateway,
-    GetDeeplinkParams, HttpRpcSettings, ListGatewaysOptions, LogPath, LookupGatewayFilters,
-    NetworkStatisticsIdentity, NymVpnDevice, NymVpnUsage, ParsedAccountLinks,
+    EntryPoint, ExcludedGatewaySelectors, ExitPoint, FeatureFlags, FrontingMode, Gateway,
+    GatewaySelector, GetDeeplinkParams, HttpRpcSettings, ListGatewaysOptions, LogPath,
+    LookupGatewayFilters, NetworkStatisticsIdentity, NymVpnDevice, NymVpnUsage, ParsedAccountLinks,
     PrivyDerivationMessage, ProfileOptions, QrPairingConfirmation, QrUrl, RecentGateways,
-    RegistrationReport, Selector, Socks5Settings, Socks5Status, StoreAccountRequest,
-    StoredAccountMode, SystemMessage, TentativeGateways, TunnelEvent, TunnelState,
-    VpnAccountSummary, VpnServiceConfig, VpnServiceInfo,
+    RegistrationReport, Socks5Settings, Socks5Status, StoreAccountRequest, StoredAccountMode,
+    SystemMessage, TentativeGateways, TunnelEvent, TunnelState, VpnAccountSummary,
+    VpnServiceConfig, VpnServiceInfo,
 };
 
 use crate::proto::{self, nym_vpn_service_client::NymVpnServiceClient};
@@ -1162,11 +1162,11 @@ impl RpcClient {
         Ok(())
     }
 
-    pub async fn add_excluded_selector(&mut self, selector: Selector) -> Result<()> {
-        let selector_args = proto::SelectorArgs::from(selector);
+    pub async fn add_excluded_gateway_selector(&mut self, selector: GatewaySelector) -> Result<()> {
+        let selector_args = proto::GatewaySelectorArgs::from(selector);
 
         self.0
-            .add_excluded_selector(selector_args)
+            .add_excluded_gateway_selector(selector_args)
             .await
             .map_err(Error::Rpc)?
             .into_inner();
@@ -1174,11 +1174,14 @@ impl RpcClient {
         Ok(())
     }
 
-    pub async fn remove_excluded_selector(&mut self, selector: Selector) -> Result<()> {
-        let selector_args = proto::SelectorArgs::from(selector);
+    pub async fn remove_excluded_gateway_selector(
+        &mut self,
+        selector: GatewaySelector,
+    ) -> Result<()> {
+        let selector_args = proto::GatewaySelectorArgs::from(selector);
 
         self.0
-            .remove_excluded_selector(selector_args)
+            .remove_excluded_gateway_selector(selector_args)
             .await
             .map_err(Error::Rpc)?
             .into_inner();
@@ -1186,9 +1189,9 @@ impl RpcClient {
         Ok(())
     }
 
-    pub async fn get_excluded_selectors(&mut self) -> Result<ExcludedSelectors> {
+    pub async fn get_excluded_gateway_selectors(&mut self) -> Result<ExcludedGatewaySelectors> {
         self.0
-            .get_excluded_selectors(())
+            .get_excluded_gateway_selectors(())
             .await
             .map_err(Error::Rpc)?
             .into_inner()

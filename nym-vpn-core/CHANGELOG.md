@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Excluded selectors (https://github.com/nymtech/nym-vpn-client/pull/7575)
+- Add ability to prevent connecting to certain gateways using one of the following criteria: identity, country, region. Multiple criteria can be combined for cumulative effect. (https://github.com/nymtech/nym-vpn-client/pull/7575)
 
 ### Fixed
 

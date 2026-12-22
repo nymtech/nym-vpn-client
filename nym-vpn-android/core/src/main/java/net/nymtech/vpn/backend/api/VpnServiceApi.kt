@@ -22,7 +22,7 @@ import nym_vpn_lib_types.GetDeeplinkParams
 import nym_vpn_lib_types.ParsedAccountLinks
 import nym_vpn_lib_types.QrPairingConfirmation
 import nym_vpn_lib_types.QrUrl
-import nym_vpn_lib_types.Selector
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.SystemMessage
 import nym_vpn_lib_types.TentativeGateways
@@ -73,9 +73,9 @@ interface VpnServiceApi {
 	suspend fun getRecentGateways(tunnelType: TunnelType): RecentGateways?
 
 	// Gateways, countries and regions the core never selects. Null when the core is not running.
-	suspend fun getExcludedSelectors(): List<Selector>?
-	suspend fun addExcludedSelector(selector: Selector)
-	suspend fun removeExcludedSelector(selector: Selector)
+	suspend fun getExcludedGatewaySelectors(): List<GatewaySelector>?
+	suspend fun addExcludedGatewaySelector(selector: GatewaySelector)
+	suspend fun removeExcludedGatewaySelector(selector: GatewaySelector)
 
 	suspend fun getAppCompatibility(): AppCompatibility?
 	suspend fun getDeviceIdentity(): String?

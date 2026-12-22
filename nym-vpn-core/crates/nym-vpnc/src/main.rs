@@ -164,13 +164,13 @@ pub enum Command {
         subcommand: nym_diagnostic::cli::Command,
     },
 
-    /// Favorite selectors management
+    /// Favorite gateway selectors management
     Favorites {
         #[command(subcommand)]
         subcommand: commands::selectors::FavoriteCommand,
     },
 
-    /// Excluded selectors management
+    /// Excluded gateway selectors management
     Excluded {
         #[command(subcommand)]
         subcommand: commands::selectors::ExcludedCommand,

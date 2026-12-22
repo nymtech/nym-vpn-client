@@ -26,11 +26,11 @@ import net.nymtech.vpn.config.CoreVpnConfigUpdate
 import net.nymtech.vpn.model.NymGateway
 import net.nymtech.vpn.util.extensions.asEntryPoint
 import net.nymtech.vpn.util.extensions.asExitPoint
-import net.nymtech.vpn.util.extensions.asSelector
+import net.nymtech.vpn.util.extensions.asGatewaySelector
 import nym_vpn_lib_types.EntryPoint
 import nym_vpn_lib_types.ExitPoint
-import nym_vpn_lib_types.Selector
-import nym_vpn_lib_types.FavoriteSelectors
+import nym_vpn_lib_types.GatewaySelector
+import nym_vpn_lib_types.FavoriteGatewaySelectors
 import nym_vpn_lib_types.GatewayType
 import timber.log.Timber
 import javax.inject.Inject
@@ -64,7 +64,7 @@ class ServerViewModel @Inject constructor(
 	private var gatewayIndex: GatewayIndex? = null
 	private var allGateways: List<NymGateway> = emptyList()
 	private var recentGateways: List<NymGateway> = emptyList()
-	private var favorites = FavoriteSelectors(entry = emptyList(), exit = emptyList())
+	private var favorites = FavoriteGatewaySelectors(entry = emptyList(), exit = emptyList())
 	private var isQuicOnlyGatewaysFilterRequired = false
 	private var isExitScreen = false
 	private var userSelectedFilter = false
@@ -148,7 +148,7 @@ class ServerViewModel @Inject constructor(
 	}
 
 	fun onToggleFavorite(id: String, isFavorite: Boolean) = viewModelScope.launch {
-		val selector = id.asSelector()
+		val selector = id.asGatewaySelector()
 		runCatching {
 			when {
 				isExitScreen && isFavorite -> favoritesManager.removeFavoriteExit(selector)
@@ -201,7 +201,7 @@ class ServerViewModel @Inject constructor(
 		return if (relevant.isNotEmpty()) ServerListFilter.FAVORITES else ServerListFilter.ALL_SERVERS
 	}
 
-	private fun currentFavoriteSelectors(): List<Selector> = if (isExitScreen) favorites.exit else favorites.entry
+	private fun currentFavoriteGatewaySelectors(): List<GatewaySelector> = if (isExitScreen) favorites.exit else favorites.entry
 
 	private fun updateFilteredData(debounce: Boolean = false) {
 		buildJob?.cancel()
@@ -211,7 +211,7 @@ class ServerViewModel @Inject constructor(
 			query = state.query,
 			gateways = allGateways,
 			recentGateways = recentGateways,
-			selectors = currentFavoriteSelectors(),
+			selectors = currentFavoriteGatewaySelectors(),
 			isQuicOnly = isQuicOnlyGatewaysFilterRequired,
 			tunnelMode = tunnelMode,
 		)

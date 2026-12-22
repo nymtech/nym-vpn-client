@@ -28,7 +28,7 @@ enum-iterator.workspace = true
 hickory-resolver = { workspace = true, features = ["https-aws-lc-rs"] }
 
 nym-diagnostic.workspace = true
-nym-selectors.workspace = true
+nym-gateway-selectors.workspace = true
 nym-vpn-proto = { workspace = true, features = ["conversions", "rpc_client"] }
 nym-vpn-lib-types = { workspace = true, features = ["clap", "serde"] }
 

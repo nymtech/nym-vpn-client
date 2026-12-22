@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use anyhow::anyhow;
-use nym_selectors::SelectorsManager;
+use nym_gateway_selectors::GatewaySelectorsManager;
 use nym_vpn_lib_types::NodeIdentity;
 use nym_vpn_proto::rpc_client::RpcClient;
 
 use crate::{display_helpers::Rows, fs::app_data_dir};
 
 #[derive(Debug, Clone, clap::Subcommand)]
-pub enum Selector {
+pub enum GatewaySelector {
     /// Mixnet public ID of the gateway.
     Id {
         /// Mixnet public ID of the gateway.
@@ -32,19 +32,19 @@ pub enum Selector {
     },
 }
 
-impl TryFrom<Selector> for nym_vpn_lib_types::Selector {
+impl TryFrom<GatewaySelector> for nym_vpn_lib_types::GatewaySelector {
     type Error = anyhow::Error;
 
-    fn try_from(value: Selector) -> Result<Self, Self::Error> {
+    fn try_from(value: GatewaySelector) -> Result<Self, Self::Error> {
         let ret = match value {
-            Selector::Id { id } => Self::Gateway {
+            GatewaySelector::Id { id } => Self::Gateway {
                 identity: NodeIdentity::from_base58_string(id)
                     .map_err(|_| anyhow!("Failed to parse gateway id"))?,
             },
-            Selector::Country { country } => Self::Country {
+            GatewaySelector::Country { country } => Self::Country {
                 two_letter_iso_country_code: country.alpha2.to_string(),
             },
-            Selector::Region { region } => Self::Region { region },
+            GatewaySelector::Region { region } => Self::Region { region },
         };
         Ok(ret)
     }
@@ -57,19 +57,19 @@ pub enum FavoriteCommand {
 
     /// Set a favorite entry selector
     #[command(subcommand)]
-    SetEntry(Selector),
+    SetEntry(GatewaySelector),
 
     /// Set a favorite exit selector
     #[command(subcommand)]
-    SetExit(Selector),
+    SetExit(GatewaySelector),
 
     /// Remove a favorite entry selector
     #[command(subcommand)]
-    RemoveEntry(Selector),
+    RemoveEntry(GatewaySelector),
 
     /// Remove a favorite exit selector
     #[command(subcommand)]
-    RemoveExit(Selector),
+    RemoveExit(GatewaySelector),
 }
 
 impl FavoriteCommand {
@@ -77,7 +77,7 @@ impl FavoriteCommand {
         let Some(data_dir) = app_data_dir().await else {
             return Err(anyhow::anyhow!("Could not get app data directory"));
         };
-        let mut favorites_manager = SelectorsManager::new_favorites(&data_dir).await;
+        let mut favorites_manager = GatewaySelectorsManager::new_favorites(&data_dir).await;
         match self {
             FavoriteCommand::Get => {
                 let favorites = favorites_manager.get_cache();
@@ -112,13 +112,13 @@ impl FavoriteCommand {
     }
 }
 
-fn display_selector(favorite: &nym_vpn_lib_types::Selector) -> String {
+fn display_selector(favorite: &nym_vpn_lib_types::GatewaySelector) -> String {
     match favorite {
-        nym_vpn_lib_types::Selector::Gateway { identity } => format!("gateway {identity}"),
-        nym_vpn_lib_types::Selector::Country {
+        nym_vpn_lib_types::GatewaySelector::Gateway { identity } => format!("gateway {identity}"),
+        nym_vpn_lib_types::GatewaySelector::Country {
             two_letter_iso_country_code,
         } => format!("country {two_letter_iso_country_code}"),
-        nym_vpn_lib_types::Selector::Region { region } => format!("region {region}"),
+        nym_vpn_lib_types::GatewaySelector::Region { region } => format!("region {region}"),
     }
 }
 
@@ -129,18 +129,18 @@ pub enum ExcludedCommand {
 
     /// Add an excluded selector
     #[command(subcommand)]
-    Add(Selector),
+    Add(GatewaySelector),
 
     /// Remove an excluded selector
     #[command(subcommand)]
-    Remove(Selector),
+    Remove(GatewaySelector),
 }
 
 impl ExcludedCommand {
     pub async fn execute(self, mut rpc_client: RpcClient) -> anyhow::Result<()> {
         match self {
             ExcludedCommand::Get => {
-                let excluded = rpc_client.get_excluded_selectors().await?;
+                let excluded = rpc_client.get_excluded_gateway_selectors().await?;
                 Rows::default()
                     .list("Excluded", excluded.excluded.iter().map(display_selector))
                     .print();
@@ -148,12 +148,12 @@ impl ExcludedCommand {
             }
             ExcludedCommand::Add(selector) => {
                 rpc_client
-                    .add_excluded_selector(selector.try_into()?)
+                    .add_excluded_gateway_selector(selector.try_into()?)
                     .await?
             }
             ExcludedCommand::Remove(selector) => {
                 rpc_client
-                    .remove_excluded_selector(selector.try_into()?)
+                    .remove_excluded_gateway_selector(selector.try_into()?)
                     .await?
             }
         }
@@ -176,7 +176,7 @@ mod tests {
     }
 
     /// Parse `nym-vpnc excluded add <args>` down to the selector sent to the daemon.
-    fn parse_add(args: &[&str]) -> anyhow::Result<nym_vpn_lib_types::Selector> {
+    fn parse_add(args: &[&str]) -> anyhow::Result<nym_vpn_lib_types::GatewaySelector> {
         let cli = Cli::try_parse_from(["excluded", "add"].iter().chain(args))?;
         let ExcludedCommand::Add(selector) = cli.command else {
             anyhow::bail!("expected the add subcommand");

@@ -20,8 +20,8 @@ use http_rpc::HttpRpc;
 use lazy_socks5::{LazySocks5, LazySocks5Config, LazySocks5Error, LazySocks5Handle};
 use nym_bandwidth_controller::requests::BandwidthControllerRequestSender;
 use nym_gateway_directory::GatewayCacheHandle;
+use nym_gateway_selectors::{GatewaySelectorsManager, exclusion::SharedExcludedGatewaySelectors};
 use nym_network_defaults::v2::NymNetworkDetails;
-use nym_selectors::{SelectorsManager, exclusion::SharedExcludedSelectors};
 use nym_vpn_lib_types::TunnelState;
 use std::{net::SocketAddr, path::PathBuf, time::Duration};
 use tokio::{
@@ -52,7 +52,7 @@ pub struct Socks5EnableConfig {
     /// Bandwidth controller handle, used as the mixnet client's ticket provider.
     pub bandwidth_command_tx: BandwidthControllerRequestSender,
     /// Manager for user-excluded selectors
-    pub excluded_manager: SelectorsManager<SharedExcludedSelectors>,
+    pub excluded_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
 }
 
 /// SOCKS5 service errors

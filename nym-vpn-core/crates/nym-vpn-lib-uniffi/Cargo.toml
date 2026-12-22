@@ -33,7 +33,7 @@ nym-vpn-lib-types = { workspace = true, features = [
 nym-vpn-network-config.workspace = true
 nym-vpn-store.workspace = true
 nym-common.workspace = true
-nym-selectors.workspace = true
+nym-gateway-selectors.workspace = true
 
 # Dependencies specific to macOS rpc client usage
 [target.'cfg(target_os = "macos")'.dependencies]

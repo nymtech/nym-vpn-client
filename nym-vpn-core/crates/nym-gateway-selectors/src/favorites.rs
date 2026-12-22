@@ -3,10 +3,10 @@
 
 use std::path::Path;
 
-use nym_vpn_lib_types::{FavoriteSelectors, Selector};
+use nym_vpn_lib_types::{FavoriteGatewaySelectors, GatewaySelector};
 
 use crate::{
-    SelectorsError, SelectorsManager,
+    GatewaySelectorsError, GatewaySelectorsManager,
     io::{parse_from_file, save_to_file},
 };
 
@@ -17,14 +17,14 @@ enum FavoriteOpts {
     Exit,
 }
 
-impl SelectorsManager<FavoriteSelectors> {
+impl GatewaySelectorsManager<FavoriteGatewaySelectors> {
     pub async fn new_favorites(dir_path: &Path) -> Self {
         let file_path = dir_path.join(FAVORITES_FILE_NAME);
 
         let cache = match parse_from_file(&file_path).await {
             Some(cache) => cache,
             None => {
-                let cache = FavoriteSelectors {
+                let cache = FavoriteGatewaySelectors {
                     entry: Vec::new(),
                     exit: Vec::new(),
                 };
@@ -37,7 +37,10 @@ impl SelectorsManager<FavoriteSelectors> {
         Self { file_path, cache }
     }
 
-    fn get_mut_list(selectors: &mut FavoriteSelectors, opts: FavoriteOpts) -> &mut Vec<Selector> {
+    fn get_mut_list(
+        selectors: &mut FavoriteGatewaySelectors,
+        opts: FavoriteOpts,
+    ) -> &mut Vec<GatewaySelector> {
         match opts {
             FavoriteOpts::Entry => &mut selectors.entry,
             FavoriteOpts::Exit => &mut selectors.exit,
@@ -46,9 +49,9 @@ impl SelectorsManager<FavoriteSelectors> {
 
     async fn add_and_flush(
         &mut self,
-        selector: Selector,
+        selector: GatewaySelector,
         opts: FavoriteOpts,
-    ) -> Result<(), SelectorsError> {
+    ) -> Result<(), GatewaySelectorsError> {
         let mut cache = self.cache.clone();
         crate::add(Self::get_mut_list(&mut cache, opts), selector);
         save_to_file(&cache, &self.file_path).await?;
@@ -59,9 +62,9 @@ impl SelectorsManager<FavoriteSelectors> {
 
     async fn remove_and_flush(
         &mut self,
-        selector: Selector,
+        selector: GatewaySelector,
         opts: FavoriteOpts,
-    ) -> Result<(), SelectorsError> {
+    ) -> Result<(), GatewaySelectorsError> {
         let mut cache = self.cache.clone();
         crate::remove(Self::get_mut_list(&mut cache, opts), selector);
         save_to_file(&cache, &self.file_path).await?;
@@ -70,22 +73,31 @@ impl SelectorsManager<FavoriteSelectors> {
         Ok(())
     }
 
-    pub async fn add_favorite_entry(&mut self, selector: Selector) -> Result<(), SelectorsError> {
+    pub async fn add_favorite_entry(
+        &mut self,
+        selector: GatewaySelector,
+    ) -> Result<(), GatewaySelectorsError> {
         self.add_and_flush(selector, FavoriteOpts::Entry).await
     }
 
     pub async fn remove_favorite_entry(
         &mut self,
-        selector: Selector,
-    ) -> Result<(), SelectorsError> {
+        selector: GatewaySelector,
+    ) -> Result<(), GatewaySelectorsError> {
         self.remove_and_flush(selector, FavoriteOpts::Entry).await
     }
 
-    pub async fn add_favorite_exit(&mut self, selector: Selector) -> Result<(), SelectorsError> {
+    pub async fn add_favorite_exit(
+        &mut self,
+        selector: GatewaySelector,
+    ) -> Result<(), GatewaySelectorsError> {
         self.add_and_flush(selector, FavoriteOpts::Exit).await
     }
 
-    pub async fn remove_favorite_exit(&mut self, selector: Selector) -> Result<(), SelectorsError> {
+    pub async fn remove_favorite_exit(
+        &mut self,
+        selector: GatewaySelector,
+    ) -> Result<(), GatewaySelectorsError> {
         self.remove_and_flush(selector, FavoriteOpts::Exit).await
     }
 }
@@ -94,8 +106,8 @@ impl SelectorsManager<FavoriteSelectors> {
 mod tests {
     use super::*;
 
-    fn country(code: &str) -> Selector {
-        Selector::Country {
+    fn country(code: &str) -> GatewaySelector {
+        GatewaySelector::Country {
             two_letter_iso_country_code: code.to_string(),
         }
     }
@@ -103,7 +115,7 @@ mod tests {
     #[tokio::test]
     async fn entry_and_exit_lists_are_independent() {
         let dir = tempfile::tempdir().unwrap();
-        let mut manager = SelectorsManager::new_favorites(dir.path()).await;
+        let mut manager = GatewaySelectorsManager::new_favorites(dir.path()).await;
         assert!(manager.get_cache().entry.is_empty());
         assert!(manager.get_cache().exit.is_empty());
 
@@ -127,7 +139,7 @@ mod tests {
     #[tokio::test]
     async fn adding_twice_keeps_a_single_entry() {
         let dir = tempfile::tempdir().unwrap();
-        let mut manager = SelectorsManager::new_favorites(dir.path()).await;
+        let mut manager = GatewaySelectorsManager::new_favorites(dir.path()).await;
 
         manager.add_favorite_entry(country("FR")).await.unwrap();
         manager.add_favorite_entry(country("FR")).await.unwrap();
@@ -138,14 +150,14 @@ mod tests {
     #[tokio::test]
     async fn favorites_survive_a_restart() {
         let dir = tempfile::tempdir().unwrap();
-        let mut manager = SelectorsManager::new_favorites(dir.path()).await;
+        let mut manager = GatewaySelectorsManager::new_favorites(dir.path()).await;
         manager.add_favorite_entry(country("FR")).await.unwrap();
         manager.add_favorite_entry(country("CH")).await.unwrap();
         manager.add_favorite_exit(country("DE")).await.unwrap();
         manager.remove_favorite_entry(country("FR")).await.unwrap();
         drop(manager);
 
-        let reopened = SelectorsManager::new_favorites(dir.path()).await;
+        let reopened = GatewaySelectorsManager::new_favorites(dir.path()).await;
 
         assert_eq!(reopened.get_cache().entry, [country("CH")]);
         assert_eq!(reopened.get_cache().exit, [country("DE")]);

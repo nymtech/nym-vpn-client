@@ -7,7 +7,7 @@ import net.nymtech.vpn.util.Base58
 import nym_vpn_lib_types.EntryPoint
 import nym_vpn_lib_types.ErrorStateReason
 import nym_vpn_lib_types.ExitPoint
-import nym_vpn_lib_types.Selector
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.TunnelEvent
 import nym_vpn_lib_types.TunnelState
 import java.util.IllformedLocaleException
@@ -61,10 +61,10 @@ fun String.asExitPoint(): ExitPoint = when {
 	else -> ExitPoint.Region(this)
 }
 
-fun String.asSelector(): Selector = when {
-	length == 2 -> Selector.Country(this.uppercase())
-	Base58.isValidBase58(this, 32) -> Selector.Gateway(this)
-	else -> Selector.Region(this)
+fun String.asGatewaySelector(): GatewaySelector = when {
+	length == 2 -> GatewaySelector.Country(this.uppercase())
+	Base58.isValidBase58(this, 32) -> GatewaySelector.Gateway(this)
+	else -> GatewaySelector.Region(this)
 }
 
 fun countryLocale(twoLetterIsoCountryCode: String): Locale? = try {

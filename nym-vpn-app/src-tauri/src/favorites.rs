@@ -1,25 +1,33 @@
-use nym_selectors::SelectorsManager;
+use nym_gateway_selectors::GatewaySelectorsManager;
 use nym_vpn_lib_types as lib;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 use ts_rs::TS;
 
-use crate::selector::Selector;
+use crate::selector::GatewaySelector;
 
-pub type FavoritesManager = SelectorsManager<lib::FavoriteSelectors>;
+pub type FavoritesManager = GatewaySelectorsManager<lib::FavoriteGatewaySelectors>;
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, TS)]
 #[ts(export, export_to = "tauri.ts")]
 pub struct Favorites {
-    pub entry: Vec<Selector>,
-    pub exit: Vec<Selector>,
+    pub entry: Vec<GatewaySelector>,
+    pub exit: Vec<GatewaySelector>,
 }
 
-impl From<lib::FavoriteSelectors> for Favorites {
-    fn from(selectors: lib::FavoriteSelectors) -> Self {
+impl From<lib::FavoriteGatewaySelectors> for Favorites {
+    fn from(selectors: lib::FavoriteGatewaySelectors) -> Self {
         Favorites {
-            entry: selectors.entry.into_iter().map(Selector::from).collect(),
-            exit: selectors.exit.into_iter().map(Selector::from).collect(),
+            entry: selectors
+                .entry
+                .into_iter()
+                .map(GatewaySelector::from)
+                .collect(),
+            exit: selectors
+                .exit
+                .into_iter()
+                .map(GatewaySelector::from)
+                .collect(),
         }
     }
 }

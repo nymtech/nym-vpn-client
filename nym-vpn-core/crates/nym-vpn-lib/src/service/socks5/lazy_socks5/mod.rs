@@ -10,9 +10,9 @@ use super::util::ConnectionGuard;
 use crate::mixnet::VpnTopologyServiceHandle;
 use nym_bandwidth_controller::requests::BandwidthControllerRequestSender;
 use nym_gateway_directory::GatewayCacheHandle;
+use nym_gateway_selectors::{GatewaySelectorsManager, exclusion::SharedExcludedGatewaySelectors};
 use nym_network_defaults::v2::NymNetworkDetails;
 use nym_sdk::mixnet::Socks5MixnetClient;
-use nym_selectors::{SelectorsManager, exclusion::SharedExcludedSelectors};
 use nym_vpn_lib_types::{TunnelConnectionData, TunnelState, TunnelType};
 use std::{
     net::SocketAddr,
@@ -63,7 +63,7 @@ pub struct LazySocks5Config {
     /// Bandwidth controller handle, used as the mixnet client's ticket provider.
     pub bandwidth_command_tx: BandwidthControllerRequestSender,
     /// Manager for user-excluded selectors
-    pub excluded_manager: SelectorsManager<SharedExcludedSelectors>,
+    pub excluded_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
 }
 
 /// Errors from the LazySocks5
@@ -427,7 +427,7 @@ mod tests {
             bandwidth_command_tx: BandwidthControllerRequestSender::new(
                 tokio::sync::mpsc::unbounded_channel().0,
             ),
-            excluded_manager: SelectorsManager::new_excluded(dir.path()).await,
+            excluded_manager: GatewaySelectorsManager::new_excluded(dir.path()).await,
         }
     }
 

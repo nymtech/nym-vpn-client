@@ -81,11 +81,11 @@ pub use diagnostic::{
 };
 pub use gateway::{
     Asn, AsnKind, BridgeInformation, BridgeParameters, Country, Entry, EntryPoint,
-    ExcludedSelectors, Exit, ExitPoint, FavoriteSelectors, Gateway, GatewayFilter, GatewayType,
-    GetRecentGatewaysParams, LewesProtocolDetails, LewesProtocolDetailsData, Location,
-    LookupGatewayFilters, Lp, NodeIdentity, ParseRecipientError, Performance, Probe, ProbeOutcome,
-    QuicClientOptions, RecentGateways, Recipient, Score, Selector, Socks5, SshClientOptions,
-    TentativeGateways, TlsClientOptions,
+    ExcludedGatewaySelectors, Exit, ExitPoint, FavoriteGatewaySelectors, Gateway, GatewayFilter,
+    GatewaySelector, GatewayType, GetRecentGatewaysParams, LewesProtocolDetails,
+    LewesProtocolDetailsData, Location, LookupGatewayFilters, Lp, NodeIdentity,
+    ParseRecipientError, Performance, Probe, ProbeOutcome, QuicClientOptions, RecentGateways,
+    Recipient, Score, Socks5, SshClientOptions, TentativeGateways, TlsClientOptions,
 };
 pub use gateway_independence::GatewayIndependence;
 pub use gateway_selection_algorithm::GatewaySelectionAlgorithmConfig;

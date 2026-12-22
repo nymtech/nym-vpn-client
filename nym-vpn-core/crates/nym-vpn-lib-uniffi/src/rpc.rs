@@ -12,10 +12,10 @@ use tokio_util::sync::CancellationToken;
 use nym_common::ErrorExt;
 use nym_vpn_lib_types::{
     AccountControllerError, AccountControllerState, AppCompatibility, AutologinResponse,
-    BridgeMode, BridgeTransport, DnsServer, EntryPoint, ExcludedSelectors, ExitPoint, FeatureFlags,
-    FrontingMode, Gateway, GatewayType, GetDeeplinkParams, HttpRpcSettings, LogPath,
-    MixnetTrafficConfig, NymVpnDevice, NymVpnUsage, ParsedAccountLinks, PrivyDerivationMessage,
-    Profile, QrUrl, RecentGateways, Selector, Socks5Settings, Socks5Status, SplitApp,
+    BridgeMode, BridgeTransport, DnsServer, EntryPoint, ExcludedGatewaySelectors, ExitPoint,
+    FeatureFlags, FrontingMode, Gateway, GatewaySelector, GatewayType, GetDeeplinkParams,
+    HttpRpcSettings, LogPath, MixnetTrafficConfig, NymVpnDevice, NymVpnUsage, ParsedAccountLinks,
+    PrivyDerivationMessage, Profile, QrUrl, RecentGateways, Socks5Settings, Socks5Status, SplitApp,
     SplitTunnelExcludedProcessList, StoreAccountRequest, StoredAccountMode, SystemMessage,
     TunnelEvent, TunnelState, TunnelType, VpnAccountSummary, VpnServiceConfig, VpnServiceInfo,
 };
@@ -557,22 +557,26 @@ impl RpcClient {
         Ok(())
     }
 
-    pub async fn add_excluded_selector(&self, selector: Selector) -> Result<()> {
-        self.inner.clone().add_excluded_selector(selector).await?;
-        Ok(())
-    }
-
-    pub async fn remove_excluded_selector(&self, selector: Selector) -> Result<()> {
+    pub async fn add_excluded_gateway_selector(&self, selector: GatewaySelector) -> Result<()> {
         self.inner
             .clone()
-            .remove_excluded_selector(selector)
+            .add_excluded_gateway_selector(selector)
             .await?;
         Ok(())
     }
 
-    pub async fn get_excluded_selectors(&self) -> Result<ExcludedSelectors> {
-        let excluded_selectors = self.inner.clone().get_excluded_selectors().await?;
-        Ok(excluded_selectors)
+    pub async fn remove_excluded_gateway_selector(&self, selector: GatewaySelector) -> Result<()> {
+        self.inner
+            .clone()
+            .remove_excluded_gateway_selector(selector)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn get_excluded_gateway_selectors(&self) -> Result<ExcludedGatewaySelectors> {
+        let excluded_gateway_selectors =
+            self.inner.clone().get_excluded_gateway_selectors().await?;
+        Ok(excluded_gateway_selectors)
     }
 }
 

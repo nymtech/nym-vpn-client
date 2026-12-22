@@ -3,9 +3,9 @@
 
 use std::path::PathBuf;
 
-use nym_vpn_lib_types::Selector;
+use nym_vpn_lib_types::GatewaySelector;
 
-pub use error::SelectorsError;
+pub use error::GatewaySelectorsError;
 pub use gateway_cache::RecentGatewayCache;
 pub use recents::RecentsManager;
 
@@ -17,24 +17,24 @@ pub(crate) mod io;
 pub mod recents;
 
 #[derive(Clone)]
-pub struct SelectorsManager<C> {
+pub struct GatewaySelectorsManager<C> {
     file_path: PathBuf,
     cache: C,
 }
 
-pub(crate) fn add(list: &mut Vec<Selector>, selector: Selector) {
+pub(crate) fn add(list: &mut Vec<GatewaySelector>, selector: GatewaySelector) {
     if !list.contains(&selector) {
         list.push(selector);
     }
 }
 
-pub(crate) fn remove(list: &mut Vec<Selector>, selector: Selector) {
+pub(crate) fn remove(list: &mut Vec<GatewaySelector>, selector: GatewaySelector) {
     if let Some(idx) = list.iter_mut().position(|s| *s == selector) {
         list.swap_remove(idx);
     }
 }
 
-impl<C> SelectorsManager<C> {
+impl<C> GatewaySelectorsManager<C> {
     pub fn get_cache(&self) -> &C {
         &self.cache
     }

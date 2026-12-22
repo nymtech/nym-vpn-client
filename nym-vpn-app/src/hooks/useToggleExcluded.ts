@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useTranslation } from 'react-i18next';
-import { Selector } from '../types';
+import { GatewaySelector } from '../types';
 import { useExcludedStore } from '../store/excludedState';
 import useToast from './useToast';
 
@@ -13,7 +13,7 @@ function useToggleExcluded() {
   const { t } = useTranslation('node-location');
 
   return useCallback(
-    async (selector: Selector, isExcluded: boolean) => {
+    async (selector: GatewaySelector, isExcluded: boolean) => {
       if (isExcluded) {
         removeExcluded(selector);
       } else {

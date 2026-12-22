@@ -13,7 +13,7 @@ extension GatewayWorker {
         let dataDir = try await exclusionsDataDir()
         let selectors = await getExclusionsNoService(dataDir: dataDir).excluded
 #elseif os(macOS)
-        let selectors = try await grpcManager.excludedSelectors()
+        let selectors = try await grpcManager.excludedGatewaySelectors()
 #endif
         return selectors.map { ServerExclusion(selector: $0) }
     }
@@ -28,9 +28,9 @@ extension GatewayWorker {
         }
 #elseif os(macOS)
         if isExcluded {
-            try await grpcManager.addExcludedSelector(exclusion.selector)
+            try await grpcManager.addExcludedGatewaySelector(exclusion.selector)
         } else {
-            try await grpcManager.removeExcludedSelector(exclusion.selector)
+            try await grpcManager.removeExcludedGatewaySelector(exclusion.selector)
         }
 #endif
     }
@@ -44,9 +44,8 @@ extension GatewayWorker {
 #endif
 }
 
-// `NymVPNLib.Selector` is spelled out: a bare `Selector` is ambiguous with `ObjectiveC.Selector`.
 private extension ServerExclusion {
-    var selector: NymVPNLib.Selector {
+    var selector: NymVPNLib.GatewaySelector {
         switch self {
         case let .gateway(identity):
             .gateway(identity: identity)
@@ -57,7 +56,7 @@ private extension ServerExclusion {
         }
     }
 
-    init(selector: NymVPNLib.Selector) {
+    init(selector: NymVPNLib.GatewaySelector) {
         switch selector {
         case let .gateway(identity):
             self = .gateway(identity)

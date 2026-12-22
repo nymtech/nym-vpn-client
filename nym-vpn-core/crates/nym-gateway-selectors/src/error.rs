@@ -4,7 +4,7 @@
 use nym_vpn_lib_types::TunnelType;
 
 #[derive(thiserror::Error, Debug)]
-pub enum SelectorsError {
+pub enum GatewaySelectorsError {
     #[error("failed to lookup gateway cache")]
     GetGateways {
         tunnel_type: TunnelType,
