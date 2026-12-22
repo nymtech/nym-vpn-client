@@ -94,7 +94,7 @@ plaintext before encryption was introduced are re-stored encrypted when loaded.
 | Platform | Master key | Mnemonic | Account info | User presence for mnemonic | Fallback |
 |---|---|---|---|---|---|
 | iOS | Keychain item, available after first unlock | Own keychain item, requires user presence and an unlocked device | Keychain item, available after first unlock | Yes | — |
-| macOS | Keychain item, available after first unlock | Own keychain item, available after first unlock | Keychain item, available after first unlock | No | — |
+| macOS | System keychain item | Own System keychain item | System keychain item | No | — |
 | Android | `master.key`, encrypted by Keystore key `device-key` | `mnemonic.bin`, encrypted by Keystore key `mnemonic-key` | `account.bin`, account info key | Yes | TEE-backed Keystore without StrongBox |
 | Windows | `master.key`, encrypted by TPM key `net.nymtech.vpn.device-key` | `mnemonic.bin`, encrypted by the same TPM key as the master key | `account.bin`, account info key | No | DPAPI |
 | Linux | `master.key`, encrypted by `systemd-creds` as `net.nymtech.vpn.device-key` | `mnemonic.bin`, encrypted by the same credential as the master key | `account.bin`, account info key | No | Plaintext |
@@ -105,9 +105,9 @@ encrypted with keys derived from the master key.
 
 ### iOS and macOS
 
-Secrets are stored as generic password items in the data protection keychain
-(`kSecUseDataProtectionKeychain`). Items are `ThisDeviceOnly`, so they are never synced or included
-in backups. Each item is identified by a service and the network name as the account:
+Secrets are stored as generic password items: in the data protection keychain on iOS, and in the
+file-based System keychain on macOS, because launch daemons can't use the data protection keychain
+([TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains)). Each item is identified by a service and the network name as the account:
 
 | Service | Contents |
 |---|---|
@@ -119,13 +119,15 @@ in backups. Each item is identified by a service and the network name as the acc
 On Apple platforms account information and device keys are stored in the keychain directly rather
 than in files. Device keys found on disk in plaintext are moved to the keychain.
 
-- Items other than the mnemonic use `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so that
+- On iOS items are `ThisDeviceOnly`, so they are never synced or migrated to other devices. Items
+  other than the mnemonic use `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so that
   the tunnel can start while the device is locked.
 - On iOS the mnemonic uses `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` with a
-  `UserPresence` access control. On macOS `nym-vpnd` runs as root and can't prompt the user, so
-  the mnemonic is available after first unlock like the other items.
+  `UserPresence` access control.
+- On macOS accessibility classes and user presence don't apply. The System keychain is unlocked at
+  boot, and each item trusts the program that created it, identified by its code signature.
 - On iOS the items are in the `group.net.nymtech.vpn` access group, shared by the app and the
-  network extension. On macOS they are in the default access group of the daemon.
+  network extension. The file-based keychain has no access groups.
 
 User presence is handled by `LocalAuthentication`. A single `LAContext` is evaluated on
 `unlock()` and used for all keychain operations on a dedicated worker thread until `lock()`

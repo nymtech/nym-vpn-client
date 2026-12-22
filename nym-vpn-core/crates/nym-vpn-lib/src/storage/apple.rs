@@ -16,16 +16,22 @@ pub type PlatformDeviceKeys = nym_vpn_store::keys::device::KeychainKeys;
 /// Keychain access group shared by the iOS app and its network extension.
 #[cfg(target_os = "ios")]
 pub const KEYCHAIN_ACCESS_GROUP: Option<&str> = Some("group.net.nymtech.vpn");
-/// Keys stay in the default access group of the daemon.
-#[cfg(target_os = "macos")]
-pub const KEYCHAIN_ACCESS_GROUP: Option<&str> = None;
+
+/// Launch daemons on macOS can't use the data protection keychain.
+const IS_DATA_PROTECTION: bool = cfg!(target_os = "ios");
 
 /// The iOS app can prompt for user presence, while nym-vpnd on macOS runs as root.
 // todo: ensure that iOS (network extension) does not attempt to access mnemonic
 #[cfg(target_os = "ios")]
-const MNEMONIC_ACCESS: KeychainAccess = KeychainAccess::UserPresence;
+const MNEMONIC_ACCESS: Option<KeychainAccess> = Some(KeychainAccess::UserPresence);
 #[cfg(target_os = "macos")]
-const MNEMONIC_ACCESS: KeychainAccess = KeychainAccess::AfterFirstUnlockThisDeviceOnly;
+const MNEMONIC_ACCESS: Option<KeychainAccess> = None;
+
+/// Access to the items other than the mnemonic.
+#[cfg(target_os = "ios")]
+const DEFAULT_ACCESS: Option<KeychainAccess> = Some(KeychainAccess::AfterFirstUnlockThisDeviceOnly);
+#[cfg(target_os = "macos")]
+const DEFAULT_ACCESS: Option<KeychainAccess> = None;
 
 /// Keychain services of the items, each stored per network.
 const MASTER_KEY_KEYCHAIN_SERVICE: &str = "net.nymtech.vpn.master-key";
@@ -33,15 +39,32 @@ const MNEMONIC_KEYCHAIN_SERVICE: &str = "net.nymtech.vpn.mnemonic";
 const ACCOUNT_INFO_KEYCHAIN_SERVICE: &str = "net.nymtech.vpn.account-info";
 const DEVICE_KEYS_KEYCHAIN_SERVICE: &str = "net.nymtech.vpn.device-keys";
 
-fn keychain_item(config: &StorageConfig, service: &str, access: KeychainAccess) -> KeychainItem {
-    config.keychain.item(service, &config.network_name, access)
+fn keychain_item(
+    config: &StorageConfig,
+    service: &str,
+    access: Option<KeychainAccess>,
+) -> KeychainItem {
+    KeychainItem::new(
+        service,
+        &config.network_name,
+        #[cfg(target_os = "ios")]
+        KEYCHAIN_ACCESS_GROUP,
+        #[cfg(target_os = "macos")]
+        None,
+        access,
+        #[cfg(target_os = "ios")]
+        Some(config.local_auth.clone()),
+        #[cfg(target_os = "macos")]
+        None,
+        IS_DATA_PROTECTION,
+    )
 }
 
 pub async fn master_key(config: &StorageConfig) -> Result<MasterKey, MasterKeyStorageError> {
     KeychainMasterKeyStorage::new(keychain_item(
         config,
         MASTER_KEY_KEYCHAIN_SERVICE,
-        KeychainAccess::AfterFirstUnlockThisDeviceOnly,
+        DEFAULT_ACCESS,
     ))
     .load_or_create()
     .await
@@ -62,7 +85,7 @@ pub fn account_storage(
     Ok(PlatformAccountStorage::new(keychain_item(
         config,
         ACCOUNT_INFO_KEYCHAIN_SERVICE,
-        KeychainAccess::AfterFirstUnlockThisDeviceOnly,
+        DEFAULT_ACCESS,
     )))
 }
 
@@ -71,7 +94,7 @@ pub fn device_keys(config: &StorageConfig, _key_secret: KeySecret) -> PlatformDe
     PlatformDeviceKeys::new(keychain_item(
         config,
         DEVICE_KEYS_KEYCHAIN_SERVICE,
-        KeychainAccess::AfterFirstUnlockThisDeviceOnly,
+        DEFAULT_ACCESS,
     ))
     .with_plaintext_migration(DeviceKeysPaths::new(&config.base_data_directory))
 }

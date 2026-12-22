@@ -617,13 +617,8 @@ impl NymVpnService {
             .await
             .map_err(Error::PathsSetup)?;
 
-        #[cfg(any(target_os = "ios", target_os = "macos"))]
+        #[cfg(target_os = "ios")]
         let local_auth = nym_secure_enclave::LocalAuthentication::default();
-        #[cfg(any(target_os = "ios", target_os = "macos"))]
-        let keychain = nym_secure_enclave::Keychain::new(
-            local_auth.clone(),
-            crate::storage::KEYCHAIN_ACCESS_GROUP,
-        );
 
         #[cfg(any(target_os = "android", target_os = "windows", target_os = "linux"))]
         let secure_enclave = crate::service::secure_enclave::create_secure_enclave(
@@ -633,9 +628,9 @@ impl NymVpnService {
 
         let storage_config = StorageConfig::builder().base_data_directory(&paths.network_data_dir);
         #[cfg(any(target_os = "ios", target_os = "macos"))]
-        let storage_config = storage_config
-            .network_name(network_name.clone())
-            .keychain(keychain);
+        let storage_config = storage_config.network_name(network_name.clone());
+        #[cfg(target_os = "ios")]
+        let storage_config = storage_config.local_auth(local_auth.clone());
         #[cfg(any(target_os = "android", target_os = "windows", target_os = "linux"))]
         let storage_config = storage_config.secure_enclave(secure_enclave.clone());
         let storage = VpnClientOnDiskStorage::new(storage_config.build())

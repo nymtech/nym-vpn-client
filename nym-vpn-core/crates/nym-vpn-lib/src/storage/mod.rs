@@ -39,8 +39,8 @@ use std::path::PathBuf;
 #[cfg(any(target_os = "android", target_os = "windows", target_os = "linux"))]
 use std::sync::Arc;
 
-#[cfg(any(target_os = "ios", target_os = "macos"))]
-use nym_secure_enclave::Keychain;
+#[cfg(target_os = "ios")]
+use nym_secure_enclave::LocalAuthentication;
 #[cfg(any(target_os = "android", target_os = "windows", target_os = "linux"))]
 use nym_secure_enclave::SecureEnclave;
 use nym_vpn_lib_types::VpnAccountSummary;
@@ -57,7 +57,7 @@ use nym_vpn_store::{
 };
 use typed_builder::TypedBuilder;
 
-#[cfg(any(target_os = "ios", target_os = "macos"))]
+#[cfg(target_os = "ios")]
 pub use apple::KEYCHAIN_ACCESS_GROUP;
 use platform::{PlatformAccountStorage, PlatformDeviceKeys, PlatformMnemonicStorage};
 
@@ -69,8 +69,8 @@ const LEGACY_ACCOUNT_SUMMARY_FILE_NAME: &str = "account_summary.json";
 
 /// Configuration of [`VpnClientOnDiskStorage`].
 ///
-/// Secrets are stored per `network_name` in `keychain` on Apple platforms, in files encrypted with
-/// keys held by `secure_enclave` on Android, Windows and Linux, and in plain files elsewhere.
+/// Secrets are stored per `network_name` in the keychain on Apple platforms, in files encrypted
+/// with keys held by `secure_enclave` on Android, Windows and Linux, and in plain files elsewhere.
 #[derive(TypedBuilder)]
 pub struct StorageConfig {
     /// Directory of the network the storage belongs to.
@@ -82,8 +82,9 @@ pub struct StorageConfig {
     #[builder(setter(into))]
     network_name: String,
 
-    #[cfg(any(target_os = "ios", target_os = "macos"))]
-    keychain: Keychain,
+    /// Authentication used to access keychain items requiring user presence.
+    #[cfg(target_os = "ios")]
+    local_auth: LocalAuthentication,
 
     #[cfg(any(target_os = "android", target_os = "windows", target_os = "linux"))]
     secure_enclave: Arc<SecureEnclave>,

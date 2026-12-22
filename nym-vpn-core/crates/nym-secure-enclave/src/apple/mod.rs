@@ -3,7 +3,7 @@
 
 mod auth;
 mod auth_error;
-mod keychain;
+mod keychain_attributes;
 mod keychain_item;
 mod local_authentication;
 mod security;
@@ -24,7 +24,6 @@ use auth_error::AuthErrorKind;
 use security::{SecError, create_sec_key, decrypt_data, delete_sec_key, encrypt_data, get_sec_key};
 
 pub use auth::LocalAuthentication;
-pub use keychain::Keychain;
 pub use keychain_item::{KeychainAccess, KeychainError, KeychainItem, KeychainResult};
 
 type KeyId = u64;
