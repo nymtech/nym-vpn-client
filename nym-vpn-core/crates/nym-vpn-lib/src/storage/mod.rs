@@ -82,9 +82,10 @@ pub struct StorageConfig {
     #[builder(setter(into))]
     network_name: String,
 
-    /// Authentication used to access keychain items requiring user presence.
+    /// Authentication used to access keychain items requiring user presence, which are
+    /// locked without it.
     #[cfg(target_os = "ios")]
-    local_auth: LocalAuthentication,
+    local_auth: Option<LocalAuthentication>,
 
     #[cfg(any(target_os = "android", target_os = "windows", target_os = "linux"))]
     secure_enclave: Arc<SecureEnclave>,

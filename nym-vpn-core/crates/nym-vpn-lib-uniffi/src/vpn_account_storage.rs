@@ -59,7 +59,7 @@ impl NymVpnAccountStorage {
         let storage_config = StorageConfig::builder()
             .base_data_directory(&storage_path)
             .network_name(&network_name)
-            .local_auth(shared_local_authentication())
+            .local_auth(Some(shared_local_authentication()))
             .build();
         let storage = VpnClientOnDiskStorage::new(storage_config)
             .await

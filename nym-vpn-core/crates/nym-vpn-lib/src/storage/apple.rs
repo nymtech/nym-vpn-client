@@ -53,7 +53,7 @@ fn keychain_item(
         None,
         access,
         #[cfg(target_os = "ios")]
-        Some(config.local_auth.clone()),
+        config.local_auth.clone(),
         #[cfg(target_os = "macos")]
         None,
         IS_DATA_PROTECTION,
