@@ -52,6 +52,18 @@ pub enum Command {
         filters: FilterArgs,
     },
 
+    /// Favorite gateway selectors management
+    Favorite {
+        #[command(subcommand)]
+        subcommand: crate::commands::selectors::FavoriteCommand,
+    },
+
+    /// Excluded gateway selectors management
+    Excluded {
+        #[command(subcommand)]
+        subcommand: crate::commands::selectors::ExcludedCommand,
+    },
+
     /// List recently connected gateways
     Recents {
         /// Tunnel type of the recent connection to the gateways
@@ -195,6 +207,9 @@ impl Args {
                 self.recent_gateways(rpc_client, tunnel_type).await?;
                 Ok(())
             }
+
+            Command::Favorite { subcommand } => subcommand.execute().await,
+            Command::Excluded { subcommand } => subcommand.execute(rpc_client).await,
         }
     }
 
