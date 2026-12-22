@@ -128,27 +128,21 @@ impl DeviceKeyStore for KeychainKeys {
 
 #[cfg(test)]
 mod tests {
-    use nym_secure_enclave::{Keychain, KeychainAccess, LocalAuthentication};
 
     use super::*;
 
     const TEST_SERVICE: &str = "net.nymtech.vpn.tests.keychain-keys";
 
     fn keychain_item(account: &str) -> KeychainItem {
-        Keychain::new(LocalAuthentication::default(), None).item(
-            TEST_SERVICE,
-            account,
-            KeychainAccess::AfterFirstUnlockThisDeviceOnly,
-        )
+        KeychainItem::new(TEST_SERVICE, account, None, None, None, false)
     }
 
     fn public_key(keys: &DeviceKeys) -> String {
         keys.device_keypair().public_key().to_base58_string()
     }
 
-    // The data protection keychain requires a signed binary with keychain entitlements.
     #[tokio::test]
-    #[ignore = "requires keychain entitlements"]
+    #[ignore = "writes to the default keychain"]
     async fn stores_loads_and_removes_keys() {
         let store = KeychainKeys::new(keychain_item("test"));
         store.remove_keys().await.unwrap();
@@ -169,7 +163,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires keychain entitlements"]
+    #[ignore = "writes to the default keychain"]
     async fn moves_plaintext_keys_to_keychain() {
         let tempdir = tempfile::tempdir().unwrap();
         let paths = DeviceKeysPaths::new(tempdir.path());

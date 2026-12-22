@@ -59,14 +59,10 @@ impl NymAccountController {
         // Storage setup
         let network_name = network_env.network_name();
         let storage_path = data_dir.join(&network_name);
-        let keychain = nym_secure_enclave::Keychain::new(
-            shared_local_authentication(),
-            nym_vpn_lib::storage::KEYCHAIN_ACCESS_GROUP,
-        );
         let storage_config = StorageConfig::builder()
             .base_data_directory(&storage_path)
             .network_name(&network_name)
-            .keychain(keychain)
+            .local_auth(shared_local_authentication())
             .build();
         let storage = VpnClientOnDiskStorage::new(storage_config)
             .await
