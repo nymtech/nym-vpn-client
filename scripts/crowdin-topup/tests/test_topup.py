@@ -218,5 +218,59 @@ class ReviewFixes(unittest.TestCase):
                 "2": {"src": "Bridge transport", "text": "Bridge-Protokoll"}}
         self.assertEqual(sorted(g.sweep(snap, change)[0]), ["2"])
 
+
+class Writer(unittest.TestCase):
+    """write.py against a fake Crowdin."""
+    OLD, NEW = "2026-01-01T00:00:00+00:00", "2026-01-03T00:00:00+00:00"
+    READ_AT = 1767312000  # 2026-01-02
+
+    def run_writer(self, rows, approved=None, fail=lambda m, p, b: False, plurals=None, qa=None, qa_out=None):
+        import tempfile
+        from unittest import mock
+        import write
+        tmp = tempfile.mkdtemp(); files = {
+            "preview_de": {"meta": {}, "copy": [], "read_at": self.READ_AT},
+            "plural_de": {"categories": ["one", "other"], "strings": {
+                k: {"src": {"one": "%d app", "other": "%d apps"}, "existing": {}} for k in (plurals or {})}},
+            "plural_reviewed_de": plurals or {}, "qa_de": qa or {}, "qa_reviewed_de": qa_out or {}, "held_de": []}
+        for n, d in files.items():
+            with open(os.path.join(tmp, n + ".json"), "w") as f: json.dump(d, f)
+        log, ids = [], iter(range(1000, 2000))
+
+        def pageall(path, **q):
+            if path.endswith("/translations"): return rows.get(q["stringId"], [])
+            return [{"translationId": t} for t in (approved or {}).get(q["stringId"], [])]
+
+        def api(method, path, body=None):
+            log.append((method, path.split("765011/")[1]))
+            return ("no", 500) if fail(method, path, body) else ({"data": {"id": next(ids)}}, None)
+        with mock.patch.multiple(write, IN=tmp, OUT=tmp, pageall=pageall, api=api,
+                                 held_from_reviewer=lambda L, s: set()):
+            return write.write_lang("de"), log
+
+    def row(self, i, text, when, **k):
+        return dict({"id": i, "text": text, "user": {"id": 999}, "createdAt": when}, **k)
+
+    def test_newer_human_suggestion_is_left_alone(self):
+        q = {"5": {"src": "Settings", "existing": "Einstellungen", "tid": 50}}
+        old = self.row(50, "Einstellungen", self.OLD)
+        res, log = self.run_writer({5: [old]}, qa=q, qa_out={"5": "Einstellungen"})
+        self.assertEqual(res["qa_kept"], 1)
+        res, log = self.run_writer({5: [old, self.row(51, "Optionen", self.NEW)]}, qa=q, qa_out={"5": "Einstellungen"})
+        self.assertEqual((res["changed_meanwhile"], log), (1, []))
+
+    def test_plural_with_newer_human_suggestion_is_skipped(self):
+        res, log = self.run_writer({3: [self.row(30, "%d Programme", self.NEW, pluralCategoryName="other")]},
+                                   plurals={"3": {"one": "%d App", "other": "%d Apps"}})
+        self.assertEqual((res["changed_meanwhile"], log), (1, []))
+
+    def test_rollback_attempts_every_deletion(self):
+        def fail(m, p, b):
+            return (m == "POST" and (b or {}).get("pluralCategoryName") == "other") or (m == "DELETE" and "approvals" in p)
+        res, log = self.run_writer({}, plurals={"3": {"one": "%d App", "other": "%d Apps"}}, fail=fail)
+        self.assertEqual(res["failed_rollback"], 1)
+        self.assertEqual([p.split("/")[0] for m, p in log if m == "DELETE"], ["approvals", "translations"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

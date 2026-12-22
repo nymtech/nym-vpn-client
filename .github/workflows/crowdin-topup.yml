@@ -27,6 +27,7 @@ on:
 concurrency:
   group: crowdin-topup
   cancel-in-progress: false
+  queue: max # a waiting run is kept, not replaced by a newer one
 
 permissions:
   contents: read

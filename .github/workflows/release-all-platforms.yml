@@ -327,8 +327,8 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          topup=$(gh run list -R "$GITHUB_REPOSITORY" --workflow crowdin-topup.yml --branch "$BRANCH" --limit 1 \
-            --json status,url --jq '.[0] // empty | select(.status != "completed") | .url')
+          topup=$(gh run list -R "$GITHUB_REPOSITORY" --workflow crowdin-topup.yml --branch "$BRANCH" --limit 100 \
+            --json status,url --jq '[.[] | select(.status != "completed") | .url] | join(" ")')
           if [ -n "$topup" ]; then
             echo "::error:: The Crowdin top-up on $BRANCH is still running; its Android translations PR opens when it finishes: $topup"
             echo "::error:: To ship anyway, start the run with skip_release_checks."

@@ -9,6 +9,7 @@ Usage: prepare.py   (languages from TOPUP_LANGS; TOPUP_DRY_RUN=1 skips DeepL: dr
 import os
 import re
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import DRY, IN, NYMINFRA, PID, api, dump, is_plural, langs, pageall, translatable, uid
@@ -39,6 +40,7 @@ def draft_ok(src, out):
 
 
 def prepare(L, S, glossary_ids):
+    read_at = time.time()  # write.py skips strings a person touched after this
     T = {t["stringId"]: t for t in pageall(f"/projects/{PID}/languages/{L}/translations")}
     A = {a["stringId"] for a in pageall(f"/projects/{PID}/approvals", languageId=L)}
 
@@ -80,7 +82,7 @@ def prepare(L, S, glossary_ids):
     meta = {}
     for s in text:
         meta.setdefault(S[s]["text"], []).append([s, S[s].get("identifier"), S[s].get("fileId"), (S[s].get("context") or "")[:200]])
-    dump({"lang": L, "pairs": pairs, "held": held, "meta": meta, "copy": copy}, os.path.join(IN, f"preview_{L}.json"))
+    dump({"lang": L, "pairs": pairs, "held": held, "meta": meta, "copy": copy, "read_at": read_at}, os.path.join(IN, f"preview_{L}.json"))
 
     # unapproved human work: QA it (keep unless definitely wrong)
     qa = {}

@@ -13,6 +13,7 @@ A plural that fails part-way is rolled back (this run's approvals and new transl
 and, if TOPUP_LABEL is set, that run label too. Report: out/write_<L>.json. Refuses to run with TOPUP_DRY_RUN=1.
 """
 import collections
+import datetime
 import os
 import sys
 import threading
@@ -63,6 +64,14 @@ def fresh(sid, L):
     return rows, ap
 
 
+def touched_since(rows, read_at):
+    """True if a person added a translation after prepare.py read the string (approved or not)."""
+    def after(r):
+        made = r.get("createdAt")
+        return not made or datetime.datetime.fromisoformat(made.replace("Z", "+00:00")).timestamp() >= read_at
+    return any(uid(r) != NYMINFRA and after(r) for r in rows)
+
+
 def write_lang(L):
     res, lock, created, events = collections.Counter(), threading.Lock(), set(), []
 
@@ -89,6 +98,7 @@ def write_lang(L):
     # ---- pairs + copy ----
     P = js(os.path.join(IN, f"preview_{L}.json"))
     R = js(os.path.join(OUT, f"reviewed_{L}.json"), {})
+    read_at = P["read_at"]
     held = held_from_reviewer(L, "pairs")
     tasks = []
     for src, rows in P["meta"].items():
@@ -150,6 +160,8 @@ def write_lang(L):
         now = {r.get("pluralCategoryName"): r["text"] for r in rows if r["id"] in ap}
         if any(was.get(c) != t and cats.get(c) != t for c, t in now.items()):
             note("approved_meanwhile", s); continue
+        if touched_since(rows, read_at):
+            note("changed_meanwhile", s); continue
         done, new_tids, new_aids, failed = [], [], [], None
         for c, text in cats.items():
             same = [r for r in rows if r.get("pluralCategoryName") == c and r["text"] == text]
@@ -167,8 +179,9 @@ def write_lang(L):
             done.append(("plural_kept" if same else "plural_written", c))
         if failed:
             # whole or nothing: undo this run's approvals and new translations for the string
-            undone = all(api("DELETE", f"/projects/{PID}/approvals/{a}")[1] is None for a in new_aids) and \
-                all(api("DELETE", f"/projects/{PID}/translations/{t}")[1] is None for t in new_tids)
+            # (every deletion is attempted, even if an earlier one failed)
+            undo = [f"approvals/{a}" for a in new_aids] + [f"translations/{t}" for t in new_tids]
+            undone = all([api("DELETE", f"/projects/{PID}/{u}")[1] is None for u in undo])
             note(failed[0], s, failed[1])
             note("rolled_back_plural" if undone else "failed_rollback", s)
             if not undone:
@@ -191,6 +204,8 @@ def write_lang(L):
             note("held_reviewer", sid); return
         s = int(sid)
         rows, ap = fresh(s, L)
+        if touched_since(rows, read_at):
+            note("changed_meanwhile", s); return
         if sid in Q:
             q = Q[sid]
             if ap:
