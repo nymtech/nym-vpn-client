@@ -9,9 +9,12 @@ include remap_paths.mk
 # before stripping it.
 FDROID ?= true
 
+# OPENSSL_SRC_PERL strips the build paths that the vendored OpenSSL, which SQLCipher
+# uses, compiles in.
 ifeq ($(FDROID), true)
 RELEASE_PROFILE := fdroid
 CARGO_ENV = RUSTFLAGS="$(REMAP_PATH_RUSTFLAGS) -C link-args=-Wl,--build-id=none" \
+	OPENSSL_SRC_PERL="$(CURDIR)/scripts/reproducible-openssl-configure.sh" \
 	SOURCE_DATE_EPOCH=0 \
 	VERGEN_IDEMPOTENT=1 \
 	VERGEN_GIT_BRANCH="VERGEN_IDEMPOTENT_OUTPUT"

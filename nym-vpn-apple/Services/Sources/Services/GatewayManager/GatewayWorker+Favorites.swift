@@ -41,7 +41,7 @@ extension GatewayWorker {
 }
 
 private extension ServerFavorite {
-    var selector: FavoriteSelector {
+    var selector: NymVPNLib.GatewaySelector {
         switch self {
         case let .gateway(identity):
             .gateway(identity: identity)
@@ -52,7 +52,7 @@ private extension ServerFavorite {
         }
     }
 
-    init(selector: FavoriteSelector) {
+    init(selector: NymVPNLib.GatewaySelector) {
         switch selector {
         case let .gateway(identity):
             self = .gateway(identity)

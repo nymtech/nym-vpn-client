@@ -164,12 +164,6 @@ pub enum Command {
         subcommand: nym_diagnostic::cli::Command,
     },
 
-    /// Favorites management
-    Favorites {
-        #[command(subcommand)]
-        subcommand: commands::favorites::Command,
-    },
-
     /// Split tunneling
     #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     SplitTunnel {
@@ -229,7 +223,6 @@ impl Command {
             Command::Diagnostic { subcommand } => {
                 commands::diagnostic::execute(subcommand, rpc_client.await?).await
             }
-            Command::Favorites { subcommand } => subcommand.execute().await,
             #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
             Command::SplitTunnel { subcommand } => subcommand.execute(rpc_client.await?).await,
             Command::Profile { subcommand } => subcommand.execute(rpc_client.await?).await,

@@ -47,6 +47,7 @@ import nym_vpn_lib_types.DeeplinkKind
 import nym_vpn_lib_types.FeatureFlags
 import nym_vpn_lib_types.GatewayType
 import nym_vpn_lib_types.GetDeeplinkParams
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.TentativeGateways
 import nym_vpn_lib_types.TunnelType
@@ -269,6 +270,17 @@ class ServiceBackedBackendManager @Inject constructor(
 		Timber.tag(TAG).w(it, "getRecentGateways failed")
 		null
 	}
+
+	override suspend fun getExcludedGatewaySelectors(): List<GatewaySelector>? = runCatching {
+		serviceConnectionManager.withApi { it.getExcludedGatewaySelectors() }
+	}.getOrElse {
+		Timber.tag(TAG).w(it, "getExcludedGatewaySelectors failed")
+		null
+	}
+
+	override suspend fun addExcludedGatewaySelector(selector: GatewaySelector) = serviceConnectionManager.withApi { it.addExcludedGatewaySelector(selector) }
+
+	override suspend fun removeExcludedGatewaySelector(selector: GatewaySelector) = serviceConnectionManager.withApi { it.removeExcludedGatewaySelector(selector) }
 
 	override suspend fun getMnemonic(): List<String> = serviceConnectionManager.withApi { it.getStoredMnemonic().split(" ") }
 	override suspend fun createAccount(freepass: String?): CreateAccountResult {

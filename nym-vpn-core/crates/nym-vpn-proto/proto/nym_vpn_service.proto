@@ -471,6 +471,18 @@ message Performance {
   float uptime_percentage_last_24_hours = 4;
 }
 
+message GatewaySelectorArgs {
+  oneof gateway_selector {
+    GatewayId gateway = 1;
+    Country country = 2;
+    Region region = 3;
+  }
+}
+
+message ExcludedGatewaySelectors {
+  repeated GatewaySelectorArgs excluded = 1;
+}
+
 message ProfileOptions {
   Profile profile = 1;
 }
@@ -1591,4 +1603,8 @@ service NymVpnService {
 
   // Set a pre-configured batch of settings following a certain profile
   rpc SetProfile(ProfileOptions) returns (google.protobuf.Empty) {}
+
+  rpc AddExcludedGatewaySelector(GatewaySelectorArgs) returns (google.protobuf.Empty) {}
+  rpc RemoveExcludedGatewaySelector(GatewaySelectorArgs) returns (google.protobuf.Empty) {}
+  rpc GetExcludedGatewaySelectors(google.protobuf.Empty) returns (ExcludedGatewaySelectors) {}
 }

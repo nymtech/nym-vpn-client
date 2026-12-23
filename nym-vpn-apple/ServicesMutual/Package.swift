@@ -50,9 +50,10 @@ let package = Package(
             path: "Sources/ConnectionTypes",
             swiftSettings: santaSwiftSettings,
             linkerSettings: [
-                // NymVPNLibUniffi static lib references SystemConfiguration/Network symbols
+                // NymVPNLibUniffi static lib references SystemConfiguration/Network/LocalAuthentication symbols
                 .linkedFramework("SystemConfiguration", .when(platforms: [.macOS])),
-                .linkedFramework("Network", .when(platforms: [.macOS]))
+                .linkedFramework("Network", .when(platforms: [.macOS])),
+                .linkedFramework("LocalAuthentication", .when(platforms: [.macOS]))
             ]
         ),
         .target(
@@ -77,9 +78,10 @@ let package = Package(
             ],
             path: "Sources/ErrorReason",
             linkerSettings: [
-                // NymVPNLibUniffi static lib references SystemConfiguration/Network symbols
+                // NymVPNLibUniffi static lib references SystemConfiguration/Network/LocalAuthentication symbols
                 .linkedFramework("SystemConfiguration", .when(platforms: [.macOS])),
-                .linkedFramework("Network", .when(platforms: [.macOS]))
+                .linkedFramework("Network", .when(platforms: [.macOS])),
+                .linkedFramework("LocalAuthentication", .when(platforms: [.macOS]))
             ]
         ),
         .target(

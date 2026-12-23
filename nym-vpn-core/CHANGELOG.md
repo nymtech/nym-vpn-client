@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add ability to prevent connecting to certain gateways using one of the following criteria: identity, country, region. Multiple criteria can be combined for cumulative effect. (https://github.com/nymtech/nym-vpn-client/pull/7575)
+
+### Changed
+
+- `nym-vpnc favorite` commands are moved to `nym-vpnc gateway favorite` (https://github.com/nymtech/nym-vpn-client/pull/7575)
+
 ### Fixed
 
 - [Windows] A connection that fails while setting up its network adapters no longer leaves its tunnels and adapters behind, so later attempts no longer keep failing until reboot (https://github.com/nymtech/nym-vpn-client/pull/7509)

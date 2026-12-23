@@ -3,7 +3,7 @@
 
 use std::net::IpAddr;
 
-use nym_favorites::FavoritesError;
+use nym_gateway_selectors::GatewaySelectorsError;
 use nym_vpn_api_client::error::VpnApiClientError;
 use nym_vpn_lib_types::GatewayType;
 
@@ -134,7 +134,7 @@ pub enum ListGatewaysError {
     },
 
     #[error("failed to get recent gateways ({0})")]
-    GetRecentGateways(FavoritesError),
+    GetRecentGateways(GatewaySelectorsError),
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
