@@ -112,49 +112,50 @@ class UserPresencePrompt @Inject constructor(
 		return awaitPrompt(activity, cryptoObject, subtitle)
 	}
 
-	private suspend fun awaitPrompt(activity: FragmentActivity, cryptoObject: BiometricPrompt.CryptoObject?, subtitle: String?): BiometricPrompt.AuthenticationResult = suspendCancellableCoroutine { cont ->
-		val prompt = BiometricPrompt(
-			activity,
-			ContextCompat.getMainExecutor(activity),
-			object : BiometricPrompt.AuthenticationCallback() {
-				override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-					Timber.tag(TAG).i("UnlockSucceeded")
-					if (cont.isActive) cont.resume(result)
-				}
-
-				override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-					val error = when (errorCode) {
-						BiometricPrompt.ERROR_USER_CANCELED,
-						BiometricPrompt.ERROR_NEGATIVE_BUTTON,
-						BiometricPrompt.ERROR_CANCELED,
-						-> {
-							Timber.tag(TAG).d("UnlockCanceled code=%d", errorCode)
-							SecureEnclaveException.UserCancelled()
-						}
-
-						else -> {
-							Timber.tag(TAG).w("UnlockError code=%d", errorCode)
-							SecureEnclaveException.AuthenticationFailed()
-						}
+	private suspend fun awaitPrompt(activity: FragmentActivity, cryptoObject: BiometricPrompt.CryptoObject?, subtitle: String?): BiometricPrompt.AuthenticationResult =
+		suspendCancellableCoroutine { cont ->
+			val prompt = BiometricPrompt(
+				activity,
+				ContextCompat.getMainExecutor(activity),
+				object : BiometricPrompt.AuthenticationCallback() {
+					override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+						Timber.tag(TAG).i("UnlockSucceeded")
+						if (cont.isActive) cont.resume(result)
 					}
-					if (cont.isActive) cont.resumeWithException(error)
-				}
 
-				override fun onAuthenticationFailed() {
-					Timber.tag(TAG).d("UnlockAttemptFailed")
-				}
-			},
-		)
-		cont.invokeOnCancellation { prompt.cancelAuthentication() }
+					override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+						val error = when (errorCode) {
+							BiometricPrompt.ERROR_USER_CANCELED,
+							BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+							BiometricPrompt.ERROR_CANCELED,
+							-> {
+								Timber.tag(TAG).d("UnlockCanceled code=%d", errorCode)
+								SecureEnclaveException.UserCancelled()
+							}
 
-		val info = BiometricPrompt.PromptInfo.Builder()
-			.setTitle(activity.getString(R.string.secure_enclave_auth_title))
-			.setSubtitle(subtitle ?: activity.getString(R.string.secure_enclave_auth_subtitle))
-			.setAllowedAuthenticators(AUTHENTICATORS)
-			.apply { if (!ALLOWS_DEVICE_CREDENTIAL) setNegativeButtonText(activity.getString(R.string.cancel)) }
-			.build()
-		if (cryptoObject != null) prompt.authenticate(info, cryptoObject) else prompt.authenticate(info)
-	}
+							else -> {
+								Timber.tag(TAG).w("UnlockError code=%d", errorCode)
+								SecureEnclaveException.AuthenticationFailed()
+							}
+						}
+						if (cont.isActive) cont.resumeWithException(error)
+					}
+
+					override fun onAuthenticationFailed() {
+						Timber.tag(TAG).d("UnlockAttemptFailed")
+					}
+				},
+			)
+			cont.invokeOnCancellation { prompt.cancelAuthentication() }
+
+			val info = BiometricPrompt.PromptInfo.Builder()
+				.setTitle(activity.getString(R.string.secure_enclave_auth_title))
+				.setSubtitle(subtitle ?: activity.getString(R.string.secure_enclave_auth_subtitle))
+				.setAllowedAuthenticators(AUTHENTICATORS)
+				.apply { if (!ALLOWS_DEVICE_CREDENTIAL) setNegativeButtonText(activity.getString(R.string.cancel)) }
+				.build()
+			if (cryptoObject != null) prompt.authenticate(info, cryptoObject) else prompt.authenticate(info)
+		}
 
 	companion object {
 		private const val TAG = "secure-enclave"
