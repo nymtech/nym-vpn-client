@@ -179,7 +179,7 @@ mod tests {
         StoredAccountInformation {
             account_identity: StoredAccountIdentity {
                 id: "juno1cma4czt2jnydvrvz3lrc9jvcmhpjxtds95s3c6".to_owned(),
-                mode: mode,
+                mode,
                 pub_key: "".to_owned(),
                 signature_base64: "".to_owned(),
             },
