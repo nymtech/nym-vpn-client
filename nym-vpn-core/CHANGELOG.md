@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - [Windows] `nym-vpnd uninstall-service` now fails when either the service or the split tunnel driver can't be uninstalled, instead of reporting success unless both fail (https://github.com/nymtech/nym-vpn-client/pull/7532)
 
+### Security
+
+- Encrypt the recovery phrase, account information, device keys and databases stored on the device, using keys protected by the Keychain on iOS and macOS, the Keystore on Android, the TPM (or DPAPI without a TPM) on Windows and `systemd-creds` on Linux. Existing data is encrypted automatically when it's next used. On Linux without `systemd-creds` (systemd older than 256), the keys are only protected by file permissions (https://github.com/nymtech/nym-vpn-client/pull/7592)
+
 
 ## [2026.18.0] - 2026-12-16
 

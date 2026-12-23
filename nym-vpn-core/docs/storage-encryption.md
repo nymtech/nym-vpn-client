@@ -129,6 +129,11 @@ than in files. Device keys found on disk in plaintext are moved to the keychain.
   `UserPresence` access control.
 - On macOS accessibility classes and user presence don't apply. The System keychain is unlocked at
   boot, and each item trusts the program that created it, identified by its code signature.
+  `nym-vpnd` must therefore be signed with a stable identity, otherwise it can lose access to its
+  items after an update or rebuild. Ad-hoc signed binaries, such as `target/debug/nym-vpnd` built by
+  cargo, are identified by their hash, which changes with every build. For development use
+  `make -f macOS.mk run`, which signs the daemon with the Apple Development certificate. Builds
+  signed with different certificates, such as development and release builds, don't share access.
 - On iOS the items are in the `group.net.nymtech.vpn` access group, shared by the app and the
   network extension. The file-based keychain has no access groups.
 
