@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The recovery phrase is now encrypted with a key held by the Android Keystore. The app asks for your fingerprint, face or screen lock when logging in, viewing the recovery phrase or opening your account on the web, and once after updating to encrypt the existing one. On Android 10 and older this requires a fingerprint or face to be set up (https://github.com/nymtech/nym-vpn-client/pull/7592)
+
+
 ## [2026.18.0] - 2026-12-16
 
 ### Added
