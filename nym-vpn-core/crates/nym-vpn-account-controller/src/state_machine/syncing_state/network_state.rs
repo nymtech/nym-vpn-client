@@ -158,7 +158,7 @@ impl SyncingNetworkState {
         device: &Device,
     ) -> Result<VpnAccountSummary, SyncError> {
         let summary = vpn_api_client
-            .get_account_summary_with_device(&vpn_api_account.id(), device)
+            .get_account_summary_with_device(vpn_api_account, device)
             .await?;
 
         tracing::debug!("{summary:#?}");

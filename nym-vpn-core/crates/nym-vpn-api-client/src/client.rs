@@ -570,9 +570,11 @@ impl VpnApiClient {
         .map_err(VpnApiClientError::from)
     }
 
+    /// Needs the account token too: this is called before the device is registered, and the API
+    /// rejects the token of an unregistered device on its own.
     pub async fn get_account_summary_with_device(
         &self,
-        account_id: &str,
+        account: &dyn AccountSigner,
         device: &Device,
     ) -> Result<NymVpnAccountSummaryWithDeviceResponse> {
         self.get_authorized(
@@ -580,12 +582,12 @@ impl VpnApiClient {
                 routes::PUBLIC,
                 routes::V1,
                 routes::ACCOUNT,
-                account_id,
+                &account.id(),
                 routes::DEVICE,
                 &device.identity_key().to_string(),
                 routes::SUMMARY,
             ],
-            Authorization::default().device(device),
+            Authorization::default().account(account).device(device),
         )
         .await
         .map_err(VpnApiClientError::from)

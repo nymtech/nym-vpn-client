@@ -8,7 +8,7 @@ use nym_vpn_api_client::response::{
 use time::OffsetDateTime;
 use wiremock::{
     Mock, ResponseTemplate,
-    matchers::{body_json, method, path, path_regex},
+    matchers::{body_json, header_exists, method, path, path_regex},
 };
 
 use crate::common::{
@@ -42,6 +42,9 @@ pub fn account_summary_with_device_200(response: NymVpnAccountSummaryWithDeviceR
         .and(path_regex(format!(
             "^/public/v1/account/{ACCOUNT_REGEX}/device/{DEVICE_REGEX}/summary$"
         )))
+        // without the account token, the API refuses a device that isn't registered yet
+        .and(header_exists("authorization"))
+        .and(header_exists("x-device-authorization"))
         .respond_with(ResponseTemplate::new(200).set_body_json(response))
 }
 
