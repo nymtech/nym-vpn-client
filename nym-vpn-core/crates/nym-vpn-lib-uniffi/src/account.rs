@@ -141,7 +141,9 @@ impl NymAccountController {
     }
 
     pub async fn shutdown_and_wait(&self) {
-        let Some(state) = self.state.lock().await.take() else {
+        // Hold the lock so that concurrent callers wait for the shutdown to complete too
+        let mut state_guard = self.state.lock().await;
+        let Some(state) = state_guard.take() else {
             return;
         };
 

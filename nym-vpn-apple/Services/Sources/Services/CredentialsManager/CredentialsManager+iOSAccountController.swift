@@ -58,11 +58,17 @@ extension CredentialsManager {
                 eventListener: accountControllerEventListener
             )
             do {
-                let result = try await body(controller)
+                // UniFFI doesn't forward cancellation to Rust, shutdown ends pending calls instead.
+                let result = try await withTaskCancellationHandler {
+                    try await body(controller)
+                } onCancel: {
+                    Task { await controller.shutdownAndWait() }
+                }
                 await controller.shutdownAndWait()
                 return result
             } catch {
                 await controller.shutdownAndWait()
+                try Task.checkCancellation()
 
                 throw error
             }
