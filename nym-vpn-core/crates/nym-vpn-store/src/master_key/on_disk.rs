@@ -86,6 +86,7 @@ impl OnDiskMasterKeyStorage {
             file.set_permissions(Permissions::from_mode(0o600)).await?;
 
             file.write_all(ciphertext).await?;
+            file.flush().await?;
             file.sync_all().await?;
         }
 
