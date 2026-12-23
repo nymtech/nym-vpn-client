@@ -127,7 +127,7 @@ jobs:
         run: echo "RELEASE_TYPE=${{ env.RELEASE_TYPE }}"
 
       - name: Install rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: rustfmt, clippy
@@ -172,7 +172,11 @@ jobs:
           brew install xmlstarlet
           brew install jq
           brew install brotli
-          brew install getsentry/tools/sentry-cli
+          # Drop the old getsentry tap install (renamed to v4 `sentry`); best effort, the cask replaces it.
+          brew uninstall --formula getsentry/tools/sentry-cli || true
+          brew uninstall --formula getsentry/tools/sentry || true
+          brew untap getsentry/tools || true
+          brew install --cask sentry-cli
           brew install fastlane
 
       - name: Set locale (for Fastlane)
@@ -230,12 +234,6 @@ jobs:
         uses: nicolaiunrein/cargo-get@597a0a7ed638a120eadba0bbcc418b54a4ab3672 # master
         with:
           subcommand: workspace.package.version --entry nym-vpn-core/Cargo.toml
-
-      - name: Update prebundled servers
-        if: ${{ env.RELEASE_TYPE == 'qa' || env.RELEASE_TYPE == 'ship' }}
-        working-directory: nym-vpn-apple/scripts
-        run: |
-          sh UpdatePrebundledServers.sh
 
       - name: Update licences
         if: ${{ env.RELEASE_TYPE == 'qa' || env.RELEASE_TYPE == 'ship' }}
@@ -748,11 +746,11 @@ jobs:
           fi
 
           echo "🧹 Removing downloaded certificates..."
-          if [ -d "$CERTIFICATES_DIR" ]; then
+          if [ -d "${CERTIFICATES_DIR:-}" ]; then
             rm -rf "$CERTIFICATES_DIR"/*
           fi
 
           echo "🧹 Removing downloaded provisioning profiles..."
-          if [ -d "$PROVISIONING_PROFILES_DIR" ]; then
+          if [ -d "${PROVISIONING_PROFILES_DIR:-}" ]; then
             rm -rf "$PROVISIONING_PROFILES_DIR"/*
           fi

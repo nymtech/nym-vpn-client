@@ -10,10 +10,11 @@
   "scripts": {
     "index": "node index.mts",
     "check": "node index.mts --dry-run",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "codex-push": "retrieval-openspec push --root ../.. --manifest .nym-codex/manifest.json --target"
   },
   "dependencies": {
-    "@nymproject/retrieval-indexer": "github:nymtech/retrieval-indexer#v0.6.1",
+    "@nymproject/retrieval-indexer": "github:nymtech/retrieval-indexer#v0.9.1",
     "pg": "^8.23.1"
   },
   "devDependencies": {

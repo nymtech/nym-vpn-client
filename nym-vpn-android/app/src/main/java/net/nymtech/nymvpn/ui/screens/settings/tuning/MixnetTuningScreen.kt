@@ -2,6 +2,7 @@ package net.nymtech.nymvpn.ui.screens.settings.tuning
 
 import android.content.res.Configuration
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,10 +40,13 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import kotlinx.coroutines.launch
 import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.ui.AppUiState
 import net.nymtech.nymvpn.ui.common.buttons.MainStyledButton
 import net.nymtech.nymvpn.ui.common.buttons.OutlineStyledButton
+import net.nymtech.nymvpn.ui.common.navigation.LocalNavController
+import net.nymtech.nymvpn.ui.screens.settings.dns.modal.SaveChangesModal
 import net.nymtech.nymvpn.ui.screens.settings.tuning.components.BackgroundCoverTrafficSection
 import net.nymtech.nymvpn.ui.screens.settings.tuning.components.MixingDelaysSection
 import net.nymtech.nymvpn.ui.screens.settings.tuning.components.PerformanceSection
@@ -47,6 +54,7 @@ import net.nymtech.nymvpn.ui.screens.settings.tuning.components.SendTrafficSecti
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
 import net.nymtech.nymvpn.util.extensions.openWebUrl
+import net.nymtech.nymvpn.util.extensions.safePopBackStack
 import net.nymtech.nymvpn.util.extensions.scaledHeight
 import net.nymtech.nymvpn.util.extensions.scaledWidth
 import nym_vpn_lib_types.BackgroundCoverTrafficRate
@@ -54,9 +62,47 @@ import nym_vpn_lib_types.ContinuousTrafficSendingRate
 import java.util.Locale
 
 @Composable
-fun MixnetTuningScreen(appUiState: AppUiState, viewModel: MixnetTuningViewModel = hiltViewModel()) {
+fun MixnetTuningScreen(appUiState: AppUiState, onBackEventConsume: () -> Unit, onBackClickEventTriggered: Boolean = false, viewModel: MixnetTuningViewModel = hiltViewModel()) {
 	val uiState by viewModel.uiState.collectAsState()
 	val context = LocalContext.current
+	val navController = LocalNavController.current
+	val scope = rememberCoroutineScope()
+	var showSaveChangesDialog by remember { mutableStateOf(false) }
+
+	// unsaved changes are never stored, so ask before leaving with them
+	fun requestBack() {
+		onBackEventConsume()
+		if (uiState.hasUnsavedChanges) showSaveChangesDialog = true else navController.safePopBackStack()
+	}
+	BackHandler { requestBack() }
+	LaunchedEffect(onBackClickEventTriggered) {
+		if (onBackClickEventTriggered) requestBack()
+	}
+	SaveChangesModal(
+		showSaveChangesDialog = showSaveChangesDialog,
+		confirmTextResId = R.string.dns_custom_button_save,
+		onClickSave = {
+			showSaveChangesDialog = false
+			scope.launch {
+				viewModel.onSaveSettingsClick().join()
+				// stay when the save failed, so the changes aren't lost
+				if (!viewModel.uiState.value.hasUnsavedChanges) navController.safePopBackStack()
+			}
+		},
+		onDiscard = {
+			showSaveChangesDialog = false
+			navController.safePopBackStack()
+		},
+		onDismiss = { showSaveChangesDialog = false },
+	)
+
+	val savedText = stringResource(R.string.mixnet_tuning_saved)
+	val saveFailedText = stringResource(R.string.mixnet_tuning_save_failed)
+	LaunchedEffect(Unit) {
+		viewModel.saveResult.collect { saved ->
+			Toast.makeText(context, if (saved) savedText else saveFailedText, Toast.LENGTH_SHORT).show()
+		}
+	}
 
 	LaunchedEffect(uiState.validationError) {
 		uiState.validationError?.let { error ->
@@ -65,21 +111,18 @@ fun MixnetTuningScreen(appUiState: AppUiState, viewModel: MixnetTuningViewModel 
 		}
 	}
 
-	val internetSpeedString = stringResource(R.string.mixnet_tuning_internet_speed)
-
-	val speedStr = remember(uiState.continuousTrafficEnabled, uiState.calculatedSpeedMbps) {
-		if (!uiState.continuousTrafficEnabled) {
-			internetSpeedString
-		} else {
-			String.format(Locale.US, "Up to %.1f Mbps", uiState.calculatedSpeedMbps)
-		}
+	// No ".0" on whole numbers and always "." as the separator, as on Apple and desktop
+	val mbps = uiState.calculatedSpeedMbps
+	val mbpsText = if (mbps % 1f == 0f) mbps.toInt().toString() else String.format(Locale.US, "%.1f", mbps)
+	val speedStr = if (uiState.continuousTrafficEnabled) {
+		stringResource(R.string.mixnet_tuning_speed_up_to, mbpsText)
+	} else {
+		stringResource(R.string.mixnet_tuning_internet_speed)
 	}
 
-	val latencyStr = remember(uiState.calculatedLatencyMs) {
-		// Rounding ((val + 9) / 10) * 10
-		val roundedLatency = ((uiState.calculatedLatencyMs + 9) / 10).toInt() * 10
-		"At least $roundedLatency ms"
-	}
+	// Round up to the nearest 10 ms
+	val roundedLatency = ((uiState.calculatedLatencyMs + 9) / 10).toInt() * 10
+	val latencyStr = stringResource(R.string.mixnet_tuning_latency_at_least, roundedLatency.toString())
 
 	MixnetTuningScreen(
 		speed = speedStr,
@@ -101,7 +144,7 @@ fun MixnetTuningScreen(appUiState: AppUiState, viewModel: MixnetTuningViewModel 
 		onDelayValueChange = viewModel::onDelayValueChange,
 
 		saveButtonEnabled = uiState.hasUnsavedChanges,
-		showRestoreButton = !uiState.isCurrentStateDefault,
+		restoreButtonEnabled = !uiState.isCurrentStateDefault,
 
 		onSaveSettingsClick = viewModel::onSaveSettingsClick,
 		onRestoreDefaultClick = viewModel::onRestoreDefaultClick,
@@ -125,7 +168,7 @@ fun MixnetTuningScreen(
 	delayDefaultValue: Float,
 	onDelayValueChange: (Float) -> Unit,
 	saveButtonEnabled: Boolean,
-	showRestoreButton: Boolean,
+	restoreButtonEnabled: Boolean,
 	onSaveSettingsClick: () -> Unit,
 	onRestoreDefaultClick: () -> Unit,
 ) {
@@ -143,6 +186,12 @@ fun MixnetTuningScreen(
 			.padding(horizontal = 16.dp.scaledWidth(), vertical = 16.dp.scaledHeight())
 			.navigationBarsPadding(),
 	) {
+		Text(
+			text = stringResource(R.string.mixnet_tuning_description),
+			style = MaterialTheme.typography.bodyMedium,
+			color = MaterialTheme.colorScheme.onBackground,
+		)
+
 		PerformanceSection(speed = speed, latency = latency)
 
 		SendTrafficSection(
@@ -199,22 +248,21 @@ fun MixnetTuningScreen(
 			shape = RoundedCornerShape(12.dp),
 		)
 
-		if (showRestoreButton) {
-			OutlineStyledButton(
-				onClick = onRestoreDefaultClick,
-				content = {
-					Text(
-						text = stringResource(R.string.mixnet_tuning_restore_button),
-						style = MaterialTheme.typography.titleMedium,
-					)
-				},
-				borderColor = MaterialTheme.colorScheme.onBackground,
-				modifier = Modifier
-					.fillMaxWidth()
-					.height(48.dp.scaledHeight()),
-				shape = RoundedCornerShape(12.dp),
-			)
-		}
+		OutlineStyledButton(
+			onClick = onRestoreDefaultClick,
+			enabled = restoreButtonEnabled,
+			content = {
+				Text(
+					text = stringResource(R.string.mixnet_tuning_restore_button),
+					style = MaterialTheme.typography.titleMedium,
+				)
+			},
+			borderColor = MaterialTheme.colorScheme.onBackground.copy(alpha = if (restoreButtonEnabled) 1f else 0.38f),
+			modifier = Modifier
+				.fillMaxWidth()
+				.height(48.dp.scaledHeight()),
+			shape = RoundedCornerShape(12.dp),
+		)
 	}
 }
 
@@ -223,7 +271,7 @@ fun MixnetTuningScreen(
 internal fun PreviewMixnetTuningScreen() {
 	NymVPNTheme(Theme.default()) {
 		MixnetTuningScreen(
-			speed = "Up to 1.0 Mbps",
+			speed = "Up to 1 Mbps",
 			latency = "At least 690 ms",
 			continuousTrafficEnabled = true,
 			onContinuousTrafficEnable = {},
@@ -238,7 +286,7 @@ internal fun PreviewMixnetTuningScreen() {
 			delayDefaultValue = 15f,
 			onDelayValueChange = {},
 			saveButtonEnabled = false,
-			showRestoreButton = true,
+			restoreButtonEnabled = true,
 			onSaveSettingsClick = {},
 			onRestoreDefaultClick = {},
 		)

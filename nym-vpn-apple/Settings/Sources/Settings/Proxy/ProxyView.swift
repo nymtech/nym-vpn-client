@@ -62,7 +62,7 @@ private extension ProxyView {
         let proxyBinding = Binding<Bool>(
             get: { viewModel.proxyIsOn },
             set: { newValue in
-                if viewModel.connectionManager.currentTunnelStatus == .connected {
+                if viewModel.connectionManager.currentTunnelStatus.isConnected {
                     viewModel.proxyIsOn = newValue
                     Task { await viewModel.toggleProxy() }
                 } else if !viewModel.proxyStatusLoading {
@@ -70,7 +70,7 @@ private extension ProxyView {
                 }
             }
         )
-        let isDisabled = viewModel.connectionManager.currentTunnelStatus != .connected
+        let isDisabled = !viewModel.connectionManager.currentTunnelStatus.isConnected
         && viewModel.proxyStatusLoading
 
         return SettingsListItemCustomContent(

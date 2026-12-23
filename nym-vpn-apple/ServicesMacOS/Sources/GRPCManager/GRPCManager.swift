@@ -32,10 +32,6 @@ public enum GRPCManagerError: Error {
     @Published public var isServing = false
     @Published public var tunnelStatus: TunnelStatus = .unknown
     @Published public var errorReason: Error?
-    @Published public var connectedDate: Date?
-    @Published public var connectionRetryAttempt: Int?
-    @Published public var tunnelConnectingState: TunnelConnectingState?
-    @Published public var connectionInfoData: ConnectionInfoData?
     @Published public var networkName: String?
     @Published public var daemonVersion = "unknown"
 
@@ -104,6 +100,11 @@ private extension GRPCManager {
         switch event {
         case let .newState(tunnelState):
             updateTunnelStatus(with: tunnelState)
+        case let .apiRoutesChanged(routes):
+            if case var .connecting(state?) = tunnelStatus, let route = routes.shown {
+                state.apiRoute = route
+                tunnelStatus = .connecting(state)
+            }
         case .mixnetState:
             break
         case .configChanged:

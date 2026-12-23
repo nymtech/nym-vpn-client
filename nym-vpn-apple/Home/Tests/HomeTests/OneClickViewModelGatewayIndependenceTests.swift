@@ -3,6 +3,7 @@ import ErrorReason
 @testable import Home
 import AppSettings
 import ConnectionManager
+import ConnectionTypes
 import CredentialsManager
 import GatewayManager
 import ImpactGenerator
@@ -59,7 +60,7 @@ final class OneClickViewModelGatewayIndependenceTests: XCTestCase {
     // The drawer button must stay `.stop` so it is not a second consent surface.
     func testIndependenceErrorMapsToStopConnectState() async {
         let viewModel = makeViewModel()
-        ConnectionManager.shared.currentTunnelStatus = .error
+        ConnectionManager.shared.currentTunnelStatus = .error(.tunnelProvider)
         ConnectionManager.shared.lastError = ErrorReason(.needsRelaxedIndependenceCriteria)
         await Task.yield()
         XCTAssertEqual(viewModel.connectState, .stop)
@@ -67,7 +68,7 @@ final class OneClickViewModelGatewayIndependenceTests: XCTestCase {
 
     func testConnectingTunnelStatusMapsToConnectingConnectState() async {
         let viewModel = makeViewModel()
-        ConnectionManager.shared.currentTunnelStatus = .connecting
+        ConnectionManager.shared.currentTunnelStatus = .connecting(nil)
         ConnectionManager.shared.lastError = nil
         await Task.yield()
         XCTAssertEqual(viewModel.connectState, .connecting)
@@ -75,7 +76,7 @@ final class OneClickViewModelGatewayIndependenceTests: XCTestCase {
 
     func testConnectedTunnelStatusMapsToConnectedConnectState() async {
         let viewModel = makeViewModel()
-        ConnectionManager.shared.currentTunnelStatus = .connected
+        ConnectionManager.shared.currentTunnelStatus = .connected(nil)
         ConnectionManager.shared.lastError = nil
         await Task.yield()
         XCTAssertEqual(viewModel.connectState, .connected)
@@ -94,15 +95,52 @@ final class OneClickViewModelGatewayIndependenceTests: XCTestCase {
     // and the modal stays actionable), but the connect button stays `.stop`.
     func testIndependenceConsentIsPreservedButButtonStaysStop() async {
         let viewModel = makeViewModel()
-        ConnectionManager.shared.currentTunnelStatus = .error
+        ConnectionManager.shared.currentTunnelStatus = .error(.tunnelProvider)
         ConnectionManager.shared.lastError = ErrorReason(.needsRelaxedIndependenceCriteria)
         await Task.yield()
         XCTAssertTrue(
             GatewayIndependenceArcPolicy.shouldPreserveIndependenceConsentError(
-                status: .error,
+                status: .error(.tunnelProvider),
                 lastError: ErrorReason(.needsRelaxedIndependenceCriteria)
             )
         )
         XCTAssertEqual(viewModel.connectState, .stop)
+    }
+
+    func testPinnedNodeMissingInTargetModeBlocksSwitch() {
+        let viewModel = makeViewModel()
+        let manager = ConnectionManager.shared
+        let savedConfig = manager.connectionConfig
+        let savedExit = GatewayManager.shared.exit
+        let savedVpn = GatewayManager.shared.vpn
+        defer {
+            manager.connectionConfig = savedConfig
+            GatewayManager.shared.exit = savedExit
+            GatewayManager.shared.vpn = savedVpn
+        }
+        func node(_ id: String) -> GatewayNode {
+            GatewayNode(
+                id: id,
+                location: nil,
+                performance: nil,
+                mixnetScore: .noScore,
+                name: nil,
+                description: nil,
+                buildVersion: nil,
+                ipv4s: [],
+                ipv6s: [],
+                bridges: nil
+            )
+        }
+        GatewayManager.shared.exit = [node("mixnet-only")]
+        GatewayManager.shared.vpn = [node("dvpn-only")]
+        manager.connectionConfig.entry = .random
+        manager.connectionConfig.exit = .gateway("dvpn-only")
+        XCTAssertFalse(viewModel.arePinnedNodesAvailable(in: .anonymous))
+        XCTAssertTrue(viewModel.arePinnedNodesAvailable(in: .fast))
+        GatewayManager.shared.exit = []
+        XCTAssertTrue(viewModel.arePinnedNodesAvailable(in: .anonymous))
+        manager.connectionConfig.exit = .auto
+        XCTAssertTrue(viewModel.arePinnedNodesAvailable(in: .anonymous))
     }
 }

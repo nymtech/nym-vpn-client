@@ -58,10 +58,10 @@ mod user_agent;
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub use account::RegisterAccountRequest;
 pub use account::{
-    AccountCommandError, NymVpnSubscription, NymVpnSubscriptionKind, NymVpnSubscriptionStatus,
+    AccountControllerError, NymVpnSubscription, NymVpnSubscriptionKind, NymVpnSubscriptionStatus,
     RegisterAccountResponse, StoredAccountMode, Subscription, VpnAccountAuthMethod,
     VpnAccountStatus, VpnAccountSummary, VpnApiError, VpnApiErrorResponse,
-    controller_error::{AccountControllerError, AccountControllerErrorStateReason},
+    controller_error::AccountControllerErrorStateReason,
     controller_event::AccountControllerEvent,
     controller_state::AccountControllerState,
     deeplink::{AutologinResponse, DeeplinkClient, DeeplinkKind, GetDeeplinkParams},
@@ -118,7 +118,9 @@ pub use tunnel_event::{
     DiagnosticsSuggestionReason, MixnetEvent, PairingEvent, PairingResult, SphinxPacketRates,
     TunnelEvent,
 };
-pub use tunnel_state::{ActionAfterDisconnect, ErrorStateReason, TunnelState, TunnelType};
+pub use tunnel_state::{
+    ActionAfterDisconnect, ApiRoute, ApiRoutes, ErrorStateReason, TunnelState, TunnelType,
+};
 pub use user_agent::UserAgent;
 
 #[cfg(feature = "uniffi-bindings")]

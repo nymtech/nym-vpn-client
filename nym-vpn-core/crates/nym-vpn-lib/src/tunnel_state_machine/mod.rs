@@ -46,13 +46,13 @@ use crate::tunnel_state_machine::blocking_tun::{
     BLOCKING_INTERFACE_ADDRS, blocking_tunnel_settings,
 };
 
-use crate::adblocker;
 #[cfg(not(target_os = "android"))]
 use crate::resolver;
 #[cfg(not(target_os = "ios"))]
 use crate::socks5_proxy::Socks5ProxyManager;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use crate::socks5_proxy::find_proxy_binary;
+use crate::{adblocker, tunnel_state_machine::tunnel::gateway_provider::GatewayProviderSettings};
 
 use crate::{
     GatewayProviderError, UserAgent, bandwidth_monitor::Error as BandwidthMonitorError,
@@ -392,7 +392,6 @@ impl TunnelSettingsDiffFields {
             Self::EnableIpv6
             | Self::TunnelType
             | Self::ResidentialExit
-            | Self::QUIC
             | Self::EntryPoint
             | Self::ExitPoint
             | Self::GatewayPerformanceOptions
@@ -416,7 +415,8 @@ impl TunnelSettingsDiffFields {
                 tunnel_type == TunnelType::Mixnet
             }
             // As LP is only Wg mode, only reconnect if two-hop mode. This will change in the future
-            Self::WireguardTunnelOptions => tunnel_type == TunnelType::Wireguard,
+            // Bridges are Wg only too, so the bridge mode does not matter in Mixnet.
+            Self::WireguardTunnelOptions | Self::QUIC => tunnel_type == TunnelType::Wireguard,
         }
     }
 }
@@ -505,21 +505,8 @@ pub struct MixnetTunnelOptions {
     pub mtu: Option<u16>,
 }
 
-#[derive(Debug, Default, Clone, Eq, PartialEq)]
-pub enum WireguardMultihopMode {
-    /// Multihop using two tun devices to nest tunnels.
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    #[default]
-    TunTun,
-
-    #[cfg_attr(any(target_os = "ios", target_os = "android"), default)]
-    /// Netstack based multihop.
-    Netstack,
-}
-
-#[derive(Debug, Default, Clone, Eq, PartialEq)]
+#[derive(Debug, Default, Clone, Copy, Eq, PartialEq)]
 pub struct WireguardTunnelOptions {
-    pub multihop_mode: WireguardMultihopMode,
     pub bridge_mode: BridgeMode,
     pub transport_preference: Option<BridgeTransport>,
 }
@@ -755,6 +742,8 @@ pub struct SharedState {
     user_location_rx: watch::Receiver<Option<Location>>,
     /// Tracks pre-handshake connection failures to attribute blame to the entry gateway.
     entry_blame: entry_blame::EntryBlameTracker<NodeIdentity>,
+    /// Bridge transports that connected but carried no traffic, skipped until the network is lost or the tunnel is disconnected.
+    bridge_failover: transport_preference::BridgeFailover,
     topology_service: VpnTopologyServiceHandle,
     recents_manager: RecentsManager<GatewayCacheHandle>,
     discovery_refresher_command_tx: mpsc::UnboundedSender<DiscoveryRefresherCommand>,
@@ -1001,15 +990,46 @@ impl SharedState {
             .map_err(|err| nym_split_tunnel::SplitTunnelErrorCause::from(&err))
     }
 
+    fn bridge_fallback_enabled(&self) -> bool {
+        self.nym_config
+            .network_rx
+            .borrow()
+            .bridge_transports_enabled()
+            .unwrap_or(false)
+    }
+
+    /// The tunnel settings with the transport that Auto moved on to after a bridge failure.
+    fn effective_tunnel_settings(&self) -> TunnelSettings {
+        let mut tunnel_settings = self.tunnel_settings.clone();
+        if self
+            .nym_config
+            .network_rx
+            .borrow()
+            .bridge_transports_enabled()
+            .unwrap_or(false)
+            && let Some(transport) = self.bridge_failover.next_transport()
+        {
+            tunnel_settings
+                .wireguard_tunnel_options
+                .transport_preference
+                .get_or_insert(transport);
+        }
+        tunnel_settings
+    }
+
     async fn set_tunnel_settings(&mut self, tunnel_settings: TunnelSettings, use_bridges: bool) {
-        self.tunnel_settings = tunnel_settings.clone();
+        if self.tunnel_settings.wireguard_tunnel_options != tunnel_settings.wireguard_tunnel_options
+        {
+            self.bridge_failover.clear();
+        }
         if let Err(err) = self
             .gateway_provider
-            .set_tunnel_settings(tunnel_settings, use_bridges)
+            .set_tunnel_settings(GatewayProviderSettings::from(&tunnel_settings), use_bridges)
             .await
         {
             tracing::error!("Could not update gateway provider with new tunnel settings: {err:?}");
         }
+        self.tunnel_settings = tunnel_settings;
     }
 
     #[cfg(not(target_os = "ios"))]
@@ -1168,6 +1188,7 @@ pub struct NymConfig {
     pub paths: NymConfigPaths,
     pub gateway_config: GatewayDirectoryConfig,
     pub network_rx: watch::Receiver<Box<Network>>,
+    pub vpn_api_client: nym_vpn_api_client::VpnApiClientProvider,
 }
 
 const DIAGNOSTICS_SUGGESTION_RETRY_THRESHOLD: u32 = 3;
@@ -1406,6 +1427,7 @@ impl TunnelStateMachine {
             gateway_provider: args.gateway_provider,
             default_dns_servers: args.default_dns_servers,
             entry_blame: entry_blame::EntryBlameTracker::default(),
+            bridge_failover: Default::default(),
             topology_service: args.topology_service,
             recents_manager: args.recents_manager,
             discovery_refresher_command_tx: args.discovery_refresher_command_tx,
@@ -1690,9 +1712,6 @@ pub enum Error {
     #[error("wireguard key database")]
     WireguardKeyDb(#[source] nym_vpn_store::keys::wireguard::KeysDbError),
 
-    #[error("failed to create gateway directory client")]
-    GatewayDirectoryClient(#[source] nym_gateway_directory::Error),
-
     #[error("failed to create icmp probe")]
     CreateIcmpProbe(#[source] nym_connection_monitor::IcmpProbeError),
 
@@ -1759,7 +1778,6 @@ impl Error {
             Self::Account(e) => e.error_state_reason()?,
             Self::Ipv6Unavailable => ErrorStateReason::Ipv6Unavailable,
             Self::WireguardKeyDb(e) => ErrorStateReason::Internal(e.to_string()),
-            Self::GatewayDirectoryClient(e) => ErrorStateReason::Internal(e.to_string()),
             Self::CreateIcmpProbe(e) => ErrorStateReason::Internal(e.to_string()),
             Self::CreateTcpProbe(e) => ErrorStateReason::Internal(e.to_string()),
             Self::ProbeRequiresIPv4Addr => ErrorStateReason::Internal(self.to_string()),
@@ -1892,6 +1910,7 @@ impl account::Error {
                 }) => Some(ErrorStateReason::Internal(format!(
                     "Account API failure: {context} {details}"
                 ))),
+                e => Some(ErrorStateReason::Internal(e.to_string())),
             },
         }
     }
@@ -1914,5 +1933,18 @@ impl From<tunnel::transports::TransportError> for Error {
 impl From<nym_registration_client::RegistrationClientError> for Error {
     fn from(value: nym_registration_client::RegistrationClientError) -> Self {
         Self::Tunnel(Box::new(tunnel::Error::RegistrationClient(Box::new(value))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tunnel_settings_diff_bridge_mode_reconnects_only_for_wireguard() {
+        let diff = TunnelSettingsDiff(HashSet::from([TunnelSettingsDiffFields::QUIC]));
+
+        assert!(diff.should_reconnect(TunnelType::Wireguard));
+        assert!(!diff.should_reconnect(TunnelType::Mixnet));
     }
 }

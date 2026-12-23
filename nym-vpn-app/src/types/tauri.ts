@@ -72,6 +72,8 @@ export type ConnectingProgress =
   | 'registering-with-gateways'
   | 'connecting-tunnel';
 
+export type ConnectingRoute = 'front' | 'relay';
+
 export type ConnectingState = {
   tunnelType: TunnelType;
   progress: ConnectingProgress;
@@ -609,7 +611,6 @@ export type VpndConfig = {
   disableIpv6: boolean;
   vpnMode: VpnMode;
   bridgeMode: BridgeMode;
-  netstack: boolean;
   frontingMode: FrontingMode;
   transportPreference: BridgeTransport | null;
   minGatewayVpnPerformance: number | null;

@@ -27,7 +27,8 @@ Create a PR and merge into `develop`.
 ### Update flatpak manifest
 
 The package is hosted on [Flathub](https://flathub.org/apps/net.nymtech.NymVPN). \
-The package repository is https://github.com/flathub/net.nymtech.NymVPN
+The package repository is https://github.com/flathub/net.nymtech.NymVPN. \
+To build the package locally, clone that repository with `--recurse-submodules` and run `flatpak-builder` on its manifest.
 
 Steps to update the package:
 

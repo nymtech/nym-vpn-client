@@ -20,7 +20,9 @@ public struct FreepassCodeEntryView: View {
         // A redeem in flight can't be cancelled, so the sheet stays open.
         .interactiveDismissDisabled(redeemViewModel.isLoading)
         .onAppear {
-            redeemViewModel.onAccepted = { _ in onFinish(.freepassRedeemed) }
+            redeemViewModel.onAccepted = { [redeemViewModel] _ in
+                onFinish(.freepassRedeemed(connectAfter: redeemViewModel.connectAfter))
+            }
         }
     }
 }

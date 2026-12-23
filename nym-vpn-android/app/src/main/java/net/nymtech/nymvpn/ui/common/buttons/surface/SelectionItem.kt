@@ -10,4 +10,5 @@ data class SelectionItem(
 	val onClick: () -> Unit = {},
 	val height: Int = 64,
 	val selected: Boolean = false,
+	val highlighted: Boolean = false,
 )

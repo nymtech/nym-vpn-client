@@ -30,6 +30,9 @@ fun OutlineStyledButton(
 		colors = ButtonDefaults.buttonColors(
 			containerColor = backgroundColor,
 			contentColor = borderColor,
+			// Keep the outline look when disabled instead of Material's grey fill
+			disabledContainerColor = backgroundColor,
+			disabledContentColor = borderColor,
 		),
 		enabled = enabled,
 		contentPadding = PaddingValues(),

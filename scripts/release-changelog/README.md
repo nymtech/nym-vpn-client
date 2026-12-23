@@ -30,7 +30,9 @@ qualifies for). For **one** PR it:
 3. **Drafts the entry.** Description-first, backed by the diff (fills gaps when the description is
    thin/vague/jargon, stays conservative), strips internal language, applies the terminology in
    `style.md`, classifies Added/Changed/Fixed/Security, for each component `CHANGELOG.md` the PR's **changed
-   paths** route to.
+   paths** route to. A change that applies to only some platforms starts with a bracket tag:
+   `[iOS] …`, `[macOS] …`, `[Linux, macOS] …`, `[CLI] …`. An `iOS: …` prefix from the model is
+   rewritten to `[iOS] …`. The store notes use the tag to keep each store's copy to its platform.
 4. **Posts it as a suggestion.** On the dev's `- _pending changelog_` stub line (placed under the
    heading they judge right), the bot posts a committable GitHub **suggestion** — one click applies it
    as the dev's own commit. No stub? It posts one PR comment with the entry to paste. **CI never
@@ -50,6 +52,10 @@ carry each entry along — no diff/batch logic anywhere.**
 A PR still milestoned to that closed release fails with a clear message to re-milestone (or
 cherry-pick before the stamp), rather than silently orphaning its entry into the next release.
 
+**Drafting failures don't block, but they show.** If the model can't be reached (API down, rate limit,
+no credit), the job warns and passes, and posts one PR comment saying no entry was drafted. The next
+run that drafts removes it. The run log carries the API's own error message.
+
 Core `CHANGELOG.md` files are English-only; they are never translated.
 
 > **One stamper.** The app changelog is stamped only by the unified `add-changelog-release`
@@ -62,6 +68,10 @@ translates it into every Google Play / App Store locale (DeepL round-1; brand/pr
 Latin via protect-and-restore; informal register; Android auto-fit ≤500), runs the fastlane length
 guard (below), and opens **one** `needs-proofread` PR with the fastlane metadata. DeepL is round-1 —
 **never auto-merge.**
+
+**Auto-fit shortens, never drops.** When a translation is over Play's 500 characters, the model
+shortens every English line and all locales are re-translated (up to 3 rounds). If a locale is still
+over, the PR opens anyway with a comment, the run fails, and the proofreader trims that locale.
 
 ### 3. Beta TestFlight notes — `release-testflight-notes.yml` → `publish-nym-vpn-ios.yml`
 TestFlight is a **beta (public test)** asset, so its "what's new" is **human-reviewed before Beta 1**.
@@ -91,11 +101,15 @@ before it opens its PR. Replaces the old changelog-only, develop-only `check-cha
 4. **Final** → `release-store-notes.yml` produces the translated store copy; human QA at PR approval.
    After the final stamp, the release-close gate rejects any PR still milestoned to it.
 
-## Secrets
+## Sign-in and secrets
 
-`ANTHROPIC_API_KEY` (a **workspace-scoped** key needs no header; an org-scoped key also needs
-`ANTHROPIC_WORKSPACE_ID`) — used by lane 1, lane 2, and lane 3's *draft* step
-(`release-testflight-notes.yml`) — and `DEEPL_AUTH_KEY` (lane 2). The iOS **publish** workflow no
+**Anthropic sign-in:** workload identity federation, no stored key (`anthropic_auth.py`). The job's GitHub
+identity token (`permissions: id-token: write`) is exchanged for a short-lived Anthropic token. Repository
+variables: `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_WIF_SERVICE_ACCOUNT_ID`, `ANTHROPIC_WIF_WORKSPACE_ID`, and the
+rule id: `ANTHROPIC_WIF_RELEASE_RULE_ID` for lanes 2 and 3 (they run on `release/*` branches) and
+`ANTHROPIC_WIF_PR_RULE_ID` for lane 1 (it runs as a pull-request job). A workflow whose rule id is empty falls back
+to the `ANTHROPIC_API_KEY` secret, which can be deleted once all three lanes have run on federation. Lane 2 also
+needs `DEEPL_AUTH_KEY`. Used by lane 1, lane 2, and lane 3's *draft* step (`release-testflight-notes.yml`). The iOS **publish** workflow no
 longer calls the LLM: it reads the human-approved `whats-new.txt`, and with none present falls back
 to the build-metadata note. Lane 2 writes App Store notes to `fastlane/metadata/ios/<locale>/release_notes.txt`,
 the folder `publish-nym-vpn-ios-metadata` uploads with `deliver` (see `fastlane/Deliverfile`).
@@ -104,6 +118,7 @@ the folder `publish-nym-vpn-ios-metadata` uploads with `deliver` (see `fastlane/
 
 ```sh
 # per-PR changelog (lane 1)
+# locally: sign in with an API key
 PR_NUMBER=6876 GH_TOKEN=$(gh auth token) ANTHROPIC_API_KEY=… \
   python scripts/release-changelog/author_changelog.py          # --dry-run / --no-llm available
 

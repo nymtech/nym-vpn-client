@@ -383,8 +383,8 @@ extension GeneratePassphraseView {
 
 #if os(iOS)
     func handleCodeEntry(_ outcome: FreepassOrPairingOutcome) {
-        guard outcome != .cancelled else { return }
-        let needsLogin = outcome == .pairingSignedIn || !credentialsManager.isValidCredentialImported
+        guard !outcome.isCancelled else { return }
+        let needsLogin = outcome.isPairingSignedIn || !credentialsManager.isValidCredentialImported
         didLeaveForSuccessfulPurchase = true
         if needsLogin {
             // Login processing runs in the home drawer.

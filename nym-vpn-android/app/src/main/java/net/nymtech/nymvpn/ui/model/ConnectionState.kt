@@ -3,6 +3,7 @@ package net.nymtech.nymvpn.ui.model
 import net.nymtech.connectivity.NetworkStatus
 import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.manager.backend.model.BackendUiEvent
+import net.nymtech.nymvpn.manager.backend.model.RouteStatus
 import net.nymtech.nymvpn.manager.backend.model.TunnelManagerState
 import net.nymtech.nymvpn.util.StringValue
 import net.nymtech.nymvpn.util.StringValue.StringResource
@@ -20,7 +21,7 @@ sealed interface ConnectionState {
 	data object Connected : ConnectionState
 
 	/** [step] runs from 1 to 6. */
-	data class Connecting(val label: StringValue, val step: Int) : ConnectionState
+	data class Connecting(val label: StringValue, val step: Int, val route: RouteStatus? = null) : ConnectionState
 
 	data object Disconnecting : ConnectionState
 
@@ -44,7 +45,7 @@ sealed interface ConnectionState {
 				isNetworkDown && tunnelState == Tunnel.State.Up -> WaitingForConnection
 				isNetworkDown && (managerState.isRestarting || tunnelState == Tunnel.State.Down) -> Offline
 				managerState.isRestarting && tunnelState == Tunnel.State.Down -> Disconnecting
-				else -> from(tunnelState, managerState.establishConnectionState)
+				else -> from(tunnelState, managerState.establishConnectionState, managerState.routeStatus)
 			}
 			return when (val event = managerState.backendUiEvent) {
 				is BackendUiEvent.BandwidthAlert, null -> baseState
@@ -62,7 +63,7 @@ sealed interface ConnectionState {
 
 		private fun isAccountReady(accountState: AccountControllerState): Boolean = accountState is AccountControllerState.ReadyToConnect || accountState is AccountControllerState.Decentralised
 
-		fun from(tunnelState: Tunnel.State, establishConnectionState: EstablishConnectionState?): ConnectionState = when (tunnelState) {
+		fun from(tunnelState: Tunnel.State, establishConnectionState: EstablishConnectionState?, route: RouteStatus? = null): ConnectionState = when (tunnelState) {
 			Tunnel.State.Down -> Disconnected
 			Tunnel.State.Up -> Connected
 			Tunnel.State.Disconnecting -> Disconnecting
@@ -85,7 +86,7 @@ sealed interface ConnectionState {
 					EstablishConnectionState.REGISTERING_WITH_GATEWAYS -> R.string.connection_state_connecting_mixnet_client to 5
 					EstablishConnectionState.CONNECTING_TUNNEL -> R.string.connection_state_connecting_tunnel to 6
 				}
-				Connecting(StringResource(messageRes), step)
+				Connecting(StringResource(messageRes), step, route)
 			}
 		}
 	}

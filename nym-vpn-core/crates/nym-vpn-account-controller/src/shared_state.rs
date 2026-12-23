@@ -4,11 +4,9 @@
 use nym_bandwidth_controller::{AvailableTicketbooks, requests::BandwidthControllerRequestSender};
 use nym_bandwidth_fetcher::NyxdCredentialFetcher;
 use nym_offline_monitor::ConnectivityMonitor;
-use nym_vpn_api_client::{
-    VpnApiClient,
-    types::{Device, VpnAccount},
-};
-use nym_vpn_lib_types::{AccountCommandError, VpnAccountSummary};
+use nym_vpn_account::VpnAccount;
+use nym_vpn_api_client::{VpnApiClient, types::Device};
+use nym_vpn_lib_types::VpnAccountSummary;
 use std::sync::Arc;
 
 use nym_vpn_credential_fetcher::VpnApiCredentialFetcher;
@@ -17,7 +15,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    AccountControllerConfig, AccountControllerEventSender, deeplink::Deeplinks,
+    AccountControllerConfig, AccountControllerEventSender, Error, deeplink::Deeplinks,
     nyxd_client::NyxdClient, qr_pairing::QrPairingHandler, storage::AccountStorageOp,
 };
 
@@ -132,7 +130,7 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
 
     /// Ensure the VPN-API credential fetcher is installed on the bandwidth controller. No-op if it is
     /// already the active fetcher.
-    pub(crate) async fn use_vpn_api_fetcher(&mut self) -> Result<(), AccountCommandError> {
+    pub(crate) async fn use_vpn_api_fetcher(&mut self) -> Result<(), Error> {
         if matches!(
             self.current_credential_fetcher,
             CredentialFetcherInUse::VpnApi(_)
@@ -142,12 +140,18 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
 
         let (Some(account), Some(device)) = (self.vpn_api_account.clone(), self.device.clone())
         else {
-            return Err(AccountCommandError::NoAccountStored);
+            return Err(Error::NoAccountStored);
         };
+
+        let mnemonic =
+            bip39::Mnemonic::parse(account.get_mnemonic().as_str()).map_err(Error::internal)?;
+        let ecash_keypair =
+            nym_vpn_account::derive_ecash_keypair(mnemonic).map_err(Error::internal)?;
 
         let fetcher = match VpnApiCredentialFetcher::new(
             self.vpn_api_client.clone(),
-            account,
+            account.id(),
+            ecash_keypair,
             device,
             self.config.data_dir.clone(),
             self.cancel_token.child_token(),
@@ -156,7 +160,7 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
         {
             Ok(fetcher) => Arc::new(fetcher),
             Err(err) => {
-                return Err(AccountCommandError::internal(format!(
+                return Err(Error::internal(format!(
                     "failed to construct VPN-API credential fetcher: {err}"
                 )));
             }
@@ -171,7 +175,7 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
             .set_credential_fetcher(fetcher.clone())
             .await
             .map_err(|err| {
-                AccountCommandError::internal(format!(
+                Error::internal(format!(
                     "failed to install credential fetcher on the bandwidth controller: {err}"
                 ))
             })?;
@@ -183,7 +187,7 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
 
     /// Ensure the decentralised setup is installed on the bandwidth controller. No-op if it is
     /// already active.
-    pub(crate) async fn use_decentralised_fetcher(&mut self) -> Result<(), AccountCommandError> {
+    pub(crate) async fn use_decentralised_fetcher(&mut self) -> Result<(), Error> {
         if matches!(
             self.current_credential_fetcher,
             CredentialFetcherInUse::Decentralised
@@ -194,25 +198,26 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
         // No check to ensure decentralised account, that is up to the caller
         let Some(account) = self.vpn_api_account.as_ref() else {
             tracing::warn!("cannot install Nyxd credential fetcher: missing stored account");
-            return Err(AccountCommandError::NoAccountStored);
+            return Err(Error::NoAccountStored);
         };
 
-        let ecash_seed = account.ecash_keypair_seed().map_err(|err| {
-            AccountCommandError::internal(format!("ecash seed derivation failure: {err}"))
-        })?;
+        let mnemonic =
+            bip39::Mnemonic::parse(account.get_mnemonic().as_str()).map_err(Error::internal)?;
+        let ecash_keypair = nym_vpn_account::derive_ecash_keypair(mnemonic)
+            .map_err(|err| Error::internal(format!("ecash keypair derivation failure: {err}")))?;
 
         let client = self.nyxd_client.inner_client(&account.get_mnemonic())?;
 
         let fetcher = Arc::new(
-            NyxdCredentialFetcher::new(
+            NyxdCredentialFetcher::new_with_keypair(
                 client,
                 &self.config.storage_paths.credential_requests_database_path,
                 None,
-                ecash_seed,
+                ecash_keypair,
             )
             .await
             .map_err(|err| {
-                AccountCommandError::internal(format!(
+                Error::internal(format!(
                     "failed to construct Nyxd credential fetcher: {err}"
                 ))
             })?,
@@ -221,18 +226,16 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
         if !fetcher
             .check_balance(AvailableTicketbooks::ticketbook_types().len() as u128)
             .await
-            .map_err(|err| {
-                AccountCommandError::internal(format!("failed check account balance: {err}"))
-            })?
+            .map_err(|err| Error::internal(format!("failed check account balance: {err}")))?
         {
-            return Err(AccountCommandError::InsufficientFunds);
+            return Err(Error::InsufficientFunds);
         }
 
         self.bandwidth_control_command_tx
             .set_credential_fetcher(fetcher.clone())
             .await
             .map_err(|err| {
-                AccountCommandError::internal(format!(
+                Error::internal(format!(
                     "failed to install credential fetcher on the bandwidth controller: {err}"
                 ))
             })?;
@@ -243,7 +246,7 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
     }
 
     /// Remove any credential fetcher from the bandwidth controller. No-op if none is installed.
-    pub(crate) async fn clear_credential_fetcher(&mut self) -> Result<(), AccountCommandError> {
+    pub(crate) async fn clear_credential_fetcher(&mut self) -> Result<(), Error> {
         if matches!(
             self.current_credential_fetcher,
             CredentialFetcherInUse::None
@@ -255,7 +258,7 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
             .unset_credential_fetcher()
             .await
             .map_err(|err| {
-                AccountCommandError::internal(format!(
+                Error::internal(format!(
                     "failed to remove credential fetcher from the bandwidth controller: {err}"
                 ))
             })?;

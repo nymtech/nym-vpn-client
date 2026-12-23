@@ -1,6 +1,7 @@
 // Copyright 2024 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
+mod api_route;
 mod config;
 mod error;
 #[cfg(target_os = "linux")]
@@ -19,6 +20,8 @@ pub use error::{
 pub use socks5::{
     Socks5Error, Socks5Service, Socks5Status, socks5_idle_timeout, socks5_request_timeout,
 };
+#[cfg(target_os = "macos")]
+pub use vpn_service::FullDiskAccessProbe;
 pub use vpn_service::{
     ClientRequest, NymVpnService, NymVpnServiceParameters, ServiceConfigStorageType,
     VpnServiceCommand,

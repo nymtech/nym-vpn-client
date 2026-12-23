@@ -1080,6 +1080,17 @@
         }
       }
     },
+    "accessibility.tunnelStatus.reconnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reconnecting"
+          }
+        }
+      }
+    },
     "accountToken.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2587,6 +2598,17 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Not protected"
+          }
+        }
+      }
+    },
+    "arcProgress.reconnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reconnecting"
           }
         }
       }
@@ -4704,6 +4726,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在连接……"
+          }
+        }
+      }
+    },
+    "connectingRoute.front" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Main route unreachable, trying an alternative route"
+          }
+        }
+      }
+    },
+    "connectingRoute.landed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Connected to a new route"
+          }
+        }
+      }
+    },
+    "connectingRoute.relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reaching the network through a relay route"
           }
         }
       }
@@ -13394,107 +13449,6 @@
         }
       }
     },
-    "generalNymError.noPrebundledCountries" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حدث خطأ ما: لا يمكن تحميل الدول المجمعة مسبقاً"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Something went wrong: Cannot load pre-bundled countries"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Something went wrong: Cannot load pre-bundled countries"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Algo salió mal: no se pueden cargar los países preintegrados"
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "خطایی رخ داده است: امکان تجزیه داده‌های کشورهای از پیش بسته‌بندی شده وجود ندارد"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un problème est survenu. Impossible de charger les emplacements."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "कुछ गड़बड़ हो गई: प्री-बंडल देशों को लोड नहीं कर सकते"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qualcosa è andato storto: Impossibile caricare i paesi preaggregati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "問題が発生しました: 事前にバンドルされた国を読み込むことができません"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Algo deu errado: Não é possível carregar países pré-empacotados"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Algo deu errado: Não é possível carregar países pré-agrupados"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Что-то пошло не так: Не удалось загрузить заранее подготовленный список стран"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bir şeyler yanlış gitti: Önceden yüklenmiş ülkeler alınamıyor"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Щось пішло не так: Не вдалося завантажити попередньо упаковані країни"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Đã xảy ra sự cố: Không thể tải dữ liệu quốc gia được đóng gói sẵn"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发现错误：无法加载预置国家列表"
-          }
-        }
-      }
-    },
     "generalNymError.somethingWentWrong" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15683,6 +15637,162 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings"
+          }
+        }
+      }
+    },
+    "home.nodeUnavailableInDvpn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This node is not available in dVPN mode, choose another node or Fastest first"
+          }
+        }
+      }
+    },
+    "home.nodeUnavailableInMixnet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This node is not available in Mixnet mode, choose another node or Fastest first"
+          }
+        }
+      }
+    },
+    "homePill.apps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld app"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld apps"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "homePill.bridge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bridge"
+          }
+        }
+      }
+    },
+    "homePill.custom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
+          }
+        }
+      }
+    },
+    "homePill.dns" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DNS"
+          }
+        }
+      }
+    },
+    "homePill.excluded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded"
+          }
+        }
+      }
+    },
+    "homePill.exitIp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exit IP"
+          }
+        }
+      }
+    },
+    "homePill.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens this setting"
+          }
+        }
+      }
+    },
+    "homePill.regions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld region"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld regions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "homePill.splitTunnel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split tunnel"
+          }
+        }
+      }
+    },
+    "homePill.tuning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuning"
           }
         }
       }
@@ -18601,13 +18711,13 @@
         }
       }
     },
-    "mixnetTuning.slower" : {
+    "mixnetTuning.lessData" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slower"
+            "value" : "Less data"
           }
         }
       }
@@ -18795,6 +18905,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Up to"
+          }
+        }
+      }
+    },
+    "mixnetTuning.upToInternetSpeed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to internet speed"
           }
         }
       }
@@ -20386,28 +20507,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Welcome to NymVPN"
-          }
-        }
-      }
-    },
-    "oneClick.bridge.direct" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connected directly"
-          }
-        }
-      }
-    },
-    "oneClick.bridge.connected" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connected via %@ bridge"
           }
         }
       }
@@ -23452,6 +23551,17 @@
         }
       }
     },
+    "qrScanner.connectWhenDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect when done"
+          }
+        }
+      }
+    },
     "qrScanner.hint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24074,6 +24184,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Checking code…"
+          }
+        }
+      }
+    },
+    "redeemCode.connectAfter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect after redeeming"
           }
         }
       }
@@ -28460,6 +28581,18 @@
         }
       }
     },
+    "settings.search.includes" : {
+      "comment" : "Shown under a settings row found through a setting on the page it opens. %@ is that setting's name, for example Dark theme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includes %@"
+          }
+        }
+      }
+    },
     "settings.search.placeholder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29970,17 +30103,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "选择最佳服务器 (5/7)"
-          }
-        }
-      }
-    },
-    "tunnelConnectingState.unrecognized" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connecting"
           }
         }
       }

@@ -4,10 +4,13 @@ name: cd-retrieval-store
 # docs MCP route searches (nym repository: documentation/MCP-SERVER.md). The
 # indexer lives in .github/indexer.
 #
-# The shards hold the newest published release, with links at its tag: a run
-# on a published nym-vpn-v* release, or a dispatch (tag input, default the
-# latest release). A run for a tag that is not the newest release writes
-# nothing, so a late run cannot put older code over newer code. The indexer
+# The shards hold the newest published release, with links at its tag. A run
+# starts on a published nym-vpn-v* release, at the end of a
+# release-all-platforms run (it publishes with GITHUB_TOKEN, which fires no
+# release event), or on a dispatch (tag input, default the latest release). A
+# run for a tag that is not the newest release writes nothing, so a late run
+# cannot put older code over newer code. After release-all-platforms, a run
+# writes only if the newest release was published during it. The indexer
 # runs from the workflow's own ref and indexes the tag's checkout. A release
 # event runs this file as it is at the tagged commit, so a release whose commit
 # does not hold this file starts no write: dispatch one from develop. The store
@@ -15,6 +18,9 @@ name: cd-retrieval-store
 on:
   release:
     types: [published]
+  workflow_run:
+    workflows: [release-all-platforms]
+    types: [completed]
   workflow_dispatch:
     inputs:
       tag:
@@ -26,24 +32,59 @@ on:
         type: boolean
         default: false
 
-# Two runs on one shard must not overlap: the second fails with "another run
-# changed it while this one was embedding". This queues a new run behind the one
-# in progress, and a newer pending run replaces an older pending one.
-concurrency:
-  group: retrieval-store
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
 jobs:
-  write:
+  # Finds the tag to write. It holds no concurrency slot, so a run that writes
+  # nothing cannot replace a write that waits for the slot.
+  check:
     # The repository variable turns writes on once the store and its secrets
     # exist. A job-level `if` can read variables, not secrets. Pre-releases and
-    # other release series do not write.
+    # other release series do not write (after release-all-platforms, the check
+    # step decides).
     if: >-
       vars.RETRIEVAL_STORE_ENABLED == '1' && (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'workflow_dispatch') ||
       (startsWith(github.event.release.tag_name, 'nym-vpn-v') && !github.event.release.prerelease))
+    runs-on: arc-linux-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      stale: ${{ steps.release.outputs.stale }}
+    steps:
+      - name: Check that the tag is the newest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          # The start of this attempt, so a rerun after the publish writes nothing.
+          RUN_STARTED_AT: ${{ github.event.workflow_run.run_started_at || github.event.workflow_run.created_at }}
+        run: |
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '"\(.tag_name) \(.published_at)"')
+          read -r latest published_at <<< "$release"
+          tag="${TAG:-$latest}"
+          if [[ "$tag" != nym-vpn-v* ]]; then
+            echo "::error::$tag is not a nym-vpn-v* release"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "$tag" != "$latest" ]; then
+            echo "::notice::$tag is not the newest release ($latest), so this run does not write the store."
+            echo "stale=1" >> "$GITHUB_OUTPUT"
+          elif [[ -n "$RUN_STARTED_AT" && "$published_at" < "$RUN_STARTED_AT" ]]; then
+            echo "::notice::$latest was published before this release-all-platforms run started, so this run does not write the store."
+            echo "stale=1" >> "$GITHUB_OUTPUT"
+          fi
+
+  write:
+    needs: check
+    if: needs.check.outputs.stale != '1'
+    # Two runs on one shard must not overlap: the second fails with "another run
+    # changed it while this one was embedding". This queues a new run behind the one
+    # in progress, and a newer pending run replaces an older pending one.
+    concurrency:
+      group: retrieval-store
+      cancel-in-progress: false
     runs-on: arc-linux-latest
     # A hang anywhere (the embedding service, the store) frees the slot after this.
     timeout-minutes: 45
@@ -55,51 +96,37 @@ jobs:
         with:
           # The token is not needed (the repository is public), and install scripts run later.
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-      - name: Check that the tag is the newest release
-        id: release
+      # A newer release can come out while this job waits for the slot.
+      - name: Check that the tag is still the newest release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          TAG: ${{ needs.check.outputs.tag }}
         run: |
-          node --input-type=module -e '
-            const res = await fetch(`${process.env.GITHUB_API_URL}/repos/${process.env.GITHUB_REPOSITORY}/releases/latest`, {
-              headers: { authorization: `Bearer ${process.env.GH_TOKEN}`, accept: "application/vnd.github+json" },
-            });
-            if (!res.ok) throw new Error(`could not read the latest release: HTTP ${res.status}`);
-            const latest = (await res.json()).tag_name;
-            const tag = process.env.TAG || latest;
-            const out = [`tag=${tag}`];
-            if (!tag.startsWith("nym-vpn-v")) throw new Error(`${tag} is not a nym-vpn-v* release`);
-            if (tag !== latest) {
-              console.log(`::notice::${tag} is not the newest release (${latest}), so this run does not write the store.`);
-              out.push("stale=1");
-            }
-            (await import("node:fs")).appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
-          '
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.release.outputs.stale != '1'
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$TAG" != "$latest" ]; then
+            echo "::error::$TAG is no longer the newest release ($latest), so this run does not write the store."
+            exit 1
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          ref: ${{ steps.release.outputs.tag }}
+          node-version: 24
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.tag }}
           path: source
           persist-credentials: false
       # The pnpm version comes from packageManager in package.json.
       - name: Enable pnpm
-        if: steps.release.outputs.stale != '1'
         run: corepack enable
       - name: Install the indexer
-        if: steps.release.outputs.stale != '1'
         run: pnpm install --frozen-lockfile
       # Each secret is set only on the step that uses it, not on the job, so it is
       # not in the environment of the install or the third-party actions.
       - name: Write the store
-        if: steps.release.outputs.stale != '1'
         run: RETRIEVAL_SOURCE_REV="$(git -C "$RETRIEVAL_SOURCE_DIR" rev-parse HEAD)" node index.mts
         env:
           RETRIEVAL_SOURCE_DIR: ${{ github.workspace }}/source
-          RETRIEVAL_SOURCE_REF: ${{ steps.release.outputs.tag }}
+          RETRIEVAL_SOURCE_REF: ${{ needs.check.outputs.tag }}
           RETRIEVAL_STORE_WRITE_URL: ${{ secrets.RETRIEVAL_STORE_WRITE_URL }}
           RETRIEVAL_STORE_CA_CERT: ${{ secrets.RETRIEVAL_STORE_CA_CERT }}
           VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
@@ -108,5 +135,4 @@ jobs:
       # The MCP route reads the store, so production serves the new shards at
       # once. A failure turns this run red and blocks nothing else.
       - name: Check that production serves the shards
-        if: steps.release.outputs.stale != '1'
         run: node_modules/.bin/retrieval-mcp-check https://nym.com/docs/api/mcp mcp-probes.json

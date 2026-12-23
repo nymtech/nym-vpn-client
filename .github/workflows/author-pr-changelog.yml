@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read            # checkout only; the workflow never writes to the branch
+  id-token: write           # Anthropic sign-in by workload identity federation (no write access to the repo)
   pull-requests: write      # post the suggestion / paste comment
 
 concurrency:
@@ -66,7 +67,12 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}  # only for org-scoped keys
+          # workload identity federation (anthropic_auth.py), on once the pull-request rule id is set;
+          # until then the API key is used
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_WIF_PR_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_WIF_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WIF_WORKSPACE_ID }}
           ANTHROPIC_MODEL: claude-opus-4-8
           GH_TOKEN: ${{ github.token }}
         # ROOT (GITHUB_WORKSPACE) is the PR-head checkout, read as data only; executed code is _trusted/.

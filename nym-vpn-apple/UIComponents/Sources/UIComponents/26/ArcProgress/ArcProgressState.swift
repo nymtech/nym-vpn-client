@@ -19,6 +19,9 @@ public enum ArcProgressState: Equatable, Sendable {
     /// inner 5–6.
     case step(Step)
 
+    /// Tearing down to reconnect: same as `step`, labelled "Reconnecting".
+    case reconnecting(Step)
+
     /// Connection is live — sphere glow on, label fades out.
     case connected
 

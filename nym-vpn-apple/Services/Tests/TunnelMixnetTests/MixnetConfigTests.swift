@@ -5,7 +5,7 @@ import Testing
 @testable import TunnelMixnet
 
 @Suite struct MixnetConfigTests {
-    private func json(bridge: [String: Any]) throws -> String {
+    private func json(bridge: [String: Any]) throws -> Data {
         let encoder = JSONEncoder()
         var object: [String: Any] = [
             "entryGateway": try JSONSerialization.jsonObject(with: encoder.encode(EntryGateway.random)),
@@ -16,34 +16,32 @@ import Testing
             "isAdBlockingEnabled": false,
             "isErrorReportingEnabled": false,
             "isStatisticsEnabled": false,
-            "isLanBypassEnabled": false,
             "name": "NymVPN"
         ]
         object.merge(bridge) { _, new in new }
-        return String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        return try JSONSerialization.data(withJSONObject: object)
     }
 
     @Test(arguments: [(true, BridgeModeSetting.on), (false, BridgeModeSetting.off)])
     func legacyQuicFlagBecomesBridgeMode(legacyQuic: Bool, expected: BridgeModeSetting) throws {
-        let config = try #require(MixnetConfig.from(jsonString: json(bridge: ["isQuicEnabled": legacyQuic])))
+        let config = try MixnetConfig.from(jsonData: json(bridge: ["isQuicEnabled": legacyQuic]))
         #expect(config.bridgeMode == expected)
     }
 
     @Test func bridgeModeWinsOverLegacyQuicFlag() throws {
-        let config = try #require(
-            MixnetConfig.from(jsonString: json(bridge: ["bridgeMode": "auto", "isQuicEnabled": false]))
-        )
+        let config = try MixnetConfig.from(jsonData: json(bridge: ["bridgeMode": "auto", "isQuicEnabled": false]))
         #expect(config.bridgeMode == .auto)
     }
 
     @Test func missingBridgeSettingFailsToDecode() throws {
-        #expect(try MixnetConfig.from(jsonString: json(bridge: [:])) == nil)
+        let data = try json(bridge: [:])
+        #expect(throws: DecodingError.self) {
+            try MixnetConfig.from(jsonData: data)
+        }
     }
 
     @Test func missingTransportPreferenceDefaultsToAuto() throws {
-        let config = try #require(
-            MixnetConfig.from(jsonString: json(bridge: ["bridgeMode": "auto", "isQuicEnabled": false]))
-        )
+        let config = try MixnetConfig.from(jsonData: json(bridge: ["bridgeMode": "auto", "isQuicEnabled": false]))
         #expect(config.transportPreference == .auto)
     }
 }

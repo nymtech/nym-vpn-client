@@ -81,7 +81,7 @@ fun MixingDelaysSection(delayValue: Float, valueRange: ClosedFloatingPointRange<
 				horizontalArrangement = Arrangement.SpaceBetween,
 			) {
 				Text(
-					text = stringResource(R.string.mixnet_tuning_delays_low),
+					text = stringResource(R.string.mixnet_tuning_delays_min, valueRange.start.roundToInt().toString()),
 					style = MaterialTheme.typography.bodyMedium,
 					color = MaterialTheme.colorScheme.onPrimaryContainer,
 					modifier = Modifier.weight(1f),
@@ -90,18 +90,18 @@ fun MixingDelaysSection(delayValue: Float, valueRange: ClosedFloatingPointRange<
 
 				Text(
 					text = if (isDefault) {
-						stringResource(R.string.mixnet_tuning_delays_default)
+						stringResource(R.string.mixnet_tuning_delays_default_value, defaultValue.roundToInt().toString())
 					} else {
 						stringResource(R.string.mixnet_tuning_delays_current, currentInt.toString())
 					},
 					style = MaterialTheme.typography.bodyMedium,
-					color = if (isDefault) MaterialTheme.colorScheme.primary else LocalNymColors.current.currentValueIndicator,
+					color = MaterialTheme.colorScheme.primary,
 					modifier = Modifier.weight(1f),
 					textAlign = TextAlign.Center,
 				)
 
 				Text(
-					text = stringResource(R.string.mixnet_tuning_delays_high),
+					text = stringResource(R.string.mixnet_tuning_delays_max, valueRange.endInclusive.roundToInt().toString()),
 					style = MaterialTheme.typography.bodyMedium,
 					color = MaterialTheme.colorScheme.onPrimaryContainer,
 					modifier = Modifier.weight(1f),

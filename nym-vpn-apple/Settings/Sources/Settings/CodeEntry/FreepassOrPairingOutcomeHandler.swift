@@ -24,7 +24,11 @@ public enum FreepassOrPairingOutcomeHandler {
         case .pairingSignedIn:
             await startLoginProcessing(credentialsManager: credentialsManager, sendSessionEvent: sendSessionEvent)
         case .cancelled:
-            break
+            return
+        }
+        // Sent after auth has routed, so the home screen waits for login processing to succeed.
+        if outcome.connectAfter {
+            sendSessionEvent(.connectWhenReady)
         }
     }
 

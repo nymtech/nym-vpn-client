@@ -23,7 +23,6 @@ import Testing
             enableTwoHop: true,
             bridgeMode: .off,
             enableAdBlocking: false,
-            netstack: false,
             residentialExit: false,
             mixnetTuningConfig: MixnetTuningConfig(
                 backgroundTraffic: .ms200,

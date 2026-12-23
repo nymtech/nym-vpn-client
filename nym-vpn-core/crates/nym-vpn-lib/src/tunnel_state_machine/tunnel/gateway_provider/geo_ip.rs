@@ -13,7 +13,7 @@ use tokio::sync::{RwLock, mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
 const GEO_IP_UPDATE_INTERVAL: Duration = Duration::from_hours(1);
-const TIMEOUT_INITIAL_LOCATION: Duration = Duration::from_secs(5);
+pub(crate) const TIMEOUT_INITIAL_LOCATION: Duration = Duration::from_secs(5);
 
 #[async_trait::async_trait]
 pub trait GeoIpClient: Send + Sync + 'static {
@@ -233,29 +233,19 @@ impl GeoIpProvider {
         }
     }
 
-    /// Get the initial location, or timeout early to not disrupt too much the connecting phase.
+    /// Wait for the first lookup to answer; `None` when it failed.
     pub(crate) async fn initial_location(&mut self) -> Option<Location> {
-        self.latest_known_location =
-            tokio::time::timeout(TIMEOUT_INITIAL_LOCATION, self.location_rx.changed())
-                .await
-                .inspect_err(|_| {
-                    tracing::warn!(
-                        "No location for {} seconds, considering random location",
-                        TIMEOUT_INITIAL_LOCATION.as_secs()
-                    )
-                })
-                .ok()?
-                .ok()
-                .and_then(|_| self.location_rx.borrow_and_update().clone());
+        self.location_rx.changed().await.ok()?;
+        self.latest_known_location = self.location_rx.borrow_and_update().clone();
         self.latest_known_location.clone()
     }
 
     /// Return whenever there is a new location available, different to what we've already returned
     /// previously.
-    pub(crate) async fn new_location(&mut self) -> Option<Location> {
+    /// The outter Option shows if there is actually a location change or just the end of all changes
+    pub(crate) async fn new_location(&mut self) -> Option<Option<Location>> {
         loop {
             // if changed() fails, there will never be a new location because the fetcher is gone
-            // So we should return from the loop
             self.location_rx.changed().await.ok()?;
             let Some(latest_location) = self.location_rx.borrow_and_update().clone() else {
                 tracing::debug!(
@@ -265,7 +255,7 @@ impl GeoIpProvider {
             };
             if self.latest_known_location.as_ref() != Some(&latest_location) {
                 self.latest_known_location = Some(latest_location);
-                return self.latest_known_location.clone();
+                return Some(self.latest_known_location.clone());
             }
         }
     }
@@ -357,7 +347,7 @@ pub mod tests {
 
     /// Counts started queries and never answers, so a restarted query shows up as a second call.
     #[derive(Clone, Default)]
-    struct PendingGeoIpClient {
+    pub struct PendingGeoIpClient {
         calls: Arc<std::sync::atomic::AtomicUsize>,
     }
 

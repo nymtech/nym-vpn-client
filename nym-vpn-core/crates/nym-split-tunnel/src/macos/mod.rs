@@ -193,6 +193,9 @@ impl SplitTunnel {
     where
         F: Fn(SplitTunnelErrorCause) + Send + 'static,
     {
+        // Cache access at startup, so that a later grant is detected and restarts the daemon
+        has_full_disk_access();
+
         let (tx, rx) = mpsc::unbounded_channel();
         let split_tunnel = Self {
             state: State::NoExclusions { route_manager },
