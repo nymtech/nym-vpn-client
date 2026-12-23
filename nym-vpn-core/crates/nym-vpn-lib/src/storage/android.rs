@@ -60,11 +60,14 @@ pub async fn master_key(config: &StorageConfig) -> Result<MasterKey, MasterKeySt
     .await
 }
 
-pub fn mnemonic_storage(config: &StorageConfig) -> PlatformMnemonicStorage {
-    PlatformMnemonicStorage::new(
+pub fn mnemonic_storage(
+    config: &StorageConfig,
+    _master_key: &MasterKey,
+) -> Result<PlatformMnemonicStorage, MasterKeyStorageError> {
+    Ok(PlatformMnemonicStorage::new(
         config.base_data_directory.join(MNEMONIC_FILE_NAME),
         mnemonic_cipher(config),
-    )
+    ))
 }
 
 pub fn account_storage(

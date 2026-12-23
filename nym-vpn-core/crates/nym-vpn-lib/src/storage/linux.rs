@@ -22,7 +22,7 @@ const MASTER_KEY_FILE_NAME: &str = "master.key";
 /// Name of the systemd credentials, authenticated on decryption.
 const DEVICE_SE_KEY: &str = "net.nymtech.vpn.device-key";
 
-/// Cipher for the master key and mnemonic, backed by `systemd-creds`, or storing them unencrypted if unavailable.
+/// Cipher for the master key, backed by `systemd-creds`, or storing it unencrypted if unavailable.
 fn device_cipher(config: &StorageConfig) -> SecureEnclaveCipher {
     SecureEnclaveCipher::new(
         config.secure_enclave.clone(),
@@ -43,11 +43,14 @@ pub async fn master_key(config: &StorageConfig) -> Result<MasterKey, MasterKeySt
     .await
 }
 
-pub fn mnemonic_storage(config: &StorageConfig) -> PlatformMnemonicStorage {
-    PlatformMnemonicStorage::new(
+pub fn mnemonic_storage(
+    config: &StorageConfig,
+    master_key: &MasterKey,
+) -> Result<PlatformMnemonicStorage, MasterKeyStorageError> {
+    Ok(PlatformMnemonicStorage::new(
         config.base_data_directory.join(MNEMONIC_FILE_NAME),
-        device_cipher(config),
-    )
+        master_key.derive_store_cipher(StoreFile::Mnemonic)?,
+    ))
 }
 
 pub fn account_storage(

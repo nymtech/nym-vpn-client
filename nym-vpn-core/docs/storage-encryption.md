@@ -25,9 +25,10 @@ The relevant code lives in:
 ```
 
 A single random **master key** is created on first start and stored in the platform key store.
-Every other key is derived from it, so the platform key store only ever protects one or two small
-secrets. The mnemonic is not protected by the master key: it is encrypted separately so that it
-can require user presence where the platform supports it.
+Every other key is derived from it, so the platform key store only ever protects a few small
+secrets. On Windows and Linux the key encrypting the mnemonic is derived from it too. On Android,
+iOS and macOS the platform key store protects the mnemonic directly, so that it can require user
+presence where supported.
 
 ## Master key
 
@@ -50,6 +51,7 @@ purpose so that ciphertext produced for one purpose can't be used for another:
 | Key secret | `net.nymtech.vpn.pem-key-secret.v1` | Private key PEM files |
 | Account summary key | `net.nymtech.vpn.account-summary-key.v1` | `account_summary.bin` |
 | Account info key | `net.nymtech.vpn.account-info-key.v1` | `account.bin` |
+| Mnemonic key | `net.nymtech.vpn.mnemonic-key.v1` | `mnemonic.bin` on Windows and Linux |
 
 ## Ciphers
 
@@ -96,11 +98,11 @@ plaintext before encryption was introduced are re-stored encrypted when loaded.
 
 | Platform | Master key | Mnemonic | Account info | User presence for mnemonic | Fallback |
 |---|---|---|---|---|---|
-| iOS | Keychain item, available after first unlock | Own keychain item, requires user presence and an unlocked device | Keychain item, available after first unlock | Yes | — |
-| macOS | System keychain item | Own System keychain item | System keychain item | No | — |
-| Android | `master.key`, encrypted by Keystore key `device-key` | `mnemonic.bin`, encrypted by Keystore key `mnemonic-key` | `account.bin`, account info key | Yes | TEE-backed Keystore without StrongBox |
-| Windows | `master.key`, encrypted by TPM key `net.nymtech.vpn.device-key` | `mnemonic.bin`, encrypted by the same TPM key as the master key | `account.bin`, account info key | No | DPAPI |
-| Linux | `master.key`, encrypted by `systemd-creds` as `net.nymtech.vpn.device-key` | `mnemonic.bin`, encrypted by the same credential as the master key | `account.bin`, account info key | No | Plaintext |
+| iOS | Keychain item, available after first unlock | Keychain item, requires user presence and an unlocked device | Keychain item, available after first unlock | Yes | — |
+| macOS | System keychain item | System keychain item | System keychain item | No | — |
+| Android | `master.key`, encrypted by Keystore key `device-key` | `mnemonic.bin`, encrypted by Keystore key `mnemonic-key` | `account.bin`, encrypted by the account info key derived from the master key | Yes | TEE-backed Keystore without StrongBox |
+| Windows | `master.key`, encrypted by TPM key `net.nymtech.vpn.device-key` | `mnemonic.bin`, encrypted by the mnemonic key derived from the master key | `account.bin`, encrypted by the account info key derived from the master key | No | DPAPI |
+| Linux | `master.key`, encrypted by `systemd-creds` as `net.nymtech.vpn.device-key` | `mnemonic.bin`, encrypted by the mnemonic key derived from the master key | `account.bin`, encrypted by the account info key derived from the master key | No | Plaintext |
 | Other | `master.key`, plaintext | `mnemonic.bin`, plaintext | `account.bin`, plaintext | No | — |
 
 On every platform the account summary (`account_summary.bin`), the databases listed above and PEM
@@ -234,8 +236,9 @@ On startup `VpnClientOnDiskStorage::new` migrates data stored before encryption 
 
 ## Known limitations
 
-- On Linux without `systemd-creds` the master key and mnemonic are stored in plaintext, protected
-  only by file permissions. Only a warning is logged.
+- On Linux without `systemd-creds` the master key is stored in plaintext, so all data encrypted with
+  keys derived from it, including the mnemonic, is protected only by file permissions. Only a
+  warning is logged.
 - On Windows and Linux the mnemonic has the same protection as the master key. Anyone able to
   decrypt the master key (`SYSTEM` or root) can decrypt the mnemonic without prompting the user.
 - On macOS the mnemonic does not require user presence.

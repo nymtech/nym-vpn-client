@@ -106,8 +106,8 @@ impl VpnClientOnDiskStorage {
         let storage_keys = master_key.derive_storage_keys()?;
         let summary_cipher = master_key.derive_store_cipher(StoreFile::AccountSummary)?;
         let account_storage = platform::account_storage(&config, &master_key)?;
+        let mnemonic_storage = platform::mnemonic_storage(&config, &master_key)?;
         drop(master_key);
-        let mnemonic_storage = platform::mnemonic_storage(&config);
         let key_store = platform::device_keys(&config, storage_keys.key_secret.clone());
         let base_data_directory = &config.base_data_directory;
 
