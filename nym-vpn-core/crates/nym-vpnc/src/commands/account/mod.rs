@@ -1,7 +1,7 @@
 // Copyright 2025 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use nym_vpn_lib_types::{DeeplinkClient, DeeplinkKind, GetDeeplinkParams, StoreAccountRequest};
 use nym_vpn_proto::rpc_client::RpcClient;
 
@@ -16,9 +16,10 @@ pub enum Command {
     Get,
     /// Login with mnemonic
     Set {
-        /// Mnemonic phrase
+        /// Mnemonic phrase. Omit it to enter the phrase at a hidden prompt, which keeps it out of
+        /// the shell history and process list
         #[arg(index = 1)]
-        secret: String,
+        secret: Option<String>,
         /// Account location
         #[clap(long, alias = "mode", default_value_t = AccountLocation::Api)]
         location: AccountLocation,
@@ -108,6 +109,11 @@ impl Command {
                 Ok(())
             }
             Command::Set { secret, location } => {
+                let secret = match secret {
+                    Some(secret) => secret,
+                    None => rpassword::prompt_password("Mnemonic (input is hidden): ")
+                        .context("Failed to read mnemonic from the terminal")?,
+                };
                 let request = match location {
                     AccountLocation::Api => StoreAccountRequest::Vpn { mnemonic: secret },
                     AccountLocation::Privy => StoreAccountRequest::Privy { mnemonic: secret },
