@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- _pending changelog_
+- Added the ability to redeem a code from Settings or the Welcome screen, with an option to connect automatically after redeeming ([#7597](https://github.com/nymtech/nym-vpn-client/pull/7597))
 
 ### Changed
 
