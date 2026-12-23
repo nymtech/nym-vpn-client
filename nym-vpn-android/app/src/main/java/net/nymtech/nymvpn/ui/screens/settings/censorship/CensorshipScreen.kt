@@ -24,6 +24,7 @@ import net.nymtech.nymvpn.ui.AppUiState
 import net.nymtech.nymvpn.ui.screens.settings.censorship.components.QuicSection
 import net.nymtech.nymvpn.ui.screens.settings.censorship.components.StealthApiSection
 import net.nymtech.nymvpn.ui.screens.settings.censorship.components.TransportPreferenceSection
+import net.nymtech.nymvpn.ui.screens.settings.censorship.components.showsTransportPreference
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
 import net.nymtech.nymvpn.util.extensions.scaledWidth
@@ -76,9 +77,10 @@ fun CensorshipScreen(
 				.fillMaxWidth()
 				.padding(top = 24.dp),
 		)
-		// the transport pin belongs to Disguise your traffic, so it sits right under it; Auto picks its own transport
-		if (bridgeMode == BridgeMode.ON) {
+		// the transport pin belongs to Disguise your traffic, so it sits right under it
+		if (showsTransportPreference(bridgeMode, transportPreference)) {
 			TransportPreferenceSection(
+				bridgeMode = bridgeMode,
 				transportPreference = transportPreference,
 				onTransportPreferenceSelected = onTransportPreferenceSelected,
 				modifier = Modifier.fillMaxWidth().padding(top = 24.dp),

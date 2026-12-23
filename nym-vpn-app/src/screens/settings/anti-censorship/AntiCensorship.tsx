@@ -133,6 +133,16 @@ function TransportPreferenceSelector({
   );
 }
 
+// Auto picks its own transport, so the picker shows only while bridges are
+// always on. A pin set earlier still applies to Auto's fallback, so it keeps
+// the picker visible until the user clears it.
+function showsTransportPreference(
+  mode: BridgeMode,
+  transport: BridgeTransport | null,
+) {
+  return mode === 'on' || (mode === 'auto' && transport !== null);
+}
+
 function AntiCensorship() {
   const { bridgeMode, backendFlags, state, frontingMode, transportPreference } =
     useMainState();
@@ -144,11 +154,6 @@ function AntiCensorship() {
     try {
       await invoke('set_bridge_mode', { mode });
       dispatch({ type: 'set-bridge-mode', mode });
-      // Auto hides the transport picker, so it must not keep a pin the user can no longer see
-      if (mode === 'auto' && transportPreference !== null) {
-        await invoke('set_transport_preference', { transport: null });
-        dispatch({ type: 'set-transport-preference', transport: null });
-      }
     } catch (err: unknown) {
       console.error('Failed to set bridge mode', err);
       add({
@@ -262,25 +267,33 @@ function AntiCensorship() {
           </div>
         </SettingsMenuCardBig>
       )}
-      {backendFlags.bridgeTransports && bridgeMode === 'on' && (
-        <SettingsMenuCardBig
-          header={
-            <p className="text-text-primary truncate px-5 pt-4 text-base select-none">
-              {t('anti-censorship.transport-preference.label')}
-            </p>
-          }
-        >
-          <div className="flex flex-col gap-4">
-            <p className="text-text-secondary text-sm">
-              {t('anti-censorship.transport-preference.description')}
-            </p>
-            <TransportPreferenceSelector
-              value={toTransportChoice(transportPreference)}
-              onChange={onTransportPreferenceChange}
-            />
-          </div>
-        </SettingsMenuCardBig>
-      )}
+      {backendFlags.bridgeTransports &&
+        showsTransportPreference(bridgeMode, transportPreference) && (
+          <SettingsMenuCardBig
+            header={
+              <p className="text-text-primary truncate px-5 pt-4 text-base select-none">
+                {t('anti-censorship.transport-preference.label')}
+              </p>
+            }
+          >
+            <div className="flex flex-col gap-4">
+              <p className="text-text-secondary text-sm">
+                {t('anti-censorship.transport-preference.description')}
+              </p>
+              <TransportPreferenceSelector
+                value={toTransportChoice(transportPreference)}
+                onChange={onTransportPreferenceChange}
+              />
+              {bridgeMode === 'auto' && transportPreference !== null && (
+                <p className="text-status-warning text-sm">
+                  {t(
+                    'anti-censorship.transport-preference.auto-mode-disclaimer',
+                  )}
+                </p>
+              )}
+            </div>
+          </SettingsMenuCardBig>
+        )}
       <SettingsMenuCardBig
         header={
           <CardSwitch
