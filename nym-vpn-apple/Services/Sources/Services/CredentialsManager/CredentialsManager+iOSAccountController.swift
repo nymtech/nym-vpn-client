@@ -14,14 +14,10 @@ import AppVersionProvider
 extension CredentialsManager {
     public func shutdownAccountController() {
         accountControllerTask?.cancel()
-        if pairingController != nil {
-            Task { await closePairingController() }
-        }
     }
 
     public func shutdownAccountControllerAndWait() async {
         accountControllerTask?.cancel()
-        await closePairingController()
         await accountControllerTask?.value
     }
 
@@ -40,10 +36,6 @@ extension CredentialsManager {
 
             guard !isTunnelActive else {
                 throw VPNErrorReason.accountStoreBusy
-            }
-
-            if let pairingController {
-                return try await body(pairingController)
             }
 
             let env = try resolvedRegistrationEnvironment()
