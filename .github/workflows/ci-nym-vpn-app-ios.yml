@@ -96,23 +96,16 @@ jobs:
 
       - name: Build iOS (Debug, unsigned)
         working-directory: nym-vpn-apple
+        # Build for the simulator SDK, not a simulator device: the newest simulator
+        # runtime on the runner can be one that this Xcode can't use. Build only the
+        # architecture that "Build core" built the core library for.
         run: |
           set -euo pipefail
-
-          SIM_NAME=$(xcrun simctl list devices available -j | jq -r '
-            .devices
-            | to_entries
-            | map(select(.key | contains("iOS")))
-            | sort_by(.key)
-            | last
-            | .value[0].name
-          ')
-
-          echo "📱 Picked iOS simulator: $SIM_NAME"
 
           xcodebuild -workspace "NymVPN.xcworkspace" \
            -scheme "NymVPN" \
            -configuration Debug \
-           -destination "platform=iOS Simulator,name=$SIM_NAME" \
-           ONLY_ACTIVE_ARCH=YES \
+           -destination "generic/platform=iOS Simulator" \
+           ARCHS="$(uname -m)" \
+           ONLY_ACTIVE_ARCH=NO \
            build 2>&1 | xcbeautify --renderer github-actions
