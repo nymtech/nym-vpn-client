@@ -11,8 +11,8 @@ import {
   CodeDependency,
   Favorites,
   FeatureFlags,
-  NetworkCompat,
   GatewaySelector,
+  NetworkCompat,
   TAccountMode,
   TAccountState,
   TAccountSummary,
@@ -50,15 +50,15 @@ export async function initFirstBatch() {
   };
 
   const getAccountStateRq: TauriReq<() => Promise<TAccountState | undefined>> =
-  {
-    name: 'getAccountStateRq',
-    request: () => invoke<TAccountState>('get_account_state'),
-    onFulfilled: (state) => {
-      if (state) {
-        updateAccountState(state);
-      }
-    },
-  };
+    {
+      name: 'getAccountStateRq',
+      request: () => invoke<TAccountState>('get_account_state'),
+      onFulfilled: (state) => {
+        if (state) {
+          updateAccountState(state);
+        }
+      },
+    };
 
   const getAccountModeRq: TauriReq<() => Promise<TAccountMode | undefined>> = {
     name: 'getAccountModeRq',
@@ -238,13 +238,13 @@ export async function initSecondBatch() {
   };
 
   const getNetworkCompatRq: TauriReq<() => Promise<NetworkCompat | undefined>> =
-  {
-    name: 'getNetworkCompatRq',
-    request: () => invoke<NetworkCompat>('network_compat'),
-    onFulfilled: (compat) => {
-      dispatch({ type: 'set-network-compat', compat: compat || null });
-    },
-  };
+    {
+      name: 'getNetworkCompatRq',
+      request: () => invoke<NetworkCompat>('network_compat'),
+      onFulfilled: (compat) => {
+        dispatch({ type: 'set-network-compat', compat: compat || null });
+      },
+    };
 
   const getDefaultDnsRq: TauriReq<() => Promise<string[] | undefined>> = {
     name: 'getDefaultDnsRq',
