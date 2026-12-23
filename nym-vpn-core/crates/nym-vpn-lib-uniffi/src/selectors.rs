@@ -5,6 +5,7 @@ use std::{path::PathBuf, sync::Arc};
 
 use nym_gateway_selectors::{
     GatewaySelectorsError as LibGatewaySelectorsError, GatewaySelectorsManager, RecentsManager,
+    exclusion::SharedExcludedGatewaySelectors,
 };
 use nym_vpn_lib_types::{
     ExcludedGatewaySelectors, FavoriteGatewaySelectors, GatewaySelector, RecentGateways, TunnelType,
@@ -82,52 +83,24 @@ pub async fn get_recent_gateways_no_service(
         .map_err(GatewaySelectorsInnerError::Recents)?)
 }
 
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn add_exclusion_no_service(data_dir: PathBuf, selector: GatewaySelector) -> Result<()> {
-    GatewaySelectorsManager::new_excluded(&data_dir)
-        .await
-        .add_excluded(selector)
-        .await
-        .map_err(GatewaySelectorsInnerError::Excluded)?;
-    Ok(())
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn remove_exclusion_no_service(
-    data_dir: PathBuf,
-    selector: GatewaySelector,
-) -> Result<()> {
-    GatewaySelectorsManager::new_excluded(&data_dir)
-        .await
-        .remove_excluded(selector)
-        .await
-        .map_err(GatewaySelectorsInnerError::Excluded)?;
-    Ok(())
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn get_exclusions_no_service(data_dir: PathBuf) -> ExcludedGatewaySelectors {
-    GatewaySelectorsManager::new_excluded(&data_dir)
-        .await
-        .get_cache()
-        .read()
-        .await
-        .clone()
-}
-
 #[derive(uniffi::Object)]
-pub struct FavoritesController {
+pub struct GatewaySelectorsController {
     favorites_manager: Arc<RwLock<GatewaySelectorsManager<FavoriteGatewaySelectors>>>,
+    exclusions_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
 }
 
 #[uniffi::export(async_runtime = "tokio")]
-impl FavoritesController {
+impl GatewaySelectorsController {
     #[uniffi::constructor]
     pub async fn open(data_dir: PathBuf) -> Self {
         let favorites_manager = Arc::new(RwLock::new(
             GatewaySelectorsManager::new_favorites(&data_dir).await,
         ));
-        Self { favorites_manager }
+        let exclusions_manager = GatewaySelectorsManager::new_excluded(&data_dir).await;
+        Self {
+            favorites_manager,
+            exclusions_manager,
+        }
     }
 
     pub async fn add_favorite_entry(
@@ -184,5 +157,25 @@ impl FavoritesController {
 
     pub async fn get_favorites(&self) -> FavoriteGatewaySelectors {
         self.favorites_manager.read().await.get_cache().clone()
+    }
+
+    pub async fn add_exclusion(&self, selector: GatewaySelector) -> Result<()> {
+        self.exclusions_manager
+            .add_excluded(selector)
+            .await
+            .map_err(GatewaySelectorsInnerError::Excluded)?;
+        Ok(())
+    }
+
+    pub async fn remove_exclusion(&self, selector: GatewaySelector) -> Result<()> {
+        self.exclusions_manager
+            .remove_excluded(selector)
+            .await
+            .map_err(GatewaySelectorsInnerError::Excluded)?;
+        Ok(())
+    }
+
+    pub async fn get_exclusions_no_service(&self) -> ExcludedGatewaySelectors {
+        self.exclusions_manager.get_cache().read().await.clone()
     }
 }

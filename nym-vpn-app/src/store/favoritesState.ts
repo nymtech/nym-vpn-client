@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { GatewaySelector, Favorites } from '../types/tauri';
+import { Favorites, GatewaySelector } from '../types/tauri';
 import { NodeHop } from '../types/util';
 import { favoriteKey } from '../types/favorites';
 
