@@ -409,13 +409,21 @@ impl NymVpnAccountStorage {
                 mnemonic: account.mnemonic,
             })
             .await?;
-        self.storage
+        let result = self
+            .storage
             .store_account(StoredAccountInformation {
                 account_identity,
                 ecash_keypair,
             })
-            .await?;
-        Ok(())
+            .await;
+
+        // A leftover mnemonic would make every following log-in fail.
+        if result.is_err()
+            && let Err(err) = self.remove_account_mnemonic().await
+        {
+            tracing::error!("Failed to remove mnemonic: {err}");
+        }
+        Ok(result?)
     }
 
     /// Loads the account identity, which does not require step-up authentication.

@@ -43,13 +43,22 @@ where
             .await
             .map_err(|err| Error::AccountStore(Box::new(err)))?;
 
-        self.storage
+        let result = self
+            .storage
             .store_account(StoredAccountInformation {
                 account_identity,
                 ecash_keypair,
             })
             .await
-            .map_err(|err| Error::AccountStore(Box::new(err)))
+            .map_err(|err| Error::AccountStore(Box::new(err)));
+
+        // A leftover mnemonic would make every following log-in fail.
+        if result.is_err()
+            && let Err(err) = self.remove_account().await
+        {
+            tracing::error!("Failed to remove mnemonic: {err}");
+        }
+        result
     }
 
     pub async fn load_mnemonic(&self) -> Result<Option<StoredMnemonic>> {
