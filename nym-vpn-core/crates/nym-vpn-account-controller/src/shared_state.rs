@@ -318,7 +318,7 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
     async fn persist_summary(&self, summary: VpnAccountSummary) -> Result<()> {
         let (tx, rx) = ReturnSender::new();
         self.storage_op_sender
-            .send(AccountStorageOp::StoreAccountSummary(tx, summary))
+            .send(AccountStorageOp::StoreAccountSummary(tx, Box::new(summary)))
             .map_err(Error::internal)?;
         rx.await.map_err(Error::internal)?
     }

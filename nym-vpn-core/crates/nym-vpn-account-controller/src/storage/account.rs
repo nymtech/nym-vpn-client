@@ -214,7 +214,7 @@ pub(crate) enum AccountStorageOp {
     StoreAccount(ReturnSender<Device, Error>, StorableAccount),
     ForgetAccount(ReturnSender<(), Error>),
     ResetKeys(ReturnSender<Device, Error>, Option<[u8; 32]>),
-    StoreAccountSummary(ReturnSender<(), Error>, VpnAccountSummary),
+    StoreAccountSummary(ReturnSender<(), Error>, Box<VpnAccountSummary>),
 }
 
 /// Retrieves the stored account through the storage task.
