@@ -153,7 +153,10 @@ where
             .remove_account()
             .await
             .map_err(|err| Error::AccountStore(Box::new(err)))?;
-        self.remove_summary().await
+        if let Err(err) = self.remove_summary().await {
+            tracing::error!("Failed to remove account summary: {}", err);
+        }
+        Ok(())
     }
 
     async fn load_stored_account(&self) -> Result<Option<StorableAccount>> {
