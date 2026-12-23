@@ -10,8 +10,7 @@ import NymVPNLib
 extension GatewayWorker {
     func fetchExclusions() async throws -> [ServerExclusion] {
 #if os(iOS)
-        let dataDir = try await exclusionsDataDir()
-        let selectors = await getExclusionsNoService(dataDir: dataDir).excluded
+        let selectors = try await exclusionsController().getExclusions().excluded
 #elseif os(macOS)
         let selectors = try await grpcManager.excludedGatewaySelectors()
 #endif
@@ -20,11 +19,11 @@ extension GatewayWorker {
 
     func setExcluded(_ exclusion: ServerExclusion, isExcluded: Bool) async throws {
 #if os(iOS)
-        let dataDir = try await exclusionsDataDir()
+        let controller = try await exclusionsController()
         if isExcluded {
-            try await addExclusionNoService(dataDir: dataDir, selector: exclusion.selector)
+            try await controller.addExclusion(selector: exclusion.selector)
         } else {
-            try await removeExclusionNoService(dataDir: dataDir, selector: exclusion.selector)
+            try await controller.removeExclusion(selector: exclusion.selector)
         }
 #elseif os(macOS)
         if isExcluded {
@@ -36,10 +35,16 @@ extension GatewayWorker {
     }
 
 #if os(iOS)
-    /// Core keeps exclusions in `network_data_dir` = `data_dir.join(network_name)`, like recents.
-    private func exclusionsDataDir() async throws -> String {
+    /// Built per call, like the favorites controller: it caches the file contents at init, and
+    /// the folder changes with the environment.
+    /// Core keeps exclusions in `network_data_dir` = `data_dir.join(network_name)`, like recents,
+    /// so unlike favorites the network component is required here.
+    private func exclusionsController() async throws -> ExclusionsController {
         let networkName = await configurationManager.currentEnvString
-        return try PathManager.dataFolderURL().appendingPathComponent(networkName).path()
+        let networkDataDir = try PathManager.dataFolderURL()
+            .appendingPathComponent(networkName)
+            .path(percentEncoded: false)
+        return await ExclusionsController.open(networkDataDir: networkDataDir)
     }
 #endif
 }

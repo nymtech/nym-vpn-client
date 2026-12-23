@@ -33,7 +33,7 @@ use crate::tunnel_state_machine::{
         algorithm::{AlgorithmHandler, SelectionAlgorithm, SelectionAlgorithmConfig},
         gateway_cache::GatewayCache,
         geo_ip::{FetcherCommand, GeoIpClient, GeoIpFetcher, GeoIpProvider, QueryControl},
-        selector::NonSelectors,
+        selector::ExcludedGatewaySelectors,
     },
 };
 
@@ -96,7 +96,7 @@ impl<C: GatewayCache> GatewayProvider<C> {
         geo_ip_client: impl GeoIpClient,
         settings: GatewayProviderSettings,
         wg_keys_db: WireguardKeysDb,
-        excluded_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
+        excluded_gateway_selectors_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
         shutdown_token: CancellationToken,
     ) -> (Self, JoinHandle<()>) {
         let blacklisted_gateways = BlacklistedGateways::new();
@@ -118,9 +118,9 @@ impl<C: GatewayCache> GatewayProvider<C> {
 
         let (algo_req_tx, algo_req_rx) = mpsc::unbounded_channel();
         let config = SelectionAlgorithmConfig {
-            non_selectors: NonSelectors {
+            excluded_gateway_selectors: ExcludedGatewaySelectors {
                 blacklisted_gateways: blacklisted_gateways.clone(),
-                excluded_manager,
+                excluded_gateway_selectors_manager,
             },
             wg_keys_db,
             settings,

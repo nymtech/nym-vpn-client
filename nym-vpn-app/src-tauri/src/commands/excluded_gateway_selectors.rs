@@ -18,7 +18,7 @@ fn to_selector(selector: GatewaySelector) -> Result<lib::GatewaySelector, Backen
 
 #[instrument(skip(vpnd))]
 #[tauri::command]
-pub async fn get_excluded(
+pub async fn get_excluded_gateway_selectors(
     vpnd: State<'_, VpndClient>,
 ) -> Result<Vec<GatewaySelector>, BackendError> {
     let excluded = vpnd
@@ -36,7 +36,7 @@ pub async fn get_excluded(
 
 #[instrument(skip(vpnd))]
 #[tauri::command]
-pub async fn add_excluded(
+pub async fn add_excluded_gateway_selector(
     selector: GatewaySelector,
     vpnd: State<'_, VpndClient>,
 ) -> Result<(), BackendError> {
@@ -48,7 +48,7 @@ pub async fn add_excluded(
 
 #[instrument(skip(vpnd))]
 #[tauri::command]
-pub async fn remove_excluded(
+pub async fn remove_excluded_gateway_selector(
     selector: GatewaySelector,
     vpnd: State<'_, VpndClient>,
 ) -> Result<(), BackendError> {

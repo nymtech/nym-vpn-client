@@ -264,7 +264,7 @@ export async function initSecondBatch() {
 
   const getExcludedRq: TauriReq<() => Promise<GatewaySelector[]>> = {
     name: 'getExcludedRq',
-    request: () => invoke<GatewaySelector[]>('get_excluded'),
+    request: () => invoke<GatewaySelector[]>('get_excluded_gateway_selectors'),
     onFulfilled: (excluded) => {
       useExcludedStore.getState().hydrate(excluded);
     },

@@ -7,11 +7,11 @@ import {
   Favorites,
   FeatureFlags,
   Gateway,
+  GatewaySelector,
   GatewayType,
   GatewaysByCountry,
   NetworkCompat,
   RecentGateways,
-  GatewaySelector,
   TAccountMode,
   TAccountState,
   TTunnelState,
@@ -177,7 +177,7 @@ export function mockTauriIPC() {
         );
       }
 
-      if (cmd === 'get_excluded') {
+      if (cmd === 'get_excluded_gateway_selectors') {
         return new Promise<GatewaySelector[]>((resolve) => resolve([]));
       }
 

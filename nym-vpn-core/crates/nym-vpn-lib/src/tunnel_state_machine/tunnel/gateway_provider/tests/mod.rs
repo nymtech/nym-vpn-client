@@ -23,7 +23,7 @@ use crate::tunnel_state_machine::tunnel::gateway_provider::{
     error::GatewayProviderError,
     gateway_cache::tests::MockGatewayCache,
     geo_ip::tests::{MockGeoIpClient, PendingGeoIpClient},
-    selector::{NonSelectors, select_gateways},
+    selector::{ExcludedGatewaySelectors, select_gateways},
 };
 
 use super::*;
@@ -214,19 +214,23 @@ pub fn default_tunnel_settings() -> GatewayProviderSettings {
 }
 
 /// What the selection must avoid: the given blacklist and excluded selectors.
-pub(crate) async fn non_selectors(
+pub(crate) async fn excluded_gateway_selectors(
     blacklisted_gateways: BlacklistedGateways,
     excluded: impl IntoIterator<Item = GatewaySelector>,
-) -> NonSelectors {
+) -> ExcludedGatewaySelectors {
     // Only needed while adding; the selection reads the in-memory list.
     let dir = tempfile::tempdir().unwrap();
-    let mut excluded_manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
+    let mut excluded_gateway_selectors_manager =
+        GatewaySelectorsManager::new_excluded(dir.path()).await;
     for selector in excluded {
-        excluded_manager.add_excluded(selector).await.unwrap();
+        excluded_gateway_selectors_manager
+            .add_excluded(selector)
+            .await
+            .unwrap();
     }
-    NonSelectors {
+    ExcludedGatewaySelectors {
         blacklisted_gateways,
-        excluded_manager,
+        excluded_gateway_selectors_manager,
     }
 }
 
@@ -256,9 +260,9 @@ async fn selection_error_without_gateways() {
         MockGeoIpClient::new(),
         tunnel_settings,
         WireguardKeysDb::Ephemeral(Default::default()),
-        non_selectors(BlacklistedGateways::new(), [])
+        excluded_gateway_selectors(BlacklistedGateways::new(), [])
             .await
-            .excluded_manager,
+            .excluded_gateway_selectors_manager,
         shutdown_token.child_token(),
     );
     // The selection is an error when there are no gateways to select from
@@ -286,9 +290,9 @@ async fn geo_location_disabled() {
         MockGeoIpClient::new(),
         tunnel_settings,
         WireguardKeysDb::Ephemeral(Default::default()),
-        non_selectors(BlacklistedGateways::new(), [])
+        excluded_gateway_selectors(BlacklistedGateways::new(), [])
             .await
-            .excluded_manager,
+            .excluded_gateway_selectors_manager,
         shutdown_token.child_token(),
     );
     // The selection is an error when there are no gateways to select from
@@ -321,9 +325,9 @@ async fn set_settings_and_select() {
         MockGeoIpClient::new(),
         tunnel_settings,
         WireguardKeysDb::Ephemeral(Default::default()),
-        non_selectors(BlacklistedGateways::new(), [])
+        excluded_gateway_selectors(BlacklistedGateways::new(), [])
             .await
-            .excluded_manager,
+            .excluded_gateway_selectors_manager,
         shutdown_token.child_token(),
     );
     gw_provider
@@ -412,9 +416,9 @@ async fn tentative_gateways_waits_for_fresh_selection_after_reset() {
         MockGeoIpClient::new(),
         tunnel_settings.clone(),
         WireguardKeysDb::Ephemeral(Default::default()),
-        non_selectors(BlacklistedGateways::new(), [])
+        excluded_gateway_selectors(BlacklistedGateways::new(), [])
             .await
-            .excluded_manager,
+            .excluded_gateway_selectors_manager,
         shutdown_token.child_token(),
     );
 
@@ -783,7 +787,7 @@ async fn mainnet_syntethic_node_families() {
         async move {
             select_gateways(
                 cache,
-                &non_selectors(BlacklistedGateways::new(), []).await,
+                &excluded_gateway_selectors(BlacklistedGateways::new(), []).await,
                 &settings,
                 false,
                 None,
@@ -1068,7 +1072,7 @@ async fn all_gateways_same_family_blocks_selection() {
 
     let result = select_gateways(
         cache,
-        &non_selectors(BlacklistedGateways::new(), []).await,
+        &excluded_gateway_selectors(BlacklistedGateways::new(), []).await,
         &settings,
         false,
         None,
@@ -1119,7 +1123,7 @@ async fn single_valid_pair_is_always_chosen() {
 
     let selected = select_gateways(
         cache,
-        &non_selectors(BlacklistedGateways::new(), []).await,
+        &excluded_gateway_selectors(BlacklistedGateways::new(), []).await,
         &settings,
         false,
         None,
@@ -1147,7 +1151,7 @@ async fn empty_gateway_pool_returns_error() {
 
     let result = select_gateways(
         cache,
-        &non_selectors(BlacklistedGateways::new(), []).await,
+        &excluded_gateway_selectors(BlacklistedGateways::new(), []).await,
         &default_tunnel_settings(),
         false,
         None,

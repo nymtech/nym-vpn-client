@@ -15,7 +15,7 @@ use crate::{
         GatewayProviderEventSender, GatewayProviderSettings, SelectionResult,
         gateway_cache::GatewayCache,
         geo_ip::{GeoIpProvider, TIMEOUT_INITIAL_LOCATION},
-        selector::{NonSelectors, select_gateways},
+        selector::{ExcludedGatewaySelectors, select_gateways},
     },
 };
 
@@ -149,12 +149,16 @@ struct SelectionCache<Cache> {
     peek_response_queue: VecDeque<oneshot::Sender<TentativeGateways>>,
 
     gateway_cache: Cache,
-    non_selectors: NonSelectors,
+    excluded_gateway_selectors: ExcludedGatewaySelectors,
     wg_keys_db: WireguardKeysDb,
 }
 
 impl<Cache> SelectionCache<Cache> {
-    fn new(gateway_cache: Cache, non_selectors: NonSelectors, wg_keys_db: WireguardKeysDb) -> Self {
+    fn new(
+        gateway_cache: Cache,
+        excluded_gateway_selectors: ExcludedGatewaySelectors,
+        wg_keys_db: WireguardKeysDb,
+    ) -> Self {
         let (tx, rx) = mpsc::channel(CACHE_SIZE);
         Self {
             tx,
@@ -164,7 +168,7 @@ impl<Cache> SelectionCache<Cache> {
             next_response_queue: VecDeque::new(),
             peek_response_queue: VecDeque::new(),
             gateway_cache,
-            non_selectors,
+            excluded_gateway_selectors,
             wg_keys_db,
         }
     }
@@ -297,7 +301,7 @@ impl<C: GatewayCache> SelectionCache<C> {
         loop {
             let selection = select_gateways(
                 self.gateway_cache.clone(),
-                &self.non_selectors,
+                &self.excluded_gateway_selectors,
                 settings,
                 use_bridges,
                 gateway_provider_event_sender.clone(),
@@ -311,7 +315,7 @@ impl<C: GatewayCache> SelectionCache<C> {
 }
 
 pub struct SelectionAlgorithmConfig {
-    pub non_selectors: NonSelectors,
+    pub excluded_gateway_selectors: ExcludedGatewaySelectors,
     pub wg_keys_db: WireguardKeysDb,
     pub settings: GatewayProviderSettings,
 }
@@ -335,8 +339,11 @@ impl<C: GatewayCache> SelectionAlgorithm<C> {
         geo_ip_provider: GeoIpProvider,
         shutdown_token: CancellationToken,
     ) -> Self {
-        let selection_cache =
-            SelectionCache::new(gateway_cache, config.non_selectors, config.wg_keys_db);
+        let selection_cache = SelectionCache::new(
+            gateway_cache,
+            config.excluded_gateway_selectors,
+            config.wg_keys_db,
+        );
         Self {
             req_rx,
             gateway_provider_event_sender: None,
@@ -502,11 +509,11 @@ mod tests {
         shutdown_token: CancellationToken,
         handle: JoinHandle<()>,
         /// Shares its exclusion list with the running algorithm.
-        excluded_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
+        excluded_gateway_selectors_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
         // keep the location channel open so the geo ip provider doesn't end
         _location_tx: watch::Sender<Option<Location>>,
         // keep the exclusion file's folder, so that exclusions can be added
-        _excluded_dir: TempDir,
+        _excluded_gateway_selectors_dir: TempDir,
     }
 
     impl TestAlgo {
@@ -525,12 +532,13 @@ mod tests {
             location_tx.send_replace(None);
             let shutdown_token = CancellationToken::new();
             let gateways = Arc::new(RwLock::new(gateways));
-            let excluded_manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
+            let excluded_gateway_selectors_manager =
+                GatewaySelectorsManager::new_excluded(dir.path()).await;
 
             let config = SelectionAlgorithmConfig {
-                non_selectors: NonSelectors {
+                excluded_gateway_selectors: ExcludedGatewaySelectors {
                     blacklisted_gateways: BlacklistedGateways::new(),
-                    excluded_manager: excluded_manager.clone(),
+                    excluded_gateway_selectors_manager: excluded_gateway_selectors_manager.clone(),
                 },
                 wg_keys_db: WireguardKeysDb::Ephemeral(Default::default()),
                 settings: default_tunnel_settings(),
@@ -549,9 +557,9 @@ mod tests {
                 gateways,
                 shutdown_token,
                 handle,
-                excluded_manager,
+                excluded_gateway_selectors_manager,
                 _location_tx: location_tx,
-                _excluded_dir: dir,
+                _excluded_gateway_selectors_dir: dir,
             }
         }
 
@@ -619,9 +627,12 @@ mod tests {
 
         SelectionAlgorithm::new(
             SelectionAlgorithmConfig {
-                non_selectors: NonSelectors {
+                excluded_gateway_selectors: ExcludedGatewaySelectors {
                     blacklisted_gateways: BlacklistedGateways::new(),
-                    excluded_manager: GatewaySelectorsManager::new_excluded(dir.path()).await,
+                    excluded_gateway_selectors_manager: GatewaySelectorsManager::new_excluded(
+                        dir.path(),
+                    )
+                    .await,
                 },
                 wg_keys_db: WireguardKeysDb::Ephemeral(Default::default()),
                 settings: default_tunnel_settings(),
@@ -674,9 +685,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut selection_cache = SelectionCache::new(
             MockGatewayCache::new(gateways),
-            NonSelectors {
+            ExcludedGatewaySelectors {
                 blacklisted_gateways: BlacklistedGateways::new(),
-                excluded_manager: GatewaySelectorsManager::new_excluded(dir.path()).await,
+                excluded_gateway_selectors_manager: GatewaySelectorsManager::new_excluded(
+                    dir.path(),
+                )
+                .await,
             },
             WireguardKeysDb::Ephemeral(Default::default()),
         );
@@ -793,14 +807,14 @@ mod tests {
     #[tokio::test]
     async fn reset_discards_selections_made_before_an_exclusion() {
         let possible_gateways = MANY_GATEWAY_IDS.map(gateway_id_to_gateway);
-        let mut algo = TestAlgo::spawn(Some(possible_gateways.to_vec())).await;
+        let algo = TestAlgo::spawn(Some(possible_gateways.to_vec())).await;
 
         // let the continuous selection fill the cache with random selections
         algo.next().await.unwrap();
         tokio::time::sleep(Duration::from_millis(100)).await;
 
         let excluded = MANY_GATEWAY_IDS[0];
-        algo.excluded_manager
+        algo.excluded_gateway_selectors_manager
             .add_excluded(GatewaySelector::Gateway {
                 identity: excluded.parse().unwrap(),
             })

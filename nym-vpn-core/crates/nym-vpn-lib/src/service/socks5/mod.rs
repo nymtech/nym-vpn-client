@@ -51,8 +51,8 @@ pub struct Socks5EnableConfig {
     pub vpn_exit_gateway_identity: Option<String>,
     /// Bandwidth controller handle, used as the mixnet client's ticket provider.
     pub bandwidth_command_tx: BandwidthControllerRequestSender,
-    /// Manager for user-excluded selectors
-    pub excluded_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
+    /// Manager for user-excluded gateway selectors
+    pub excluded_gateway_selectors_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
 }
 
 /// SOCKS5 service errors
@@ -155,7 +155,7 @@ impl Socks5ServiceState {
             topology_service,
             vpn_exit_gateway_identity,
             bandwidth_command_tx,
-            excluded_manager,
+            excluded_gateway_selectors_manager,
         } = config;
 
         // Prevent concurrent enable calls
@@ -227,7 +227,7 @@ impl Socks5ServiceState {
             topology_service,
             vpn_exit_gateway_identity,
             bandwidth_command_tx,
-            excluded_manager,
+            excluded_gateway_selectors_manager,
         };
         let (lazy_socks5, lazy_socks5_task) = LazySocks5::spawn(
             config,

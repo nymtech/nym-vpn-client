@@ -62,8 +62,8 @@ pub struct LazySocks5Config {
     pub vpn_exit_gateway_identity: Option<String>,
     /// Bandwidth controller handle, used as the mixnet client's ticket provider.
     pub bandwidth_command_tx: BandwidthControllerRequestSender,
-    /// Manager for user-excluded selectors
-    pub excluded_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
+    /// Manager for user-excluded gateway selectors
+    pub excluded_gateway_selectors_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
 }
 
 /// Errors from the LazySocks5
@@ -427,7 +427,8 @@ mod tests {
             bandwidth_command_tx: BandwidthControllerRequestSender::new(
                 tokio::sync::mpsc::unbounded_channel().0,
             ),
-            excluded_manager: GatewaySelectorsManager::new_excluded(dir.path()).await,
+            excluded_gateway_selectors_manager: GatewaySelectorsManager::new_excluded(dir.path())
+                .await,
         }
     }
 

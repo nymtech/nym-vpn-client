@@ -21,9 +21,14 @@ function useToggleExcluded() {
       }
 
       try {
-        await invoke(isExcluded ? 'remove_excluded' : 'add_excluded', {
-          selector,
-        });
+        await invoke(
+          isExcluded
+            ? 'remove_excluded_gateway_selector'
+            : 'add_excluded_gateway_selector',
+          {
+            selector,
+          },
+        );
       } catch (error: unknown) {
         console.error('failed to update exclusion', error);
         if (isExcluded) {

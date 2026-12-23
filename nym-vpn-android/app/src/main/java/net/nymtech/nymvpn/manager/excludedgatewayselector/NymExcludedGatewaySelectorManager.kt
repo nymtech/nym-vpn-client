@@ -1,4 +1,4 @@
-package net.nymtech.nymvpn.manager.excluded
+package net.nymtech.nymvpn.manager.excludedgatewayselector
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -8,7 +8,7 @@ import nym_vpn_lib_types.GatewaySelector
 import timber.log.Timber
 import javax.inject.Inject
 
-class NymExcludedManager @Inject constructor(private val backendManager: BackendManager) : ExcludedManager {
+class NymExcludedGatewaySelectorManager @Inject constructor(private val backendManager: BackendManager) : ExcludedGatewaySelectorManager {
 
 	companion object {
 		private const val TAG = "excluded-manager"

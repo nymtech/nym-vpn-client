@@ -55,13 +55,13 @@ pub enum FavoriteCommand {
     /// Get favorite selectors
     Get,
 
-    /// Set a favorite entry selector
+    /// Add a favorite entry selector
     #[command(subcommand)]
-    SetEntry(GatewaySelector),
+    AddEntry(GatewaySelector),
 
-    /// Set a favorite exit selector
+    /// Add a favorite exit selector
     #[command(subcommand)]
-    SetExit(GatewaySelector),
+    AddExit(GatewaySelector),
 
     /// Remove a favorite entry selector
     #[command(subcommand)]
@@ -87,12 +87,12 @@ impl FavoriteCommand {
                     .print();
                 return Ok(());
             }
-            FavoriteCommand::SetEntry(selector) => {
+            FavoriteCommand::AddEntry(selector) => {
                 favorites_manager
                     .add_favorite_entry(selector.try_into()?)
                     .await?
             }
-            FavoriteCommand::SetExit(selector) => {
+            FavoriteCommand::AddExit(selector) => {
                 favorites_manager
                     .add_favorite_exit(selector.try_into()?)
                     .await?

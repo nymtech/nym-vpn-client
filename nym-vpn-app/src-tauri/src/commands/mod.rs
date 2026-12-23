@@ -3,7 +3,7 @@ pub mod cli;
 pub mod daemon;
 pub mod db;
 pub mod diagnostic;
-pub mod excluded;
+pub mod excluded_gateway_selectors;
 pub mod favorites;
 pub mod fs;
 pub mod gateway;

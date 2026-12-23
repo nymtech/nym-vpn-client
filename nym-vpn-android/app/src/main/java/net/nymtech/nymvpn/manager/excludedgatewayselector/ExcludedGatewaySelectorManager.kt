@@ -1,10 +1,10 @@
-package net.nymtech.nymvpn.manager.excluded
+package net.nymtech.nymvpn.manager.excludedgatewayselector
 
 import kotlinx.coroutines.flow.StateFlow
 import nym_vpn_lib_types.GatewaySelector
 
 /** Gateways, countries and regions the core never selects, kept by the core. */
-interface ExcludedManager {
+interface ExcludedGatewaySelectorManager {
 
 	val excludedFlow: StateFlow<List<GatewaySelector>>
 

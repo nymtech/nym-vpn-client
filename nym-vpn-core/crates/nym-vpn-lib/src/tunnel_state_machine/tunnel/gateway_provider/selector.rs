@@ -96,9 +96,12 @@ impl std::fmt::Debug for GatewayWithKeys {
     }
 }
 
-pub(crate) struct NonSelectors {
+/// User-defined excluded gateway selectors and automatically defined ones via
+/// blacklisting mechanism
+pub(crate) struct ExcludedGatewaySelectors {
     pub(crate) blacklisted_gateways: BlacklistedGateways,
-    pub(crate) excluded_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
+    pub(crate) excluded_gateway_selectors_manager:
+        GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
 }
 
 #[derive(Debug, Clone)]
@@ -306,7 +309,7 @@ fn find_best_exit_gateway(
 
 async fn select_entry(
     mut entry_gateways: GatewayList,
-    non_selectors: &NonSelectors,
+    excluded_gateway_selectors: &ExcludedGatewaySelectors,
     settings: &GatewayProviderSettings,
     use_bridges: bool,
     gateway_provider_event_sender: Option<GatewayProviderEventSender>,
@@ -318,7 +321,7 @@ async fn select_entry(
         nym_vpn_lib_types::EntryPoint::Gateway { .. }
     );
     let mut entry_filters = if pinned_entry
-        || non_selectors
+        || excluded_gateway_selectors
             .blacklisted_gateways
             .is_empty()
             .unwrap_or(true)
@@ -326,10 +329,15 @@ async fn select_entry(
         GatewayFilters::default()
     } else {
         GatewayFilters::from(&[GatewayFilter::NotBlacklisted(
-            non_selectors.blacklisted_gateways.clone(),
+            excluded_gateway_selectors.blacklisted_gateways.clone(),
         )])
     };
-    entry_filters = entry_filters.with(&non_selectors.excluded_manager.get_filters().await);
+    entry_filters = entry_filters.with(
+        &excluded_gateway_selectors
+            .excluded_gateway_selectors_manager
+            .get_filters()
+            .await,
+    );
 
     // The entry needs a bridge of the transport the user pinned, QUIC otherwise.
     let bridge_filter = match settings.wireguard_tunnel_options.transport_preference {
@@ -366,7 +374,7 @@ async fn select_entry(
 async fn select_exit(
     entry_gateway: &Gateway,
     mut exit_gateways: GatewayList,
-    non_selectors: &NonSelectors,
+    excluded_gateway_selectors: &ExcludedGatewaySelectors,
     settings: &GatewayProviderSettings,
     gateway_provider_event_sender: Option<GatewayProviderEventSender>,
     device_location: Option<&Location>,
@@ -394,16 +402,21 @@ async fn select_exit(
         nym_vpn_lib_types::ExitPoint::Gateway { .. } | nym_vpn_lib_types::ExitPoint::Address { .. }
     );
     if !pinned_exit
-        && !non_selectors
+        && !excluded_gateway_selectors
             .blacklisted_gateways
             .is_empty()
             .unwrap_or(true)
     {
         exit_filters.add(GatewayFilter::NotBlacklisted(
-            non_selectors.blacklisted_gateways.clone(),
+            excluded_gateway_selectors.blacklisted_gateways.clone(),
         ));
     }
-    exit_filters = exit_filters.with(&non_selectors.excluded_manager.get_filters().await);
+    exit_filters = exit_filters.with(
+        &excluded_gateway_selectors
+            .excluded_gateway_selectors_manager
+            .get_filters()
+            .await,
+    );
 
     find_best_exit_gateway(&exit_gateways, exit_ordering_criteria, &exit_filters)
         .map_err(GatewayProviderError::ExitGatewayUnavailable)
@@ -412,7 +425,7 @@ async fn select_exit(
 async fn loop_select(
     mut entry_gateways: GatewayList,
     exit_gateways: GatewayList,
-    non_selectors: &NonSelectors,
+    excluded_gateway_selectors: &ExcludedGatewaySelectors,
     settings: &GatewayProviderSettings,
     use_bridges: bool,
     gateway_provider_event_sender: Option<GatewayProviderEventSender>,
@@ -422,7 +435,7 @@ async fn loop_select(
     loop {
         let entry_gateway = select_entry(
             entry_gateways.clone(),
-            non_selectors,
+            excluded_gateway_selectors,
             settings,
             use_bridges,
             gateway_provider_event_sender.clone(),
@@ -435,7 +448,7 @@ async fn loop_select(
         match select_exit(
             &entry_gateway,
             exit_gateways.clone(),
-            non_selectors,
+            excluded_gateway_selectors,
             settings,
             gateway_provider_event_sender.clone(),
             device_location,
@@ -454,7 +467,7 @@ async fn loop_select(
 
 pub async fn select_gateways(
     gateway_cache: impl GatewayCache,
-    non_selectors: &NonSelectors,
+    excluded_gateway_selectors: &ExcludedGatewaySelectors,
     settings: &GatewayProviderSettings,
     use_bridges: bool,
     gateway_provider_event_sender: Option<GatewayProviderEventSender>,
@@ -512,7 +525,7 @@ pub async fn select_gateways(
         if let Ok(pair) = loop_select(
             entry_gateways.clone(),
             exit_gateways.clone(),
-            non_selectors,
+            excluded_gateway_selectors,
             settings,
             use_bridges,
             gateway_provider_event_sender.clone(),
@@ -532,7 +545,7 @@ pub async fn select_gateways(
             loop_select(
                 entry_gateways,
                 exit_gateways,
-                non_selectors,
+                excluded_gateway_selectors,
                 &no_gateway_independence_settings,
                 use_bridges,
                 gateway_provider_event_sender,
@@ -545,7 +558,7 @@ pub async fn select_gateways(
     } else {
         let entry_gateway = select_entry(
             entry_gateways,
-            non_selectors,
+            excluded_gateway_selectors,
             settings,
             use_bridges,
             gateway_provider_event_sender.clone(),
@@ -555,7 +568,7 @@ pub async fn select_gateways(
         let exit_gateway = select_exit(
             &entry_gateway,
             exit_gateways,
-            non_selectors,
+            excluded_gateway_selectors,
             settings,
             gateway_provider_event_sender,
             device_location.as_ref(),
@@ -609,7 +622,7 @@ mod tests {
     use crate::tunnel_state_machine::tunnel::gateway_provider::{
         error::GatewayProviderError,
         gateway_cache::tests::MockGatewayCache,
-        tests::{default_tunnel_settings, gateway_id_to_gateway, non_selectors},
+        tests::{default_tunnel_settings, excluded_gateway_selectors, gateway_id_to_gateway},
     };
 
     use super::*;
@@ -652,7 +665,7 @@ mod tests {
 
         let result = select_gateways(
             gateway_cache,
-            &non_selectors(BlacklistedGateways::new(), []).await,
+            &excluded_gateway_selectors(BlacklistedGateways::new(), []).await,
             &settings,
             false,
             None,
@@ -682,7 +695,7 @@ mod tests {
 
         select_gateways(
             MockGatewayCache::new(gateways),
-            &non_selectors(BlacklistedGateways::new(), []).await,
+            &excluded_gateway_selectors(BlacklistedGateways::new(), []).await,
             &settings,
             true,
             None,
@@ -734,7 +747,7 @@ mod tests {
 
         let result = select_gateways(
             gateway_cache,
-            &non_selectors(BlacklistedGateways::new(), []).await,
+            &excluded_gateway_selectors(BlacklistedGateways::new(), []).await,
             &settings,
             false,
             None,
@@ -780,7 +793,7 @@ mod tests {
 
         let result = select_gateways(
             gateway_cache,
-            &non_selectors(BlacklistedGateways::new(), []).await,
+            &excluded_gateway_selectors(BlacklistedGateways::new(), []).await,
             &settings,
             false,
             None,
@@ -811,7 +824,7 @@ mod tests {
                 .add(identity, BlacklistReason::ConnectionFailed)
                 .unwrap();
         }
-        let non_selectors = non_selectors(blacklisted_gateways, []).await;
+        let excluded_gateway_selectors = excluded_gateway_selectors(blacklisted_gateways, []).await;
 
         let mut settings = default_tunnel_settings();
         *settings.entry_point = EntryPoint::Gateway {
@@ -822,7 +835,7 @@ mod tests {
         };
         let selected = select_gateways(
             MockGatewayCache::new(gateways.clone()),
-            &non_selectors,
+            &excluded_gateway_selectors,
             &settings,
             false,
             None,
@@ -838,7 +851,7 @@ mod tests {
         *settings.entry_point = EntryPoint::Random;
         let result = select_gateways(
             MockGatewayCache::new(gateways),
-            &non_selectors,
+            &excluded_gateway_selectors,
             &settings,
             false,
             None,
@@ -885,13 +898,14 @@ mod tests {
     #[tokio::test]
     async fn excluded_gateway_selectors_are_never_used_as_entry_or_exit() {
         for selector in selectors_excluding_the_third_gateway() {
-            let non_selectors = non_selectors(BlacklistedGateways::new(), [selector.clone()]).await;
+            let excluded_gateway_selectors =
+                excluded_gateway_selectors(BlacklistedGateways::new(), [selector.clone()]).await;
 
             // Selection is random, so repeat it enough for a leak to show up.
             for _ in 0..64 {
                 let selected = select_gateways(
                     MockGatewayCache::new(exclusion_pool()),
-                    &non_selectors,
+                    &excluded_gateway_selectors,
                     &default_tunnel_settings(),
                     false,
                     None,
@@ -914,7 +928,7 @@ mod tests {
 
     #[tokio::test]
     async fn exclusions_that_leave_a_single_gateway_return_an_error() {
-        let non_selectors = non_selectors(
+        let excluded_gateway_selectors = excluded_gateway_selectors(
             BlacklistedGateways::new(),
             [
                 GatewaySelector::Gateway {
@@ -929,7 +943,7 @@ mod tests {
 
         let result = select_gateways(
             MockGatewayCache::new(exclusion_pool()),
-            &non_selectors,
+            &excluded_gateway_selectors,
             &default_tunnel_settings(),
             false,
             None,
@@ -957,11 +971,12 @@ mod tests {
         *pinned_exit.exit_point = ExitPoint::Gateway { identity: pinned };
 
         for selector in selectors_excluding_the_third_gateway() {
-            let non_selectors = non_selectors(BlacklistedGateways::new(), [selector.clone()]).await;
+            let excluded_gateway_selectors =
+                excluded_gateway_selectors(BlacklistedGateways::new(), [selector.clone()]).await;
             let select = async |settings| {
                 select_gateways(
                     MockGatewayCache::new(exclusion_pool()),
-                    &non_selectors,
+                    &excluded_gateway_selectors,
                     settings,
                     false,
                     None,

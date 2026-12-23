@@ -25,7 +25,7 @@ use clap::Parser;
 use commands::daemon as cmd_daemon;
 use commands::db as cmd_db;
 use commands::diagnostic as cmd_diag;
-use commands::excluded as cmd_excluded;
+use commands::excluded_gateway_selectors as cmd_excluded;
 use commands::favorites as cmd_favorites;
 use commands::fs as cmd_fs;
 use commands::gateway as cmd_gw;
@@ -380,9 +380,9 @@ async fn main() -> Result<()> {
             cmd_favorites::get_favorites,
             cmd_favorites::add_favorite,
             cmd_favorites::remove_favorite,
-            cmd_excluded::get_excluded,
-            cmd_excluded::add_excluded,
-            cmd_excluded::remove_excluded,
+            cmd_excluded::get_excluded_gateway_selectors,
+            cmd_excluded::add_excluded_gateway_selector,
+            cmd_excluded::remove_excluded_gateway_selector,
             cmd_window::show_main_window,
             cmd_window::set_background_color,
             commands::cli::cli_args,

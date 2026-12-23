@@ -499,8 +499,8 @@ pub struct NymVpnService {
     // Manager of recent gateways
     recents_manager: RecentsManager<GatewayCacheHandle>,
 
-    // Manager of excluded selectors
-    excluded_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
+    // Manager of excluded gateway selectors
+    excluded_gateway_selectors_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
 
     #[cfg(target_os = "linux")]
     split_tunnel_pid_manager: nym_split_tunnel::PidManager,
@@ -848,7 +848,7 @@ impl NymVpnService {
             gateway_cache_handle.clone(),
         )
         .await;
-        let excluded_manager =
+        let excluded_gateway_selectors_manager =
             GatewaySelectorsManager::new_excluded(&nym_config.paths.network_data_dir).await;
 
         let (gateway_provider, gateway_provider_handle) = GatewayProvider::new(
@@ -856,7 +856,7 @@ impl NymVpnService {
             nym_vpn_api_client,
             GatewayProviderSettings::from(&tunnel_settings),
             wireguard_keys_db,
-            excluded_manager.clone(),
+            excluded_gateway_selectors_manager.clone(),
             state_machine_shutdown_token.child_token(),
         );
 
@@ -946,7 +946,7 @@ impl NymVpnService {
             gateway_provider,
             gateway_provider_handle,
             recents_manager,
-            excluded_manager,
+            excluded_gateway_selectors_manager,
             #[cfg(target_os = "linux")]
             split_tunnel_pid_manager,
             #[cfg(target_os = "macos")]
@@ -1977,7 +1977,8 @@ impl NymVpnService {
         } else {
             GatewayFilters::default()
         };
-        exit_filters = exit_filters.with(&self.excluded_manager.get_filters().await);
+        exit_filters =
+            exit_filters.with(&self.excluded_gateway_selectors_manager.get_filters().await);
 
         let selected_gateway = exit_gateways
             .find_best_socks5_gateway(&exit_point, &exit_filters)
@@ -2159,7 +2160,8 @@ impl NymVpnService {
                 } else {
                     GatewayFilters::default()
                 };
-                exit_filters = exit_filters.with(&self.excluded_manager.get_filters().await);
+                exit_filters =
+                    exit_filters.with(&self.excluded_gateway_selectors_manager.get_filters().await);
 
                 let selected_gateway = exit_gateways
                     .find_best_socks5_gateway(&exit_point, &exit_filters)
@@ -2273,7 +2275,7 @@ impl NymVpnService {
                 topology_service: Some(self.topology_service.clone()),
                 vpn_exit_gateway_identity, // Exclude VPN exit gateway during random selection
                 bandwidth_command_tx: self.bandwidth_command_tx.clone(),
-                excluded_manager: self.excluded_manager.clone(),
+                excluded_gateway_selectors_manager: self.excluded_gateway_selectors_manager.clone(),
             })
             .await?;
 
@@ -3030,7 +3032,9 @@ impl NymVpnService {
         &mut self,
         selector: GatewaySelector,
     ) -> Result<(), GatewaySelectorsError> {
-        self.excluded_manager.add_excluded(selector).await?;
+        self.excluded_gateway_selectors_manager
+            .add_excluded(selector)
+            .await?;
         // Pre-computed selections may use what was just excluded.
         self.gateway_provider.reset_selections().await;
         Ok(())
@@ -3040,16 +3044,22 @@ impl NymVpnService {
         &mut self,
         selector: GatewaySelector,
     ) -> Result<(), GatewaySelectorsError> {
-        self.excluded_manager.remove_excluded(selector).await?;
+        self.excluded_gateway_selectors_manager
+            .remove_excluded(selector)
+            .await?;
         // Let the next selections use what is allowed again.
         self.gateway_provider.reset_selections().await;
         Ok(())
     }
 
     fn handle_get_excluded_gateway_selectors(&self, tx: oneshot::Sender<ExcludedGatewaySelectors>) {
-        let excluded_manager = self.excluded_manager.clone();
+        let excluded_gateway_selectors_manager = self.excluded_gateway_selectors_manager.clone();
         tokio::spawn(async move {
-            let res = excluded_manager.get_cache().read().await.clone();
+            let res = excluded_gateway_selectors_manager
+                .get_cache()
+                .read()
+                .await
+                .clone();
             let _ = tx.send(res);
         });
     }

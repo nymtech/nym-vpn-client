@@ -427,7 +427,13 @@ impl LazySocks5 {
         let mut medium_score_nodes = Vec::new();
         let mut excluded_by_score = 0;
 
-        let filters = GatewayFilters::from(&shared.config.excluded_manager.get_filters().await);
+        let filters = GatewayFilters::from(
+            &shared
+                .config
+                .excluded_gateway_selectors_manager
+                .get_filters()
+                .await,
+        );
 
         for (node, nr_address, socks5_score) in nymnodes
             .into_iter()
