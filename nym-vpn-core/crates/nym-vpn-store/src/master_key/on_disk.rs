@@ -62,34 +62,34 @@ impl OnDiskMasterKeyStorage {
             .await
             .map_err(MasterKeyStorageError::Encrypt)?;
 
-        match self.write_new_file(&ciphertext).await {
-            Ok(()) => Ok(key),
-            Err(err) if err.kind() == IoErrorKind::AlreadyExists => {
-                // Another process created the key in the meantime
-                self.load()
-                    .await?
-                    .ok_or_else(|| self.io_error("read file", IoErrorKind::NotFound.into()))
-            }
-            Err(err) => Err(self.io_error("write file", err)),
-        }
+        self.write_atomic(&ciphertext)
+            .await
+            .map_err(|err| self.io_error("write file", err))?;
+        Ok(key)
     }
 
-    async fn write_new_file(&self, ciphertext: &[u8]) -> std::io::Result<()> {
+    async fn write_atomic(&self, ciphertext: &[u8]) -> std::io::Result<()> {
         if let Some(parent) = self.path.parent() {
             tokio::fs::create_dir_all(parent).await?;
         }
 
-        let mut file = OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&self.path)
-            .await?;
+        let temp_path = self.path.with_added_extension("tmp");
+        {
+            let mut file = OpenOptions::new()
+                .create(true)
+                .truncate(true)
+                .write(true)
+                .open(&temp_path)
+                .await?;
 
-        #[cfg(unix)]
-        file.set_permissions(Permissions::from_mode(0o600)).await?;
+            #[cfg(unix)]
+            file.set_permissions(Permissions::from_mode(0o600)).await?;
 
-        file.write_all(ciphertext).await?;
-        file.sync_all().await
+            file.write_all(ciphertext).await?;
+            file.sync_all().await?;
+        }
+
+        tokio::fs::rename(&temp_path, &self.path).await
     }
 
     fn io_error(&self, ctx: &'static str, source: std::io::Error) -> MasterKeyStorageError {
@@ -123,6 +123,20 @@ mod tests {
             .unwrap();
 
         assert_eq!(created.as_bytes(), loaded.as_bytes());
+    }
+
+    #[tokio::test]
+    async fn create_ignores_interrupted_write() {
+        let tempdir = tempfile::tempdir().unwrap();
+        let path = tempdir.path().join("encryption.key");
+        let temp_path = path.with_added_extension("tmp");
+        tokio::fs::write(&temp_path, b"partial").await.unwrap();
+        let storage = OnDiskMasterKeyStorage::new(&path, NoopStoreCipher);
+
+        let created = storage.load_or_create().await.unwrap();
+
+        assert_eq!(tokio::fs::read(&path).await.unwrap(), created.as_bytes());
+        assert!(!temp_path.exists());
     }
 
     #[tokio::test]
