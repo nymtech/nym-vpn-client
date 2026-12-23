@@ -49,21 +49,14 @@ extension CredentialsManager {
                 offlineMonitor: offlineMonitor,
                 eventListener: accountControllerEventListener
             )
+            let result: Result<T, Error>
             do {
-                // UniFFI doesn't forward cancellation to Rust, shutdown ends pending calls instead.
-                let result = try await withTaskCancellationHandler {
-                    try await body(controller)
-                } onCancel: {
-                    Task { await controller.shutdownAndWait() }
-                }
-                await controller.shutdownAndWait()
-                return result
+                result = .success(try await body(controller))
             } catch {
-                await controller.shutdownAndWait()
-                try Task.checkCancellation()
-
-                throw error
+                result = .failure(error)
             }
+            await controller.shutdownAndWait()
+            return try result.get()
         }
         accountControllerTask = Task {
             await withTaskCancellationHandler {
@@ -79,6 +72,18 @@ extension CredentialsManager {
         } onCancel: {
             task.cancel()
         }
+    }
+
+    /// UniFFI can't cancel a Rust call, so this leaves it behind for the controller shutdown to end.
+    private func stopWaitingOnCancel(_ call: @escaping @Sendable () async throws -> Void) async throws {
+        let (finished, finish) = AsyncStream<Void>.makeStream()
+        let task = Task {
+            defer { finish.finish() }
+            try await call()
+        }
+        for await _ in finished {}
+        try Task.checkCancellation()
+        try await task.value
     }
 
     func prepareRegisteredAccount(environment env: NymEnvironment) async throws {
@@ -210,8 +215,10 @@ extension CredentialsManager {
                 logger: logger
             ) {
                 try await withController { controller in
-                    try await controller.waitForAccountReadyToConnect(timeout: timeout)
-                    try await controller.waitForTicketbooks(timeout: timeout)
+                    try await self.stopWaitingOnCancel {
+                        try await controller.waitForAccountReadyToConnect(timeout: timeout)
+                        try await controller.waitForTicketbooks(timeout: timeout)
+                    }
                     return ZkNymPrefetchResult.fetchedTickets
                 }
             }
