@@ -60,6 +60,10 @@ class VpnCoreController(
 		private const val CORE_LOG_FILE = "libnymvpn.log"
 		private const val CORE_DISCONNECT_TIMEOUT_MS = 10_000L
 		private const val CORE_STATE_POLL_MS = 250L
+
+		/** The level the core logger started with. The logger is set once per process, so this outlives a service restart. */
+		@Volatile
+		private var debugLogAtInit: Boolean? = null
 	}
 
 	private val configRepo: CoreVpnConfigRepository by lazy(LazyThreadSafetyMode.NONE) {
@@ -138,7 +142,7 @@ class VpnCoreController(
 	suspend fun getConfig(): CoreVpnConfig {
 		val prefs = configRepo.getLocalPrefs()
 		val rustConfig = requireCoreSender { it.getConfig() }
-		return rustConfig.asCoreVpnConfig(prefs)
+		return rustConfig.asCoreVpnConfig(prefs, debugLogAtInit)
 	}
 
 	suspend fun applyUpdate(patch: CoreVpnConfigUpdate): ConfigResult = applyUpdates(listOf(patch))
@@ -395,6 +399,7 @@ class VpnCoreController(
 		// Leftover from the old log location
 		runCatching { File(storagePath, CORE_LOG_FILE).delete() }
 		initLogger(serviceLogFile, level, sentryMonitoring = sentry)
+		if (debugLogAtInit == null) debugLogAtInit = enableDebugLog
 
 		val env =
 			if (useMainnetFallback) {
@@ -550,7 +555,7 @@ class VpnCoreController(
 
 private fun Int.toUShortClamped(): UShort = coerceIn(UShort.MIN_VALUE.toInt(), UShort.MAX_VALUE.toInt()).toUShort()
 
-private fun VpnServiceConfig.asCoreVpnConfig(localPrefs: LocalVpnPrefs): CoreVpnConfig = CoreVpnConfig(
+private fun VpnServiceConfig.asCoreVpnConfig(localPrefs: LocalVpnPrefs, debugLogActive: Boolean?): CoreVpnConfig = CoreVpnConfig(
 	entryPoint = entryPoint,
 	exitPoint = exitPoint,
 	mode = if (enableTwoHop) Tunnel.Mode.TWO_HOP_MIXNET else Tunnel.Mode.FIVE_HOP_MIXNET,
@@ -561,6 +566,7 @@ private fun VpnServiceConfig.asCoreVpnConfig(localPrefs: LocalVpnPrefs): CoreVpn
 	restrictedApps = localPrefs.restrictedApps,
 	network = localPrefs.network,
 	debugLog = localPrefs.debugLog,
+	debugLogActive = debugLogActive,
 	sentry = localPrefs.sentry,
 	adBlockingEnabled = enableAdBlocking,
 	stealthMode = frontingMode == FrontingMode.ALWAYS,

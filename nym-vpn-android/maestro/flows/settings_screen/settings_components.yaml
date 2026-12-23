@@ -100,7 +100,7 @@ tags:
 
 - scrollUntilVisible:
     element:
-      text: "Logs & data"
+      text: "Data, privacy & logs"
     direction: DOWN
 
 - scrollUntilVisible:

@@ -107,8 +107,9 @@ class SettingsSearchTest {
 		R.string.censorship_quic_title to "Disguise your traffic",
 		R.string.mixnet_tuning_traffic_off_title to "Background cover traffic rate",
 		R.string.mixnet_tuning_delays_title to "Packet mixing",
+		R.string.logs_level_title to "Your app logs",
 		R.string.optin_monitoring_title to "Your app errors & crashes",
-		R.string.privacy_diagnostic_tool to "Diagnostic tool",
+		R.string.diagnostic_run_button to "Run diagnostics",
 		R.string.dark_theme to "Dark theme",
 		R.string.light_theme to "Light theme",
 		R.string.language to "Language",
@@ -162,7 +163,7 @@ class SettingsSearchTest {
 		keywordRow(SettingsSection.CONNECTION, "Anti-censorship", SearchKeywords.antiCensorship),
 		row(SettingsSection.ROUTING, "Geo-exclusion", "Specific IP ranges connect directly"),
 		keywordRow(SettingsSection.APP, "Appearance", SearchKeywords.appearance),
-		keywordRow(SettingsSection.HELP_DATA, "Logs & data", SearchKeywords.logsAndData),
+		keywordRow(SettingsSection.HELP_DATA, "Data, privacy & logs", SearchKeywords.logsAndData),
 		row(SettingsSection.HELP_DATA, "Support"),
 	)
 
@@ -174,7 +175,7 @@ class SettingsSearchTest {
 
 	@Test
 	fun `a subpage keyword finds the row that opens that subpage`() {
-		assertEquals(listOf("Logs & data"), keywordFilter("crash"))
+		assertEquals(listOf("Data, privacy & logs"), keywordFilter("crash"))
 		assertEquals(listOf("Appearance"), keywordFilter("dark"))
 		assertEquals(listOf("Mixnet tuning"), keywordFilter("packet"))
 	}
@@ -239,7 +240,7 @@ class SettingsSearchTest {
 	@Test
 	fun `nothing is hidden, every row shows in the browse view`() {
 		assertEquals(
-			listOf("Kill switch", "Mixnet tuning", "Anti-censorship", "Geo-exclusion", "Appearance", "Logs & data", "Support"),
+			listOf("Kill switch", "Mixnet tuning", "Anti-censorship", "Geo-exclusion", "Appearance", "Data, privacy & logs", "Support"),
 			keywordFilter(""),
 		)
 	}
