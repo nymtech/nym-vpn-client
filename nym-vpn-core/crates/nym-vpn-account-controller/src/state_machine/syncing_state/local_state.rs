@@ -210,15 +210,9 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for SyncingLocalSt
                         // (memory + disk) so a restart doesn't try to register again, without
                         // needing a full re-fetch.
                         if device_registration
-                            && let Some(mut summary) = shared_state.summary.clone()
-                            && !summary.is_device_active
+                            && let Err(err) = shared_state.mark_device_as_active().await
                         {
-                            summary.is_device_active = true;
-                            // Guarded above: we only register when a slot is free, so this is > 0.
-                            summary.remaining_devices = summary.remaining_devices.saturating_sub(1);
-                            if let Err(err) = shared_state.store_summary(summary).await {
-                                trace_err_chain!(err, "failed to store account summary");
-                            }
+                            trace_err_chain!(err, "failed to store account summary");
                         }
                         NextAccountControllerState::NewState(ReadyState::enter(shared_state).await)
                     }
@@ -293,7 +287,11 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for SyncingLocalSt
                     AccountCommand::ObtainTicketbooks(return_sender) => return_sender.send(Err(Error::AccountNotDecentralised)),
                     AccountCommand::RegisterDevice(return_sender) => {
                         let res = handler::handle_register_device(shared_state).await;
+                        let registered = res.is_ok();
                         return_sender.send(res);
+                        if registered {
+                            return NextAccountControllerState::NewState(SyncingLocalState::enter(shared_state).await);
+                        }
                     },
                     AccountCommand::RefreshAccountState(return_sender, force) => {
                         return_sender.send(Ok(()));

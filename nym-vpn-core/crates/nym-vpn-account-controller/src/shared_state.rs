@@ -284,6 +284,18 @@ impl<C: ConnectivityMonitor> SharedAccountState<C> {
         Ok(())
     }
 
+    /// Marks the device as active in the cached summary, so that it doesn't have to be fetched again.
+    pub(crate) async fn mark_device_as_active(&mut self) -> Result<()> {
+        match self.summary.clone() {
+            Some(mut summary) if !summary.is_device_active => {
+                summary.is_device_active = true;
+                summary.remaining_devices = summary.remaining_devices.saturating_sub(1);
+                self.store_summary(summary).await
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// Marks the cached summary as stale and persists it. No-op when no summary is cached.
     pub(crate) async fn mark_summary_as_stale(&mut self) -> Result<()> {
         let Some(summary) = &mut self.summary else {

@@ -11,7 +11,7 @@ use nym_vpn_account::{VpnAccount, derive_ecash_keypair, generate_mnemonic};
 use nym_vpn_api_client::{
     VpnApiClient,
     error::UNREGISTER_NON_EXISTENT_DEVICE_CODE_ID,
-    response::extract_error_response,
+    response::{NymVpnDevice, NymVpnDeviceStatus, extract_error_response},
     types::{Device, DeviceStatus, Platform, VpnAccountMode},
 };
 use nym_vpn_lib_types::{
@@ -431,8 +431,11 @@ pub(crate) async fn handle_register_device<C: ConnectivityMonitor>(
         .map(|state| &state.account_identity)
         .ok_or(Error::NoAccountStored)?;
 
-    if is_device_registered(&shared_state.vpn_api_client, &account.id, device).await? {
+    let registered_device = if let Some(registered_device) =
+        get_registered_device(&shared_state.vpn_api_client, &account.id, device).await?
+    {
         tracing::debug!("Device is already registered");
+        registered_device
     } else {
         tracing::info!("Registering device with the account");
         let vpn_account = shared_state.load_vpn_api_account().await?;
@@ -442,7 +445,13 @@ pub(crate) async fn handle_register_device<C: ConnectivityMonitor>(
             .await
             .inspect_err(|err| {
                 trace_err_chain!(err, "failed to register device");
-            })?;
+            })?
+    };
+
+    if registered_device.status == NymVpnDeviceStatus::Active
+        && let Err(err) = shared_state.mark_device_as_active().await
+    {
+        trace_err_chain!(err, "failed to store account summary");
     }
     Ok(())
 }
@@ -473,15 +482,15 @@ pub(crate) async fn handle_register_device_on_login<C: ConnectivityMonitor>(
     }
 }
 
-async fn is_device_registered(
+async fn get_registered_device(
     vpn_api_client: &VpnApiClient,
     account_id: &str,
     device: &Device,
-) -> Result<bool> {
+) -> Result<Option<NymVpnDevice>> {
     match vpn_api_client.get_device_by_id(account_id, device).await {
-        Ok(_) => Ok(true),
+        Ok(registered_device) => Ok(Some(registered_device)),
         Err(err) if extract_error_response(&err).is_some_and(|r| r.is_device_not_found()) => {
-            Ok(false)
+            Ok(None)
         }
         Err(err) => Err(err.into()),
     }
