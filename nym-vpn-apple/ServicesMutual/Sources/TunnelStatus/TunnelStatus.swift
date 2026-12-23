@@ -176,6 +176,7 @@ extension ErrorStateReason: @retroactive Codable {
         case needsRelaxedIndependenceCriteria
         case needsDeviceLocation
         case connectionAttemptsExceeded
+        case deviceNotRegistered
     }
 
     public init(from decoder: Decoder) throws {
@@ -242,6 +243,8 @@ extension ErrorStateReason: @retroactive Codable {
                 self = .needsDeviceLocation
             case .connectionAttemptsExceeded:
                 self = .connectionAttemptsExceeded
+            case .deviceNotRegistered:
+                self = .deviceNotRegistered
             }
         }
     }
@@ -307,6 +310,8 @@ extension ErrorStateReason: @retroactive Codable {
             .needsDeviceLocation
         case .connectionAttemptsExceeded:
             .connectionAttemptsExceeded
+        case .deviceNotRegistered:
+            .deviceNotRegistered
         case .internal:
             nil
         }
