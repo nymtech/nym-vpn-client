@@ -68,6 +68,13 @@ where
             .map_err(|err| Error::AccountStore(Box::new(err)))
     }
 
+    pub async fn is_mnemonic_stored(&self) -> Result<bool> {
+        self.storage
+            .is_mnemonic_stored()
+            .await
+            .map_err(|err| Error::AccountStore(Box::new(err)))
+    }
+
     pub async fn load_account_information(&self) -> Result<Option<StoredAccountInformation>> {
         self.storage
             .load_account()

@@ -159,9 +159,14 @@ where
         // Setup the account storage, which is used to store the account and device keys
         let account_storage = AccountStorage::from(storage);
 
-        // Load remaining state that may fail
-        let account = account_storage.load_account_information().await?;
-        // todo: log out on failure to load account information?
+        // An interrupted log-out leaves account information without the mnemonic.
+        // TODO: verify that on iOS `is_mnemonic_stored` works in the network extension, since the shared
+        // keychain item requires user presence.
+        let account = if account_storage.is_mnemonic_stored().await? {
+            account_storage.load_account_information().await?
+        } else {
+            None
+        };
 
         // The summary is a cache, so it is fetched again when it cannot be loaded.
         let summary = match account {
