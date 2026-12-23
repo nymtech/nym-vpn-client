@@ -5,6 +5,7 @@ use std::{path::PathBuf, sync::Arc};
 
 use nym_gateway_selectors::{
     GatewaySelectorsError as LibGatewaySelectorsError, GatewaySelectorsManager, RecentsManager,
+    exclusion::SharedExcludedGatewaySelectors,
 };
 use nym_vpn_lib_types::{
     ExcludedGatewaySelectors, FavoriteGatewaySelectors, GatewaySelector, RecentGateways, TunnelType,
@@ -82,39 +83,7 @@ pub async fn get_recent_gateways_no_service(
         .map_err(GatewaySelectorsInnerError::Recents)?)
 }
 
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn add_exclusion_no_service(data_dir: PathBuf, selector: GatewaySelector) -> Result<()> {
-    GatewaySelectorsManager::new_excluded(&data_dir)
-        .await
-        .add_excluded(selector)
-        .await
-        .map_err(GatewaySelectorsInnerError::Excluded)?;
-    Ok(())
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn remove_exclusion_no_service(
-    data_dir: PathBuf,
-    selector: GatewaySelector,
-) -> Result<()> {
-    GatewaySelectorsManager::new_excluded(&data_dir)
-        .await
-        .remove_excluded(selector)
-        .await
-        .map_err(GatewaySelectorsInnerError::Excluded)?;
-    Ok(())
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-pub async fn get_exclusions_no_service(data_dir: PathBuf) -> ExcludedGatewaySelectors {
-    GatewaySelectorsManager::new_excluded(&data_dir)
-        .await
-        .get_cache()
-        .read()
-        .await
-        .clone()
-}
-
+/// Edits `favorites.json`, a client-side file the vpn service never reads.
 #[derive(uniffi::Object)]
 pub struct FavoritesController {
     favorites_manager: Arc<RwLock<GatewaySelectorsManager<FavoriteGatewaySelectors>>>,
@@ -184,5 +153,47 @@ impl FavoritesController {
 
     pub async fn get_favorites(&self) -> FavoriteGatewaySelectors {
         self.favorites_manager.read().await.get_cache().clone()
+    }
+}
+
+/// Edits `excluded.json`, which the vpn service reads when it selects gateways.
+///
+/// Kept apart from [`FavoritesController`] because the two files live in different folders:
+/// the service loads exclusions from its per-network folder, while favorites are not
+/// network-scoped. A service that is already running keeps its own copy of the list, so an
+/// edit made here applies from the next time the service loads the file.
+#[derive(uniffi::Object)]
+pub struct ExclusionsController {
+    exclusions_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
+}
+
+#[uniffi::export(async_runtime = "tokio")]
+impl ExclusionsController {
+    /// `network_data_dir` must be the folder the vpn service uses for the current network,
+    /// i.e. `data_dir.join(network_name)`.
+    #[uniffi::constructor]
+    pub async fn open(network_data_dir: PathBuf) -> Self {
+        let exclusions_manager = GatewaySelectorsManager::new_excluded(&network_data_dir).await;
+        Self { exclusions_manager }
+    }
+
+    pub async fn add_exclusion(&self, selector: GatewaySelector) -> Result<()> {
+        self.exclusions_manager
+            .add_excluded(selector)
+            .await
+            .map_err(GatewaySelectorsInnerError::Excluded)?;
+        Ok(())
+    }
+
+    pub async fn remove_exclusion(&self, selector: GatewaySelector) -> Result<()> {
+        self.exclusions_manager
+            .remove_excluded(selector)
+            .await
+            .map_err(GatewaySelectorsInnerError::Excluded)?;
+        Ok(())
+    }
+
+    pub async fn get_exclusions(&self) -> ExcludedGatewaySelectors {
+        self.exclusions_manager.get_cache().read().await.clone()
     }
 }

@@ -36,7 +36,7 @@ impl GatewaySelectorsManager<SharedExcludedGatewaySelectors> {
     }
 
     pub async fn add_excluded(
-        &mut self,
+        &self,
         selector: GatewaySelector,
     ) -> Result<(), GatewaySelectorsError> {
         let mut lock = self.cache.write().await;
@@ -49,7 +49,7 @@ impl GatewaySelectorsManager<SharedExcludedGatewaySelectors> {
     }
 
     pub async fn remove_excluded(
-        &mut self,
+        &self,
         selector: GatewaySelector,
     ) -> Result<(), GatewaySelectorsError> {
         let mut lock = self.cache.write().await;
@@ -133,7 +133,7 @@ mod tests {
     #[tokio::test]
     async fn adding_twice_keeps_a_single_entry() {
         let dir = tempfile::tempdir().unwrap();
-        let mut manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
+        let manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
 
         manager.add_excluded(country("FR")).await.unwrap();
         manager.add_excluded(country("FR")).await.unwrap();
@@ -144,7 +144,7 @@ mod tests {
     #[tokio::test]
     async fn remove_only_drops_the_matching_selector() {
         let dir = tempfile::tempdir().unwrap();
-        let mut manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
+        let manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
         manager.add_excluded(gateway()).await.unwrap();
         manager.add_excluded(country("FR")).await.unwrap();
 
@@ -160,7 +160,7 @@ mod tests {
     #[tokio::test]
     async fn clones_share_the_exclusion_list() {
         let dir = tempfile::tempdir().unwrap();
-        let mut service_side = GatewaySelectorsManager::new_excluded(dir.path()).await;
+        let service_side = GatewaySelectorsManager::new_excluded(dir.path()).await;
         let provider_side = service_side.clone();
 
         service_side.add_excluded(country("FR")).await.unwrap();
@@ -174,7 +174,7 @@ mod tests {
     #[tokio::test]
     async fn every_selector_maps_to_its_negative_filter() {
         let dir = tempfile::tempdir().unwrap();
-        let mut manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
+        let manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
         for selector in [gateway(), country("FR"), region("California")] {
             manager.add_excluded(selector).await.unwrap();
         }
@@ -192,7 +192,7 @@ mod tests {
     #[tokio::test]
     async fn added_exclusions_survive_a_restart() {
         let dir = tempfile::tempdir().unwrap();
-        let mut manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
+        let manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
         manager.add_excluded(gateway()).await.unwrap();
         manager.add_excluded(country("FR")).await.unwrap();
         drop(manager);
@@ -205,7 +205,7 @@ mod tests {
     #[tokio::test]
     async fn remaining_exclusions_survive_a_restart_after_a_removal() {
         let dir = tempfile::tempdir().unwrap();
-        let mut manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
+        let manager = GatewaySelectorsManager::new_excluded(dir.path()).await;
         manager.add_excluded(gateway()).await.unwrap();
         manager.add_excluded(country("FR")).await.unwrap();
         manager.remove_excluded(gateway()).await.unwrap();
