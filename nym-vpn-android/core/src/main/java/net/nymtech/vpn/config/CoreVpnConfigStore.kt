@@ -25,6 +25,16 @@ private const val DS_NAME = "core_vpn_config"
 
 private val Context.coreVpnDataStore by preferencesDataStore(name = DS_NAME)
 
+// Replaces ENV_SENTRY, which the onboarding screen used to set from the network stats switch. Those
+// values can't be trusted as consent, so they are no longer read and error reports start off again.
+private val KEY_ERROR_REPORTS_CONSENT = booleanPreferencesKey("ERROR_REPORTS_CONSENT")
+
+internal fun Preferences.errorReportsConsent(): Boolean = this[KEY_ERROR_REPORTS_CONSENT] ?: false
+
+internal fun MutablePreferences.setErrorReportsConsent(enabled: Boolean) {
+	this[KEY_ERROR_REPORTS_CONSENT] = enabled
+}
+
 /**
  * Local-only VPN preference store.
  *
@@ -47,7 +57,6 @@ class CoreVpnConfigStore(private val context: Context) {
 
 		private val KEY_ENV_NETWORK = stringPreferencesKey("ENV_NETWORK")
 		private val KEY_ENV_DEBUG = booleanPreferencesKey("ENV_DEBUG")
-		private val KEY_ENV_SENTRY = booleanPreferencesKey("ENV_SENTRY")
 		private val KEY_AD_BLOCKING = booleanPreferencesKey("AD_BLOCKING_ENABLED")
 		private val KEY_STEALTH_MODE = booleanPreferencesKey("STEALTH_MODE_ENABLED")
 		private val KEY_NODE_FAMILIES_NOTIFICATIONS = booleanPreferencesKey("NODE_FAMILIES_NOTIFICATIONS_ENABLED")
@@ -120,7 +129,7 @@ class CoreVpnConfigStore(private val context: Context) {
 		return LocalVpnPrefs(
 			network = network,
 			debugLog = this[KEY_ENV_DEBUG] ?: false,
-			sentry = this[KEY_ENV_SENTRY] ?: false,
+			sentry = errorReportsConsent(),
 			bypassLan = this[KEY_BYPASS_LAN] ?: false,
 			restrictedApps = decodeList(this[KEY_RESTRICTED_APPS]),
 		)
@@ -129,7 +138,7 @@ class CoreVpnConfigStore(private val context: Context) {
 	private fun MutablePreferences.fromLocalPrefs(prefs: LocalVpnPrefs) {
 		this[KEY_ENV_NETWORK] = prefs.network.networkName().uppercase()
 		this[KEY_ENV_DEBUG] = prefs.debugLog
-		this[KEY_ENV_SENTRY] = prefs.sentry
+		setErrorReportsConsent(prefs.sentry)
 		this[KEY_BYPASS_LAN] = prefs.bypassLan
 		this[KEY_RESTRICTED_APPS] = encodeList(prefs.restrictedApps)
 	}
