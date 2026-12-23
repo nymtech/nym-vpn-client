@@ -5,6 +5,8 @@ use std::sync::Arc;
 
 use nym_common::ErrorExt;
 use nym_gateway_selectors::GatewaySelectorsError;
+#[cfg(target_os = "android")]
+use nym_secure_enclave::SecureEnclaveError;
 use nym_vpn_lib::service::{
     AccountLinksError, ClientRequest, GeoExclusionConfigError, ListGatewaysError,
     SetCustomDnsError, SetTransportPreferenceError, VpnServiceCommand,
@@ -592,5 +594,24 @@ impl NymVpnServiceCommandSender {
             .send_and_wait(VpnServiceCommand::GetExcludedGatewaySelectors, ())
             .await?;
         Ok(excluded_gateway_selectors)
+    }
+}
+
+#[cfg(target_os = "android")]
+#[uniffi::export(async_runtime = "tokio")]
+impl NymVpnServiceCommandSender {
+    /// Authenticates the user, so that keys requiring user presence can be used without
+    /// prompting until `lock_keychain()` is called. `reason` is shown to the user.
+    pub async fn unlock_keychain(&self, reason: String) -> Result<(), SecureEnclaveError> {
+        self.send_and_wait(VpnServiceCommand::UnlockKeychain, reason)
+            .await
+            .map_err(|err| SecureEnclaveError::Other(err.to_string()))?
+    }
+
+    /// Revokes the authentication obtained with `unlock_keychain()`.
+    pub async fn lock_keychain(&self) -> Result<(), SecureEnclaveError> {
+        self.send_and_wait(VpnServiceCommand::LockKeychain, ())
+            .await
+            .map_err(|err| SecureEnclaveError::Other(err.to_string()))?
     }
 }

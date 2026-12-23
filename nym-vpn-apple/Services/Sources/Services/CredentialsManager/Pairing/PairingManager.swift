@@ -19,6 +19,7 @@ public final class PairingManager: ObservableObject {
 
     private let credentialsManager: CredentialsManager
     private let logger = Logger(label: "PairingManager")
+    private var session: PairingSession?
     private var queue: Task<Void, Never>?
     private var eventsTask: Task<Void, Never>?
 #if os(iOS)
@@ -76,7 +77,7 @@ public final class PairingManager: ObservableObject {
 #if os(macOS)
                 let disconnects = manager.daemonDisconnects
 #endif
-                let qr = try await manager.credentialsManager.startPairing()
+                let qr = try await manager.beginSession().startPairing()
 #if os(macOS)
                 // The daemon restarted meanwhile, so the code can't pair.
                 guard disconnects == manager.daemonDisconnects else {
@@ -97,13 +98,13 @@ public final class PairingManager: ObservableObject {
 
     public func confirmCode() async {
         await serialized { manager in
-            guard case let .confirmCode(_, sessionId) = manager.state else { return }
+            guard case let .confirmCode(_, sessionId) = manager.state, let session = manager.session else { return }
             manager.state = .sharingAccount
             do {
-                try await manager.credentialsManager.verifiedPairingPin(sessionId: sessionId)
+                try await session.verifiedPin(sessionId: sessionId)
                 manager.logger.info("Account shared, session \(sessionId)")
                 manager.state = .accountShared
-                await manager.credentialsManager.closePairingController()
+                await manager.closeSession()
             } catch {
                 await manager.fail(with: PairingError(error))
             }
@@ -116,12 +117,12 @@ public final class PairingManager: ObservableObject {
         let result = await serialized { manager -> Result<UInt32, PairingError> in
             await manager.cancelActiveSession()
             do {
-                let confirmation = try await manager.credentialsManager.scannedPairingKey(publicKey)
+                let confirmation = try await manager.beginSession().scannedKey(publicKey)
                 manager.state = .waitingForCode(sessionId: confirmation.sessionId)
                 return .success(confirmation.sessionId)
             } catch {
                 manager.state = .idle
-                await manager.credentialsManager.closePairingController()
+                await manager.closeSession()
                 return .failure(PairingError(error))
             }
         }
@@ -160,21 +161,32 @@ private extension PairingManager {
         return await task.value
     }
 
+    func beginSession() async throws -> PairingSession {
+        let session = try await credentialsManager.beginPairingSession()
+        self.session = session
+        return session
+    }
+
+    func closeSession() async {
+        await session?.close()
+        session = nil
+    }
+
     func cancelActiveSession() async {
         if state.activeSessionId != nil {
             state = .idle
             do {
-                try await credentialsManager.cancelPairingProcess()
+                try await session?.cancel()
             } catch {
                 logger.warning("Cancel failed: \(PairingError(error))")
             }
         }
-        await credentialsManager.closePairingController()
+        await closeSession()
     }
 
     func fail(with error: PairingError) async {
         state = .failed(error)
-        await credentialsManager.closePairingController()
+        await closeSession()
     }
 
     func endActiveSession(_ sessionId: UInt32? = nil) async {
@@ -204,13 +216,13 @@ private extension PairingManager {
             switch state {
             case .waitingForCode, .waitingForApproval:
                 // Login processing registers this device.
-                await credentialsManager.closePairingController()
+                await closeSession()
                 state = .signedIn
             default:
                 return
             }
         case .timedOut:
-            await credentialsManager.closePairingController()
+            await closeSession()
             state = .expired
         case .cancelled:
             await fail(with: .sessionEnded)

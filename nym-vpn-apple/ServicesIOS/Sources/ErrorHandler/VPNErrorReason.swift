@@ -124,6 +124,8 @@ public enum VPNErrorReason: LocalizedError {
             self = .accountControllerError(details: "free pass already redeemed")
         case .RecurringSubscriptionActive:
             self = .accountControllerError(details: "recurring subscription active")
+        case let .CreateEcashKeyPair(details: details):
+            self = .accountControllerError(details: "failed to create ecash keypair: \(details)")
         case let .InitLogs(details: details):
             self = .initLogs(details: details)
         case let .DeeplinkError(details: details):

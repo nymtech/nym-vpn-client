@@ -28,6 +28,7 @@ const KEY_SECRET_LABEL: &[u8] = b"net.nymtech.vpn.pem-key-secret.v1";
 pub enum StoreFile {
     AccountSummary,
     AccountInfo,
+    Mnemonic,
 }
 
 impl StoreFile {
@@ -35,6 +36,7 @@ impl StoreFile {
         match self {
             StoreFile::AccountSummary => b"net.nymtech.vpn.account-summary-key.v1",
             StoreFile::AccountInfo => b"net.nymtech.vpn.account-info-key.v1",
+            StoreFile::Mnemonic => b"net.nymtech.vpn.mnemonic-key.v1",
         }
     }
 }
@@ -172,10 +174,12 @@ mod tests {
         let account = master_key
             .derive_store_cipher(StoreFile::AccountInfo)
             .unwrap();
+        let mnemonic = master_key.derive_store_cipher(StoreFile::Mnemonic).unwrap();
 
         let encrypted = summary.encrypt(b"data").await.unwrap();
 
         assert!(account.decrypt(&encrypted).await.is_err());
+        assert!(mnemonic.decrypt(&encrypted).await.is_err());
         assert_eq!(
             master_key
                 .derive_store_cipher(StoreFile::AccountSummary)

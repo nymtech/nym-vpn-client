@@ -24,6 +24,7 @@ import net.nymtech.nymvpn.ui.screens.main.modal.ExpiryReminderModal
 import net.nymtech.nymvpn.ui.screens.settings.components.ExpiryState
 import net.nymtech.nymvpn.util.extensions.toUserMessage
 import nym_vpn_lib_types.AccountControllerState
+import nym_vpn_lib_types.ErrorStateReason
 
 @Composable
 fun MainAlerts(
@@ -35,6 +36,7 @@ fun MainAlerts(
 	expiryBannerDismissed: Boolean,
 	hasSubscriptionHistory: Boolean,
 	onRetryConnect: () -> Unit,
+	onRegisterDevice: () -> Unit,
 	onDismissExpiryBanner: () -> Unit,
 	onRenewSubscription: () -> Unit,
 	onNavigateToSelectPlan: () -> Unit,
@@ -106,6 +108,7 @@ fun MainAlerts(
 	}
 
 	val retryLabel = stringResource(R.string.try_reconnecting)
+	val registerDeviceLabel = stringResource(R.string.register_device)
 	val connectionFailedLabel = stringResource(R.string.connection_failed)
 	LaunchedEffect(connectionState) {
 		when (val state = connectionState) {
@@ -113,7 +116,11 @@ fun MainAlerts(
 				AlertMessage(
 					type = AlertType.Error,
 					title = state.reason.toUserMessage(context).ifEmpty { connectionFailedLabel },
-					action = AlertAction(retryLabel) { onRetryConnect() },
+					action = if (state.reason is ErrorStateReason.DeviceNotRegistered) {
+						AlertAction(registerDeviceLabel) { onRegisterDevice() }
+					} else {
+						AlertAction(retryLabel) { onRetryConnect() }
+					},
 					duration = Long.MAX_VALUE,
 					id = AlertId.ConnectionError,
 					dismissable = true,

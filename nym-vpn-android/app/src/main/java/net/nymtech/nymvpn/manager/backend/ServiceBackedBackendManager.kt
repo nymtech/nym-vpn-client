@@ -236,17 +236,23 @@ class ServiceBackedBackendManager @Inject constructor(
 	}
 
 	override suspend fun storeMnemonic(mnemonic: String) {
-		serviceConnectionManager.withApi { it.storeMnemonic(mnemonic) }
+		serviceConnectionManager.withUnlockedApi { it.storeMnemonic(mnemonic) }
 		refreshIdentityState()
 	}
 
 	override suspend fun removeMnemonic() {
-		serviceConnectionManager.withApi { it.removeMnemonic() }
+		serviceConnectionManager.withApi {
+			it.removeMnemonic()
+			it.lockKeychain()
+		}
 		if (!refreshIdentityState()) clearIdentityState()
 	}
 
 	override suspend fun deleteAccount() {
-		serviceConnectionManager.withApi { it.deleteAccount() }
+		serviceConnectionManager.withUnlockedApi {
+			it.deleteAccount()
+			it.lockKeychain()
+		}
 		if (!refreshIdentityState()) clearIdentityState()
 	}
 
@@ -282,18 +288,21 @@ class ServiceBackedBackendManager @Inject constructor(
 
 	override suspend fun removeExcludedGatewaySelector(selector: GatewaySelector) = serviceConnectionManager.withApi { it.removeExcludedGatewaySelector(selector) }
 
-	override suspend fun getMnemonic(): List<String> = serviceConnectionManager.withApi { it.getStoredMnemonic().split(" ") }
+	override suspend fun getMnemonic(): List<String> = serviceConnectionManager.withUnlockedApi { it.getStoredMnemonic().split(" ") }
 	override suspend fun createAccount(freepass: String?): CreateAccountResult {
-		val result = serviceConnectionManager.withApiResult(FreepassError, { CreateAccountResult.Failed(CreateAccountError.from(it)) }) { it.createAccount(freepass) }
+		val result = serviceConnectionManager.withUnlockedApiResult(FreepassError, { CreateAccountResult.Failed(CreateAccountError.from(it)) }) { it.createAccount(freepass) }
 		if (result is CreateAccountResult.Created) refreshIdentityState()
 		return result
 	}
-	override suspend fun redeemFreepass(code: String): FreepassResult = serviceConnectionManager.withApiResult(FreepassError, FreepassResult::Failed) { it.redeemFreepass(code) }
-	override suspend fun registerAccount(purchaseToken: String?): String = serviceConnectionManager.withApi { it.registerAccount(purchaseToken) }
+	override suspend fun redeemFreepass(code: String): FreepassResult = serviceConnectionManager.withUnlockedApiResult(FreepassError, FreepassResult::Failed) { it.redeemFreepass(code) }
+	override suspend fun registerAccount(purchaseToken: String?): String = serviceConnectionManager.withUnlockedApi { it.registerAccount(purchaseToken) }
 	override suspend fun refreshAccount() {
 		serviceConnectionManager.withApi { it.refreshAccount() }
 		refreshAccountSummary()
 	}
+
+	// The core registers an unknown device during account refresh once the keychain is unlocked.
+	override suspend fun registerDevice() = serviceConnectionManager.withUnlockedApi { it.refreshAccount() }
 
 	private suspend fun refreshAccountSummary() {
 		val summary = runCatching {
@@ -329,12 +338,12 @@ class ServiceBackedBackendManager @Inject constructor(
 			kind = kind,
 			name = "default",
 		)
-		return serviceConnectionManager.withApi { it.getAutologinDeeplink(params = params) }
+		return serviceConnectionManager.withUnlockedApi { it.getAutologinDeeplink(params = params) }
 	}
 
 	override suspend fun storeDeeplinkAccount(url: String) {
 		try {
-			serviceConnectionManager.withApi { it.storeDeeplinkAccount(url = url) }
+			serviceConnectionManager.withUnlockedApi { it.storeDeeplinkAccount(url = url) }
 		} finally {
 			refreshIdentityState()
 		}

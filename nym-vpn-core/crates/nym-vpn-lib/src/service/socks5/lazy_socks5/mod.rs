@@ -14,6 +14,7 @@ use nym_gateway_selectors::{GatewaySelectorsManager, exclusion::SharedExcludedGa
 use nym_network_defaults::v2::NymNetworkDetails;
 use nym_sdk::mixnet::Socks5MixnetClient;
 use nym_vpn_lib_types::{TunnelConnectionData, TunnelState, TunnelType};
+use nym_vpn_store::master_key::StorageKeys;
 use std::{
     net::SocketAddr,
     path::PathBuf,
@@ -64,6 +65,8 @@ pub struct LazySocks5Config {
     pub bandwidth_command_tx: BandwidthControllerRequestSender,
     /// Manager for user-excluded gateway selectors
     pub excluded_gateway_selectors_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
+    /// Keys encrypting the mixnet client databases and private keys
+    pub storage_keys: StorageKeys,
 }
 
 /// Errors from the LazySocks5
@@ -407,6 +410,7 @@ impl LazySocks5Handle {
 mod tests {
     use super::*;
     use nym_vpn_lib_types::TunnelState;
+    use nym_vpn_store::master_key::MasterKey;
     use std::time::Duration;
 
     /// Helper to create a minimal test configuration
@@ -429,6 +433,9 @@ mod tests {
             ),
             excluded_gateway_selectors_manager: GatewaySelectorsManager::new_excluded(dir.path())
                 .await,
+            storage_keys: MasterKey::generate(&mut rand::rng())
+                .derive_storage_keys()
+                .unwrap(),
         }
     }
 

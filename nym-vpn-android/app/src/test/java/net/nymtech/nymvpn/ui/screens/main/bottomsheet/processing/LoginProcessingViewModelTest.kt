@@ -152,6 +152,7 @@ private class FakeBackendManager(initialAccountState: AccountControllerState = A
 	}
 
 	override suspend fun refreshAccount() = Unit
+	override suspend fun registerDevice() = Unit
 
 	override suspend fun stopTunnel() = unsupported()
 	override suspend fun startTunnel(relaxGatewayIndependence: Boolean) = unsupported()

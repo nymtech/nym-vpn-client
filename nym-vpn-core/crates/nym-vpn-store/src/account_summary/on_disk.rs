@@ -148,6 +148,9 @@ impl OnDiskAccountSummaryStorage {
             file.write_all(ciphertext)
                 .await
                 .map_err(|err| temp_io_error("write file", err))?;
+            file.flush()
+                .await
+                .map_err(|err| temp_io_error("flush file", err))?;
             file.sync_all()
                 .await
                 .map_err(|err| temp_io_error("sync file", err))?;

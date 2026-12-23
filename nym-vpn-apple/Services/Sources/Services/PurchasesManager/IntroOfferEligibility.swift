@@ -9,7 +9,7 @@ import StoreKit
 
     /// Runs `body` with lookups bound to one account controller. Throws when the lookups cannot be opened.
     func withIntroOfferEligibilityLookups<T: Sendable>(
-        _ body: @Sendable (IntroOfferEligibilityLookups) async -> T
+        _ body: @escaping @Sendable (IntroOfferEligibilityLookups) async -> T
     ) async throws -> T
 }
 

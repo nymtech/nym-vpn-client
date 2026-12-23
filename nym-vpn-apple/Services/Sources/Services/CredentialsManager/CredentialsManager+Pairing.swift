@@ -1,81 +1,38 @@
-#if os(iOS)
-import Foundation
-import ErrorHandler
 import NymVPNLib
-import NymVpnApiClientStore
-import PathManager
-import AppVersionProvider
 
-// A pairing session lives in one controller, so it stays open until the session ends.
 extension CredentialsManager {
+#if os(iOS)
     var accountControllerEvents: AsyncStream<TunnelEvent> {
         accountControllerEventListener.stream
     }
 
-    func startPairing() async throws -> QrUrl {
-        try await openPairingController().startPairing()
-    }
+    /// The account controller stays open until the session is closed or released.
+    func beginPairingSession() async throws -> PairingSession {
+        let (closed, closeHandle) = AsyncStream<Void>.makeStream()
 
-    func scannedPairingKey(_ publicKey: String) async throws -> QrPairingConfirmation {
-        try await openPairingController().scannedKey(pubKey: publicKey)
-    }
+        return try await withCheckedThrowingContinuation { continuation in
+            Task {
+                do {
+                    try await withController { controller in
+                        let pairingSession = PairingSession(controller: controller, closeHandle: closeHandle)
 
-    func verifiedPairingPin(sessionId: UInt32) async throws {
-        guard let pairingController else { throw VpnError.PairingNotStarted }
-        try await pairingController.verifiedPairingPin(sessionId: sessionId)
-    }
+                        continuation.resume(returning: pairingSession)
 
-    func cancelPairingProcess() async throws {
-        try await pairingController?.cancelPairingProcess()
-    }
-
-    func closePairingController() async {
-        guard let controller = pairingController else { return }
-        pairingController = nil
-        await controller.shutdownAndWait()
-    }
-
-    private func openPairingController() async throws -> NymAccountController {
-        if let pairingController {
-            return pairingController
+                        // Keeps the controller open until the session is closed or the task is cancelled.
+                        for await _ in closed {
+                            break
+                        }
+                    }
+                } catch {
+                    // Nothing throws once the session is returned.
+                    continuation.resume(throwing: error)
+                }
+            }
         }
-        guard !isTunnelActive else {
-            throw VPNErrorReason.accountStoreBusy
-        }
-        let env = try resolvedRegistrationEnvironment()
-        let dataDir = try PathManager.dataFolderURL().path()
-        let offlineMonitor = await NymOfflineMonitor()
-        let controller = try await NymAccountController(
-            dataDir: dataDir,
-            userAgent: .appUserAgent,
-            networkEnv: env,
-            offlineMonitor: offlineMonitor,
-            eventListener: accountControllerEventListener
-        )
-        pairingController = controller
-        return controller
     }
-}
+#elseif os(macOS)
+    func beginPairingSession() async throws -> PairingSession {
+        PairingSession()
+    }
 #endif
-
-#if os(macOS)
-import GRPCManager
-import NymVPNLib
-
-extension CredentialsManager {
-    func startPairing() async throws -> QrUrl {
-        try await GRPCManager.shared.startPairing()
-    }
-
-    func verifiedPairingPin(sessionId: UInt32) async throws {
-        try await GRPCManager.shared.verifiedPairingPin(sessionId: sessionId)
-    }
-
-    func cancelPairingProcess() async throws {
-        try await GRPCManager.shared.cancelPairingProcess()
-    }
-
-    // The daemon owns the session, so there's no controller to close.
-    func closePairingController() async {}
 }
-#endif

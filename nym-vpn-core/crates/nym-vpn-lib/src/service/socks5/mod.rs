@@ -23,6 +23,7 @@ use nym_gateway_directory::GatewayCacheHandle;
 use nym_gateway_selectors::{GatewaySelectorsManager, exclusion::SharedExcludedGatewaySelectors};
 use nym_network_defaults::v2::NymNetworkDetails;
 use nym_vpn_lib_types::TunnelState;
+use nym_vpn_store::master_key::StorageKeys;
 use std::{net::SocketAddr, path::PathBuf, time::Duration};
 use tokio::{
     sync::{mpsc, oneshot, watch},
@@ -53,6 +54,8 @@ pub struct Socks5EnableConfig {
     pub bandwidth_command_tx: BandwidthControllerRequestSender,
     /// Manager for user-excluded gateway selectors
     pub excluded_gateway_selectors_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
+    /// Keys encrypting the mixnet client databases and private keys
+    pub storage_keys: StorageKeys,
 }
 
 /// SOCKS5 service errors
@@ -156,6 +159,7 @@ impl Socks5ServiceState {
             vpn_exit_gateway_identity,
             bandwidth_command_tx,
             excluded_gateway_selectors_manager,
+            storage_keys,
         } = config;
 
         // Prevent concurrent enable calls
@@ -228,6 +232,7 @@ impl Socks5ServiceState {
             vpn_exit_gateway_identity,
             bandwidth_command_tx,
             excluded_gateway_selectors_manager,
+            storage_keys,
         };
         let (lazy_socks5, lazy_socks5_task) = LazySocks5::spawn(
             config,

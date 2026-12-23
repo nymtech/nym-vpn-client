@@ -41,10 +41,10 @@ pub enum OnDiskKeysError {
     },
 }
 
-/// Stores device keys in PEM files, with the private key encrypted when a key secret is given.
+/// Stores device keys in PEM files, with the private key encrypted with the database key.
 pub struct OnDiskKeys {
     paths: DeviceKeysPaths,
-    secret: Option<KeySecret>,
+    secret: KeySecret,
 }
 
 pub struct DeviceKeysPaths {
@@ -82,7 +82,7 @@ impl DeviceKeysPaths {
 }
 
 impl OnDiskKeys {
-    pub fn new(paths: DeviceKeysPaths, secret: Option<KeySecret>) -> Self {
+    pub fn new(paths: DeviceKeysPaths, secret: KeySecret) -> Self {
         OnDiskKeys { paths, secret }
     }
 
@@ -109,8 +109,8 @@ impl OnDiskKeys {
         paths: KeyPairPath,
         name: &str,
     ) -> Result<(), OnDiskKeysError> {
-        let is_encrypted = self.secret.is_none()
-            || nym_pemstore::is_encrypted(&paths.private_key_path).map_err(|error| {
+        let is_encrypted =
+            nym_pemstore::is_encrypted(&paths.private_key_path).map_err(|error| {
                 OnDiskKeysError::UnableToCheckEncryption {
                     paths: paths.clone(),
                     error,
@@ -129,7 +129,7 @@ impl OnDiskKeys {
         paths: KeyPairPath,
         name: impl Into<String>,
     ) -> Result<T, OnDiskKeysError> {
-        nym_pemstore::load_keypair_with(&paths, self.secret.as_ref()).map_err(|error| {
+        nym_pemstore::load_keypair_with(&paths, Some(&self.secret)).map_err(|error| {
             OnDiskKeysError::UnableToLoadKeys {
                 paths,
                 name: name.into(),
@@ -144,7 +144,7 @@ impl OnDiskKeys {
         paths: KeyPairPath,
         name: impl Into<String>,
     ) -> Result<(), OnDiskKeysError> {
-        nym_pemstore::store_keypair_with(keypair, &paths, self.secret.as_ref()).map_err(|error| {
+        nym_pemstore::store_keypair_with(keypair, &paths, Some(&self.secret)).map_err(|error| {
             OnDiskKeysError::UnableToStoreKeys {
                 paths,
                 name: name.into(),
@@ -240,7 +240,7 @@ mod tests {
     fn on_disk_keys(dir: &Path) -> OnDiskKeys {
         OnDiskKeys::new(
             DeviceKeysPaths::new(dir),
-            Some(KeySecret::from(RawKey::from_bytes(&[0x42; 32]))),
+            KeySecret::from(RawKey::from_bytes(&[0x42; 32])),
         )
     }
 

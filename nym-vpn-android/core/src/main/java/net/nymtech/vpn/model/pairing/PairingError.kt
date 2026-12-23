@@ -9,6 +9,7 @@ enum class PairingError {
 	OFFLINE,
 	SERVER,
 	SESSION_ENDED,
+	NOT_AUTHENTICATED,
 	UNKNOWN,
 	;
 
@@ -16,6 +17,7 @@ enum class PairingError {
 		unknown = UNKNOWN,
 		server = SERVER,
 		offline = OFFLINE,
+		notAuthenticated = NOT_AUTHENTICATED,
 		prefixes = listOf(
 			"Error: invalid public key" to INVALID_CODE,
 			"Error: an account is already stored" to ALREADY_SIGNED_IN,

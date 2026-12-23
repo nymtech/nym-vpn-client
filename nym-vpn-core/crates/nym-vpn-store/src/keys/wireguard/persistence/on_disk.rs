@@ -89,7 +89,7 @@ impl WireguardKeyStore for OnDiskKeys {
 impl OnDiskKeys {
     pub async fn new<P: AsRef<Path>>(
         database_path: P,
-        database_key: Option<&DatabaseKey>,
+        database_key: &DatabaseKey,
     ) -> Result<Self, OnDiskKeysError> {
         // ensure the whole directory structure exists
         if let Some(parent_dir) = database_path.as_ref().parent() {
@@ -108,7 +108,7 @@ impl OnDiskKeys {
             .filename(database_path)
             .create_if_missing(true)
             .disable_statement_logging();
-        let opts = nym_sqlcipher::apply_key(opts, database_key)
+        let opts = nym_sqlcipher::apply_key(opts, Some(database_key))
             .await
             .map_err(OnDiskKeysError::Encryption)?;
 
