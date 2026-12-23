@@ -69,7 +69,7 @@ use nym_bandwidth_controller::{
 };
 use nym_config::defaults::{WG_METADATA_PORT, WG_TUN_DEVICE_IP_ADDRESS_V4};
 use nym_credentials_interface::TicketType;
-use nym_favorites::RecentsManager;
+use nym_gateway_selectors::RecentsManager;
 use nym_offline_monitor::ConnectivityHandle;
 use nym_registration_client::MixnetClientConfig;
 use nym_statistics::StatisticsSender;

@@ -14,7 +14,7 @@
 
 ### [core-nym-favorites](./core-nym-favorites/spec.md)
 
-The `nym-favorites` crate persists two kinds of user gateway preferences for the Nym VPN client: an explicit list of favourite entry and exit gateway selectors, and an automatically maintained list of recently used gateways per tunnel type. Both are stored as JSON files in a caller-supplied directory and mirrored in an in-memory cache so reads never touch disk. It is consumed by the daemon service layer, the desktop Tauri commands, the `nym-vpnc` CLI, and the UniFFI bindings.
+The `nym-gateway-selectors` crate (formerly `nym-favorites`) persists user gateway preferences for the Nym VPN client. This spec covers two of them: an explicit list of favourite entry and exit gateway selectors, and an automatically maintained list of recently used gateways per tunnel type. Both are stored as JSON files in a caller-supplied directory and mirrored in an in-memory cache so reads never touch disk. It is consumed by the daemon service layer, the desktop Tauri commands, the `nym-vpnc` CLI, and the UniFFI bindings.
 
 - [NYM-VPN-REQ-00063 — Favorites are loaded from disk or initialised empty](./core-nym-favorites/spec.md#requirement-nym-vpn-req-00063--favorites-are-loaded-from-disk-or-initialised-empty)
 - [NYM-VPN-REQ-00064 — Favorite selectors are added and removed idempotently](./core-nym-favorites/spec.md#requirement-nym-vpn-req-00064--favorite-selectors-are-added-and-removed-idempotently)

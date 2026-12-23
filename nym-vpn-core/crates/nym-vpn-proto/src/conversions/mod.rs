@@ -9,6 +9,7 @@ pub mod error;
 pub mod gateway_directory;
 pub mod gateway_independence;
 pub mod gateway_selection_algorithm;
+pub mod gateway_selectors;
 pub mod network_config;
 pub mod network_stats;
 pub mod profile;

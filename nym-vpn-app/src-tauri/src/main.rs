@@ -25,6 +25,7 @@ use clap::Parser;
 use commands::daemon as cmd_daemon;
 use commands::db as cmd_db;
 use commands::diagnostic as cmd_diag;
+use commands::excluded_gateway_selectors as cmd_excluded;
 use commands::favorites as cmd_favorites;
 use commands::fs as cmd_fs;
 use commands::gateway as cmd_gw;
@@ -37,7 +38,7 @@ use commands::tray as cmd_tray;
 use commands::updater as cmd_updater;
 use commands::window as cmd_window;
 use commands::*;
-use nym_favorites::FavoritesManager;
+use favorites::FavoritesManager;
 use state::app::AppState;
 use tauri::Manager;
 use tauri_plugin_window_state::StateFlags;
@@ -59,6 +60,7 @@ mod icon_extractor;
 #[cfg(target_os = "linux")]
 mod linux_update_watcher;
 mod log;
+mod selector;
 mod sentry;
 mod startup_error;
 mod state;
@@ -143,14 +145,14 @@ async fn main() -> Result<()> {
         None
     };
 
-    // Built here rather than in `setup`: `FavoritesManager::new` is async while the
+    // Built here rather than in `setup`: `FavoritesManager::new_favorites` is async while the
     // setup hook is synchronous, so awaiting it on main avoids blocking on the
     // async runtime from inside the hook, and guarantees the store is loaded
     // before any command can read it.
     let favorites_manager = match APP_DATA_DIR.clone() {
         Some(dir) => {
             info!("favorites store dir: {}", dir.display());
-            Some(FavoritesManager::new(dir).await)
+            Some(FavoritesManager::new_favorites(&dir).await)
         }
         None => {
             error!("failed to get app data dir, favorites will be unavailable");
@@ -378,6 +380,9 @@ async fn main() -> Result<()> {
             cmd_favorites::get_favorites,
             cmd_favorites::add_favorite,
             cmd_favorites::remove_favorite,
+            cmd_excluded::get_excluded_gateway_selectors,
+            cmd_excluded::add_excluded_gateway_selector,
+            cmd_excluded::remove_excluded_gateway_selector,
             cmd_window::show_main_window,
             cmd_window::set_background_color,
             commands::cli::cli_args,

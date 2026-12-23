@@ -14,12 +14,13 @@ use nym_vpn_lib_types::SplitTunnelExcludedProcessList;
 use nym_vpn_lib_types::{
     AccountBalanceResponse, AccountCommandResponse, AccountControllerState, AppCompatibility,
     AutologinResponse, AvailableTickets, BridgeMode, BridgeTransport, DiagnosticReport, DnsServer,
-    EntryPoint, ExitPoint, FeatureFlags, FrontingMode, Gateway, GetDeeplinkParams, HttpRpcSettings,
-    ListGatewaysOptions, LogPath, LookupGatewayFilters, NetworkStatisticsIdentity, NymVpnDevice,
-    NymVpnUsage, ParsedAccountLinks, PrivyDerivationMessage, ProfileOptions, QrPairingConfirmation,
-    QrUrl, RecentGateways, RegistrationReport, Socks5Settings, Socks5Status, StoreAccountRequest,
-    StoredAccountMode, SystemMessage, TentativeGateways, TunnelEvent, TunnelState,
-    VpnAccountSummary, VpnServiceConfig, VpnServiceInfo,
+    EntryPoint, ExcludedGatewaySelectors, ExitPoint, FeatureFlags, FrontingMode, Gateway,
+    GatewaySelector, GetDeeplinkParams, HttpRpcSettings, ListGatewaysOptions, LogPath,
+    LookupGatewayFilters, NetworkStatisticsIdentity, NymVpnDevice, NymVpnUsage, ParsedAccountLinks,
+    PrivyDerivationMessage, ProfileOptions, QrPairingConfirmation, QrUrl, RecentGateways,
+    RegistrationReport, Socks5Settings, Socks5Status, StoreAccountRequest, StoredAccountMode,
+    SystemMessage, TentativeGateways, TunnelEvent, TunnelState, VpnAccountSummary,
+    VpnServiceConfig, VpnServiceInfo,
 };
 
 use crate::proto::{self, nym_vpn_service_client::NymVpnServiceClient};
@@ -1159,6 +1160,43 @@ impl RpcClient {
             .into_inner();
 
         Ok(())
+    }
+
+    pub async fn add_excluded_gateway_selector(&mut self, selector: GatewaySelector) -> Result<()> {
+        let selector_args = proto::GatewaySelectorArgs::from(selector);
+
+        self.0
+            .add_excluded_gateway_selector(selector_args)
+            .await
+            .map_err(Error::Rpc)?
+            .into_inner();
+
+        Ok(())
+    }
+
+    pub async fn remove_excluded_gateway_selector(
+        &mut self,
+        selector: GatewaySelector,
+    ) -> Result<()> {
+        let selector_args = proto::GatewaySelectorArgs::from(selector);
+
+        self.0
+            .remove_excluded_gateway_selector(selector_args)
+            .await
+            .map_err(Error::Rpc)?
+            .into_inner();
+
+        Ok(())
+    }
+
+    pub async fn get_excluded_gateway_selectors(&mut self) -> Result<ExcludedGatewaySelectors> {
+        self.0
+            .get_excluded_gateway_selectors(())
+            .await
+            .map_err(Error::Rpc)?
+            .into_inner()
+            .try_into()
+            .map_err(Error::InvalidResponse)
     }
 }
 

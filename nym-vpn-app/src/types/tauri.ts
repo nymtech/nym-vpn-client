@@ -152,12 +152,10 @@ export type ErrorKey =
   | 'get-mixnet-exit-countries-query'
   | 'get-wg-countries-query';
 
-export type Favorite =
-  | { country: { code: string } }
-  | { gateway: { id: string } }
-  | { region: string };
-
-export type Favorites = { entry: Array<Favorite>; exit: Array<Favorite> };
+export type Favorites = {
+  entry: Array<GatewaySelector>;
+  exit: Array<GatewaySelector>;
+};
 
 export type FeatureFlags = {
   quic: boolean;
@@ -187,6 +185,14 @@ export type Gateway = {
 };
 
 export type GatewaySelectionAlgorithmConfig = { enableGeoLocation: boolean };
+
+/**
+ * A gateway, a country or a region, as used by favorites and exclusions.
+ */
+export type GatewaySelector =
+  | { country: { code: string } }
+  | { gateway: { id: string } }
+  | { region: string };
 
 export type GatewayType = 'mx-entry' | 'mx-exit' | 'wg';
 

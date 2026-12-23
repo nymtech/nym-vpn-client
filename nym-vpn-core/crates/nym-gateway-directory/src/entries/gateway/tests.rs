@@ -263,6 +263,65 @@ fn test_matching_region() {
 }
 
 #[test]
+fn negated_filters_reject_only_the_named_gateway_country_or_region() {
+    let id = |s| NodeIdentity::from_base58_string(s).unwrap();
+    let this = id("7CWjY3QFoA9dgE535u9bQiXCfzgMZvSpJu842GA1Wn42");
+    let other = id("2zHiExNRKiCXVKS35SNKtK4apGfZELMpA1jJ2gVevJoz");
+    let gateway = Gateway::builder()
+        .identity(this)
+        .location(Location {
+            two_letter_iso_country_code: "US".to_owned(),
+            region: "CA".to_owned(),
+            ..Default::default()
+        })
+        .build();
+
+    for (filter, matches) in [
+        (GatewayFilter::NotGateway(this), false),
+        (GatewayFilter::NotGateway(other), true),
+        (GatewayFilter::NotCountry("US".to_owned()), false),
+        (GatewayFilter::NotCountry("FR".to_owned()), true),
+        (GatewayFilter::NotRegion("CA".to_owned()), false),
+        (GatewayFilter::NotRegion("FL".to_owned()), true),
+    ] {
+        assert_eq!(gateway.matches_filter(None, &filter), matches, "{filter:?}");
+    }
+}
+
+/// A gateway whose location is unknown cannot be tied to an excluded country or region.
+#[test]
+fn negative_location_filters_keep_gateways_without_a_location() {
+    let gateway = Gateway::builder()
+        .identity(
+            NodeIdentity::from_base58_string("7CWjY3QFoA9dgE535u9bQiXCfzgMZvSpJu842GA1Wn42")
+                .unwrap(),
+        )
+        .build();
+
+    assert!(gateway.matches_filter(None, &GatewayFilter::NotCountry("US".to_owned())));
+    assert!(gateway.matches_filter(None, &GatewayFilter::NotRegion("CA".to_owned())));
+}
+
+#[test]
+fn negative_filters_combine_when_filtering_a_list() {
+    let gateway_list = sample_gateway_list(GatewayType::MixnetEntry);
+    let gateways = &gateway_list.gateways;
+    // The first gateway goes by identity, the third for being the only German one.
+    let filters = GatewayFilters::from(&[
+        GatewayFilter::NotGateway(gateways[0].identity),
+        GatewayFilter::NotCountry("DE".to_owned()),
+    ]);
+
+    let kept = gateway_list
+        .filter(&filters)
+        .iter()
+        .map(|gw| gw.identity)
+        .collect::<Vec<_>>();
+
+    assert_eq!(kept, [1, 3, 4, 5].map(|i| gateways[i].identity));
+}
+
+#[test]
 fn test_gateway_random_country() {
     let gateway_list = sample_gateway_list(GatewayType::MixnetEntry);
 

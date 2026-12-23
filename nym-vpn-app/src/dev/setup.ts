@@ -7,6 +7,7 @@ import {
   Favorites,
   FeatureFlags,
   Gateway,
+  GatewaySelector,
   GatewayType,
   GatewaysByCountry,
   NetworkCompat,
@@ -180,6 +181,10 @@ export function mockTauriIPC() {
         return new Promise<Favorites>((resolve) =>
           resolve({ entry: [], exit: [] }),
         );
+      }
+
+      if (cmd === 'get_excluded_gateway_selectors') {
+        return new Promise<GatewaySelector[]>((resolve) => resolve([]));
       }
 
       if (cmd === 'db_get') {

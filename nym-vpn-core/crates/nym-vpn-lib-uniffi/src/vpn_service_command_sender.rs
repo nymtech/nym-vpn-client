@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use nym_common::ErrorExt;
+use nym_gateway_selectors::GatewaySelectorsError;
 use nym_vpn_lib::service::{
     AccountLinksError, ClientRequest, GeoExclusionConfigError, ListGatewaysError,
     SetCustomDnsError, SetTransportPreferenceError, VpnServiceCommand,
@@ -12,12 +13,12 @@ use tokio::sync::{mpsc, oneshot};
 
 use nym_vpn_lib_types::{
     AccountControllerError, AccountControllerState, AppCompatibility, AutologinResponse,
-    BridgeMode, BridgeTransport, DiagnosticRunParams, DnsServer, EntryPoint, ExitPoint,
-    FeatureFlags, FrontingMode, Gateway, GetDeeplinkParams, ListGatewaysOptions,
-    MixnetTrafficConfig, ParsedAccountLinks, Profile, QrPairingConfirmation, QrUrl, RecentGateways,
-    RegisterAccountRequest, RegisterAccountResponse, StoreAccountRequest, StoredAccountMode,
-    SystemMessage, TargetState, TentativeGateways, TunnelState, TunnelType, VpnAccountSummary,
-    VpnServiceConfig, VpnServiceInfo,
+    BridgeMode, BridgeTransport, DiagnosticRunParams, DnsServer, EntryPoint,
+    ExcludedGatewaySelectors, ExitPoint, FeatureFlags, FrontingMode, Gateway, GatewaySelector,
+    GetDeeplinkParams, ListGatewaysOptions, MixnetTrafficConfig, ParsedAccountLinks, Profile,
+    QrPairingConfirmation, QrUrl, RecentGateways, RegisterAccountRequest, RegisterAccountResponse,
+    StoreAccountRequest, StoredAccountMode, SystemMessage, TargetState, TentativeGateways,
+    TunnelState, TunnelType, VpnAccountSummary, VpnServiceConfig, VpnServiceInfo,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -29,6 +30,7 @@ enum NymVpnServiceCommandInnerError {
     GeoExclusionConfig(#[source] GeoExclusionConfigError),
     SetCustomDns(#[source] SetCustomDnsError),
     SetTransportPreference(#[source] SetTransportPreferenceError),
+    SetExcludedGatewaySelectorsError(#[source] GatewaySelectorsError),
 }
 
 impl NymVpnServiceCommandInnerError {
@@ -41,6 +43,7 @@ impl NymVpnServiceCommandInnerError {
             Self::GeoExclusionConfig(err) => err.display_chain(),
             Self::SetCustomDns(err) => err.display_chain(),
             Self::SetTransportPreference(err) => err.display_chain(),
+            Self::SetExcludedGatewaySelectorsError(err) => err.display_chain(),
         }
     }
 }
@@ -55,6 +58,7 @@ impl std::fmt::Display for NymVpnServiceCommandInnerError {
             Self::GeoExclusionConfig(err) => write!(f, "{}", err),
             Self::SetCustomDns(err) => write!(f, "{}", err),
             Self::SetTransportPreference(err) => write!(f, "{}", err),
+            Self::SetExcludedGatewaySelectorsError(err) => write!(f, "{}", err),
         }
     }
 }
@@ -567,5 +571,26 @@ impl NymVpnServiceCommandSender {
         self.send_and_wait(VpnServiceCommand::SetProfile, profile)
             .await?;
         Ok(())
+    }
+
+    pub async fn add_excluded_gateway_selector(&self, selector: GatewaySelector) -> Result<()> {
+        Ok(self
+            .send_and_wait(VpnServiceCommand::AddExcludedGatewaySelector, selector)
+            .await?
+            .map_err(NymVpnServiceCommandInnerError::SetExcludedGatewaySelectorsError)?)
+    }
+
+    pub async fn remove_excluded_gateway_selector(&self, selector: GatewaySelector) -> Result<()> {
+        Ok(self
+            .send_and_wait(VpnServiceCommand::RemoveExcludedGatewaySelector, selector)
+            .await?
+            .map_err(NymVpnServiceCommandInnerError::SetExcludedGatewaySelectorsError)?)
+    }
+
+    pub async fn get_excluded_gateway_selectors(&self) -> Result<ExcludedGatewaySelectors> {
+        let excluded_gateway_selectors = self
+            .send_and_wait(VpnServiceCommand::GetExcludedGatewaySelectors, ())
+            .await?;
+        Ok(excluded_gateway_selectors)
     }
 }

@@ -1,14 +1,14 @@
 import { create } from 'zustand';
-import { Favorite, Favorites } from '../types/tauri';
+import { Favorites, GatewaySelector } from '../types/tauri';
 import { NodeHop } from '../types/util';
 import { favoriteKey } from '../types/favorites';
 
 type FavoritesStore = {
-  entry: Favorite[];
-  exit: Favorite[];
+  entry: GatewaySelector[];
+  exit: GatewaySelector[];
   hydrate: (favorites: Favorites) => void;
-  add: (hop: NodeHop, favorite: Favorite) => void;
-  remove: (hop: NodeHop, favorite: Favorite) => void;
+  add: (hop: NodeHop, favorite: GatewaySelector) => void;
+  remove: (hop: NodeHop, favorite: GatewaySelector) => void;
 };
 
 export const useFavoritesStore = create<FavoritesStore>((set, get) => ({

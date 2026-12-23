@@ -43,9 +43,10 @@ let package = Package(
             ],
             path: "Sources/GRPCManager",
             linkerSettings: [
-                // NymVPNLibUniffi static lib references SystemConfiguration/Network symbols
+                // NymVPNLibUniffi static lib references SystemConfiguration/Network/LocalAuthentication symbols
                 .linkedFramework("SystemConfiguration"),
-                .linkedFramework("Network")
+                .linkedFramework("Network"),
+                .linkedFramework("LocalAuthentication")
             ]
         ),
         .testTarget(

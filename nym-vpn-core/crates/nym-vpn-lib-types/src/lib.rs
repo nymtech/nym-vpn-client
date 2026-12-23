@@ -80,12 +80,12 @@ pub use diagnostic::{
     HttpReport, HybridTransportReport, PingReport, RegistrationMode, RegistrationReport,
 };
 pub use gateway::{
-    Asn, AsnKind, BridgeInformation, BridgeParameters, Country, Entry, EntryPoint, Exit, ExitPoint,
-    FavoriteSelector, FavoriteSelectors, Gateway, GatewayFilter, GatewayType,
-    GetRecentGatewaysParams, LewesProtocolDetails, LewesProtocolDetailsData, Location,
-    LookupGatewayFilters, Lp, NodeIdentity, ParseRecipientError, Performance, Probe, ProbeOutcome,
-    QuicClientOptions, RecentGateways, Recipient, Score, Socks5, SshClientOptions,
-    TentativeGateways, TlsClientOptions,
+    Asn, AsnKind, BridgeInformation, BridgeParameters, Country, Entry, EntryPoint,
+    ExcludedGatewaySelectors, Exit, ExitPoint, FavoriteGatewaySelectors, Gateway, GatewayFilter,
+    GatewaySelector, GatewayType, GetRecentGatewaysParams, LewesProtocolDetails,
+    LewesProtocolDetailsData, Location, LookupGatewayFilters, Lp, NodeIdentity,
+    ParseRecipientError, Performance, Probe, ProbeOutcome, QuicClientOptions, RecentGateways,
+    Recipient, Score, Socks5, SshClientOptions, TentativeGateways, TlsClientOptions,
 };
 pub use gateway_independence::GatewayIndependence;
 pub use gateway_selection_algorithm::GatewaySelectionAlgorithmConfig;

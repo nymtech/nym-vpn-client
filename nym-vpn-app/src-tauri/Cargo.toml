@@ -60,7 +60,7 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 
 # nym deps
 nym-platform-metadata = { path = "../../nym-vpn-core/crates/nym-platform-metadata" }
-nym-favorites = { path = "../../nym-vpn-core/crates/nym-favorites" }
+nym-gateway-selectors = { path = "../../nym-vpn-core/crates/nym-gateway-selectors" }
 nym-vpn-proto = { path = "../../nym-vpn-core/crates/nym-vpn-proto", features = [
     "rpc_client",
 ] }

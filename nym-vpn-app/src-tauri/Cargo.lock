@@ -6827,21 +6827,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nym-favorites"
-version = "2027.1.0-beta.1"
-dependencies = [
- "async-trait",
- "itertools 0.15.0",
- "nym-gateway-directory",
- "nym-vpn-lib-types",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
-]
-
-[[package]]
 name = "nym-gateway-client"
 version = "3.0.1"
 source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
@@ -6935,6 +6920,21 @@ dependencies = [
  "tungstenite",
  "wasmtimer",
  "zeroize",
+]
+
+[[package]]
+name = "nym-gateway-selectors"
+version = "2027.1.0-beta.1"
+dependencies = [
+ "async-trait",
+ "itertools 0.15.0",
+ "nym-gateway-directory",
+ "nym-vpn-lib-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -8067,7 +8067,7 @@ dependencies = [
  "ksni",
  "notify",
  "nym-authorization-service",
- "nym-favorites",
+ "nym-gateway-selectors",
  "nym-platform-metadata",
  "nym-vpn-lib-types",
  "nym-vpn-proto",

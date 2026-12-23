@@ -5,10 +5,11 @@ use std::{path::PathBuf, sync::Arc};
 
 use nym_common::{ErrorExt, trace_err_chain};
 use nym_sdk::mixnet::StoragePaths;
+use nym_vpn_account::{VpnAccount, generate_mnemonic};
 use nym_vpn_account_controller::{CreateDeeplinkParams, Deeplink};
 use nym_vpn_api_client::{
     response::NymVpnRegisterAccountResponse,
-    types::{Device, DeviceStatus, Platform, VpnAccount, VpnAccountMode},
+    types::{Device, DeviceStatus, Platform, VpnAccountMode},
 };
 use nym_vpn_lib::storage::VpnClientOnDiskStorage;
 use nym_vpn_lib_types::{
@@ -198,7 +199,7 @@ impl NymVpnAccountStorage {
     /// Generate the account mnemonic locally and store it.
     /// This is a version that can be called when the account controller is not running.
     pub async fn create_account(&self) -> Result<(), VpnError> {
-        let (_, mnemonic) = VpnAccount::generate_new().map_err(VpnError::internal)?;
+        let mnemonic = generate_mnemonic().map_err(VpnError::internal)?;
         let account = StorableAccount::new(mnemonic, StoredAccountMode::Api);
         self.storage.store_account(account).await?;
         self.storage.init_keys(None).await?;
@@ -446,7 +447,7 @@ impl NymVpnAccountStorage {
         let vpn_api_client = self.vpn_api_client.provider.get_client().await;
 
         let api_summary = vpn_api_client
-            .get_account_summary_with_device(account, device)
+            .get_account_summary_with_device(&account.id(), device)
             .await
             .map_err(|err| VpnError::InternalError {
                 details: format!("Failed to get account summary: {err}"),
@@ -469,7 +470,7 @@ impl NymVpnAccountStorage {
     ) -> Result<NymVpnRegisterAccountResponse, VpnError> {
         let vpn_api_client = self.vpn_api_client.provider.get_client().await;
         vpn_api_client
-            .register_account(account, platform)
+            .register_account(account, account.kind(), platform)
             .await
             .map_err(|err| VpnError::FailedAccountRegistration {
                 details: err.display_chain(),
@@ -501,7 +502,7 @@ impl NymVpnAccountStorage {
         let account = VpnAccount::try_from(account).map_err(VpnError::internal)?;
         let vpn_api_client = self.vpn_api_client.provider.get_client().await;
         vpn_api_client
-            .update_device(&account, &device, DeviceStatus::DeleteMe)
+            .update_device(&account.id(), &device, DeviceStatus::DeleteMe)
             .await
             .map(|_| ())
             .map_err(|err| VpnError::UnregisterDevice {
