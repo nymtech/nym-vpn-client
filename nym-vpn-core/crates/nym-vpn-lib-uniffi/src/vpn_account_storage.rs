@@ -89,7 +89,9 @@ impl NymVpnAccountStorage {
             }
         })?;
 
-        self.init_account(storable_account).await
+        self.init_account(storable_account).await?;
+        self.register_device_on_login(&account).await;
+        Ok(())
     }
 
     /// Either store account mnemonic or link the existing API account with Privy depending on the type of deeplink mnemonic.
@@ -109,7 +111,11 @@ impl NymVpnAccountStorage {
             DeeplinkKind::Privy | DeeplinkKind::CreateAccount => {
                 tracing::info!("Storing Privy account");
 
-                self.init_account(account).await
+                let vpn_account =
+                    VpnAccount::try_from(account.clone()).map_err(VpnError::internal)?;
+                self.init_account(account).await?;
+                self.register_device_on_login(&vpn_account).await;
+                Ok(())
             }
             DeeplinkKind::PrivyLink => {
                 let privy_vpn_account =
@@ -424,6 +430,30 @@ impl NymVpnAccountStorage {
             tracing::error!("Failed to remove mnemonic: {err}");
         }
         Ok(result?)
+    }
+
+    /// Registers the device right after log-in, while the account is still in memory.
+    ///
+    /// Failures are only logged, so that log-in succeeds regardless.
+    async fn register_device_on_login(&self, vpn_account: &VpnAccount) {
+        if vpn_account.mode().is_decentralised() {
+            return;
+        }
+
+        tracing::info!("Registering device with the account");
+        if let Err(err) = self.register_device(vpn_account).await {
+            trace_err_chain!(err, "failed to register device during log-in");
+        }
+    }
+
+    async fn register_device(&self, vpn_account: &VpnAccount) -> Result<(), VpnError> {
+        let device = self.load_device().await?;
+        let vpn_api_client = self.vpn_api_client.provider.get_client().await;
+        vpn_api_client
+            .register_device(vpn_account, &device)
+            .await
+            .map(|_| ())
+            .map_err(|err| VpnError::from(VpnApiError::from(&err)))
     }
 
     /// Loads the account identity, which does not require step-up authentication.
