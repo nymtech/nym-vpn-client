@@ -21,8 +21,8 @@ extension CredentialsManager {
 
     public func shutdownAccountControllerAndWait() async {
         accountControllerTask?.cancel()
-        await accountControllerTask?.value
         await closePairingController()
+        await accountControllerTask?.value
     }
 
     var isTunnelActive: Bool {
