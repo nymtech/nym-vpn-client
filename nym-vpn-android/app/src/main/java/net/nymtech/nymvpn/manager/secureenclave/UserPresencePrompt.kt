@@ -18,6 +18,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.di.qualifiers.MainImmediateDispatcher
+import net.nymtech.nymvpn.manager.deviceauth.DeviceAuthManager
+import net.nymtech.nymvpn.manager.deviceauth.model.DeviceAuthResult
 import nym_secure_enclave.SecureEnclaveException
 import timber.log.Timber
 import javax.crypto.Cipher
@@ -30,7 +32,12 @@ import kotlin.coroutines.resumeWithException
  * Asks the user to confirm their presence in order to unlock a keystore operation or key.
  */
 @Singleton
-class UserPresencePrompt @Inject constructor(@ApplicationContext private val context: Context, private val activityTracker: ForegroundActivityTracker, @MainImmediateDispatcher private val mainDispatcher: CoroutineDispatcher) {
+class UserPresencePrompt @Inject constructor(
+	@ApplicationContext private val context: Context,
+	private val activityTracker: ForegroundActivityTracker,
+	private val deviceAuthManager: DeviceAuthManager,
+	@MainImmediateDispatcher private val mainDispatcher: CoroutineDispatcher,
+) {
 
 	private val mutex = Mutex()
 
@@ -41,7 +48,7 @@ class UserPresencePrompt @Inject constructor(@ApplicationContext private val con
 	 * @return the unlocked cipher.
 	 * @throws SecureEnclaveException when the user could not be authenticated.
 	 */
-	fun unlock(cipher: Cipher): Cipher = requestAuthentication(BiometricPrompt.CryptoObject(cipher), subtitle = null).cryptoObject?.cipher
+	fun unlock(cipher: Cipher): Cipher = withResumedActivity { showPrompt(it, BiometricPrompt.CryptoObject(cipher), subtitle = null) }.cryptoObject?.cipher
 		?: throw SecureEnclaveException.AuthenticationFailed()
 
 	/**
@@ -52,10 +59,34 @@ class UserPresencePrompt @Inject constructor(@ApplicationContext private val con
 	 * @throws SecureEnclaveException when the user could not be authenticated.
 	 */
 	fun authenticate(reason: String? = null) {
-		requestAuthentication(cryptoObject = null, subtitle = reason)
+		withResumedActivity { activity ->
+			if (ALLOWS_DEVICE_CREDENTIAL) {
+				showPrompt(activity, cryptoObject = null, subtitle = reason)
+			} else {
+				authenticateLegacy(activity, subtitle = reason)
+			}
+		}
 	}
 
-	private fun requestAuthentication(cryptoObject: BiometricPrompt.CryptoObject?, subtitle: String?): BiometricPrompt.AuthenticationResult = runBlocking {
+	/** Time-window keys accept the screen lock before Android 11 too, but [BiometricPrompt] can't always offer it. */
+	private suspend fun authenticateLegacy(activity: FragmentActivity, subtitle: String?) {
+		val result = deviceAuthManager.authenticateStrong(
+			activity,
+			title = activity.getString(R.string.secure_enclave_auth_title),
+			subtitle = subtitle ?: activity.getString(R.string.secure_enclave_auth_subtitle),
+			cryptoObject = null,
+		)
+		when (result) {
+			is DeviceAuthResult.Success -> Unit
+			DeviceAuthResult.Cancelled -> throw SecureEnclaveException.UserCancelled()
+			DeviceAuthResult.NotSetUp,
+			is DeviceAuthResult.Unavailable,
+			is DeviceAuthResult.Error,
+			-> throw SecureEnclaveException.AuthenticationFailed()
+		}
+	}
+
+	private fun <T> withResumedActivity(block: suspend (FragmentActivity) -> T): T = runBlocking {
 		mutex.withLock {
 			withContext(mainDispatcher) {
 				if (context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true) {
@@ -67,17 +98,21 @@ class UserPresencePrompt @Inject constructor(@ApplicationContext private val con
 					Timber.tag(TAG).w("UnlockUnavailable reason=NO_ACTIVITY")
 					throw SecureEnclaveException.AuthenticationFailed()
 				}
-				val status = BiometricManager.from(activity).canAuthenticate(AUTHENTICATORS)
-				if (status != BiometricManager.BIOMETRIC_SUCCESS) {
-					Timber.tag(TAG).w("UnlockUnavailable code=%d", status)
-					throw SecureEnclaveException.AuthenticationFailed()
-				}
-				showPrompt(activity, cryptoObject, subtitle)
+				block(activity)
 			}
 		}
 	}
 
-	private suspend fun showPrompt(activity: FragmentActivity, cryptoObject: BiometricPrompt.CryptoObject?, subtitle: String?): BiometricPrompt.AuthenticationResult = suspendCancellableCoroutine { cont ->
+	private suspend fun showPrompt(activity: FragmentActivity, cryptoObject: BiometricPrompt.CryptoObject?, subtitle: String?): BiometricPrompt.AuthenticationResult {
+		val status = BiometricManager.from(activity).canAuthenticate(AUTHENTICATORS)
+		if (status != BiometricManager.BIOMETRIC_SUCCESS) {
+			Timber.tag(TAG).w("UnlockUnavailable code=%d", status)
+			throw SecureEnclaveException.AuthenticationFailed()
+		}
+		return awaitPrompt(activity, cryptoObject, subtitle)
+	}
+
+	private suspend fun awaitPrompt(activity: FragmentActivity, cryptoObject: BiometricPrompt.CryptoObject?, subtitle: String?): BiometricPrompt.AuthenticationResult = suspendCancellableCoroutine { cont ->
 		val prompt = BiometricPrompt(
 			activity,
 			ContextCompat.getMainExecutor(activity),
