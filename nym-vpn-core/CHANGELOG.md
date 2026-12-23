@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- [CLI] `nym-vpnc account set` prompts for the mnemonic with hidden input when it isn't passed as an argument, which keeps it out of the shell history and process list
+- [CLI] `nym-vpnc account set` prompts for the mnemonic with hidden input when it isn't passed as an argument, which keeps it out of the shell history and process list (https://github.com/nymtech/nym-vpn-client/pull/7595)
 
 ### Fixed
 
