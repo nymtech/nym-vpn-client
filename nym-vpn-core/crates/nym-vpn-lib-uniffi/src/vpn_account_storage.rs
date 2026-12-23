@@ -245,7 +245,7 @@ impl NymVpnAccountStorage {
     /// This is a version that can be called when the account controller is not running.
     pub async fn forget_account(&self) -> Result<(), VpnError> {
         tracing::info!(
-            "REMOVING ALL ACCOUNT AND DEVICE DATA IN: {}",
+            "Removing all account and device data in: {}",
             self.storage_path.display()
         );
 
