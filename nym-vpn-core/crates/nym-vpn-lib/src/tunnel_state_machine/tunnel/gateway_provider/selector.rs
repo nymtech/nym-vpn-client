@@ -772,8 +772,6 @@ mod tests {
         gateway
     }
 
-    const GW_ID_3: &str = "7CWjY3QFoA9dgE535u9bQiXCfzgMZvSpJu842GA1Wn42";
-
     async fn select_wireguard(
         gateways: Vec<Gateway>,
         entry_point: EntryPoint,
