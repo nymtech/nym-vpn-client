@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- [CLI] `nym-vpnc account obtain-ticketbooks` now asks several signers at once, in random order, so one or two slow or unreachable signers no longer hold it up (https://github.com/nymtech/nym-vpn-client/pull/7554)
+
 ### Fixed
 
 - [Windows] A connection that fails while setting up its network adapters no longer leaves its tunnels and adapters behind, so later attempts no longer keep failing until reboot (https://github.com/nymtech/nym-vpn-client/pull/7509)
