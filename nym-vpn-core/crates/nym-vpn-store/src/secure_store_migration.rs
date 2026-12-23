@@ -196,18 +196,19 @@ where
         #[cfg(target_os = "android")]
         self.unlock_keychain().await?;
 
+        // Stored mnemonic marks the migration as complete, so it must be written last.
+        self.account_storage
+            .store_account(account_information)
+            .await
+            .map_err(|err| SecureStoreMigrationError::StoreAccountInformation(Box::new(err)))?;
+
         self.mnemonic_storage
             .store_mnemonic(StoredMnemonic { mnemonic })
             .await
             .map_err(|err| SecureStoreMigrationError::MnemonicStore {
                 ctx: "store mnemonic",
                 source: Box::new(err),
-            })?;
-
-        self.account_storage
-            .store_account(account_information)
-            .await
-            .map_err(|err| SecureStoreMigrationError::StoreAccountInformation(Box::new(err)))
+            })
     }
 
     async fn remove_plain_mnemonic(&self) {
@@ -257,7 +258,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        account::ephemeral::InMemoryAccountStorage,
+        account::{ephemeral::InMemoryAccountStorage, on_disk::OnDiskAccountStorage},
         mnemonic::{
             ephemeral::InMemoryMnemonicStorage, on_disk::OnDiskMnemonicStorage,
             test_fixtures::stored_mnemonic_fixture,
@@ -343,6 +344,16 @@ mod tests {
             mnemonic_store.store_mnemonic(stored_mnemonic.clone()).await,
             Ok(())
         );
+        let (account_identity, ecash_keypair) =
+            expected_account_keys(&stored_mnemonic.mnemonic, StoredAccountMode::Decentralised);
+        let account_information = StoredAccountInformation {
+            account_identity,
+            ecash_keypair,
+        };
+        account_store
+            .store_account(account_information.clone())
+            .await
+            .unwrap();
 
         let storage = SecureStoreMigrationManager::builder()
             .mnemonic_json_path(mnemonic_json_path)
@@ -354,9 +365,63 @@ mod tests {
         assert_matches!(storage.migrate().await, Ok(()));
 
         assert_matches!(mnemonic_store.load_mnemonic().await, Ok(Some(v)) if v == stored_mnemonic);
-        assert_matches!(account_store.load_account().await, Ok(None));
+        assert_eq!(
+            account_store.load_account().await.unwrap(),
+            Some(account_information)
+        );
 
         assert_matches!(storage.should_migrate().await, Ok(false));
         assert_matches!(storage.migrate().await, Ok(()));
+    }
+
+    #[tokio::test]
+    async fn test_retry_interrupted_migration() {
+        let storage_dir = tempfile::TempDir::new().unwrap();
+        let mnemonic_json_path = storage_dir.path().join("mnemonic.json");
+        let mnemonic_bin_path = storage_dir.path().join("mnemonic.bin");
+
+        let stored_mnemonic = stored_mnemonic_fixture();
+        let json = serde_json::json!({
+            "mnemonic": stored_mnemonic.mnemonic.to_string(),
+            "mode": "decentralised",
+        });
+        tokio::fs::write(&mnemonic_json_path, json.to_string())
+            .await
+            .unwrap();
+
+        // A directory in place of the temp file makes storing the mnemonic fail.
+        let blocker = mnemonic_bin_path.with_added_extension("tmp");
+        tokio::fs::create_dir(&blocker).await.unwrap();
+
+        let mnemonic_store = OnDiskMnemonicStorage::new(&mnemonic_bin_path, NoopStoreCipher);
+        let account_store =
+            OnDiskAccountStorage::new(storage_dir.path().join("account.bin"), NoopStoreCipher);
+        let storage = SecureStoreMigrationManager::builder()
+            .mnemonic_json_path(mnemonic_json_path)
+            .mnemonic_storage(&mnemonic_store)
+            .account_storage(&account_store)
+            .build();
+
+        assert_matches!(
+            storage.migrate().await,
+            Err(SecureStoreMigrationError::MnemonicStore { .. })
+        );
+        assert_matches!(account_store.load_account().await, Ok(Some(_)));
+        assert_matches!(storage.should_migrate().await, Ok(true));
+
+        tokio::fs::remove_dir(&blocker).await.unwrap();
+        assert_matches!(storage.migrate().await, Ok(()));
+
+        assert_matches!(mnemonic_store.load_mnemonic().await, Ok(Some(v)) if v == stored_mnemonic);
+        let (account_identity, ecash_keypair) =
+            expected_account_keys(&stored_mnemonic.mnemonic, StoredAccountMode::Decentralised);
+        assert_eq!(
+            account_store.load_account().await.unwrap(),
+            Some(StoredAccountInformation {
+                account_identity,
+                ecash_keypair,
+            })
+        );
+        assert_matches!(storage.should_migrate().await, Ok(false));
     }
 }
