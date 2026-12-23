@@ -8117,6 +8117,7 @@ dependencies = [
  "nym-offline-monitor",
  "nym-platform-metadata",
  "nym-sdk",
+ "nym-vpn-account",
  "nym-vpn-account-controller",
  "nym-vpn-api-client",
  "nym-vpn-lib",
