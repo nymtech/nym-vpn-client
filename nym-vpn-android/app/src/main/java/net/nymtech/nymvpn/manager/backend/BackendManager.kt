@@ -47,6 +47,7 @@ interface BackendManager {
 	suspend fun redeemFreepass(code: String): FreepassResult
 	suspend fun registerAccount(purchaseToken: String?): String
 	suspend fun refreshAccount()
+	suspend fun registerDevice()
 	suspend fun getMnemonic(): List<String>
 	suspend fun getAccountState(): AccountControllerState
 	fun getState(): Tunnel.State

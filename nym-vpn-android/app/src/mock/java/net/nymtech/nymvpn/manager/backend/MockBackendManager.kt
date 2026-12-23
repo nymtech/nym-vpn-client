@@ -313,6 +313,8 @@ class MockBackendManager @Inject constructor(@ApplicationScope private val appli
 
 	override suspend fun refreshAccount() {}
 
+	override suspend fun registerDevice() {}
+
 	override suspend fun getMnemonic(): List<String> = listOf("mock", "seed", "phrase", "for", "ui", "testing", "only", "not", "real", "words", "at", "all")
 
 	override suspend fun getAccountState(): AccountControllerState = AccountControllerState.ReadyToConnect

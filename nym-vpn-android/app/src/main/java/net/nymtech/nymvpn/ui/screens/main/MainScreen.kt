@@ -300,6 +300,7 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 		expiryBannerDismissed = expiryBannerDismissed,
 		hasSubscriptionHistory = appUiState.hasSubscriptionHistory,
 		onRetryConnect = ::onConnectPressed,
+		onRegisterDevice = viewModel::registerDevice,
 		onDismissExpiryBanner = viewModel::dismissExpiryBanner,
 		onRenewSubscription = {
 			if (isPlayDistribution) navController.goFromRoot(Route.SelectPlan) else deviceAuth.request(DeviceAuthAction.RENEW_SUBSCRIPTION)

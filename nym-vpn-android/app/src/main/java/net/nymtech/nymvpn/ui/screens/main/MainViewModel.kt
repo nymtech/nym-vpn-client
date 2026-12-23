@@ -163,6 +163,13 @@ constructor(
 			.onFailure { t -> Timber.tag(TAG).e(t, "RefreshAccountFailed") }
 	}
 
+	fun registerDevice() = viewModelScope.launch {
+		Timber.tag(TAG).i("RegisterDeviceRequested")
+		runCatching { backendManager.registerDevice() }
+			.onSuccess { onConnect() }
+			.onFailure { t -> Timber.tag(TAG).e(t, "RegisterDeviceFailed") }
+	}
+
 	fun registerAccount() = viewModelScope.launch {
 		Timber.tag(TAG).i("RegisterAccountRequested")
 		_events.tryEmit(MainUiEvent.NavigateToSelectPlan)

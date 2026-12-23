@@ -301,6 +301,9 @@ class ServiceBackedBackendManager @Inject constructor(
 		refreshAccountSummary()
 	}
 
+	// The core registers an unknown device during account refresh once the keychain is unlocked.
+	override suspend fun registerDevice() = serviceConnectionManager.withUnlockedApi { it.refreshAccount() }
+
 	private suspend fun refreshAccountSummary() {
 		val summary = runCatching {
 			serviceConnectionManager.withApi { it.getAccountSummary() }
