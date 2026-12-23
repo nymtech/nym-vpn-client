@@ -1,3 +1,4 @@
+import { useEffect, useEffectEvent } from 'react';
 import { motion } from 'motion/react';
 import { invoke } from '@tauri-apps/api/core';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +20,14 @@ const easeOutQuart = [0.22, 1, 0.36, 1] as const;
 export function NewBottomComponent() {
   const navigate = useAnimatedNavigate();
   const { t } = useTranslation('home');
-  const { state, daemonStatus, accountState, account } = useMainState();
+  const {
+    state,
+    daemonStatus,
+    accountState,
+    accountSyncing,
+    account,
+    connectWhenReady,
+  } = useMainState();
   const tunnel = useAppStore((s) => s.tunnel);
   const bridgeMode = useAppStore((s) => s.bridgeMode);
 
@@ -102,6 +110,21 @@ export function NewBottomComponent() {
       }
     }
   };
+
+  const connectIfRequested = useEffectEvent(() => {
+    // read from the store, as strict mode runs the effect twice
+    if (!useAppStore.getState().connectWhenReady) return;
+    dispatch({ type: 'set-connect-when-ready', enabled: false });
+    if (state === 'disconnected') handleConnect();
+  });
+
+  // right after a redeem the account state is still the old one, and connecting
+  // on "no-subscription" would open the plan picker
+  const connectNow =
+    connectWhenReady && accountState === 'ready' && !accountSyncing;
+  useEffect(() => {
+    if (connectNow) connectIfRequested();
+  }, [connectNow]);
 
   const getButtonText = () => {
     if (daemonStatus === 'auth-denied') {

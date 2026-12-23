@@ -8,6 +8,7 @@ pub mod diagnostic;
 pub mod error;
 pub mod events;
 pub mod feature_flags;
+pub mod freepass;
 pub mod gateway;
 mod network;
 mod node;

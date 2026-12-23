@@ -306,14 +306,17 @@ function Settings() {
     }))
     .filter((section) => section.settings.length > 0);
   // the account section matches on its heading and on the titles it shows
-  const accountTitles = account
-    ? [
-        t('account.your-account'),
-        ...(accountState === 'no-subscription'
-          ? [t('account.choose-plan')]
-          : []),
-      ]
-    : [t('account.get-started')];
+  const accountTitles = [
+    t('redeem-code.title', { ns: 'account' }),
+    ...(account
+      ? [
+          t('account.your-account'),
+          ...(accountState === 'no-subscription'
+            ? [t('account.choose-plan')]
+            : []),
+        ]
+      : [t('account.get-started')]),
+  ];
   const showAccount =
     !search || [t('sections.account'), ...accountTitles].some(matches);
   // Log out and Quit are searchable too, like any other item

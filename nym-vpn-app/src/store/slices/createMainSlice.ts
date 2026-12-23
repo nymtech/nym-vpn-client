@@ -81,6 +81,7 @@ export type StateAction =
   | { type: 'set-code-deps-rust'; dependencies: CodeDependency[] }
   | { type: 'set-autostart'; enabled: boolean }
   | { type: 'set-account'; stored: boolean }
+  | { type: 'set-connect-when-ready'; enabled: boolean }
   | { type: 'set-account-links'; links: AccountLinks | null }
   | { type: 'set-network-compat'; compat: NetworkCompat | null }
   | { type: 'set-ipv6-support'; enabled: boolean }
@@ -141,6 +142,7 @@ export const initialState: AppState = {
   ipv6Support: true,
   networkStats: false,
   technicalOptinSeen: false,
+  connectWhenReady: false,
   bridgeMode: 'off',
   allowLan: false,
   frontingMode: 'onRetry',
@@ -321,7 +323,11 @@ export const createMainSlice: StateCreator<BoundStore, [], [], MainSlice> = (
         break;
 
       case 'connect':
-        set({ state: 'connecting', connectingState: null });
+        set({
+          state: 'connecting',
+          connectingState: null,
+          connectWhenReady: false,
+        });
         break;
 
       case 'disconnect':
@@ -460,6 +466,10 @@ export const createMainSlice: StateCreator<BoundStore, [], [], MainSlice> = (
         set({ account: action.stored });
         break;
 
+      case 'set-connect-when-ready':
+        set({ connectWhenReady: action.enabled });
+        break;
+
       case 'set-error':
         set({ error: action.error });
         break;
@@ -520,6 +530,9 @@ export const createMainSlice: StateCreator<BoundStore, [], [], MainSlice> = (
 
       case 'set-account-state':
         set({ accountState: action.state });
+        // the sync ended without an account to connect with, so don't connect
+        // out of the blue if it becomes ready later
+        if (action.state !== 'ready') set({ connectWhenReady: false });
         break;
 
       case 'set-account-mode':
