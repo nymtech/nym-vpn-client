@@ -282,36 +282,32 @@ pub(crate) async fn handle_get_deeplink<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     params: CreateDeeplinkParams,
 ) -> Result<String> {
-    if params.kind != DeeplinkKind::PrivyLink {
-        return Err(Error::DeeplinkError("Unexpected deep link kind".into()));
-    }
-
     // For `DeeplinkKind::PrivyLink`, the user must be logged-in via an API account
-    let is_api_account = shared_state
-        .account
-        .as_ref()
-        .map(|state| state.account_identity.mode == StoredAccountMode::Api)
-        .unwrap_or(true);
-
-    if is_api_account {
-        // Create a new Deeplink for this request
-        let deeplink = shared_state
-            .deeplinks
-            .create_deeplink(&params)
-            .map_err(|e| Error::DeeplinkError(e.into()))?;
-
-        // Create the deeplink URL
-        let url = deeplink.create_url(&params.base_url);
-
-        // Housekeeping
-        shared_state.deeplinks.remove_expired();
-
-        Ok(url.to_string())
-    } else {
-        Err(Error::DeeplinkError(
+    if params.kind == DeeplinkKind::PrivyLink
+        && shared_state
+            .account
+            .as_ref()
+            .map(|state| state.account_identity.mode != StoredAccountMode::Api)
+            .unwrap_or(true)
+    {
+        return Err(Error::DeeplinkError(
             "You can only link a Privy account if you are logged in with an API account".into(),
-        ))
+        ));
     }
+
+    // Create a new Deeplink for this request
+    let deeplink = shared_state
+        .deeplinks
+        .create_deeplink(&params)
+        .map_err(|e| Error::DeeplinkError(e.into()))?;
+
+    // Create the deeplink URL
+    let url = deeplink.create_url(&params.base_url);
+
+    // Housekeeping
+    shared_state.deeplinks.remove_expired();
+
+    Ok(url.to_string())
 }
 
 pub(crate) async fn handle_get_autologin_deeplink<C: ConnectivityMonitor>(
