@@ -12,6 +12,7 @@ use crate::{
         NextAccountControllerState, OfflineState, PrivateAccountControllerState,
         syncing_state::{SyncMode, local_state::SyncingLocalState},
     },
+    storage::{AccountStorageOp, request_vpn_api_account},
 };
 use futures::{FutureExt, future::Fuse};
 use nym_common::trace_err_chain;
@@ -38,6 +39,8 @@ type SyncResult = Result<Option<VpnAccountSummary>, SyncError>;
 /// This is the "network" half of syncing: it talks to the VPN API to fetch the account summary
 /// (after making sure the device clock isn't too desynced, otherwise zk-nyms would fail to verify
 /// on gateways) and stores it both in memory and on disk.
+///
+/// If the API doesn't know the device, it's registered once and the summary is fetched again.
 ///
 /// Once the summary is stored, control is handed over to [`SyncingLocalState`] which performs the
 /// actual checks on it.
@@ -94,6 +97,7 @@ impl SyncingNetworkState {
         };
 
         let vpn_api_client = shared_state.vpn_api_client.clone();
+        let storage_op_sender = shared_state.storage_op_sender.clone();
 
         // Use the provided sync mode unless there is no cache
         let has_summary = shared_state.summary.is_some();
@@ -116,6 +120,7 @@ impl SyncingNetworkState {
                 .run_until_cancelled_owned(SyncingNetworkState::sync_network(
                     result_tx,
                     vpn_api_client,
+                    storage_op_sender,
                     &account_id,
                     account_mode,
                     device,
@@ -136,12 +141,21 @@ impl SyncingNetworkState {
     async fn sync_network(
         result_tx: oneshot::Sender<SyncResult>,
         vpn_api_client: VpnApiClient,
+        storage_op_sender: mpsc::UnboundedSender<AccountStorageOp>,
         account_id: &str,
         account_mode: StoredAccountMode,
         device: Device,
         sync_mode: SyncMode,
     ) {
-        let fetch = Self::fetch_summary(&vpn_api_client, account_id, account_mode, &device);
+        let fetch = async {
+            match Self::fetch_summary(&vpn_api_client, account_id, account_mode, &device).await {
+                Err(SyncError::DeviceNotRegistered) => {
+                    Self::register_device(&vpn_api_client, &storage_op_sender, &device).await?;
+                    Self::fetch_summary(&vpn_api_client, account_id, account_mode, &device).await
+                }
+                result => result,
+            }
+        };
 
         let sync_result = match sync_mode {
             SyncMode::Optimistic => {
@@ -167,6 +181,28 @@ impl SyncingNetworkState {
             SyncMode::Mandatory => fetch.await.map(Some),
         };
         result_tx.send(sync_result).ok();
+    }
+
+    async fn register_device(
+        vpn_api_client: &VpnApiClient,
+        storage_op_sender: &mpsc::UnboundedSender<AccountStorageOp>,
+        device: &Device,
+    ) -> Result<(), SyncError> {
+        tracing::info!("Registering device with the account");
+        let vpn_api_account = request_vpn_api_account(storage_op_sender)
+            .await
+            .map_err(|err| {
+                tracing::warn!("Can't load account to register device: {err}");
+                SyncError::DeviceNotRegistered
+            })?;
+        vpn_api_client
+            .register_device(&vpn_api_account, device)
+            .await
+            .map(|_| ())
+            .map_err(|err| {
+                trace_err_chain!(err, "failed to register device");
+                SyncError::DeviceNotRegistered
+            })
     }
 
     async fn fetch_summary(
