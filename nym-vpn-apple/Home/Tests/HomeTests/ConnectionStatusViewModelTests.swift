@@ -226,7 +226,7 @@ final class ConnectionStatusViewModelTests: XCTestCase {
         viewModel.status = .connected(nil)
         viewModel.isOnline = false
 
-        XCTAssertEqual(viewModel.arcProgressState, .connected(nil))
+        XCTAssertEqual(viewModel.arcProgressState, .connected)
     }
 
     func testCancelingHoldsTheLastDisplayedStep() {

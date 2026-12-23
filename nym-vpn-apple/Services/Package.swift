@@ -193,9 +193,10 @@ let package = Package(
             path: "Sources/Services/GatewayManager",
             swiftSettings: santaSwiftSettings,
             linkerSettings: [
-                // NymVPNLibUniffi static lib references SystemConfiguration/Network symbols
+                // NymVPNLibUniffi static lib references SystemConfiguration/Network/LocalAuthentication symbols
                 .linkedFramework("SystemConfiguration", .when(platforms: [.macOS])),
-                .linkedFramework("Network", .when(platforms: [.macOS]))
+                .linkedFramework("Network", .when(platforms: [.macOS])),
+                .linkedFramework("LocalAuthentication", .when(platforms: [.macOS]))
             ]
         ),
         .target(
@@ -311,7 +312,7 @@ let package = Package(
                 "AppSettings",
                 "CredentialsManager",
                 "SnackbarManager",
-                .product(name: "ErrorHandler", package: "ServicesIOS"),
+                .product(name: "ErrorHandler", package: "ServicesIOS", condition: .when(platforms: [.iOS])),
                 .product(name: "NymVPNLib", package: "NymVPNLib"),
                 .product(name: "Theme", package: "Theme"),
                 .product(name: "TunnelStatus", package: "ServicesMutual")
