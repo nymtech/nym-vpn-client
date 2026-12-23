@@ -33,9 +33,10 @@ can require user presence where the platform supports it.
 
 - 32 random bytes, generated with the OS RNG (`MasterKey::generate`).
 - Kept on the heap and zeroized on drop.
-- Loaded or created once in `VpnClientOnDiskStorage::new`. Concurrent creation by two processes
-  is resolved by creating the file with `create_new` and loading the winner's key on
-  `AlreadyExists`.
+- Loaded or created once in `VpnClientOnDiskStorage::new`. The keychain item is added only if it
+  doesn't exist, otherwise the existing key is loaded.
+- The file is written to `master.key.tmp`, synced and renamed, so an interrupted write never leaves
+  a partial `master.key`.
 - On disk (`master.key`) it is written with `0600` permissions on Unix.
 
 ### Derived keys
@@ -81,6 +82,8 @@ Encrypted databases:
 - statistics
 - mixnet client storage (VPN and SOCKS5 clients)
 
+The ad blocker database is not encrypted.
+
 ### PEM files
 
 Private keys (device keys, mixnet client keys) are stored as `ENCRYPTED <TYPE>` PEM files by
@@ -100,8 +103,8 @@ plaintext before encryption was introduced are re-stored encrypted when loaded.
 | Linux | `master.key`, encrypted by `systemd-creds` as `net.nymtech.vpn.device-key` | `mnemonic.bin`, encrypted by the same credential as the master key | `account.bin`, account info key | No | Plaintext |
 | Other | `master.key`, plaintext | `mnemonic.bin`, plaintext | `account.bin`, plaintext | No | — |
 
-On every platform the account summary (`account_summary.bin`), databases and PEM files are
-encrypted with keys derived from the master key.
+On every platform the account summary (`account_summary.bin`), the databases listed above and PEM
+files are encrypted with keys derived from the master key.
 
 ### iOS and macOS
 
@@ -129,17 +132,18 @@ than in files. Device keys found on disk in plaintext are moved to the keychain.
 - On iOS the items are in the `group.net.nymtech.vpn` access group, shared by the app and the
   network extension. The file-based keychain has no access groups.
 
-User presence is handled by `LocalAuthentication`. A single `LAContext` is evaluated on
-`unlock()` and used for all keychain operations on a dedicated worker thread until `lock()`
-replaces it with a non-interactive context. While locked, items requiring user presence fail with
-`Locked` instead of prompting.
+On iOS user presence is handled by `LocalAuthentication`. A single `LAContext` is evaluated on
+unlock and used to access the mnemonic on a dedicated worker thread until lock replaces it with a
+non-interactive context. While locked, items requiring user presence fail with `Locked` instead of
+prompting. The network extension has no `LocalAuthentication`, so the mnemonic is always locked
+there. Other items are accessed on the calling thread with a non-interactive context.
 
 On macOS, `nym-vpnd` registers an authorization right used to authenticate the user requesting
 the unlock.
 
 The worker thread installs a CoreFoundation default allocator that zeroes memory before freeing
 it, so CF objects created by the Security framework on that thread, such as returned item data,
-are wiped on release.
+are wiped on release. This only covers the mnemonic on iOS, see [Known limitations](#known-limitations).
 
 ### Android
 
@@ -153,10 +157,11 @@ Ciphertext format: `IV (12 bytes) ‖ ciphertext ‖ tag (16 bytes)`.
 |---|---|---|
 | `device-key` | `master.key` | Not required |
 | `mnemonic-key` | `mnemonic.bin` | Required |
+| `secure-enclave-probe-key` | Nothing, used to check whether the authentication window is open | Required |
 
-`mnemonic-key` requires strong biometrics or the device credential, stays usable for 300 seconds
-after authentication, requires an unlocked device (API 28+) and is not invalidated by enrolling new
-biometrics.
+Keys requiring authentication stay usable for 300 seconds after it, require an unlocked device
+(API 28+) and are not invalidated by enrolling new biometrics. The user authenticates with strong
+biometrics or, on Android 11 (API 30) and later, the device credential.
 
 The Keystore can't revoke an authentication window, so `SecureEnclaveSession` tracks the lock state
 in the app: while locked, keys requiring user presence fail with `Locked`. `unlock()` prompts at
@@ -173,18 +178,19 @@ them in the TPM. Keys belong to the current user, which is `SYSTEM` for the daem
   with the TPM key using RSA-OAEP with SHA-256.
 
   ```
-  tag (1 byte, = 1) ‖ wrapped key length (u16 LE) ‖ wrapped key ‖ nonce (12 bytes) ‖ ciphertext ‖ tag
+  wrapped key length (u16 LE) ‖ wrapped key ‖ nonce (12 bytes) ‖ ciphertext ‖ tag
   ```
 
 - **DPAPI**: used when the machine has no usable TPM. Data is encrypted with `CryptProtectData`
-  for the current user, with the key alias as additional entropy.
+  for the current user, with the key alias as additional entropy. The ciphertext is the DPAPI blob.
 
-  ```
-  tag (1 byte, = 2) ‖ DPAPI blob
-  ```
+The backend is selected on first use and recorded in the `key-storage-backend` file in the network
+data directory, as a single byte: `0` for TPM, `1` for DPAPI. The ciphertext doesn't identify the
+backend. The recorded backend is always used afterwards:
 
-The leading tag selects the backend on decryption, so data encrypted with DPAPI remains readable
-after a TPM key is created.
+- If the TPM is recorded but no longer available, startup fails with `KeyStorageBackendChanged`
+  instead of falling back to DPAPI.
+- If DPAPI is recorded, it remains in use even when a TPM becomes available.
 
 User presence is not supported. `unlock()` and `lock()` do nothing.
 
@@ -214,7 +220,8 @@ On startup `VpnClientOnDiskStorage::new` migrates data stored before encryption 
 
 - `mnemonic.json` is moved to the mnemonic store and account storage
   (`SecureStoreMigrationManager`). On Android the user is asked to unlock first. On failure the
-  plaintext file is kept and the migration is retried on the next start.
+  plaintext file is kept and the migration is retried on the next start, except when the file can't
+  be parsed, in which case it is deleted.
 - `account_summary.json` is replaced by the encrypted `account_summary.bin`.
 - Plaintext SQLite databases are encrypted in place when opened.
 - Plaintext private key PEM files are re-stored encrypted when loaded.
@@ -227,5 +234,7 @@ On startup `VpnClientOnDiskStorage::new` migrates data stored before encryption 
 - On Windows and Linux the mnemonic has the same protection as the master key. Anyone able to
   decrypt the master key (`SYSTEM` or root) can decrypt the mnemonic without prompting the user.
 - On macOS the mnemonic does not require user presence.
+- On Apple platforms, item data returned by the keychain is only wiped on release for the mnemonic
+  on iOS. Buffers returned for other items, and for all items on macOS, are freed without wiping.
 - Copies of secrets held by system services (`securityd`, Keystore, TPM stack, `systemd`) and in
   IPC buffers are outside the client's control.
