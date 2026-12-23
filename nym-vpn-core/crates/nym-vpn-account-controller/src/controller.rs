@@ -242,6 +242,13 @@ where
     }
 
     fn print_info(&self) {
+        let account_id = self
+            .shared_state
+            .account
+            .as_ref()
+            .map(|account| account.account_identity.id.clone())
+            .unwrap_or_else(|| "(unset)".to_string());
+
         let device_id = self
             .shared_state
             .device
@@ -250,7 +257,7 @@ where
             .unwrap_or_else(|| "(unset)".to_string());
 
         // keep account and device identifiers off info
-        tracing::trace!("Account information: {:?}", self.shared_state.account);
+        tracing::trace!("Account id: {account_id}");
         tracing::trace!("Device id: {device_id}");
     }
 
