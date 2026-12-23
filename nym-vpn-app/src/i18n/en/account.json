@@ -24,5 +24,31 @@
     "title": "Pin code",
     "description": "Enter this code in web",
     "copy-code": "Copy code and open web"
+  },
+  "pair-device": {
+    "button": "Pair new device",
+    "title": "Pair a device",
+    "starting": "Creating a pairing code…",
+    "instructions": "On your other device, open NymVPN, tap Scan QR code and point the camera at this code.",
+    "qr-code": "Pairing QR code",
+    "expires-in": "Code expires in {{time}}",
+    "confirm": {
+      "title": "Do the codes match?",
+      "body": "Only continue if your other device shows exactly this code. It will be signed in to your account.",
+      "pin": "Pairing code {{pin}}",
+      "match": "Codes match",
+      "no-match": "Codes don't match"
+    },
+    "sharing": "Signing in your other device…",
+    "done": {
+      "title": "Device paired",
+      "body": "Your other device is now signed in to your account.",
+      "button": "Done"
+    },
+    "expired": "The code expired before pairing finished.",
+    "cancelled": "Pairing was cancelled.",
+    "failed": "Pairing failed. Please try again.",
+    "new-code": "Get a new code",
+    "try-again": "Try again"
   }
 }

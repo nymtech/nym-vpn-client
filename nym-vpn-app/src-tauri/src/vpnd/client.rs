@@ -13,6 +13,7 @@ use super::{
     config::{MixnetTrafficConfig, VpndConfig},
     events::{ConflictDetected, DiagnosticsSuggestedReason, MixnetEvent},
     gateway::{Gateway, GatewayType, RecentGateways, parse_gateways},
+    pairing::PairingCode,
     tentative_gateways::TentativeGateways,
     tunnel::{
         BridgeMode, BridgeTransport, ConnectingRoute, FrontingMode, Profile, SplitApp, TunnelState,
@@ -274,7 +275,8 @@ impl VpndClient {
         while let Some(event) = stream.next().await {
             match event {
                 Ok(event) => {
-                    trace!("received tunnel event: {:?}", event);
+                    // not `Debug`, which prints the pairing PIN
+                    trace!("received tunnel event: {event}");
                     self.handle_event(app, event).await.ok();
                 }
                 Err(e) => warn!("event stream error: {:?}", e),
@@ -315,6 +317,7 @@ impl VpndClient {
             }
             lib::TunnelEvent::Pairing(event) => {
                 debug!("pairing event: {event}");
+                app.emit_device_pairing(event.into());
             }
             lib::TunnelEvent::ApiRoutesChanged(routes) => {
                 trace!("api routes event {:?}", routes);
@@ -1124,6 +1127,63 @@ impl VpndClient {
                 self.handle_rpc_error("handle_subscription_payment", e)
                     .await
             })
+            .await
+    }
+
+    /// Prompt for Touch ID or the password, without which the macOS daemon refuses to pair
+    #[cfg(target_os = "macos")]
+    #[instrument(skip_all)]
+    async fn authorize(mut vpnd: RpcClient) -> Result<(), VpndError> {
+        let runtime = tokio::runtime::Handle::current();
+        // the authorization can't change threads and has to outlive the call
+        tokio::task::spawn_blocking(move || {
+            let authorization = nym_authorization_service::Authorization::request(
+                "Sign in another device with your NymVPN account",
+            )?;
+            runtime.block_on(vpnd.authorize(authorization.token()?))?;
+            anyhow::Ok(())
+        })
+        .await
+        .map_err(anyhow::Error::from)
+        .flatten()
+        .map_err(|e| {
+            VpndError::Response(BackendError::internal_with_detail(
+                "user authentication failed",
+                e.to_string(),
+            ))
+        })
+    }
+
+    /// Start sharing the account with another device, which has to scan the returned code
+    #[instrument(skip_all)]
+    pub async fn start_pairing(&self) -> Result<PairingCode, VpndError> {
+        let mut vpnd = self.vpnd().await?;
+
+        #[cfg(target_os = "macos")]
+        VpndClient::authorize(vpnd.clone()).await?;
+
+        vpnd.start_pairing()
+            .or_else(async |e| self.handle_rpc_error("start_pairing", e).await)
+            .await
+            .map(PairingCode::from)
+    }
+
+    /// Share the account, once the user confirmed that both devices show the same PIN
+    #[instrument(skip(self))]
+    pub async fn verified_pairing_pin(&self, session_id: u32) -> Result<(), VpndError> {
+        let mut vpnd = self.vpnd().await?;
+
+        vpnd.verified_pairing_pin(session_id)
+            .or_else(async |e| self.handle_rpc_error("verified_pairing_pin", e).await)
+            .await
+    }
+
+    #[instrument(skip_all)]
+    pub async fn cancel_pairing_process(&self) -> Result<(), VpndError> {
+        let mut vpnd = self.vpnd().await?;
+
+        vpnd.cancel_pairing_process()
+            .or_else(async |e| self.handle_rpc_error("cancel_pairing_process", e).await)
             .await
     }
 

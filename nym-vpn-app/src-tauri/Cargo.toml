@@ -97,6 +97,10 @@ windows = { version = "0.62.2", features = [
 ] }
 winreg = "0.56"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# only for developing on macOS, where the daemon requires it to pair a device
+nym-authorization-service = { path = "../../nym-vpn-core/crates/nym-authorization-service" }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 procfs = "0.18.0"
 freedesktop-desktop-entry = "0.8"

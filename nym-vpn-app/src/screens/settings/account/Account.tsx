@@ -28,6 +28,7 @@ import { ContactSupportUrl } from '../../../constants';
 import { AccountStatus } from './account-status';
 import { AccountDescription } from './AccountDescription';
 import LogoutButton from './LogoutButton';
+import PairDevice from './PairDevice';
 
 const IdsTimeToLive = 120; // sec
 
@@ -37,6 +38,7 @@ function Account() {
 
   const {
     account,
+    accountMode,
     accountState,
     accountSyncing,
     daemonStatus,
@@ -45,6 +47,8 @@ function Account() {
   const [autologinLoading, setAutologinLoading] = useState(false);
   const { autologin } = useAutologin();
   const needAPlan = account && accountState === 'no-subscription';
+  // the daemon refuses to pair accounts in these modes
+  const canPair = accountMode !== 'privy' && accountMode !== 'decentralised';
 
   const [isAccountLinking, setIsAccountLinking] = useState(false);
   const [deviceId, setDeviceId] = useState<string | null>(null);
@@ -257,6 +261,7 @@ function Account() {
       </CardNew>
 
       <div className="flex flex-col gap-2">
+        {canPair && <PairDevice />}
         <LogoutButton variant="destructive-outlined" />
       </div>
     </PageAnim>

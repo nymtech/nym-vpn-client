@@ -297,6 +297,26 @@ export type OsInfo = {
   gpu: GpuType | null;
 };
 
+/**
+ * Code to show as a QR code for another device to scan
+ */
+export type PairingCode = {
+  url: string;
+  /**
+   * Identifies the pairing in its events
+   */
+  sessionId: number;
+};
+
+export type PairingEvent = { sessionId: number; result: PairingResult };
+
+export type PairingResult =
+  | 'cancelled'
+  | 'timed-out'
+  | 'error'
+  | { 'pin-code': string }
+  | 'stored-mnemonic';
+
 export type Performance = {
   score: Score;
   load: Score;
@@ -359,7 +379,7 @@ export type SystemMessage = {
   message: string;
   display_from: bigint | null;
   display_until: bigint | null;
-  properties: { [key in string]?: string } | null;
+  properties: { [key in string]: string } | null;
 };
 
 export type TAccountMode = 'privy' | 'decentralised' | 'api';
@@ -425,7 +445,7 @@ export type TBackendError = {
   /**
    * Extra data to be passed along to help specialize the problem
    */
-  data: { [key in string]?: string } | null;
+  data: { [key in string]: string } | null;
 };
 
 export type TCompleteDnsReport = {
@@ -573,6 +593,7 @@ export type TunnelError =
   | 'ipv6-unavailable'
   | 'tun-device'
   | 'tunnel-provider'
+  | 'set-local-dns-resolver-config'
   | 'inactive-account'
   | 'credential-wasted-on-entry-gateway'
   | 'credential-wasted-on-exit-gateway'

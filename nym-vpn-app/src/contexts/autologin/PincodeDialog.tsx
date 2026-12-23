@@ -2,25 +2,7 @@ import { DialogTitle } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useClipboard } from '../../hooks';
-import { Button, ButtonIcon, Dialog, MsIcon } from '../../ui';
-
-function PinCodeDigits({ code }: { code: string }) {
-  const digits = code.split('');
-  return (
-    <div className="flex items-center justify-center gap-1">
-      {digits.map((digit, i) => (
-        <div key={i} className="flex items-center gap-2 font-mono">
-          <span className="text-3xl font-bold text-black dark:text-white">
-            {digit}
-          </span>
-          {i < digits.length - 1 && (
-            <span className="text-brand-primary text-3xl leading-none">·</span>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
+import { Button, ButtonIcon, Dialog, MsIcon, PinCodeDigits } from '../../ui';
 
 export function PincodeDialog({
   code,
