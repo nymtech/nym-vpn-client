@@ -58,10 +58,10 @@ extension NymGatewayCache {
 
 extension NymVpnAccountStorage {
     public convenience init(dataDir: PathBuf, environment: NymEnvironment) async throws {
-        self.init(
+        try await self.init(
             dataDir: dataDir,
             environment: environment,
-            vpnApiClient: try await NymVpnApiClient.shared
+            vpnApiClient: NymVpnApiClient.shared
         )
     }
 }
