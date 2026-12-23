@@ -135,7 +135,7 @@ class VpnServiceConnectionManager @Inject constructor(@ApplicationContext privat
 	 * towards the command timeout.
 	 */
 	suspend fun <E, R> withUnlockedApiResult(errors: CommandErrorMapper<E>, failed: (E) -> R, block: suspend (VpnServiceApi) -> R): R =
-		if (unlockKeychain()) withApiResult(errors, failed, block) else failed(errors.unknown)
+		if (unlockKeychain()) withApiResult(errors, failed, block) else failed(errors.notAuthenticated)
 
 	/**
 	 * Asks the user to authenticate, unless the keychain is already unlocked. Waiting for the core
