@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Error report choices saved by the old onboarding switches are no longer used; error reports stay off until turned on in Privacy settings (https://github.com/nymtech/nym-vpn-client/pull/7594)
+
 ## [2026.18.0] - 2026-12-16
 
 ### Added
