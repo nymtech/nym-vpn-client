@@ -6,13 +6,10 @@ import dayjs from 'dayjs';
 import { Button, Dialog, MsIcon, PinCodeDigits, Spinner } from '../../../ui';
 import { usePairDevice } from './usePairDevice';
 
-// an estimate for the countdown, the daemon tells when the code really expires
-const CodeLifetime = 5 * 60_000; // 5min
-
-function Countdown({ onEnd }: { onEnd: () => void }) {
+function Countdown({ seconds, onEnd }: { seconds: number; onEnd: () => void }) {
   const { t } = useTranslation('account');
-  const [expiresAt] = useState(() => Date.now() + CodeLifetime);
-  const [remaining, setRemaining] = useState(CodeLifetime);
+  const [expiresAt] = useState(() => Date.now() + seconds * 1000);
+  const [remaining, setRemaining] = useState(seconds * 1000);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -73,7 +70,7 @@ function PairDevice() {
             marginSize={4}
             className="h-auto w-full max-w-60 rounded-xl"
           />
-          <Countdown onEnd={expire} />
+          <Countdown seconds={state.ttlSeconds} onEnd={expire} />
         </>
       );
       break;

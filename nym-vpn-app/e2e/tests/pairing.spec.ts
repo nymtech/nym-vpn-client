@@ -37,7 +37,7 @@ test.describe('Pair a device', () => {
   test('shares the account once the user confirms the codes match', async ({
     page,
   }) => {
-    await expect(page.getByText(/Code expires in 4:5\d/)).toBeVisible();
+    await expect(page.getByText(/Code expires in 2:5\d/)).toBeVisible();
 
     await expect(page.getByText('Do the codes match?')).toBeVisible();
     await expect(

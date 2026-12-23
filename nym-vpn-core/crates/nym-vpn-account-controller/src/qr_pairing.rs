@@ -651,6 +651,7 @@ impl<C: PairingApiClient + Send + Sync + 'static> QrPairingHandler<C> {
                 qr_pairing_process.qr_public_key()
             ),
             session_id: qr_pairing_process.session_id,
+            ttl_seconds: response.ttl_seconds,
         };
 
         self.process_handle = qr_pairing_process
@@ -1356,6 +1357,8 @@ mod tests {
             .pair_account(&account, logged_in_event_tx, CancellationToken::new())
             .await
             .unwrap();
+
+        assert_eq!(url.ttl_seconds, TTL.as_secs());
 
         // nothing should happen well within the TTL
         assert_no_event_for(&mut logged_in_event_rx, WITHIN_TTL).await;

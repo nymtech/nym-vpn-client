@@ -6,7 +6,7 @@ import { PairingCode, PairingEvent } from '../../../types';
 
 export type PairingState =
   | { step: 'starting' }
-  | { step: 'show-code'; url: string }
+  | { step: 'show-code'; url: string; ttlSeconds: number }
   | { step: 'confirm'; pin: string }
   | { step: 'sharing'; pin: string }
   | { step: 'done' }
@@ -40,12 +40,12 @@ export function usePairDevice() {
     setState({ step: 'starting' });
     setOpen(true);
     try {
-      const { url, sessionId } = await enqueue(() =>
+      const { url, sessionId, ttlSeconds } = await enqueue(() =>
         invoke<PairingCode>('start_pairing'),
       );
       if (currentRef.current !== pairing) return;
       pairing.sessionId = sessionId;
-      setState({ step: 'show-code', url });
+      setState({ step: 'show-code', url, ttlSeconds });
     } catch (error) {
       console.error('failed to start pairing', error);
       if (currentRef.current === pairing) finish({ step: 'failed' });

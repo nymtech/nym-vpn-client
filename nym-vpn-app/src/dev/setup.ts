@@ -303,6 +303,7 @@ export function mockTauriIPC() {
           resolve({
             url: 'https://nym.com/qr-pairing?pubkey=4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi',
             sessionId,
+            ttlSeconds: 180,
           }),
         );
       }

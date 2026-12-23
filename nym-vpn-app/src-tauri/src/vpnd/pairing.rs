@@ -4,6 +4,9 @@ use ts_rs::TS;
 
 // None of these types implement `Debug`, as the URL and the PIN must stay out of the logs
 
+/// Used with older daemons, which don't send `ttl_seconds` and leave it at 0
+const DEFAULT_TTL_SECONDS: u64 = 5 * 60;
+
 /// Code to show as a QR code for another device to scan
 #[derive(Serialize, Clone, TS)]
 #[ts(export, export_to = "tauri.ts")]
@@ -12,6 +15,9 @@ pub struct PairingCode {
     pub url: String,
     /// Identifies the pairing in its events
     pub session_id: u32,
+    /// How long the code can be used for
+    #[ts(type = "number")]
+    pub ttl_seconds: u64,
 }
 
 impl From<lib::QrUrl> for PairingCode {
@@ -19,6 +25,10 @@ impl From<lib::QrUrl> for PairingCode {
         Self {
             url: qr.url,
             session_id: qr.session_id,
+            ttl_seconds: match qr.ttl_seconds {
+                0 => DEFAULT_TTL_SECONDS,
+                ttl => ttl,
+            },
         }
     }
 }
@@ -70,6 +80,21 @@ mod tests {
             result,
         };
         serde_json::to_value(PairingEvent::from(event)).unwrap()
+    }
+
+    #[test]
+    fn code_lasts_for_the_time_sent_by_the_daemon_or_5_min() {
+        for (sent, expected) in [(90, 90), (0, 300)] {
+            let code = PairingCode::from(lib::QrUrl {
+                url: "https://nym.com".into(),
+                session_id: 7,
+                ttl_seconds: sent,
+            });
+            assert_eq!(
+                serde_json::to_value(code).unwrap(),
+                json!({ "url": "https://nym.com", "sessionId": 7, "ttlSeconds": expected })
+            );
+        }
     }
 
     #[test]

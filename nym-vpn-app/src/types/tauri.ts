@@ -306,6 +306,10 @@ export type PairingCode = {
    * Identifies the pairing in its events
    */
   sessionId: number;
+  /**
+   * How long the code can be used for
+   */
+  ttlSeconds: number;
 };
 
 export type PairingEvent = { sessionId: number; result: PairingResult };
