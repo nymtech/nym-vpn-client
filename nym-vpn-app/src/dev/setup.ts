@@ -280,6 +280,25 @@ export function mockTauriIPC() {
         return new Promise<number | null>((resolve) => resolve(null));
       }
 
+      // USED0000 fails, MAXDEVICE is accepted but can't connect, any other works
+      if (cmd === 'redeem_code') {
+        const code = (args as ArgsObj<string>).code;
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        if (code === 'USED0000') {
+          throw Object.assign(new Error('free pass already redeemed'), {
+            key: 'freepass-already-redeemed',
+          });
+        }
+        isLoggedIn = true;
+        // like the daemon, reply before the account starts to sync
+        setTimeout(() => void emit(AccountStateEvent, 'syncing'), 100);
+        setTimeout(() => {
+          accountState = code === 'MAXDEVICE' ? 'max-device-reached' : 'ready';
+          void emit(AccountStateEvent, accountState);
+        }, 600);
+        return null;
+      }
+
       if (cmd === 'forget_account') {
         isLoggedIn = false;
         accountState = 'logged-out';

@@ -8,6 +8,15 @@
     },
     "button": "Choose plan"
   },
+  "redeem-code": {
+    "title": "Redeem a code",
+    "description": "Enter your free pass code, or paste the link you were sent.",
+    "placeholder": "Code or link",
+    "connect-after": "Connect after redeeming",
+    "submit": "Redeem",
+    "activated": "Free pass activated",
+    "failed": "The code couldn't be redeemed. Try again."
+  },
   "account-status": {
     "title": "Account status",
     "no-plan": "No active plan",

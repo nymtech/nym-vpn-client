@@ -1,13 +1,14 @@
 use tauri::State;
 use tracing::{error, info, instrument, warn};
 
+use crate::error::{BackendError, ErrorKey};
 use crate::state::SharedAppState;
 use crate::vpnd::account::{AccountState, AccountSummary};
 use crate::vpnd::account::{AutologinResponse, StoredAccountMode};
 use crate::vpnd::account_links::AccountLinks;
 use crate::vpnd::deeplink::DeeplinkKind;
 use crate::vpnd::tunnel::TunnelState;
-use crate::{error::BackendError, vpnd::client::VpndClient};
+use crate::vpnd::{client::VpndClient, freepass};
 
 #[instrument(skip_all)]
 #[tauri::command]
@@ -185,6 +186,23 @@ pub async fn store_deeplink_account(
         .map_err(|e| {
             error!("failed to store deeplink account: {e}");
             e.into()
+        })
+}
+
+#[instrument(skip_all)]
+#[tauri::command]
+pub async fn redeem_code(vpnd: State<'_, VpndClient>, code: String) -> Result<(), BackendError> {
+    let code = freepass::parse_code(&code)
+        .ok_or_else(|| BackendError::new("not a free pass code", ErrorKey::FreepassInvalid))?;
+
+    vpnd.redeem_code(code)
+        .await
+        .map_err(|e| {
+            error!("failed to redeem code: {e}");
+            e.into()
+        })
+        .inspect(|_| {
+            info!("code redeemed successfully");
         })
 }
 

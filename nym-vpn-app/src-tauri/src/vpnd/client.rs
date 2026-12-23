@@ -1070,6 +1070,30 @@ impl VpndClient {
         Ok(Some(result.into()))
     }
 
+    /// Redeem a free pass code on the stored account. Without one, the daemon
+    /// creates an account, stored only if the code is accepted
+    #[instrument(skip_all)]
+    pub async fn redeem_code(&self, code: String) -> Result<(), VpndError> {
+        let stored = self.is_account_stored().await?;
+        let mut vpnd = self.vpnd().await?;
+
+        let result = if stored {
+            vpnd.redeem_freepass(code).await
+        } else {
+            vpnd.create_account(Some(code)).await
+        };
+        let response = match result {
+            Ok(response) => response,
+            Err(e) => self.handle_rpc_error("redeem_code", e).await?,
+        };
+
+        if let Some(error) = response.error.map(BackendError::from) {
+            Err(VpndError::Response(error))
+        } else {
+            Ok(())
+        }
+    }
+
     #[instrument(skip_all)]
     pub async fn store_deeplink_account(&self, callback_url: String) -> Result<(), VpndError> {
         let mut vpnd = self.vpnd().await?;

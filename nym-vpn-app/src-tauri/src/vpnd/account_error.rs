@@ -27,7 +27,9 @@ impl From<lib::AccountControllerError> for BackendError {
             lib::AccountControllerError::ExistingAccount => {
                 BackendError::new("AC account already exists", ErrorKey::ExistingAccount)
             }
-            lib::AccountControllerError::Offline => BackendError::internal("AC is offline", None),
+            lib::AccountControllerError::Offline => {
+                BackendError::new("AC is offline", ErrorKey::Offline)
+            }
             lib::AccountControllerError::InvalidMnemonic(e) => BackendError::with_detail(
                 "invalid passphrase",
                 ErrorKey::AccountInvalidMnemonic,
@@ -81,17 +83,19 @@ impl From<lib::AccountControllerError> for BackendError {
                 BackendError::internal_with_detail("failed to derive pairing shared secret", e)
             }
             lib::AccountControllerError::RateLimited => {
-                BackendError::internal("rate limited", None)
+                BackendError::new("rate limited", ErrorKey::RateLimited)
             }
             lib::AccountControllerError::FreepassInvalid => {
-                BackendError::internal("invalid free pass", None)
+                BackendError::new("invalid free pass", ErrorKey::FreepassInvalid)
             }
-            lib::AccountControllerError::FreepassAlreadyRedeemed => {
-                BackendError::internal("free pass already redeemed", None)
-            }
-            lib::AccountControllerError::RecurringSubscriptionActive => {
-                BackendError::internal("recurring subscription active", None)
-            }
+            lib::AccountControllerError::FreepassAlreadyRedeemed => BackendError::new(
+                "free pass already redeemed",
+                ErrorKey::FreepassAlreadyRedeemed,
+            ),
+            lib::AccountControllerError::RecurringSubscriptionActive => BackendError::new(
+                "recurring subscription active",
+                ErrorKey::RecurringSubscriptionActive,
+            ),
             lib::AccountControllerError::ErrorState(reason) => reason.into(),
         }
     }

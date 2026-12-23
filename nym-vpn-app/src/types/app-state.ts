@@ -115,6 +115,8 @@ export type AppState = {
   codeDepsRust: CodeDependency[];
   // just a boolean for now to indicate if the user has added an account
   account: boolean;
+  // connect once the account is ready and Home is shown, after redeeming a code
+  connectWhenReady: boolean;
   accountLinks?: AccountLinks | null;
   networkCompat?: NetworkCompat | null;
   ipv6Support: boolean;

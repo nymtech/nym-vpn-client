@@ -46,7 +46,11 @@
     "no-subscription": "You don’t have an active plan. Tap Get started to begin anonymous browsing.",
     "status-not-active": "Your account isn't active. Open Account and refresh, or contact support.",
     "offline": "You're offline. Check your connection and try again.",
-    "pending-subscription": "Confirming payment"
+    "pending-subscription": "Confirming payment",
+    "freepass-invalid": "This code isn't valid. Check it and try again.",
+    "freepass-already-redeemed": "This code has already been used.",
+    "recurring-subscription-active": "Turn off auto-renew for your current subscription to add a free pass. Your code stays valid.",
+    "rate-limited": "Too many attempts. Try again in a minute."
   },
   "autologin": {
     "timeout": "Autologin timeout",

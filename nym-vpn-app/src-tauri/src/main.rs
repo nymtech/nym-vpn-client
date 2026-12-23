@@ -400,6 +400,7 @@ async fn main() -> Result<()> {
             account::account_links,
             account::get_deep_link,
             account::store_deeplink_account,
+            account::redeem_code,
             account::get_autologin_deeplink,
             account::get_account_summary,
             account::refresh_account_state,

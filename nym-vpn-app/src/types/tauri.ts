@@ -148,6 +148,11 @@ export type ErrorKey =
   | 'split-tunnel-app-invalid'
   | 'split-tunnel-app-duplicate'
   | 'insufficient-funds'
+  | 'freepass-invalid'
+  | 'freepass-already-redeemed'
+  | 'recurring-subscription-active'
+  | 'rate-limited'
+  | 'offline'
   | 'get-mixnet-entry-countries-query'
   | 'get-mixnet-exit-countries-query'
   | 'get-wg-countries-query';

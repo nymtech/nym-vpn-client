@@ -147,6 +147,11 @@ pub enum ErrorKey {
     SplitTunnelAppInvalid,
     SplitTunnelAppDuplicate,
     InsufficientFunds,
+    FreepassInvalid,
+    FreepassAlreadyRedeemed,
+    RecurringSubscriptionActive,
+    RateLimited,
+    Offline,
     // Failure when querying countries from daemon
     GetMixnetEntryCountriesQuery,
     GetMixnetExitCountriesQuery,

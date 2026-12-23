@@ -59,6 +59,16 @@ function useI18nError() {
           return t('account.max-devices-reached');
         case 'bandwidth-exceeded':
           return t('account.bandwidth-exceeded');
+        case 'freepass-invalid':
+          return t('account.freepass-invalid');
+        case 'freepass-already-redeemed':
+          return t('account.freepass-already-redeemed');
+        case 'recurring-subscription-active':
+          return t('account.recurring-subscription-active');
+        case 'rate-limited':
+          return t('account.rate-limited');
+        case 'offline':
+          return t('account.offline');
         // split tunnel custom app errors
         case 'split-tunnel-app-invalid':
           return t('split-tunnel.app-invalid');

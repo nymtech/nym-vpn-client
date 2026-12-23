@@ -95,6 +95,7 @@ export const useMainState = (): AppState =>
       enableConflictDetection: s.enableConflictDetection,
       networkStats: s.networkStats,
       technicalOptinSeen: s.technicalOptinSeen,
+      connectWhenReady: s.connectWhenReady,
       bridgeMode: s.bridgeMode,
       customDnsEnabled: s.customDnsEnabled,
       customDns: s.customDns,

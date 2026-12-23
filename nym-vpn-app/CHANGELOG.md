@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added the ability to redeem a code from Settings or the Welcome screen, with an option to connect automatically after redeeming ([#7597](https://github.com/nymtech/nym-vpn-client/pull/7597))
+
 ### Changed
 
 - Data, privacy & logs is reordered to match iOS and Android, and Run diagnostics now sits on it and starts the run as soon as the diagnostic page opens (https://github.com/nymtech/nym-vpn-client/pull/7243)

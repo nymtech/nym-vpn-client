@@ -62,6 +62,7 @@ export type ButtonNewProps = {
   children: ReactNode;
   variant?: ButtonVariant;
   onClick?: () => void;
+  type?: 'button' | 'submit';
   disabled?: boolean;
   className?: string;
   loading?: boolean;
@@ -72,6 +73,7 @@ function Button({
   children,
   variant = 'primary',
   onClick,
+  type = 'button',
   disabled,
   className,
   loading,
@@ -85,6 +87,7 @@ function Button({
   return (
     <BuButton
       ref={ref}
+      type={type}
       className={clsx([
         'group',
         'flex items-center justify-center',
