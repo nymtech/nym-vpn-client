@@ -1,0 +1,164 @@
+name: release-store-notes
+
+# Store copy for the FINAL release, drafted when the release branch is cut.
+# Derive the app-store "What's new" from the release's changelog, translate it into every Google
+# Play / App Store locale (DeepL round-1, brand/protocol terms kept Latin, Android auto-fit <=500),
+# and open ONE proofread PR carrying the fastlane metadata. The PR is the translation-QA gate and is
+# NEVER auto-merged.
+#
+# The per-PR changelog (author-pr-changelog.yml) keeps the English CHANGELOG.md files current through
+# cut + every beta. This lane drafts the translated store copy at the cut, so the proofread happens
+# during the betas instead of on release day. A ship run of release-all-platforms fails until the PR
+# is merged. Re-dispatch it on the release branch if a cherry-pick changes what ships.
+# Core CHANGELOG.md files are English-only and are not touched here.
+
+on:
+  # A release branch is cut -> draft the store notes (same trigger as release-testflight-notes).
+  create:
+  workflow_dispatch:
+    inputs:
+      release_branch:
+        description: "Release branch to open the PR against (blank = current branch)."
+        required: false
+  workflow_call:
+    inputs:
+      release_branch:
+        type: string
+        required: false
+
+env:
+  GIT_USER: NYM CI
+  GIT_EMAIL: ci@nymtech.net
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write   # creating the needs-proofread label uses the labels (issues) API
+  id-token: write # Anthropic sign-in by workload identity federation (a caller must grant it too)
+
+jobs:
+  store-notes:
+    # only for release/* branch creations (create also fires for tags/other branches) or manual runs
+    if: >-
+      github.event_name != 'create' ||
+      (github.event.ref_type == 'branch' && startsWith(github.event.ref, 'release/'))
+    runs-on: arc-linux-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.release_branch || github.ref_name }}
+          fetch-depth: 0
+
+      # Guard: this lane generates FINAL-release store copy only. Refuse to run on develop or any
+      # non-release ref, so it can never translate + open a store PR off the wrong branch.
+      - name: Require a release/* ref
+        env:
+          REF: ${{ inputs.release_branch || github.ref_name }}
+        run: |
+          set -euo pipefail
+          case "$REF" in
+            release/*) echo "ref $REF OK" ;;
+            *) echo "::error::store notes may only run on a release/* branch (got '$REF')"; exit 1 ;;
+          esac
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Derive app-store copy from the release changelog
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # workload identity federation (anthropic_auth.py); ANTHROPIC_API_KEY is the fallback until it's removed
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_WIF_RELEASE_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_WIF_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WIF_WORKSPACE_ID }}
+          ANTHROPIC_MODEL: claude-opus-4-8
+        # --final lets an empty [Unreleased] fall back to the newest stamped section. That is only
+        # this release's section after the final bump; before it (a cut or beta: VERSION_NAME has a
+        # -beta suffix) it would be the PREVIOUS release's, so --final is passed only after the bump.
+        run: |
+          set -euo pipefail
+          name=$(sed -nE 's/.*VERSION_NAME *= *"([^"]+)".*/\1/p' nym-vpn-android/buildSrc/src/main/kotlin/Constants.kt)
+          if [ -z "$name" ]; then
+            echo "::error::VERSION_NAME not found in Constants.kt"; exit 1
+          fi
+          case "$name" in
+            *-*) echo "::notice::$name is pre-release: no fallback to a stamped section"
+                 python scripts/release-changelog/author_store.py ;;
+            *)   python scripts/release-changelog/author_store.py --final ;;
+          esac
+
+      - name: Translate + auto-fit the store copy
+        env:
+          DEEPL_AUTH_KEY: ${{ secrets.DEEPL_AUTH_KEY }}
+          # auto-fit asks the model to shorten the English when a translation is over Play's limit
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # workload identity federation (anthropic_auth.py); ANTHROPIC_API_KEY is the fallback until it's removed
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_WIF_RELEASE_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_WIF_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WIF_WORKSPACE_ID }}
+          ANTHROPIC_MODEL: claude-opus-4-8
+        run: python scripts/release-changelog/translate.py
+
+      # Same guard as check-fastlane-metadata.yml, run in-generator — but only over the files THIS run
+      # generated (from translate.py's manifest), NOT `--all`: the tree carries pre-existing
+      # over-limit legacy changelogs from older releases that would otherwise fail every run.
+      # It doesn't stop the PR: auto-fit never drops a bullet, so a locale it couldn't shorten enough
+      # is trimmed by hand in the proofread PR. The run still fails at the end.
+      - name: Check generated fastlane fields against store limits
+        id: limits
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          manifest=scripts/release-changelog/out/generated.txt
+          files=$(grep -v '^[[:space:]]*$' "$manifest" || true)
+          if [ -z "$files" ]; then
+            echo "::notice::no generated store files to check"; exit 0
+          fi
+          # shellcheck disable=SC2086
+          python scripts/release-changelog/check_fastlane_limits.py $files
+
+      - name: Open the proofread store-notes PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ inputs.release_branch || github.ref_name }}
+          OVER_LIMIT: ${{ steps.limits.outcome == 'failure' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          HEAD="l10n/store-notes-${BASE//\//-}"
+          git config user.name "${{ env.GIT_USER }}"
+          git config user.email "${{ env.GIT_EMAIL }}"
+          git switch -c "$HEAD"
+          git add fastlane/metadata \
+                  scripts/release-changelog/out
+          if git diff --cached --quiet; then
+            echo "::notice::no store-notes changes to propose"; exit 0
+          fi
+          git commit -m "store notes: ${BASE} (auto-generated, needs proofread)"
+          git push -f origin "$HEAD"
+          # Ensure the label exists (idempotent) — otherwise `gh pr create --label` aborts creation.
+          gh label create needs-proofread --color BFD4F2 --force \
+            --description "Auto-generated copy; human proofread required before merge"
+          # Explicit existence check instead of `|| echo` — a bare || would mask a real create
+          # failure (auth, base mismatch, missing label) as success and the proofread PR would
+          # silently never open.
+          if gh pr view "$HEAD" --json number >/dev/null 2>&1; then
+            echo "::notice::store-notes PR already exists for $HEAD"
+          else
+            gh pr create --base "$BASE" --head "$HEAD" \
+              --title "Store notes — ${BASE} (needs proofread)" \
+              --label "needs-proofread" \
+              --body "Auto-generated app-store \"What's new\" for \`${BASE}\`: derived from the release changelog (LLM) and translated (DeepL round-1, informal register, brand/protocol terms kept Latin). **Proofread the translations before release — never auto-merge.** English source: \`scripts/release-changelog/out/\`."
+          fi
+          if [ "$OVER_LIMIT" = true ]; then
+            gh pr comment "$HEAD" --body "**Over a store length limit.** Auto-fit kept every item but couldn't shorten some locales enough. Trim them in this PR before merging; the run log names them: ${RUN_URL}"
+          fi
+
+      - name: Fail if over a store limit
+        if: steps.limits.outcome == 'failure'
+        run: |
+          echo "::error::store notes are over a store length limit; trim them in the store-notes PR"
+          exit 1

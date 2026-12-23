@@ -11,6 +11,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import dagger.hilt.android.HiltAndroidApp
 import io.sentry.Hint
+import io.sentry.KeyValueCollectionBehavior
 import io.sentry.SentryEvent
 import io.sentry.SentryLevel
 import io.sentry.SentryOptions
@@ -35,6 +36,7 @@ import net.nymtech.nymvpn.di.qualifiers.ApplicationScope
 import net.nymtech.nymvpn.di.qualifiers.IoDispatcher
 import net.nymtech.nymvpn.di.qualifiers.MainDispatcher
 import net.nymtech.nymvpn.manager.backend.BackendManager
+import net.nymtech.nymvpn.ui.MainActivity
 import net.nymtech.nymvpn.util.Constants
 import net.nymtech.nymvpn.util.logs.ExitReasons
 import net.nymtech.nymvpn.util.GraphicsFallback
@@ -43,6 +45,7 @@ import net.nymtech.nymvpn.util.extensions.requestTileServiceStateUpdate
 import net.nymtech.nymvpn.util.logs.timber.DebugTree
 import net.nymtech.nymvpn.util.logs.timber.NoLogTree
 import net.nymtech.nymvpn.util.logs.timber.ReleaseTree
+import net.nymtech.vpn.util.notifications.NotificationIntent
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -119,6 +122,7 @@ class NymVpn : Application() {
 		GraphicsFallback.applyIfNeeded()
 		super.onCreate()
 		NymVpnLib.initContext(applicationContext)
+		NotificationIntent.activity = MainActivity::class.java
 
 		instance = this
 		AppLifecycleObserver.init()
@@ -296,7 +300,15 @@ class NymVpn : Application() {
 				profileSampleRate = 0.05
 			}
 
-			options.isSendDefaultPii = false
+			options.dataCollection.apply {
+				userInfo = false
+				databaseQueryData = false
+				filePaths = false
+				cookies = KeyValueCollectionBehavior.off()
+				httpBodies = emptySet()
+				graphql.document = false
+				graphql.variables = false
+			}
 			options.isAttachViewHierarchy = false
 			options.sampleRate = sampleRate
 			options.profileSessionSampleRate = profileSampleRate

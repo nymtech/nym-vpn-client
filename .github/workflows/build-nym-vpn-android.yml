@@ -101,6 +101,7 @@ env:
   BUILD_FORMAT: ${{ inputs.build_format || 'apk' }}
   BUILD_FLAVOR: ${{ inputs.build_flavor || 'fdroid' }}
   UPLOAD_DIR_ANDROID: android_artifacts_${{ inputs.build_flavor || 'fdroid' }}
+  DEBUG_SYMBOLS_DIR_ANDROID: core_debug_symbols_android
   SCCACHE_REDIS_ENDPOINT: ${{ secrets.SCCACHE_REDIS_ENDPOINT }}
   SCCACHE_REDIS_PASSWORD: ${{ secrets.SCCACHE_REDIS_PASSWORD }}
   SCCACHE_REDIS_EXPIRATION: 86400
@@ -142,13 +143,13 @@ jobs:
         uses: xom9ikk/dotenv@d0a56edc74279820eabbe34477511327e710d0de # v2.4.0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: "temurin"
           java-version: "21"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
 
@@ -181,13 +182,13 @@ jobs:
         run: chmod +x gradlew
 
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GOLANG_VERSION }}
           cache-dependency-path: wireguard/libwg/go.sum
 
       - name: Install rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ env.RUST_VERSION }}
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
@@ -386,5 +387,28 @@ jobs:
         with:
           name: ${{ env.UPLOAD_DIR_ANDROID }}
           path: ${{ steps.output-path.outputs.artifact_path }}
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Collect debug symbols
+        if: ${{ env.BUILD_FLAVOR == 'play' }}
+        working-directory: ${{ github.workspace }}
+        env:
+          ARTIFACT_PATH: ${{ steps.output-path.outputs.artifact_path }}
+        run: |
+          set -euo pipefail
+          symbols_prefix=BUNDLE-METADATA/com.android.tools.build.debugsymbols
+          bundle_dir="$(mktemp -d)"
+          unzip -q "$ARTIFACT_PATH" "$symbols_prefix/*/*.so.dbg" -d "$bundle_dir"
+          rm -rf "$DEBUG_SYMBOLS_DIR_ANDROID"
+          mv "$bundle_dir/$symbols_prefix" "$DEBUG_SYMBOLS_DIR_ANDROID"
+          find "$DEBUG_SYMBOLS_DIR_ANDROID" -type f
+
+      - name: Upload debug symbols
+        if: ${{ env.BUILD_FLAVOR == 'play' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.DEBUG_SYMBOLS_DIR_ANDROID }}
+          path: ${{ github.workspace }}/${{ env.DEBUG_SYMBOLS_DIR_ANDROID }}
           if-no-files-found: error
           retention-days: 1

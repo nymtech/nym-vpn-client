@@ -40,6 +40,7 @@ jobs:
     needs: build-wireguard-go-macos
     env:
       UPLOAD_DIR_MACOS: core_artifacts_macos_${{ matrix.cpu_arch }}
+      DEBUG_SYMBOLS_DIR_MACOS: core_debug_symbols_macos_${{ matrix.cpu_arch }}
     runs-on: custom-macos-15
     steps:
       - name: "Cleanup working directory"
@@ -62,7 +63,7 @@ jobs:
         uses: xom9ikk/dotenv@d0a56edc74279820eabbe34477511327e710d0de # v2.4.0
 
       - name: Install rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: rustfmt, clippy
@@ -118,6 +119,24 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Collect debug symbols
+        env:
+          SRC_BINARY: nym-vpn-core/target/${{ matrix.target }}/release
+        run: |
+          set -euo pipefail
+          mkdir "${{ env.DEBUG_SYMBOLS_DIR_MACOS }}"
+          for bin in nym-setup nym-vpnc nym-vpnd nym-socks5-proxy nym-diagnostic; do
+            cp -RLp "$SRC_BINARY/$bin.dSYM" "${{ env.DEBUG_SYMBOLS_DIR_MACOS }}/"
+          done
+
+      - name: Upload debug symbols
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.DEBUG_SYMBOLS_DIR_MACOS }}
+          path: ${{ env.DEBUG_SYMBOLS_DIR_MACOS }}
+          if-no-files-found: error
+          retention-days: 1
+
   build-nym-vpn-lib:
     if: github.actor != 'dependabot[bot]'
     runs-on: custom-macos-15
@@ -143,11 +162,11 @@ jobs:
         uses: xom9ikk/dotenv@d0a56edc74279820eabbe34477511327e710d0de # v2.4.0
 
       - name: Install rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: rustfmt, clippy
-          targets: x86_64-apple-darwin aarch64-apple-darwin
+          targets: x86_64-apple-darwin, aarch64-apple-darwin
 
       - name: Install Protoc
         uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3.0.0

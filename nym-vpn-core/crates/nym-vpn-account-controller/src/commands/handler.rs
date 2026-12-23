@@ -3,17 +3,15 @@
 
 use std::sync::Arc;
 
-use crate::{SharedAccountState, commands::ReturnSender, storage::AccountStorageOp};
+use crate::{Error, SharedAccountState, commands::ReturnSender, storage::AccountStorageOp};
 use nym_offline_monitor::ConnectivityMonitor;
+use nym_vpn_account::{VpnAccount, generate_mnemonic};
 use nym_vpn_api_client::{
     error::UNREGISTER_NON_EXISTENT_DEVICE_CODE_ID,
-    response::NymErrorResponse,
-    types::{DeviceStatus, Platform, VpnAccount},
+    response::extract_error_response,
+    types::{DeviceStatus, Platform, VpnAccountMode},
 };
-use nym_vpn_lib_types::{
-    AccountCommandError, QrPairingConfirmation, QrUrl, RegisterAccountResponse, StorableAccount,
-    VpnApiError,
-};
+use nym_vpn_lib_types::{QrPairingConfirmation, QrUrl, RegisterAccountResponse, StorableAccount};
 use nym_vpn_store::keys::wireguard::WireguardKeyStore;
 
 // The onus of making sure the conditions are right to call these handlers is on the caller
@@ -21,7 +19,7 @@ use nym_vpn_store::keys::wireguard::WireguardKeyStore;
 async fn ensure_account_exists_on_chain<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     account: &VpnAccount,
-) -> Result<(), AccountCommandError> {
+) -> Result<(), Error> {
     // if we're attempting to store a decentralised account, it MUST exist on chain,
     // i.e. it must have proper number and sequence
     let Some(account_response) = shared_state
@@ -29,11 +27,11 @@ async fn ensure_account_exists_on_chain<C: ConnectivityMonitor>(
         .get_account_details(&account.get_mnemonic())
         .await?
     else {
-        return Err(AccountCommandError::AccountDoesntExistOnChain);
+        return Err(Error::AccountDoesntExistOnChain);
     };
 
     let Ok(base_account) = account_response.try_get_base_account() else {
-        return Err(AccountCommandError::AccountDoesntExistOnChain);
+        return Err(Error::AccountDoesntExistOnChain);
     };
     tracing::info!(
         "importing decentralised account '{}' with account number: {} and sequence: {}",
@@ -48,9 +46,9 @@ async fn ensure_account_exists_on_chain<C: ConnectivityMonitor>(
 pub(crate) async fn handle_store_account<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     account: StorableAccount,
-) -> Result<(), AccountCommandError> {
-    let vpn_account = VpnAccount::try_from(account.clone())
-        .map_err(|e| AccountCommandError::InvalidMnemonic(e.to_string()))?;
+) -> Result<(), Error> {
+    let vpn_account =
+        VpnAccount::try_from(account.clone()).map_err(|e| Error::InvalidMnemonic(e.into()))?;
 
     // if the account is decentralised, it must exist on the chain
     if vpn_account.mode().is_decentralised() {
@@ -64,11 +62,11 @@ pub(crate) async fn handle_store_account<C: ConnectivityMonitor>(
     shared_state
         .storage_op_sender
         .send(AccountStorageOp::StoreAccount(tx, account))
-        .map_err(AccountCommandError::internal)?;
+        .map_err(Error::internal)?;
     let device = rx
         .await
-        .map_err(AccountCommandError::internal)? // Channel error
-        .map_err(AccountCommandError::storage)?; // Storage error
+        .map_err(Error::internal)? // Channel error
+        .map_err(Error::storage)?; // Storage error
 
     shared_state.vpn_api_account = Some(Arc::new(vpn_account));
     shared_state.device = Some(device);
@@ -79,9 +77,20 @@ pub(crate) async fn handle_store_account<C: ConnectivityMonitor>(
 
 pub(crate) async fn handle_create_account<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<(), AccountCommandError> {
-    let (vpn_account, mnemonic) =
-        VpnAccount::generate_new().map_err(AccountCommandError::internal)?;
+    freepass: Option<String>,
+) -> Result<(), Error> {
+    let mnemonic = generate_mnemonic().map_err(Error::internal)?;
+    let vpn_account =
+        VpnAccount::new(mnemonic.clone(), VpnAccountMode::Api).map_err(Error::internal)?;
+
+    // Redeemed before storing, so a rejected free pass leaves no account behind.
+    if let Some(code) = freepass {
+        shared_state
+            .vpn_api_client
+            .redeem_freepass(&vpn_account, code)
+            .await?;
+        tracing::debug!("Free pass redeemed, account registered with API");
+    }
 
     let (tx, rx) = ReturnSender::new();
     shared_state
@@ -90,11 +99,11 @@ pub(crate) async fn handle_create_account<C: ConnectivityMonitor>(
             tx,
             StorableAccount::new(mnemonic, vpn_account.mode().into()),
         ))
-        .map_err(AccountCommandError::internal)?;
+        .map_err(Error::internal)?;
     let device = rx
         .await
-        .map_err(AccountCommandError::internal)? // Channel error
-        .map_err(AccountCommandError::storage)?; // Storage error
+        .map_err(Error::internal)? // Channel error
+        .map_err(Error::storage)?; // Storage error
 
     shared_state.vpn_api_account = Some(Arc::new(vpn_account));
     shared_state.device = Some(device);
@@ -107,12 +116,12 @@ pub(crate) async fn handle_register_account<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     account: StorableAccount,
     platform: Platform,
-) -> Result<RegisterAccountResponse, AccountCommandError> {
-    let vpn_account = VpnAccount::try_from(account.clone())
-        .map_err(|e| AccountCommandError::InvalidMnemonic(e.to_string()))?;
+) -> Result<RegisterAccountResponse, Error> {
+    let vpn_account =
+        VpnAccount::try_from(account.clone()).map_err(|e| Error::InvalidMnemonic(e.into()))?;
     let account_token = shared_state
         .vpn_api_client
-        .register_account(&vpn_account, platform)
+        .register_account(&vpn_account, vpn_account.kind(), platform)
         .await?
         .account_token;
 
@@ -121,9 +130,26 @@ pub(crate) async fn handle_register_account<C: ConnectivityMonitor>(
     Ok(RegisterAccountResponse { account_token })
 }
 
+pub(crate) async fn handle_redeem_freepass<C: ConnectivityMonitor>(
+    shared_state: &mut SharedAccountState<C>,
+    account: StorableAccount,
+    code: String,
+) -> Result<(), Error> {
+    let vpn_account =
+        VpnAccount::try_from(account).map_err(|e| Error::InvalidMnemonic(e.into()))?;
+    shared_state
+        .vpn_api_client
+        .redeem_freepass(&vpn_account, code)
+        .await?;
+
+    tracing::debug!("Free pass redeemed, account registered with API");
+
+    Ok(())
+}
+
 pub(crate) async fn handle_forget_account<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<(), AccountCommandError> {
+) -> Result<(), Error> {
     tracing::info!("REMOVING ACCOUNT AND ALL ASSOCIATED DATA");
 
     // Tunnel state is checked before sending the command here. We're in Disconnected state
@@ -139,15 +165,15 @@ pub(crate) async fn handle_forget_account<C: ConnectivityMonitor>(
 
 pub(crate) async fn handle_delete_account<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<(), AccountCommandError> {
+) -> Result<(), Error> {
     tracing::info!("DELETING ACCOUNT AND ALL ASSOCIATED DATA");
 
     // Tunnel state is checked before sending the command here. We're in Disconnected state
 
     let account = shared_state
         .vpn_api_account
-        .as_ref()
-        .ok_or(AccountCommandError::NoAccountStored)?;
+        .as_deref()
+        .ok_or(Error::NoAccountStored)?;
 
     match shared_state.vpn_api_client.delete_account(account).await {
         Ok(_account_response) => tracing::info!("Account has been deleted"),
@@ -175,14 +201,14 @@ pub(crate) async fn handle_delete_account<C: ConnectivityMonitor>(
 
 async fn clear_local_account_data<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<(), AccountCommandError> {
+) -> Result<(), Error> {
     shared_state
         .wireguard_keys_storage
         .clear_keys()
         .await
         .map_err(|source| {
             tracing::error!("Failed to clear wireguard keys storage: {source:?}");
-            AccountCommandError::Storage(source.to_string())
+            Error::Storage(source.into())
         })?;
 
     // Purge all files in the data directory that we are not explicitly deleting through it's
@@ -199,27 +225,27 @@ async fn clear_local_account_data<C: ConnectivityMonitor>(
         .bandwidth_control_command_tx
         .reset()
         .await
-        .map_err(AccountCommandError::storage)?;
+        .map_err(Error::storage)?;
 
     // Removing mnemonic and keys in storage
     let (tx, rx) = ReturnSender::new();
     shared_state
         .storage_op_sender
         .send(AccountStorageOp::ForgetAccount(tx))
-        .map_err(AccountCommandError::internal)?;
+        .map_err(Error::internal)?;
 
     rx.await
-        .map_err(AccountCommandError::internal)? // Handling channel error
+        .map_err(Error::internal)? // Handling channel error
         .map_err(|source| {
             tracing::error!("Failed to remove account: {source:?}");
-            AccountCommandError::Storage(source.to_string())
+            Error::Storage(source.into())
         })?; // Handling account removal error
 
     // Removing account summary
     shared_state
         .storage_op_sender
         .send(AccountStorageOp::RemoveAccountSummary)
-        .map_err(AccountCommandError::internal)?;
+        .map_err(Error::internal)?;
 
     // Once we have removed or reset all storage, we need to reset the account state
     shared_state.vpn_api_account = None;
@@ -228,9 +254,9 @@ async fn clear_local_account_data<C: ConnectivityMonitor>(
     shared_state.nyxd_client.disconnect();
 
     if let Err(err) = remove_files_result {
-        return Err(AccountCommandError::Storage(format!(
-            "Failed to remove files for account: {err}"
-        )));
+        return Err(Error::Storage(
+            format!("Failed to remove files for account: {err}").into(),
+        ));
     }
 
     Ok(())
@@ -239,9 +265,9 @@ async fn clear_local_account_data<C: ConnectivityMonitor>(
 pub(crate) async fn handle_link_account<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     privy_account: StorableAccount,
-) -> Result<(), AccountCommandError> {
-    let privy_vpn_account = VpnAccount::try_from(privy_account)
-        .map_err(|e| AccountCommandError::InvalidMnemonic(e.to_string()))?;
+) -> Result<(), Error> {
+    let privy_vpn_account =
+        VpnAccount::try_from(privy_account).map_err(|e| Error::InvalidMnemonic(e.into()))?;
 
     // We can only link the Privy account if we're currently logged-in with an API account
     if privy_vpn_account.mode().is_privy()
@@ -252,7 +278,7 @@ pub(crate) async fn handle_link_account<C: ConnectivityMonitor>(
 
         let _status_ok = shared_state
             .vpn_api_client
-            .link_account(current_account, &privy_vpn_account, "Social login")
+            .link_account(current_account.as_ref(), &privy_vpn_account, "Social login")
             .await
             .inspect_err(|err| {
                 tracing::error!("Failed to link Privy account with API account: {err:?}")
@@ -263,13 +289,13 @@ pub(crate) async fn handle_link_account<C: ConnectivityMonitor>(
         Ok(())
     } else {
         tracing::error!("Cannot link Privy account when not logged-in with an API account");
-        Err(AccountCommandError::NoAccountStored)
+        Err(Error::NoAccountStored)
     }
 }
 
 pub(crate) async fn handle_qr_pair_account<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<QrUrl, AccountCommandError> {
+) -> Result<QrUrl, Error> {
     // We can only pair a new device to the account if we're currently logged-in with an API account
     if let Some(ref account) = shared_state.vpn_api_account
         && account.mode().is_api()
@@ -284,14 +310,14 @@ pub(crate) async fn handle_qr_pair_account<C: ConnectivityMonitor>(
             .await
     } else {
         tracing::error!("Cannot pair another device when not logged-in with an API account");
-        Err(AccountCommandError::NoAccountStored)
+        Err(Error::NoAccountStored)
     }
 }
 
 pub(crate) async fn handle_qr_scanned_key<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     remote_qr_pub_key_str: &str,
-) -> Result<QrPairingConfirmation, AccountCommandError> {
+) -> Result<QrPairingConfirmation, Error> {
     // We can only pair a new device to the account if we're currently logged-out
     if shared_state.vpn_api_account.is_none() {
         shared_state
@@ -306,14 +332,14 @@ pub(crate) async fn handle_qr_scanned_key<C: ConnectivityMonitor>(
         tracing::error!(
             "Cannot pair to another account when already logged-in with an API account"
         );
-        Err(AccountCommandError::ExistingAccount)
+        Err(Error::ExistingAccount)
     }
 }
 
 pub(crate) async fn handle_qr_verified_pairing_pin<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     session_id: u32,
-) -> Result<(), AccountCommandError> {
+) -> Result<(), Error> {
     // We can only verify PIN if we're currently logged-in with an API account
     if let Some(ref account) = shared_state.vpn_api_account
         && account.mode().is_api()
@@ -324,13 +350,13 @@ pub(crate) async fn handle_qr_verified_pairing_pin<C: ConnectivityMonitor>(
             .await
     } else {
         tracing::error!("Cannot verify a pairing PIN when not logged-in with an API account");
-        Err(AccountCommandError::NoAccountStored)
+        Err(Error::NoAccountStored)
     }
 }
 
 pub(crate) fn handle_qr_cancel_pairing_process<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<(), AccountCommandError> {
+) -> Result<(), Error> {
     // Cancelling is local and always allowed, so the UI can close the pairing window at any time
     shared_state.qr_pairing_handler.cancel_pairing_process();
     Ok(())
@@ -338,54 +364,52 @@ pub(crate) fn handle_qr_cancel_pairing_process<C: ConnectivityMonitor>(
 
 pub(crate) async fn handle_rotate_keys<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<(), AccountCommandError> {
+) -> Result<(), Error> {
     shared_state
         .wireguard_keys_storage
         .clear_keys()
         .await
         .map_err(|source| {
             tracing::error!("Failed to clear wireguard keys storage: {source:?}");
-            AccountCommandError::Storage(source.to_string())
+            Error::Storage(source.into())
         })
 }
 
 // TODO: With the erorr rework we are now losing information about the original error cause, this needs to be addressed, but errors rework is a pretty gnarly thing to do, so we need to plan it a bit more carefully
 pub(crate) async fn handle_unregister_device<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<(), AccountCommandError> {
+) -> Result<(), Error> {
     tracing::info!("Unregistering device from API");
 
-    let device = shared_state
-        .device
-        .as_ref()
-        .ok_or(AccountCommandError::NoDeviceStored)?;
+    let device = shared_state.device.as_ref().ok_or(Error::NoDeviceStored)?;
 
     let account = shared_state
         .vpn_api_account
-        .as_ref()
-        .ok_or(AccountCommandError::NoAccountStored)?;
+        .as_deref()
+        .ok_or(Error::NoAccountStored)?;
 
-    if let Err(e) = shared_state
+    shared_state
         .vpn_api_client
-        .update_device(account, device, DeviceStatus::DeleteMe)
+        .update_device(&account.id(), device, DeviceStatus::DeleteMe)
         .await
-    {
-        let nym_error = NymErrorResponse::try_from(e)?;
-        if nym_error.code_reference_id == Some(UNREGISTER_NON_EXISTENT_DEVICE_CODE_ID.to_string()) {
-            // Device didn't exist in the first place so we're good
-            Ok(())
-        } else {
-            Err(VpnApiError::Response(nym_error.into()))?
-        }
-    } else {
-        Ok(())
-    }
+        .map(|_| ())
+        .or_else(|err| {
+            let device_never_existed = extract_error_response(&err)
+                .and_then(|response| response.code_reference_id)
+                .is_some_and(|code| code == UNREGISTER_NON_EXISTENT_DEVICE_CODE_ID);
+
+            if device_never_existed {
+                Ok(())
+            } else {
+                Err(err.into())
+            }
+        })
 }
 
 pub(crate) async fn handle_reset_device_identity<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     seed: Option<[u8; 32]>,
-) -> Result<(), AccountCommandError> {
+) -> Result<(), Error> {
     tracing::info!("Resetting device key");
 
     // Reset keys in storage
@@ -393,11 +417,11 @@ pub(crate) async fn handle_reset_device_identity<C: ConnectivityMonitor>(
     shared_state
         .storage_op_sender
         .send(AccountStorageOp::ResetKeys(tx, seed))
-        .map_err(AccountCommandError::internal)?;
+        .map_err(Error::internal)?;
     let device = rx
         .await
-        .map_err(AccountCommandError::internal)? // Channel error
-        .map_err(AccountCommandError::storage)?; // Storage error
+        .map_err(Error::internal)? // Channel error
+        .map_err(Error::storage)?; // Storage error
 
     // summary is now stale
     shared_state.mark_summary_as_stale();

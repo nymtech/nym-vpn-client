@@ -13,13 +13,14 @@ use nym_vpn_lib_types::SplitApp;
 use nym_vpn_lib_types::SplitTunnelExcludedProcessList;
 use nym_vpn_lib_types::{
     AccountBalanceResponse, AccountCommandResponse, AccountControllerState, AppCompatibility,
-    AutologinResponse, AvailableTickets, BridgeMode, DiagnosticReport, DnsServer, EntryPoint,
-    ExitPoint, FeatureFlags, FrontingMode, Gateway, GetDeeplinkParams, HttpRpcSettings,
-    ListGatewaysOptions, LogPath, LookupGatewayFilters, NetworkStatisticsIdentity, NymVpnDevice,
-    NymVpnUsage, ParsedAccountLinks, PrivyDerivationMessage, ProfileOptions, QrPairingConfirmation,
-    QrUrl, RecentGateways, RegistrationReport, Socks5Settings, Socks5Status, StoreAccountRequest,
-    StoredAccountMode, SystemMessage, TentativeGateways, TunnelEvent, TunnelState,
-    VpnAccountSummary, VpnServiceConfig, VpnServiceInfo,
+    AutologinResponse, AvailableTickets, BridgeMode, BridgeTransport, DiagnosticReport, DnsServer,
+    EntryPoint, ExcludedGatewaySelectors, ExitPoint, FeatureFlags, FrontingMode, Gateway,
+    GatewaySelector, GetDeeplinkParams, HttpRpcSettings, ListGatewaysOptions, LogPath,
+    LookupGatewayFilters, NetworkStatisticsIdentity, NymVpnDevice, NymVpnUsage, ParsedAccountLinks,
+    PrivyDerivationMessage, ProfileOptions, QrPairingConfirmation, QrUrl, RecentGateways,
+    RegistrationReport, Socks5Settings, Socks5Status, StoreAccountRequest, StoredAccountMode,
+    SystemMessage, TentativeGateways, TunnelEvent, TunnelState, VpnAccountSummary,
+    VpnServiceConfig, VpnServiceInfo,
 };
 
 use crate::proto::{self, nym_vpn_service_client::NymVpnServiceClient};
@@ -39,15 +40,23 @@ impl RpcClient {
             .map(ServiceClient::new)
             .map(RpcClient)
             .map_err(|err| {
-                if let Some(std::io::ErrorKind::PermissionDenied) = err
+                match err
                     .source()
                     .and_then(|err| err.source())
                     .and_then(|err| err.downcast_ref::<std::io::Error>())
-                    .map(|err| err.kind())
                 {
-                    Error::AuthenticationRequired
-                } else {
-                    err.into()
+                    #[cfg(target_os = "linux")]
+                    Some(io_err)
+                        if io_err.get_ref().is_some_and(|inner| {
+                            inner.is::<nym_ipc::client::NoAuthenticationAgent>()
+                        }) =>
+                    {
+                        Error::NoAuthenticationAgent
+                    }
+                    Some(io_err) if io_err.kind() == std::io::ErrorKind::PermissionDenied => {
+                        Error::AuthenticationRequired
+                    }
+                    _ => err.into(),
                 }
             })
     }
@@ -159,15 +168,6 @@ impl RpcClient {
         Ok(())
     }
 
-    pub async fn set_netstack(&mut self, netstack: bool) -> Result<()> {
-        self.0
-            .set_netstack(netstack)
-            .await
-            .map_err(Error::Rpc)?
-            .into_inner();
-        Ok(())
-    }
-
     pub async fn set_allow_lan(&mut self, allow_lan: bool) -> Result<()> {
         self.0
             .set_allow_lan(allow_lan)
@@ -191,6 +191,24 @@ impl RpcClient {
     pub async fn set_residential_exit(&mut self, residential_exit: bool) -> Result<()> {
         self.0
             .set_residential_exit(residential_exit)
+            .await
+            .map_err(Error::Rpc)?
+            .into_inner();
+        Ok(())
+    }
+
+    pub async fn set_auto_connect(&mut self, auto_connect: bool) -> Result<()> {
+        self.0
+            .set_auto_connect(auto_connect)
+            .await
+            .map_err(Error::Rpc)?
+            .into_inner();
+        Ok(())
+    }
+
+    pub async fn set_enable_quad9(&mut self, enable: bool) -> Result<()> {
+        self.0
+            .set_enable_quad9(enable)
             .await
             .map_err(Error::Rpc)?
             .into_inner();
@@ -290,6 +308,20 @@ impl RpcClient {
         self.0
             .set_fronting_mode(proto::FrontingModeRequest {
                 mode: proto::FrontingModes::from(fronting_mode).into(),
+            })
+            .await
+            .map_err(Error::Rpc)?
+            .into_inner();
+        Ok(())
+    }
+
+    pub async fn set_transport_preference(
+        &mut self,
+        transport_preference: Option<BridgeTransport>,
+    ) -> Result<()> {
+        self.0
+            .set_transport_preference(proto::TransportPreferenceRequest {
+                transport: transport_preference.map(|t| proto::BridgeTransport::from(t) as i32),
             })
             .await
             .map_err(Error::Rpc)?
@@ -721,6 +753,31 @@ impl RpcClient {
         AccountCommandResponse::try_from(response).map_err(Error::InvalidResponse)
     }
 
+    pub async fn create_account(
+        &mut self,
+        freepass: Option<String>,
+    ) -> Result<AccountCommandResponse> {
+        let response = self
+            .0
+            .create_account(proto::CreateAccountRequest { freepass })
+            .await
+            .map_err(Error::Rpc)?
+            .into_inner();
+
+        AccountCommandResponse::try_from(response).map_err(Error::InvalidResponse)
+    }
+
+    pub async fn redeem_freepass(&mut self, code: String) -> Result<AccountCommandResponse> {
+        let response = self
+            .0
+            .redeem_freepass(code)
+            .await
+            .map_err(Error::Rpc)?
+            .into_inner();
+
+        AccountCommandResponse::try_from(response).map_err(Error::InvalidResponse)
+    }
+
     pub async fn start_pairing(&mut self) -> Result<QrUrl> {
         let response = self
             .0
@@ -1104,6 +1161,43 @@ impl RpcClient {
 
         Ok(())
     }
+
+    pub async fn add_excluded_gateway_selector(&mut self, selector: GatewaySelector) -> Result<()> {
+        let selector_args = proto::GatewaySelectorArgs::from(selector);
+
+        self.0
+            .add_excluded_gateway_selector(selector_args)
+            .await
+            .map_err(Error::Rpc)?
+            .into_inner();
+
+        Ok(())
+    }
+
+    pub async fn remove_excluded_gateway_selector(
+        &mut self,
+        selector: GatewaySelector,
+    ) -> Result<()> {
+        let selector_args = proto::GatewaySelectorArgs::from(selector);
+
+        self.0
+            .remove_excluded_gateway_selector(selector_args)
+            .await
+            .map_err(Error::Rpc)?
+            .into_inner();
+
+        Ok(())
+    }
+
+    pub async fn get_excluded_gateway_selectors(&mut self) -> Result<ExcludedGatewaySelectors> {
+        self.0
+            .get_excluded_gateway_selectors(())
+            .await
+            .map_err(Error::Rpc)?
+            .into_inner()
+            .try_into()
+            .map_err(Error::InvalidResponse)
+    }
 }
 
 pub fn get_rpc_socket_path() -> PathBuf {
@@ -1132,13 +1226,19 @@ pub enum Error {
 
     #[cfg(target_os = "linux")]
     #[error(
-        "Authentication is required to access the daemon. Consider adding your user to the nym-vpn group: usermod -aG nym-vpn \"$USER\" (needs root permissions)"
+        "Authentication is required to access the daemon. Authenticate with your password when prompted, or add your user to the nym-vpn group to connect without a prompt: usermod -aG nym-vpn \"$USER\" (needs root permissions)"
     )]
     AuthenticationRequired,
 
     #[cfg(not(target_os = "linux"))]
     #[error("Authentication is required to access the daemon.")]
     AuthenticationRequired,
+
+    #[cfg(target_os = "linux")]
+    #[error(
+        "Authentication is required to access the daemon, but no polkit authentication agent is running to prompt for the password. Start a polkit agent, or add your user to the nym-vpn group: usermod -aG nym-vpn \"$USER\" (needs root permissions)"
+    )]
+    NoAuthenticationAgent,
 }
 
 impl Error {

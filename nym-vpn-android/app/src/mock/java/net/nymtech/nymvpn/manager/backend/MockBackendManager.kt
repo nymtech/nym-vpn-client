@@ -16,6 +16,8 @@ import net.nymtech.nymvpn.manager.backend.model.TunnelManagerState
 import net.nymtech.vpn.backend.Tunnel
 import net.nymtech.vpn.model.NymGateway
 import net.nymtech.vpn.model.RecentGateways
+import net.nymtech.vpn.model.account.CreateAccountResult
+import net.nymtech.vpn.model.freepass.FreepassResult
 import nym_vpn_lib_types.AccountControllerState
 import nym_vpn_lib_types.AsnKind
 import nym_vpn_lib_types.AutologinResponse
@@ -28,6 +30,7 @@ import nym_vpn_lib_types.NymVpnSubscriptionStatus
 import nym_vpn_lib_types.ParsedAccountLinks
 import nym_vpn_lib_types.NoHandle
 import nym_vpn_lib_types.Score
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.Subscription
 import nym_vpn_lib_types.SystemMessage
@@ -281,14 +284,30 @@ class MockBackendManager @Inject constructor(@ApplicationScope private val appli
 	// No mock connection history — return an empty (not null) recents list.
 	override suspend fun getRecentGateways(tunnelType: TunnelType): RecentGateways? = RecentGateways(entry = emptyList(), exit = emptyList())
 
+	// Exclusions only live in memory, and do not affect the mock connection.
+	private val excludedGatewaySelectors = MutableStateFlow<List<GatewaySelector>>(emptyList())
+
+	override suspend fun getExcludedGatewaySelectors(): List<GatewaySelector>? = excludedGatewaySelectors.value
+
+	override suspend fun addExcludedGatewaySelector(selector: GatewaySelector) {
+		excludedGatewaySelectors.update { if (selector in it) it else it + selector }
+	}
+
+	override suspend fun removeExcludedGatewaySelector(selector: GatewaySelector) {
+		excludedGatewaySelectors.update { it - selector }
+	}
+
 	override suspend fun setGatewayIndependenceEnabled(enabled: Boolean) {
 		isGatewayIndependenceEnabled = enabled
 	}
 
-	override suspend fun createAccount() {
+	override suspend fun createAccount(freepass: String?): CreateAccountResult {
 		_state.update { it.copy(isMnemonicStored = true) }
 		_accountSummaryFlow.value = mockAccountSummary
+		return CreateAccountResult.Created
 	}
+
+	override suspend fun redeemFreepass(code: String): FreepassResult = FreepassResult.Redeemed
 
 	override suspend fun registerAccount(purchaseToken: String?): String = "mock-registration-id"
 
@@ -315,6 +334,8 @@ class MockBackendManager @Inject constructor(@ApplicationScope private val appli
 	override suspend fun getAutologinDeeplink(kind: DeeplinkKind): AutologinResponse = AutologinResponse(url = "https://nym.com/autologin/mock", pinCode = "000000")
 
 	override suspend fun storeDeeplinkAccount(url: String) {}
+
+	override suspend fun refreshStoredAccount() {}
 
 	override suspend fun getAccountMode(): StoredAccountMode = StoredAccountMode.PRIVY
 

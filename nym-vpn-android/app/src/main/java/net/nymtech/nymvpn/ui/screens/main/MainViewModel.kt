@@ -1,9 +1,14 @@
 package net.nymtech.nymvpn.ui.screens.main
 
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -13,24 +18,38 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import net.nymtech.connectivity.NetworkStatus
 import net.nymtech.connectivity.NetworkService
 import net.nymtech.nymvpn.NymVpn
+import net.nymtech.nymvpn.R
+import net.nymtech.nymvpn.data.GatewayRepository
 import net.nymtech.nymvpn.data.SettingsRepository
+import net.nymtech.nymvpn.data.SplitTunnelingRepository
+import net.nymtech.nymvpn.di.qualifiers.IoDispatcher
 import net.nymtech.nymvpn.data.config.VpnConfigRepository
 import net.nymtech.nymvpn.manager.backend.BackendManager
+import net.nymtech.nymvpn.manager.backend.VpnServiceConnectionManager
 import nym_vpn_lib_types.TentativeGateways
 import net.nymtech.nymvpn.manager.backend.model.BackendUiEvent
 import net.nymtech.nymvpn.manager.backend.model.TunnelManagerState
+import net.nymtech.nymvpn.ui.common.snackbar.SnackbarController
 import net.nymtech.nymvpn.ui.model.ConnectionState
 import net.nymtech.nymvpn.ui.screens.main.panel.PanelState
+import net.nymtech.nymvpn.ui.screens.main.pills.homePills
+import net.nymtech.nymvpn.util.StringValue
 import net.nymtech.vpn.backend.Tunnel
 import net.nymtech.vpn.config.CoreVpnConfigUpdate
-import nym_vpn_lib_types.AccountControllerState
 import nym_vpn_lib_types.ErrorStateReason
+import net.nymtech.nymvpn.util.extensions.isVpnAlwaysOn
+import net.nymtech.nymvpn.util.extensions.isVpnLockdown
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -40,12 +59,33 @@ class MainViewModel
 constructor(
 	private val settingsRepository: SettingsRepository,
 	private val vpnConfigRepository: VpnConfigRepository,
+	splitTunnelingRepository: SplitTunnelingRepository,
+	private val gatewayRepository: GatewayRepository,
 	private val backendManager: BackendManager,
 	private val networkService: NetworkService,
+	private val serviceConnection: VpnServiceConnectionManager,
+	@ApplicationContext private val context: Context,
+	@IoDispatcher ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
 	companion object {
 		private const val TAG = "ui-main-vm"
+	}
+
+	private val lockdownRefresh = MutableStateFlow(0)
+
+	/** Always-on with "Block connections without VPN". Read from the running service, system settings as the fallback. */
+	val lockdown: StateFlow<Boolean> = combine(
+		serviceConnection.apiFlow,
+		backendManager.stateFlow.map { it.tunnelState }.distinctUntilChanged(),
+		lockdownRefresh,
+	) { api, _, _ ->
+		api?.systemBlocksWithoutVpn() ?: (isVpnAlwaysOn(context) && isVpnLockdown(context))
+	}.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+	/** Call on resume: lockdown can change in system settings while the app is in the background. */
+	fun refreshLockdown() {
+		lockdownRefresh.value++
 	}
 
 	private val _connectionSeconds = MutableStateFlow<Long?>(null)
@@ -57,11 +97,28 @@ constructor(
 	private val _events = MutableSharedFlow<MainUiEvent>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 	val events = _events.asSharedFlow()
 
+	private val pills = combine(
+		settingsRepository.settingsFlow,
+		vpnConfigRepository.configFlow,
+		// recount on return to the app, to drop uninstalled apps
+		combine(splitTunnelingRepository.appInfoFlow, NymVpn.AppLifecycleObserver.isInForeground) { apps, _ ->
+			apps.count { !it.passThroughVpn && context.packageManager.isInstalled(it.packageName) }
+		}.flowOn(ioDispatcher),
+		::homePills,
+	).distinctUntilChanged()
+		// the connection state doesn't wait for the pills, or fail with them
+		.onStart { emit(emptyList()) }
+		.catch {
+			Timber.tag(TAG).e(it, "Home pills failed")
+			emit(emptyList())
+		}
+
 	val uiState: StateFlow<MainUiState> = combine(
 		backendManager.stateFlow,
 		networkService.networkStatus,
-	) { managerState, networkStatus ->
-		MainUiState(connectionState = resolveConnectionState(managerState, networkStatus))
+		pills,
+	) { managerState, networkStatus, pills ->
+		MainUiState(connectionState = resolveConnectionState(managerState, networkStatus), pills = pills)
 	}.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MainUiState())
 
 	val isAppInForeground = NymVpn.AppLifecycleObserver.isInForeground
@@ -118,6 +175,10 @@ constructor(
 	}
 
 	fun onTwoHopSelected() = viewModelScope.launch {
+		if (gatewayRepository.gatewayFlow.value.isPinnedNodeUnavailable(vpnConfigRepository.getConfig(), Tunnel.Mode.TWO_HOP_MIXNET)) {
+			SnackbarController.showMessage(StringValue.StringResource(R.string.node_unavailable_in_dvpn))
+			return@launch
+		}
 		Timber.tag(TAG).i("ConnectModeChangeRequested mode=FAST")
 		runCatching {
 			vpnConfigRepository.apply(CoreVpnConfigUpdate.SetMode(Tunnel.Mode.TWO_HOP_MIXNET))
@@ -127,6 +188,10 @@ constructor(
 	}
 
 	fun onFiveHopSelected() = viewModelScope.launch {
+		if (gatewayRepository.gatewayFlow.value.isPinnedNodeUnavailable(vpnConfigRepository.getConfig(), Tunnel.Mode.FIVE_HOP_MIXNET)) {
+			SnackbarController.showMessage(StringValue.StringResource(R.string.node_unavailable_in_mixnet))
+			return@launch
+		}
 		Timber.tag(TAG).i("ConnectModeChangeRequested mode=MIXNET")
 		runCatching {
 			vpnConfigRepository.apply(CoreVpnConfigUpdate.SetMode(Tunnel.Mode.FIVE_HOP_MIXNET))
@@ -222,47 +287,7 @@ constructor(
 	}
 
 	private fun resolveConnectionState(managerState: TunnelManagerState, networkStatus: NetworkStatus): ConnectionState {
-		val baseState = when {
-			managerState.isRestarting && networkStatus == NetworkStatus.Disconnected ->
-				ConnectionState.Offline
-			managerState.isRestarting && managerState.tunnelState == Tunnel.State.Down ->
-				ConnectionState.Disconnecting
-			managerState.isRestarting ->
-				ConnectionState.from(managerState.tunnelState, managerState.establishConnectionState)
-			managerState.tunnelState is Tunnel.State.Offline ->
-				// only a reconnect-armed session is "waiting"; see Tunnel.State.Offline
-				if (managerState.tunnelState.reconnect) {
-					ConnectionState.WaitingForConnection
-				} else {
-					ConnectionState.Offline
-				}
-			managerState.tunnelState !is Tunnel.State.Down &&
-				managerState.tunnelState !is Tunnel.State.Error &&
-				networkStatus == NetworkStatus.Disconnected ->
-				ConnectionState.WaitingForConnection
-			managerState.tunnelState == Tunnel.State.Down && networkStatus == NetworkStatus.Disconnected ->
-				ConnectionState.Offline
-			else ->
-				ConnectionState.from(managerState.tunnelState, managerState.establishConnectionState)
-		}
-
-		val resolved = when (val event = managerState.backendUiEvent) {
-			is BackendUiEvent.BandwidthAlert, null -> baseState
-			is BackendUiEvent.Failure -> {
-				if (event.reason is ErrorStateReason.NeedsRelaxedIndependenceCriteria) {
-					// Modal handles this; don't display a hard error state
-					baseState
-				} else {
-					val isSubError = event.reason is ErrorStateReason.InactiveSubscription ||
-						event.reason is ErrorStateReason.InactiveAccount
-					val isAccountReady = managerState.accountState is AccountControllerState.ReadyToConnect ||
-						managerState.accountState is AccountControllerState.Decentralised
-					if (isSubError && isAccountReady) baseState else ConnectionState.Error(event.reason)
-				}
-			}
-			is BackendUiEvent.StartFailure -> ConnectionState.StartFailure(event.exception)
-		}
-
+		val resolved = ConnectionState.resolve(managerState, networkStatus)
 		Timber.tag(TAG).d(
 			"resolveConnectionState tunnelState=%s backendUiEvent=%s -> %s",
 			managerState.tunnelState,
@@ -310,4 +335,16 @@ constructor(
 		super.onCleared()
 		timerJob?.cancel()
 	}
+}
+
+private fun PackageManager.isInstalled(packageName: String): Boolean = try {
+	if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+		getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))
+	} else {
+		@Suppress("DEPRECATION")
+		getApplicationInfo(packageName, 0)
+	}
+	true
+} catch (_: Exception) {
+	false
 }

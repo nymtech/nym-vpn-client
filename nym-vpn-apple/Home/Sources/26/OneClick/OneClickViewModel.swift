@@ -36,7 +36,6 @@ public final class OneClickViewModel {
     var entrySelectionPhase: OneClickSelectionPhase = .selecting
     var selectionPhase: OneClickSelectionPhase = .selecting
     var isLiveConnection: Bool = false
-    var bridgeTransport: String?
     var currentProfile: ConnectionProfile?
     let profiles = ConnectionProfile.allCases
 
@@ -115,12 +114,19 @@ public final class OneClickViewModel {
 
     func connectButtonTapped() {
         guard !isConnectDisconnectInFlight else { return }
-        guard connectionManager.currentTunnelStatus != .disconnecting else { return }
+
+        // Blocked: Disconnect ends the held session instead of starting a connect.
+        if connectState == .blocked {
+            impactGenerator.impact()
+            disconnectFromOffline()
+            return
+        }
 
         impactGenerator.impact()
         snackbarManager.clear()
 
-        let isConnectingTap = connectionManager.currentTunnelStatus != .connected
+        let status = connectionManager.currentTunnelStatus
+        let isConnectingTap = !(status.isConnected || status.isConnecting || status.isReconnecting || status.isError)
 
         connectDisconnectTask?.cancel()
         connectDisconnectTask = Task { @MainActor [weak self] in
@@ -173,7 +179,7 @@ public final class OneClickViewModel {
 
     func cancelGatewayIndependenceConsent() {
         guard !isConnectDisconnectInFlight,
-              connectionManager.currentTunnelStatus == .error
+              connectionManager.currentTunnelStatus.isError
         else {
             return
         }
@@ -196,6 +202,17 @@ public final class OneClickViewModel {
 
     func setSpeedMode(_ mode: OneClickSpeedMode) {
         guard mode != speedMode else { return }
+        guard arePinnedNodesAvailable(in: mode) else {
+            impactGenerator.error()
+            snackbarManager.enqueue(
+                SnackbarItem(
+                    style: .warning,
+                    title: (mode == .fast ? "home.nodeUnavailableInDvpn" : "home.nodeUnavailableInMixnet")
+                        .localizedString
+                )
+            )
+            return
+        }
         impactGenerator.softImpact()
         speedMode = mode
 
@@ -209,6 +226,18 @@ public final class OneClickViewModel {
             if cfg.enableTwoHop {
                 connectionManager.setTwoHop(false)
             }
+        }
+    }
+
+    // Only a pinned node can be missing. An empty list is not loaded yet, so it counts as unknown.
+    func arePinnedNodesAvailable(in mode: OneClickSpeedMode) -> Bool {
+        let cfg = connectionManager.connectionConfig
+        let isTwoHop = mode == .fast
+        return [
+            (cfg.entry.gatewayId, isTwoHop ? gatewayManager.vpn : gatewayManager.entry),
+            (cfg.exit.gatewayId, isTwoHop ? gatewayManager.vpn : gatewayManager.exit)
+        ].allSatisfy { id, nodes in
+            id == nil || nodes.isEmpty || nodes.contains { $0.id == id }
         }
     }
 

@@ -18,6 +18,14 @@ updates:
     assignees:
       - "pronebird"
     milestone: 6
+  - package-ecosystem: bundler
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    assignees:
+      - "pronebird"
+    milestone: 6
   - package-ecosystem: gradle
     directory: /nym-vpn-android
     assignees:
@@ -77,6 +85,21 @@ updates:
     ignore:
       # updated by the tauri multi-ecosystem group
       - dependency-name: "@tauri-apps/*"
+    groups:
+      patch-updates:
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
+  - package-ecosystem: npm
+    directory: /.github/indexer
+    assignees:
+      - "mfahampshire"
+    schedule:
+      interval: weekly
+    ignore:
+      # a git tag pin, re-pinned by hand with each package release
+      - dependency-name: "@nymproject/retrieval-indexer"
     groups:
       patch-updates:
         patterns:

@@ -1080,6 +1080,17 @@
         }
       }
     },
+    "accessibility.tunnelStatus.reconnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reconnecting"
+          }
+        }
+      }
+    },
     "accountToken.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2334,6 +2345,28 @@
         }
       }
     },
+    "arcProgress.blocked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kill switch is blocking traffic"
+          }
+        }
+      }
+    },
+    "arcProgress.blockedAction" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect to disable it"
+          }
+        }
+      }
+    },
     "arcProgress.connectionFailed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2457,6 +2490,17 @@
         }
       }
     },
+    "arcProgress.noInternet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No internet connection found"
+          }
+        }
+      }
+    },
     "arcProgress.notProtected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2558,6 +2602,17 @@
         }
       }
     },
+    "arcProgress.reconnecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reconnecting"
+          }
+        }
+      }
+    },
     "arcProgress.step.authenticatingAccount" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2576,7 +2631,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Authenticating account"
+            "value" : "Setting up your account"
           }
         },
         "es" : {
@@ -2789,7 +2844,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Establishing connection"
+            "value" : "Establishing server connection"
           }
         },
         "es" : {
@@ -2890,7 +2945,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starting NymVPN"
+            "value" : "Initializing NymVPN"
           }
         },
         "es" : {
@@ -2991,7 +3046,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Registering with servers"
+            "value" : "Registering anonymously with servers"
           }
         },
         "es" : {
@@ -3500,46 +3555,13 @@
         }
       }
     },
-    "censorship.amneziawg.link" : {
+    "captureProtection.hidden" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How AmneziaWG prevents DPI"
-          }
-        }
-      }
-    },
-    "censorship.amneziawg.subtitle1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disguises WireGuard traffic with decoy packets to prevent VPN blocking."
-          }
-        }
-      }
-    },
-    "censorship.amneziawg.subtitle2" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Note: Only implemented client-side."
-          }
-        }
-      }
-    },
-    "censorship.amneziawg.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minimal obfuscation (AmneziaWG)"
+            "value" : "Hidden while the screen is recorded or shared."
           }
         }
       }
@@ -3550,7 +3572,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connect directly without a bridge."
+            "value" : "Connect directly, without a bridge. Fastest, but easiest to block."
           }
         }
       }
@@ -3561,7 +3583,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connect directly first, and use a bridge if that fails."
+            "value" : "Tries **WireGuard** first, then switches to a bridge (QUIC, TLS, or SSH) if it fails."
           }
         }
       }
@@ -3572,7 +3594,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Always use a bridge. Only servers that offer one can be chosen as the entry server."
+            "value" : "Always use a bridge. Only servers that offer one can be your entry server."
           }
         }
       }
@@ -3594,18 +3616,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Changes will apply after reconnect"
-          }
-        }
-      }
-    },
-    "censorship.quic.fallback" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "When a bridge is used, it tries QUIC first. If QUIC is blocked, it falls back to TLS or SSH, which can be slower."
+            "value" : "Changes require reconnection."
           }
         }
       }
@@ -3729,7 +3740,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enhanced connection"
+            "value" : "Disguise your traffic"
           }
         },
         "es" : {
@@ -3808,6 +3819,83 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "增强连接 (QUIC)"
+          }
+        }
+      }
+    },
+    "censorship.quic.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bridges help you slip past networks that detect and block VPN traffic. **dVPN** mode uses AmneziaWG by default to make **WireGuard** harder to detect."
+          }
+        }
+      }
+    },
+    "censorship.transport.auto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Auto"
+          }
+        }
+      }
+    },
+    "censorship.transport.quic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "QUIC"
+          }
+        }
+      }
+    },
+    "censorship.transport.ssh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "SSH"
+          }
+        }
+      }
+    },
+    "censorship.transport.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pin the bridge transport, or let NymVPN pick automatically."
+          }
+        }
+      }
+    },
+    "censorship.transport.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Bridge transport"
+          }
+        }
+      }
+    },
+    "censorship.transport.tls" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "TLS"
           }
         }
       }
@@ -3931,7 +4019,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Protects against VPN blocking by using cover domains. Toggle on to use always, or off to use when normal connections fail."
+            "value" : "Stay connected even if Nym's servers are blocked where you are."
           }
         },
         "es" : {
@@ -4032,7 +4120,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stealth API connect"
+            "value" : "Disguise your Nym connection"
           }
         },
         "es" : {
@@ -4121,7 +4209,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Advanced features to improve connectivity in restrictive networks or when experiencing NymVPN blocking."
+            "value" : "Improve your connection on restrictive networks and against VPN blocking."
           }
         }
       }
@@ -4638,6 +4726,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在连接……"
+          }
+        }
+      }
+    },
+    "connectingRoute.front" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Main route unreachable, trying an alternative route"
+          }
+        }
+      }
+    },
+    "connectingRoute.landed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Connected to a new route"
+          }
+        }
+      }
+    },
+    "connectingRoute.relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reaching the network through a relay route"
           }
         }
       }
@@ -6030,7 +6151,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DNS customization"
+            "value" : "Customize DNS"
           }
         }
       }
@@ -7050,7 +7171,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The entry server didn't complete your connection. Try again, or turn on Enhanced connection in Anti-censorship settings."
+            "value" : "The entry server didn't complete your connection. Try again, or turn on “Disguise your traffic” in Anti-censorship settings."
           }
         },
         "es" : {
@@ -7857,7 +7978,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No entry server for your selection offers a bridge. Choose a different entry server or location, or set Enhanced connection to Auto or Off."
+            "value" : "No entry server for your selection offers a bridge. Choose a different entry server or location, or set “Disguise your traffic” to Auto or Off."
           }
         }
       }
@@ -9869,6 +9990,94 @@
         }
       }
     },
+    "freepass.activated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free pass activated"
+          }
+        }
+      }
+    },
+    "freepass.error.alreadyRedeemed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This code has already been used."
+          }
+        }
+      }
+    },
+    "freepass.error.generic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code couldn't be redeemed. Try again."
+          }
+        }
+      }
+    },
+    "freepass.error.invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This code isn't valid. Check it and try again."
+          }
+        }
+      }
+    },
+    "freepass.error.offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline. Connect to the internet and try again."
+          }
+        }
+      }
+    },
+    "freepass.error.rateLimited" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many attempts. Try again in a minute."
+          }
+        }
+      }
+    },
+    "freepass.error.subscriptionActive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off auto-renew for your current subscription to add a free pass. Your code stays valid."
+          }
+        }
+      }
+    },
+    "freepass.error.vpnConnected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect from NymVPN to redeem a code, then try again."
+          }
+        }
+      }
+    },
     "freeTrial" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10491,7 +10700,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enable “Enhanced connection”"
+            "value" : "Set “Disguise your traffic” to Auto or On"
           }
         },
         "es" : {
@@ -12507,7 +12716,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only showing dVPN locations and servers that offer a bridge. To reveal all servers, change Enhanced connection"
+            "value" : "Only showing dVPN locations and servers that offer a bridge. To reveal all servers, change “Disguise your traffic”"
           }
         },
         "es" : {
@@ -13236,107 +13445,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "获取环境失败"
-          }
-        }
-      }
-    },
-    "generalNymError.noPrebundledCountries" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حدث خطأ ما: لا يمكن تحميل الدول المجمعة مسبقاً"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Something went wrong: Cannot load pre-bundled countries"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Something went wrong: Cannot load pre-bundled countries"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Algo salió mal: no se pueden cargar los países preintegrados"
-          }
-        },
-        "fa" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "خطایی رخ داده است: امکان تجزیه داده‌های کشورهای از پیش بسته‌بندی شده وجود ندارد"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un problème est survenu. Impossible de charger les emplacements."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "कुछ गड़बड़ हो गई: प्री-बंडल देशों को लोड नहीं कर सकते"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qualcosa è andato storto: Impossibile caricare i paesi preaggregati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "問題が発生しました: 事前にバンドルされた国を読み込むことができません"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Algo deu errado: Não é possível carregar países pré-empacotados"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Algo deu errado: Não é possível carregar países pré-agrupados"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Что-то пошло не так: Не удалось загрузить заранее подготовленный список стран"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bir şeyler yanlış gitti: Önceden yüklenmiş ülkeler alınamıyor"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Щось пішло не так: Не вдалося завантажити попередньо упаковані країни"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Đã xảy ra sự cố: Không thể tải dữ liệu quốc gia được đóng gói sẵn"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发现错误：无法加载预置国家列表"
           }
         }
       }
@@ -14109,7 +14217,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enable Geo-exclusion"
+            "value" : "Enable geo-exclusion"
           }
         }
       }
@@ -14131,7 +14239,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geo Exclusion couldn't start. Reconnect and try again."
+            "value" : "Geo-exclusion couldn't start. Reconnect and try again."
           }
         }
       }
@@ -14732,7 +14840,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Will connect once device goes online"
+            "value" : "Will connect once your device goes online"
           }
         },
         "es" : {
@@ -15529,6 +15637,162 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Settings"
+          }
+        }
+      }
+    },
+    "home.nodeUnavailableInDvpn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This node is not available in dVPN mode, choose another node or Fastest first"
+          }
+        }
+      }
+    },
+    "home.nodeUnavailableInMixnet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This node is not available in Mixnet mode, choose another node or Fastest first"
+          }
+        }
+      }
+    },
+    "homePill.apps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld app"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld apps"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "homePill.bridge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bridge"
+          }
+        }
+      }
+    },
+    "homePill.custom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
+          }
+        }
+      }
+    },
+    "homePill.dns" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DNS"
+          }
+        }
+      }
+    },
+    "homePill.excluded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded"
+          }
+        }
+      }
+    },
+    "homePill.exitIp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exit IP"
+          }
+        }
+      }
+    },
+    "homePill.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens this setting"
+          }
+        }
+      }
+    },
+    "homePill.regions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld region"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld regions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "homePill.splitTunnel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split tunnel"
+          }
+        }
+      }
+    },
+    "homePill.tuning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuning"
           }
         }
       }
@@ -16896,40 +17160,29 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "QUIC protocol"
+            "value" : "Disguise your traffic"
           }
         }
       }
     },
-    "locationModal.quic.subtitle1" : {
+    "locationModal.bridges.subtitle" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Improves the dVPN reliability in restrictive networks by"
+            "value" : "Bridges help you slip past networks that detect and block VPN traffic."
           }
         }
       }
     },
-    "locationModal.quic.subtitle2" : {
+    "locationModal.bridges.link" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "wrapping WireGuard traffic in QUIC"
-          }
-        }
-      }
-    },
-    "locationModal.quic.subtitle3" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(HTTP/3) to appear as regular web browsing."
+            "value" : "Learn more"
           }
         }
       }
@@ -18458,13 +18711,13 @@
         }
       }
     },
-    "mixnetTuning.slower" : {
+    "mixnetTuning.lessData" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slower"
+            "value" : "Less data"
           }
         }
       }
@@ -18652,6 +18905,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Up to"
+          }
+        }
+      }
+    },
+    "mixnetTuning.upToInternetSpeed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to internet speed"
           }
         }
       }
@@ -19818,13 +20082,13 @@
         }
       }
     },
-    "onboarding26.censorship.blocking" : {
+    "onboarding26.censorship.prevent" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avoid VPN blocking with "
+            "value" : "Prevent "
           }
         }
       }
@@ -19840,13 +20104,13 @@
         }
       }
     },
-    "onboarding26.censorship.firewalls" : {
+    "onboarding26.censorship.adaptive" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Get around firewalls with "
+            "value" : "Adaptive "
           }
         }
       }
@@ -19873,24 +20137,24 @@
         }
       }
     },
-    "onboarding26.censorship.quicBold" : {
+    "onboarding26.censorship.bridgesBold" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "QUIC"
+            "value" : "anti-censorship bridges"
           }
         }
       }
     },
-    "onboarding26.censorship.stealthBold" : {
+    "onboarding26.censorship.vpnBlockingBold" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stealth Connect"
+            "value" : "VPN blocking"
           }
         }
       }
@@ -20247,28 +20511,6 @@
         }
       }
     },
-    "oneClick.bridge.direct" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connected directly"
-          }
-        }
-      }
-    },
-    "oneClick.bridge.connected" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connected via %@ bridge"
-          }
-        }
-      }
-    },
     "oneClick.connectButton.connected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20430,6 +20672,347 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Expand"
+          }
+        }
+      }
+    },
+    "pairDevice.authReason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm it's you to sign in another device with your account"
+          }
+        }
+      }
+    },
+    "pairDevice.button" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pair new device"
+          }
+        }
+      }
+    },
+    "pairDevice.codesDontMatch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codes don't match"
+          }
+        }
+      }
+    },
+    "pairDevice.codesMatch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codes match"
+          }
+        }
+      }
+    },
+    "pairDevice.confirm.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only continue if your other device shows exactly this code. It will be signed in to your account."
+          }
+        }
+      }
+    },
+    "pairDevice.confirm.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do the codes match?"
+          }
+        }
+      }
+    },
+    "pairDevice.done.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your other device is now signed in to your account."
+          }
+        }
+      }
+    },
+    "pairDevice.done.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device paired"
+          }
+        }
+      }
+    },
+    "pairDevice.expiresIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code expires in %@"
+          }
+        }
+      }
+    },
+    "pairDevice.instructions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On your other device, open NymVPN, tap Scan QR code and point the camera at this code."
+          }
+        }
+      }
+    },
+    "pairDevice.newCode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get a new code"
+          }
+        }
+      }
+    },
+    "pairDevice.qrAccessibility" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing QR code"
+          }
+        }
+      }
+    },
+    "pairDevice.sharing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in your other device…"
+          }
+        }
+      }
+    },
+    "pairDevice.starting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating a pairing code…"
+          }
+        }
+      }
+    },
+    "pairDevice.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pair a device"
+          }
+        }
+      }
+    },
+    "pairing.ended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing was cancelled."
+          }
+        }
+      }
+    },
+    "pairing.error.alreadySignedIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device is already signed in. Log out first to pair it with another account."
+          }
+        }
+      }
+    },
+    "pairing.error.genericRetrying" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing couldn't start. Retrying…"
+          }
+        }
+      }
+    },
+    "pairing.error.offlineRetrying" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No internet connection. Retrying…"
+          }
+        }
+      }
+    },
+    "pairing.error.serverRetrying" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't reach NymVPN, or the code has expired. Retrying…"
+          }
+        }
+      }
+    },
+    "pairing.error.vpnConnected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect from NymVPN to pair a device, then try again."
+          }
+        }
+      }
+    },
+    "pairing.expired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code expired before pairing finished."
+          }
+        }
+      }
+    },
+    "pairing.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing failed. Please try again."
+          }
+        }
+      }
+    },
+    "pairing.failed.notSignedIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device isn't signed in, so there's no account to share."
+          }
+        }
+      }
+    },
+    "pairing.failed.offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No internet connection. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "pairing.pin.accessibility" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing code %@"
+          }
+        }
+      }
+    },
+    "pairing.signIn.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check that your other device shows this code, then confirm it there."
+          }
+        }
+      }
+    },
+    "pairing.signIn.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm on your other device"
+          }
+        }
+      }
+    },
+    "pairing.signingIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in…"
+          }
+        }
+      }
+    },
+    "pairing.tryAgain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "pairing.waitingForCode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for your other device…"
           }
         }
       }
@@ -22924,6 +23507,171 @@
         }
       }
     },
+    "qrScanner.cameraError.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The camera couldn't be started. Close any other app that may be using it and try again."
+          }
+        }
+      }
+    },
+    "qrScanner.cameraError.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera unavailable"
+          }
+        }
+      }
+    },
+    "qrScanner.checking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking code…"
+          }
+        }
+      }
+    },
+    "qrScanner.close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close scanner"
+          }
+        }
+      }
+    },
+    "qrScanner.connectWhenDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect when done"
+          }
+        }
+      }
+    },
+    "qrScanner.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point your camera at a NymVPN QR code"
+          }
+        }
+      }
+    },
+    "qrScanner.invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn't a NymVPN QR code"
+          }
+        }
+      }
+    },
+    "qrScanner.openSettings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "qrScanner.permission.allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow camera"
+          }
+        }
+      }
+    },
+    "qrScanner.permission.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The camera is only used to scan a QR code. Images are processed on this device and are never saved or sent anywhere."
+          }
+        }
+      }
+    },
+    "qrScanner.permission.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow camera access"
+          }
+        }
+      }
+    },
+    "qrScanner.permissionDenied.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To scan a QR code, turn on camera access for NymVPN in Settings."
+          }
+        }
+      }
+    },
+    "qrScanner.permissionDenied.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera access is off"
+          }
+        }
+      }
+    },
+    "qrScanner.torchOff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off flashlight"
+          }
+        }
+      }
+    },
+    "qrScanner.torchOn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on flashlight"
+          }
+        }
+      }
+    },
     "quit.closeWindow" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23425,6 +24173,105 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "退出将停止所有任务并从菜单栏中删除 NymVPN"
+          }
+        }
+      }
+    },
+    "redeemCode.checking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking code…"
+          }
+        }
+      }
+    },
+    "redeemCode.connectAfter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect after redeeming"
+          }
+        }
+      }
+    },
+    "redeemCode.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter your free pass code, or paste the link you were sent."
+          }
+        }
+      }
+    },
+    "redeemCode.enterInstead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter code instead"
+          }
+        }
+      }
+    },
+    "redeemCode.invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn't a valid NymVPN code"
+          }
+        }
+      }
+    },
+    "redeemCode.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code"
+          }
+        }
+      }
+    },
+    "redeemCode.placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code or link"
+          }
+        }
+      }
+    },
+    "redeemCode.submit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redeem"
+          }
+        }
+      }
+    },
+    "redeemCode.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redeem a code"
           }
         }
       }
@@ -25098,7 +25945,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Blocking ads and tracker"
+            "value" : "Blocking ads and trackers"
           }
         }
       }
@@ -25423,7 +26270,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App Icon"
+            "value" : "App icon"
           }
         }
       }
@@ -27406,7 +28253,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Manage Subscription"
+            "value" : "Manage subscription"
           }
         }
       }
@@ -27723,6 +28570,106 @@
         }
       }
     },
+    "settings.redeemCode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redeem a code"
+          }
+        }
+      }
+    },
+    "settings.search.includes" : {
+      "comment" : "Shown under a settings row found through a setting on the page it opens. %@ is that setting's name, for example Dark theme.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includes %@"
+          }
+        }
+      }
+    },
+    "settings.search.placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search settings"
+          }
+        }
+      }
+    },
+    "settings.section.account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        }
+      }
+    },
+    "settings.section.app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
+          }
+        }
+      }
+    },
+    "settings.section.connection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection"
+          }
+        }
+      }
+    },
+    "settings.section.helpAndData" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help and data"
+          }
+        }
+      }
+    },
+    "settings.section.protection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protection"
+          }
+        }
+      }
+    },
+    "settings.section.routing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routing"
+          }
+        }
+      }
+    },
     "settings.splitTunnel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27879,6 +28826,17 @@
         }
       }
     },
+    "settings.yourAccount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account"
+          }
+        }
+      }
+    },
     "signIn.heading" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27967,17 +28925,6 @@
         }
       }
     },
-    "splitTunel.apps.exclude" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose apps to exclude from NymVPN tunnel."
-          }
-        }
-      }
-    },
     "splitTunnel.accessibility.excluded" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28044,28 +28991,6 @@
         }
       }
     },
-    "splitTunnel.apps.unprotected" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⚠️  Excluding an app will leave it unprotected."
-          }
-        }
-      }
-    },
-    "splitTunnel.betaFeature" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beta feature"
-          }
-        }
-      }
-    },
     "splitTunnel.cannotExcludeNym" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28095,6 +29020,17 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Exclude from VPN"
+          }
+        }
+      }
+    },
+    "splitTunnel.excludeWarning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded apps aren't protected by NymVPN, but their DNS lookups still go through it unless the app uses its own."
           }
         }
       }
@@ -28149,7 +29085,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This feature requires Full Disc Access, that you can enable in system settings."
+            "value" : "This feature requires Full Disk Access, that you can enable in system settings."
           }
         }
       }
@@ -28572,7 +29508,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setting up your account (2/7)"
+            "value" : "Setting up your account"
           }
         },
         "es" : {
@@ -28661,7 +29597,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Downloading ZKNyms (3/7)"
+            "value" : "Downloading ZKNyms"
           }
         }
       }
@@ -28684,7 +29620,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Establishing server connection (7/7)"
+            "value" : "Establishing server connection"
           }
         },
         "es" : {
@@ -28785,7 +29721,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Updating server list (4/7)"
+            "value" : "Updating server list"
           }
         },
         "es" : {
@@ -28886,7 +29822,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Registering anonymously with servers (6/7)"
+            "value" : "Registering anonymously with servers"
           }
         },
         "es" : {
@@ -28987,7 +29923,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Initializing NymVPN (1/7)"
+            "value" : "Initializing NymVPN"
           }
         },
         "es" : {
@@ -29088,7 +30024,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choosing best servers (5/7)"
+            "value" : "Choosing best servers"
           }
         },
         "es" : {
@@ -29167,17 +30103,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "选择最佳服务器 (5/7)"
-          }
-        }
-      }
-    },
-    "tunnelConnectingState.unrecognized" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connecting"
           }
         }
       }
@@ -29997,6 +30922,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "并且同意NymVPN的"
+          }
+        }
+      }
+    },
+    "welcome.scanQrCode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan QR code"
           }
         }
       }
@@ -31973,6 +32909,61 @@
         }
       }
     },
+    "welcomeOptIns.diagnostics.handling" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Otherwise it stays on this device. You choose when to send it to support. Changes apply the next time you connect."
+          }
+        }
+      }
+    },
+    "welcomeOptIns.diagnostics.shares" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "More detail on what the app is doing\nAdded to error reports only if \"Your app errors & crashes\" is on"
+          }
+        }
+      }
+    },
+    "welcomeOptIns.diagnostics.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Helps us fix connection problems"
+          }
+        }
+      }
+    },
+    "welcomeOptIns.diagnostics.testFlight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Always on in TestFlight builds."
+          }
+        }
+      }
+    },
+    "welcomeOptIns.diagnostics.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your troubleshooting detail"
+          }
+        }
+      }
+    },
     "welcomeOptIns.monitoring.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -32068,6 +33059,28 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "What's shared: %@"
+          }
+        }
+      }
+    },
+    "pairDevice.authError" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't confirm it's you. Try again."
+          }
+        }
+      }
+    },
+    "censorship.transport.autoModeDisclaimer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Auto only uses a bridge if the direct connection fails, so your pin has no effect unless that happens."
           }
         }
       }

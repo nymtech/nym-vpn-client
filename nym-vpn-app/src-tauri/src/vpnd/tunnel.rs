@@ -44,13 +44,23 @@ pub struct BridgeAddress {
     pub transport: BridgeTransport,
 }
 
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, TS)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, TS)]
 #[ts(export, export_to = "tauri.ts")]
 #[serde(rename_all = "camelCase")]
 pub enum BridgeTransport {
     Quic,
     Tls,
     Ssh,
+}
+
+impl From<BridgeTransport> for lib::BridgeTransport {
+    fn from(transport: BridgeTransport) -> Self {
+        match transport {
+            BridgeTransport::Quic => lib::BridgeTransport::Quic,
+            BridgeTransport::Tls => lib::BridgeTransport::Tls,
+            BridgeTransport::Ssh => lib::BridgeTransport::Ssh,
+        }
+    }
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, TS)]
@@ -101,6 +111,14 @@ pub enum ConnectingProgress {
     SelectingGateways,
     RegisteringWithGateways,
     ConnectingTunnel,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, TS)]
+#[ts(export, export_to = "tauri.ts")]
+#[serde(rename_all = "kebab-case")]
+pub enum ConnectingRoute {
+    Front,
+    Relay,
 }
 
 #[derive(Serialize, Clone, PartialEq, Debug, TS, Default)]

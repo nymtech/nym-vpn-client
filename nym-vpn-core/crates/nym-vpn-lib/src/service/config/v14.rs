@@ -121,7 +121,7 @@ impl TryFrom<VpnServiceConfig> for nym_vpn_lib_types::VpnServiceConfig {
             enable_ad_blocking: value.enable_ad_blocking,
             enable_conflict_detection: value.enable_conflict_detection,
             fronting_mode,
-            netstack: value.netstack,
+            transport_preference: None,
             min_gateway_vpn_performance: value.min_gateway_vpn_performance,
             residential_exit: value.residential_exit,
             custom_dns: super::custom_dns::from_legacy_ips(value.enable_custom_dns, custom_dns),
@@ -131,6 +131,8 @@ impl TryFrom<VpnServiceConfig> for nym_vpn_lib_types::VpnServiceConfig {
             geo_exclusion,
             gateway_selection_algorithm_config,
             gateway_independence,
+            default_dns: Default::default(),
+            auto_connect: false,
         })
     }
 }

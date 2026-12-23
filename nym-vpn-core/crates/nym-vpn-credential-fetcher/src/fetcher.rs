@@ -1,7 +1,7 @@
 // Copyright 2026 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::{path::Path, sync::Arc};
+use std::path::Path;
 
 use async_trait::async_trait;
 use nym_bandwidth_controller::{
@@ -10,12 +10,9 @@ use nym_bandwidth_controller::{
 use nym_credentials::{
     AggregatedCoinIndicesSignatures, AggregatedExpirationDateSignatures, EpochVerificationKey,
 };
-use nym_credentials_interface::TicketType;
+use nym_credentials_interface::{KeyPairUser, TicketType};
 use nym_validator_client::nym_api::EpochId;
-use nym_vpn_api_client::{
-    VpnApiClient,
-    types::{Device, VpnAccount},
-};
+use nym_vpn_api_client::{VpnApiClient, types::Device};
 use time::Date;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -41,7 +38,8 @@ enum Status {
 /// `set_credential_fetcher`, and replace/unset it when the account or device changes.
 pub struct VpnApiCredentialFetcher {
     vpn_api_client: VpnApiClient,
-    account: Arc<VpnAccount>,
+    account_id: String,
+    ecash_keypair: KeyPairUser,
     device: Device,
     pending_storage: PendingCredentialRequestsStorage,
     cached_data: CachedData,
@@ -54,12 +52,15 @@ pub struct VpnApiCredentialFetcher {
 impl VpnApiCredentialFetcher {
     /// Build a fetcher.
     ///
+    /// - `account_id`: the account the device is registered to
+    /// - `ecash_keypair`: the ecash user keypair of that account
     /// - `data_dir`: directory in which to create this fetcher's own storage for resuming in-flight
     ///   requests.
     /// - `cancellation_token`: cancelling it interrupts any in-flight or stalled fetch
     pub async fn new(
         vpn_api_client: VpnApiClient,
-        account: Arc<VpnAccount>,
+        account_id: String,
+        ecash_keypair: KeyPairUser,
         device: Device,
         data_dir: impl AsRef<Path>,
         cancellation_token: CancellationToken,
@@ -69,7 +70,8 @@ impl VpnApiCredentialFetcher {
         let (status_tx, _) = watch::channel(Status::Running);
         Ok(VpnApiCredentialFetcher {
             vpn_api_client,
-            account,
+            account_id,
+            ecash_keypair,
             device,
             pending_storage,
             cached_data,
@@ -135,7 +137,8 @@ impl VpnApiCredentialFetcher {
 
     fn task(&self) -> CredentialRequestTask {
         CredentialRequestTask::new(
-            self.account.clone(),
+            self.account_id.clone(),
+            self.ecash_keypair.clone(),
             self.device.clone(),
             self.pending_storage.clone(),
             self.vpn_api_client.clone(),
@@ -175,9 +178,12 @@ impl VpnApiCredentialFetcher {
             .vpn_api_client
             .get_directory_zk_nyms_ticketbook_aggregated_coin_indices_signatures(epoch_id)
             .await
-            .map_err(VpnApiFetcherError::vpn_api_error(
-                "get_directory_zk_nyms_ticketbook_aggregated_coin_indices_signatures",
-            ))?;
+            .map_err(|err| {
+                VpnApiFetcherError::from_vpn_api_error(
+                    "get_directory_zk_nyms_ticketbook_aggregated_coin_indices_signatures",
+                    err,
+                )
+            })?;
         Ok(response.signatures)
     }
 
@@ -193,9 +199,12 @@ impl VpnApiCredentialFetcher {
                 expiration_date,
             )
             .await
-            .map_err(VpnApiFetcherError::vpn_api_error(
-                "get_directory_zk_nyms_ticketbook_aggregated_expiration_date_signatures",
-            ))?;
+            .map_err(|err| {
+                VpnApiFetcherError::from_vpn_api_error(
+                    "get_directory_zk_nyms_ticketbook_aggregated_expiration_date_signatures",
+                    err,
+                )
+            })?;
         Ok(response.signatures)
     }
 }

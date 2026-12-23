@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use crate::{
-    SharedAccountState,
+    Error, SharedAccountState,
     commands::{AccountCommand, CommonCommand, ReturnSender, common_handler, handler},
     state_machine::{
         AccountControllerStateHandler, NextAccountControllerState, OfflineState,
@@ -10,7 +10,6 @@ use crate::{
     },
 };
 use nym_offline_monitor::ConnectivityMonitor;
-use nym_vpn_lib_types::AccountCommandError;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -56,13 +55,18 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for LoggedOutState
             Some(command) = command_rx.recv() => {
                 // Intentionally no command grouping for clarity
                 match command {
-                    AccountCommand::CreateAccount(return_sender) => {
-                        return_sender.send(handler::handle_create_account(shared_state).await);
-                        shared_state.qr_pairing_handler.cancel_get_pairing_secret();
-                        return NextAccountControllerState::NewState(SyncingNetworkState::enter(shared_state, SyncMode::Mandatory).await);
+                    AccountCommand::CreateAccount(return_sender, freepass) => {
+                        return if let Err(e) = handler::handle_create_account(shared_state, freepass).await {
+                            return_sender.send(Err(e));
+                            NextAccountControllerState::SameState(self)
+                        } else {
+                            return_sender.send(Ok(()));
+                            shared_state.qr_pairing_handler.cancel_get_pairing_secret();
+                            NextAccountControllerState::NewState(SyncingNetworkState::enter(shared_state, SyncMode::Mandatory).await)
+                        }
                     }
                     AccountCommand::StoreAccount(return_sender, storable_account) => {
-                        return if let Err(e) = handler::handle_store_account(shared_state, storable_account).await{
+                        return if let Err(e) = handler::handle_store_account(shared_state, storable_account).await {
                             return_sender.send(Err(e));
                             NextAccountControllerState::SameState(self)
                         } else {
@@ -89,6 +93,7 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for LoggedOutState
                     AccountCommand::ResetDeviceIdentity(return_sender, _) => return_sender.send(Ok(())),
 
                     AccountCommand::RegisterAccount(return_sender, _, _) => return_no_account(return_sender),
+                    AccountCommand::RedeemFreepass(return_sender, _, _) => return_no_account(return_sender),
                     AccountCommand::RefreshAccountState(return_sender, _) => return_no_account(return_sender),
                     AccountCommand::VpnApiFirewallDown(return_sender) =>  {
                         shared_state.set_firewall_state(false);
@@ -113,6 +118,7 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for LoggedOutState
                             CommonCommand::GetAccountSummary(return_sender) => return_sender.send(Ok(None)),
                             CommonCommand::IsTrialEligible(return_sender) => return_no_account(return_sender),
                             CommonCommand::CheckAppleIntroOfferEligibility(return_sender, _, _) => return_no_account(return_sender),
+                            CommonCommand::ApplyFreepass(return_sender, _) => return_no_account(return_sender),
                             CommonCommand::GetDeeplink(return_sender, params) => return_sender.send(common_handler::handle_get_deeplink(shared_state, params).await),
                             CommonCommand::GetAutologinDeeplink(return_sender, params) => return_sender.send(common_handler::handle_get_autologin_deeplink(shared_state, params).await),
                             CommonCommand::DeriveDeeplinkMnemonic(return_sender, deeplink_callback_url) => return_sender.send(common_handler::handle_derive_deeplink_mnemonic(shared_state, deeplink_callback_url).await),
@@ -135,9 +141,9 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for LoggedOutState
     }
 }
 
-fn return_no_account<S>(result_tx: ReturnSender<S, AccountCommandError>)
+fn return_no_account<S>(result_tx: ReturnSender<S, Error>)
 where
     S: std::fmt::Debug + std::marker::Send,
 {
-    result_tx.send(Err(AccountCommandError::NoAccountStored))
+    result_tx.send(Err(Error::NoAccountStored))
 }

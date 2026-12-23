@@ -11,13 +11,13 @@ use tokio_util::sync::CancellationToken;
 
 use nym_common::ErrorExt;
 use nym_vpn_lib_types::{
-    AccountCommandError, AccountControllerState, AppCompatibility, AutologinResponse, BridgeMode,
-    DnsServer, EntryPoint, ExitPoint, FeatureFlags, FrontingMode, Gateway, GatewayType,
-    GetDeeplinkParams, HttpRpcSettings, LogPath, MixnetTrafficConfig, NymVpnDevice, NymVpnUsage,
-    ParsedAccountLinks, PrivyDerivationMessage, Profile, RecentGateways, Socks5Settings,
-    Socks5Status, SplitApp, SplitTunnelExcludedProcessList, StoreAccountRequest, StoredAccountMode,
-    SystemMessage, TunnelEvent, TunnelState, TunnelType, VpnAccountSummary, VpnServiceConfig,
-    VpnServiceInfo,
+    AccountControllerError, AccountControllerState, AppCompatibility, AutologinResponse,
+    BridgeMode, BridgeTransport, DnsServer, EntryPoint, ExcludedGatewaySelectors, ExitPoint,
+    FeatureFlags, FrontingMode, Gateway, GatewaySelector, GatewayType, GetDeeplinkParams,
+    HttpRpcSettings, LogPath, MixnetTrafficConfig, NymVpnDevice, NymVpnUsage, ParsedAccountLinks,
+    PrivyDerivationMessage, Profile, QrUrl, RecentGateways, Socks5Settings, Socks5Status, SplitApp,
+    SplitTunnelExcludedProcessList, StoreAccountRequest, StoredAccountMode, SystemMessage,
+    TunnelEvent, TunnelState, TunnelType, VpnAccountSummary, VpnServiceConfig, VpnServiceInfo,
 };
 
 use crate::authorization_token::AuthorizationToken;
@@ -72,11 +72,6 @@ impl RpcClient {
             .clone()
             .set_enable_ad_blocking(enable_ad_blocking)
             .await?;
-        Ok(())
-    }
-
-    pub async fn set_netstack(&self, netstack: bool) -> Result<()> {
-        self.inner.clone().set_netstack(netstack).await?;
         Ok(())
     }
 
@@ -175,6 +170,17 @@ impl RpcClient {
 
     pub async fn set_fronting_mode(&self, fronting_mode: FrontingMode) -> Result<()> {
         self.inner.clone().set_fronting_mode(fronting_mode).await?;
+        Ok(())
+    }
+
+    pub async fn set_transport_preference(
+        &self,
+        transport_preference: Option<BridgeTransport>,
+    ) -> Result<()> {
+        self.inner
+            .clone()
+            .set_transport_preference(transport_preference)
+            .await?;
         Ok(())
     }
 
@@ -345,6 +351,38 @@ impl RpcClient {
         } else {
             Ok(())
         }
+    }
+
+    pub async fn create_account(&self, freepass: Option<String>) -> Result<()> {
+        let response = self.inner.clone().create_account(freepass).await?;
+        if let Some(err) = response.error {
+            Err(RpcError::from(Arc::new(err)))
+        } else {
+            Ok(())
+        }
+    }
+
+    pub async fn redeem_freepass(&self, code: String) -> Result<()> {
+        let response = self.inner.clone().redeem_freepass(code).await?;
+        if let Some(err) = response.error {
+            Err(RpcError::from(Arc::new(err)))
+        } else {
+            Ok(())
+        }
+    }
+
+    pub async fn start_pairing(&self) -> Result<QrUrl> {
+        Ok(self.inner.clone().start_pairing().await?)
+    }
+
+    pub async fn verified_pairing_pin(&self, session_id: u32) -> Result<()> {
+        self.inner.clone().verified_pairing_pin(session_id).await?;
+        Ok(())
+    }
+
+    pub async fn cancel_pairing_process(&self) -> Result<()> {
+        self.inner.clone().cancel_pairing_process().await?;
+        Ok(())
     }
 
     pub async fn get_autologin_deeplink(
@@ -518,12 +556,34 @@ impl RpcClient {
         self.inner.clone().deauthorize().await?;
         Ok(())
     }
+
+    pub async fn add_excluded_gateway_selector(&self, selector: GatewaySelector) -> Result<()> {
+        self.inner
+            .clone()
+            .add_excluded_gateway_selector(selector)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn remove_excluded_gateway_selector(&self, selector: GatewaySelector) -> Result<()> {
+        self.inner
+            .clone()
+            .remove_excluded_gateway_selector(selector)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn get_excluded_gateway_selectors(&self) -> Result<ExcludedGatewaySelectors> {
+        let excluded_gateway_selectors =
+            self.inner.clone().get_excluded_gateway_selectors().await?;
+        Ok(excluded_gateway_selectors)
+    }
 }
 
 #[derive(Debug)]
 pub enum InnerRpcError {
     RpcError(DaemonRpcError),
-    AccountCommand(Arc<AccountCommandError>),
+    AccountCommand(Arc<AccountControllerError>),
 }
 
 impl std::fmt::Display for InnerRpcError {
@@ -550,7 +610,7 @@ impl RpcError {
 #[uniffi::export]
 impl RpcError {
     /// Returns the account error if the underlying error is an account error.
-    pub fn account_error(&self) -> Option<AccountCommandError> {
+    pub fn account_error(&self) -> Option<AccountControllerError> {
         match &self.inner {
             InnerRpcError::AccountCommand(err) => Some(err.as_ref().clone()),
             _ => None,
@@ -586,8 +646,8 @@ impl From<DaemonRpcError> for RpcError {
     }
 }
 
-impl From<Arc<AccountCommandError>> for RpcError {
-    fn from(err: Arc<AccountCommandError>) -> Self {
+impl From<Arc<AccountControllerError>> for RpcError {
+    fn from(err: Arc<AccountControllerError>) -> Self {
         RpcError {
             inner: InnerRpcError::AccountCommand(err),
         }

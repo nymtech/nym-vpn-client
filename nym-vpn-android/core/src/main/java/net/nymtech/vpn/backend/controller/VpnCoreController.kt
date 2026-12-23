@@ -3,12 +3,16 @@ package net.nymtech.vpn.backend.controller
 import android.content.Intent
 import android.os.UserManager
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import net.nymtech.vpn.backend.Tunnel
 import net.nymtech.vpn.config.CoreVpnConfigRepository
 import net.nymtech.vpn.config.CoreVpnConfigUpdate
@@ -21,6 +25,7 @@ import net.nymtech.vpn.model.connect.ConnectResult
 import net.nymtech.vpn.backend.service.VpnService
 import net.nymtech.vpn.model.VpnServiceEvent.*
 import net.nymtech.vpn.model.config.CoreAppConfigProvider
+import net.nymtech.vpn.util.CommandErrorMapper
 import net.nymtech.vpn.util.extensions.asTunnelState
 import nym_vpn_lib.LogLevel
 import nym_vpn_lib.NoHandle
@@ -30,6 +35,7 @@ import nym_vpn_lib.NymVpnServiceCommandException
 import nym_vpn_lib.NymVpnServiceCommandSender
 import nym_vpn_lib.VpnConfig
 import nym_vpn_lib.initLogger
+import nym_vpn_lib_types.ApiRoute
 import nym_vpn_lib_types.DnsServer
 import nym_vpn_lib_types.EntryPoint
 import nym_vpn_lib_types.ExitPoint
@@ -52,6 +58,8 @@ class VpnCoreController(
 	companion object {
 		private const val TAG = "core-vpn"
 		private const val CORE_LOG_FILE = "libnymvpn.log"
+		private const val CORE_DISCONNECT_TIMEOUT_MS = 10_000L
+		private const val CORE_STATE_POLL_MS = 250L
 	}
 
 	private val configRepo: CoreVpnConfigRepository by lazy(LazyThreadSafetyMode.NONE) {
@@ -73,6 +81,13 @@ class VpnCoreController(
 	var currentExit: ExitPoint? = null
 
 	private var lastRetryAttempt: UInt? = null
+
+	// Wake-up signal only: can lag behind the core, so decisions use queryCoreState().
+	private val coreTunnelState = MutableStateFlow<TunnelState?>(null)
+
+	// Guards released so no Android side effect runs once release() returns.
+	private val releaseLock = Any()
+	private var released = false
 
 	@get:Synchronized
 	@set:Synchronized
@@ -143,11 +158,19 @@ class VpnCoreController(
 	suspend fun reconnect(): ConnectResult = coreMutex.withLock { reconnectLocked() }
 
 	suspend fun connectLocked(): ConnectResult {
-		if (android.net.VpnService.prepare(service) != null) {
+		// prepare() throws IllegalStateException when a system always-on (lockdown) VPN profile is active.
+		val prepareIntent = runCatching { android.net.VpnService.prepare(service) }.getOrElse { t ->
+			Timber.tag(TAG).w(t, "VpnPrepareFailed")
+			return ConnectResult.Failed("VPN unavailable: blocked by system", t::class.java.name)
+		}
+		if (prepareIntent != null) {
 			return ConnectResult.PermissionRequired("VPN permission not granted")
 		}
 
-		foreground.promoteMinimal("connect")
+		synchronized(releaseLock) {
+			if (released) return ConnectResult.NotReady("Service released")
+			foreground.promoteMinimal("connect")
+		}
 
 		runCatching {
 			val prefs = configRepo.getLocalPrefs()
@@ -176,21 +199,63 @@ class VpnCoreController(
 		}
 	}
 
+	// disconnectTunnel() only requests the disconnect; the core rejects forgetAccount() until Disconnected.
 	suspend fun disconnectLocked(): ConnectResult = runCatching {
+		// NonCancellable: a cancelled caller must not skip the local teardown below.
 		if (initialized.isCompleted) {
-			requireCoreSender { it.disconnectTunnel() }
+			withContext(NonCancellable) {
+				requireCoreSender { it.disconnectTunnel() }
+				awaitCoreDisconnected()
+			}
 		}
 
-		tun.closeInterfaceSafely()
-		publishState(Tunnel.State.Down)
+		// A destroyed service must not touch the network binding or notification shared with its replacement.
+		synchronized(releaseLock) {
+			if (!released) {
+				tun.closeInterfaceSafely()
+				publishState(Tunnel.State.Down)
 
-		foreground.stopForegroundSafely()
-		foreground.cancelForegroundNotificationSafely()
+				foreground.stopForegroundSafely()
+				foreground.cancelForegroundNotificationSafely()
+			}
+		}
 
 		ConnectResult.Ok
 	}.getOrElse { t ->
 		Timber.tag(TAG).e(t, "DisconnectFailed")
 		ConnectResult.Failed("Disconnect failed", t::class.java.name)
+	}
+
+	// Offline(reconnect = false) only becomes Disconnected once connectivity returns.
+	private suspend fun awaitCoreDisconnected() {
+		awaitCoreState("disconnect") { it is TunnelState.Disconnected || (it is TunnelState.Offline && !it.reconnect) }
+	}
+
+	suspend fun awaitCoreNotDisconnecting() {
+		if (!initialized.isCompleted) return
+		awaitCoreState("disconnecting") { it != null && it !is TunnelState.Disconnecting }
+	}
+
+	// getTunnelState() reads the state machine directly; pushed events can lag behind it.
+	private suspend fun awaitCoreState(reason: String, done: (TunnelState?) -> Boolean) {
+		val reached = withTimeoutOrNull(CORE_DISCONNECT_TIMEOUT_MS) {
+			while (!done(queryCoreState())) {
+				val seen = coreTunnelState.value
+				withTimeoutOrNull(CORE_STATE_POLL_MS) { coreTunnelState.first { it !== seen } }
+			}
+		}
+		if (reached == null) {
+			Timber.tag(TAG).w("CoreStateAwaitTimeout reason=%s state=%s", reason, coreTunnelState.value?.let { it::class.java.simpleName })
+		}
+	}
+
+	private suspend fun queryCoreState(): TunnelState? = try {
+		requireCoreSender { it.getTunnelState() }
+	} catch (e: CancellationException) {
+		throw e
+	} catch (e: Exception) {
+		Timber.tag(TAG).w("GetTunnelStateFailed %s", e::class.java.simpleName)
+		null
 	}
 
 	suspend fun reconnectLocked(): ConnectResult = runCatching {
@@ -208,6 +273,14 @@ class VpnCoreController(
 		ConnectResult.Failed("Reconnect failed", t::class.java.name)
 	}
 
+	// Publish Down first: the app keeps the last state it received across a service restart.
+	fun release() = synchronized(releaseLock) {
+		publishState(Tunnel.State.Down)
+		released = true
+	}
+
+	suspend fun disconnectCore() = coreMutex.withLock { tryWithCoreSender { it.disconnectTunnel() } }
+
 	suspend fun disconnectBestEffort(reason: String) {
 		coreMutex.withLock {
 			runCatching { disconnectLocked() }
@@ -216,19 +289,28 @@ class VpnCoreController(
 	}
 
 	fun onTunnelEvent(event: TunnelEvent) {
-		when (event) {
-			is TunnelEvent.NewState -> handleTunnelState(event)
-			is TunnelEvent.MixnetState -> handleMixnetEvent(event)
-			is TunnelEvent.AccountState -> events.tryEmit(AccountStateChanged(event.v1))
-			is TunnelEvent.ConfigChanged -> {
-				currentEntry = event.v1.entryPoint
-				currentExit = event.v1.exitPoint
-				events.tryEmit(Log("TunnelEvent config_changed"))
-				service.updateForegroundNotification(state, lastRetryAttempt)
+		if (event is TunnelEvent.NewState) coreTunnelState.value = event.v1
+		synchronized(releaseLock) {
+			if (released) return
+			when (event) {
+				is TunnelEvent.NewState -> handleTunnelState(event)
+				is TunnelEvent.MixnetState -> handleMixnetEvent(event)
+				is TunnelEvent.ApiRoutesChanged -> (coreTunnelState.value as? TunnelState.Connecting)?.let { connecting ->
+					// one line is shown, for the more indirect of the two clients
+					val route = maxOf(event.v1.vpnApi, event.v1.nymApi)
+					events.tryEmit(ConnectingRoute(route.takeIf { it != ApiRoute.DIRECT }, connecting.tunnelType))
+				}
+				is TunnelEvent.AccountState -> events.tryEmit(AccountStateChanged(event.v1))
+				is TunnelEvent.ConfigChanged -> {
+					currentEntry = event.v1.entryPoint
+					currentExit = event.v1.exitPoint
+					events.tryEmit(Log("TunnelEvent config_changed"))
+					service.updateForegroundNotification(state, lastRetryAttempt)
+				}
+				is TunnelEvent.DiagnosticsSuggested -> events.tryEmit(Log("TunnelEvent diagnostics_suggested"))
+				is TunnelEvent.ConflictDetected -> events.tryEmit(Log("TunnelEvent conflict_detected: ${event.v1}"))
+				is TunnelEvent.Pairing -> events.tryEmit(Pairing(event.v1.sessionId, event.v1.result))
 			}
-			is TunnelEvent.DiagnosticsSuggested -> events.tryEmit(Log("TunnelEvent diagnostics_suggested"))
-			is TunnelEvent.ConflictDetected -> events.tryEmit(Log("TunnelEvent conflict_detected: ${event.v1}"))
-			is TunnelEvent.Pairing -> events.tryEmit(Log("TunnelEvent pairing"))
 		}
 	}
 
@@ -264,7 +346,8 @@ class VpnCoreController(
 		}
 	}
 
-	fun publishState(newState: Tunnel.State) {
+	private fun publishState(newState: Tunnel.State) = synchronized(releaseLock) {
+		if (released) return
 		state = newState
 		events.tryEmit(StateChanged(newState))
 		service.updateForegroundNotification(newState)
@@ -280,6 +363,20 @@ class VpnCoreController(
 		if (!initialized.isCompleted) return null
 		val sender = commandSender ?: return null
 		return runCatching { block(sender) }.getOrNull()
+	}
+
+	// Only the mapped error is logged, as the error text can contain user input.
+	suspend fun <E, R> withCoreSenderResult(errors: CommandErrorMapper<E>, failed: (E) -> R, block: suspend (NymVpnServiceCommandSender) -> R): R = try {
+		requireCoreSender(block)
+	} catch (e: CancellationException) {
+		throw e
+	} catch (e: NymVpnServiceCommandException) {
+		val error = errors.fromErrorChain(runCatching { e.errorChain() }.getOrDefault(""))
+		Timber.tag(TAG).w("Command failed: %s", error)
+		failed(error)
+	} catch (e: Exception) {
+		Timber.tag(TAG).w("Command failed: %s", e::class.java.simpleName)
+		failed(errors.unknown)
 	}
 
 	private suspend fun ensureCoreInitialized(network: Tunnel.Environment, enableDebugLog: Boolean, sentry: Boolean, userAgent: UserAgent, useMainnetFallback: Boolean) {
@@ -430,6 +527,7 @@ class VpnCoreController(
 			is CoreVpnConfigUpdate.SetStealthMode -> requireCoreSender {
 				it.setFrontingMode(if (update.value) FrontingMode.ALWAYS else FrontingMode.ON_RETRY)
 			}
+			is CoreVpnConfigUpdate.SetTransportPreference -> requireCoreSender { it.setTransportPreference(update.value) }
 			is CoreVpnConfigUpdate.SetNodeFamiliesNotificationsEnabled ->
 				requireCoreSender { it.setGatewayIndependenceNotifications(update.value) }
 			is CoreVpnConfigUpdate.SetGeoExclusionEnabled -> requireCoreSender { it.setGeoExclusionEnabled(update.value) }
@@ -466,6 +564,7 @@ private fun VpnServiceConfig.asCoreVpnConfig(localPrefs: LocalVpnPrefs): CoreVpn
 	sentry = localPrefs.sentry,
 	adBlockingEnabled = enableAdBlocking,
 	stealthMode = frontingMode == FrontingMode.ALWAYS,
+	transportPreference = transportPreference,
 	nodeFamiliesNotificationsEnabled = gatewayIndependence.enableNotifications,
 	geoExclusionEnabled = geoExclusion.enabled,
 	geoExclusionPort = geoExclusion.listenPort.toInt(),

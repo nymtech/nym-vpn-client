@@ -857,17 +857,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "backon"
-version = "1.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cffb0e931875b666fc4fcb20fee52e9bbd1ef836fd9e9e04ec21555f9f85f7ef"
-dependencies = [
- "fastrand",
- "gloo-timers 0.3.0",
- "tokio",
-]
-
-[[package]]
 name = "backtrace"
 version = "0.3.76"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1431,9 +1420,9 @@ dependencies = [
 
 [[package]]
 name = "cc"
-version = "1.11.0"
+version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "375989decec1a0fa424442bed520fa12ede43a48475ce8c7417d2c69b32b5f6b"
+checksum = "95e45cf2980b2d467be49a9ed942c9179b701063a7ca3d037de7ee9bd67f8d66"
 dependencies = [
  "find-msvc-tools",
  "jobserver",
@@ -1649,6 +1638,17 @@ name = "clap_lex"
 version = "1.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486"
+
+[[package]]
+name = "classic-mceliece-rust"
+version = "3.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "62a9b6d27e553269a76625911aa8cf6afaa8659f1b0c85b410cb5f51a87183d9"
+dependencies = [
+ "rand 0.8.8",
+ "sha3",
+ "zeroize",
+]
 
 [[package]]
 name = "clipboard-win"
@@ -3156,9 +3156,9 @@ dependencies = [
 
 [[package]]
 name = "find-msvc-tools"
-version = "0.1.15"
+version = "0.1.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
+checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
 
 [[package]]
 name = "findshlibs"
@@ -3789,18 +3789,6 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
-]
-
-[[package]]
-name = "gloo-timers"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bbb143cf96099802033e0d4f4963b19fd2e0b728bcf076cd9cf7f6634f092994"
-dependencies = [
- "futures-channel",
- "futures-core",
- "js-sys",
- "wasm-bindgen",
 ]
 
 [[package]]
@@ -4556,7 +4544,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.62.2",
+ "windows-core 0.61.2",
 ]
 
 [[package]]
@@ -5143,6 +5131,15 @@ dependencies = [
 
 [[package]]
 name = "keccak"
+version = "0.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cb26cec98cce3a3d96cbb7bced3c4b16e3d13f27ec56dbd62cbc8f39cfb9d653"
+dependencies = [
+ "cpufeatures 0.2.17",
+]
+
+[[package]]
+name = "keccak"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8f198d1db720e4940b5a493201d199d9f24f568f8f746bd13706243a2f71598"
@@ -5445,6 +5442,7 @@ version = "0.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "16addf9c5f9d44a8fcc215605a3cd4236a914f2fc06674e66e217757abf65d0e"
 dependencies = [
+ "classic-mceliece-rust",
  "libcrux-aes",
  "libcrux-chacha20poly1305",
  "libcrux-ecdh",
@@ -5456,6 +5454,7 @@ dependencies = [
  "libcrux-sha2",
  "libcrux-traits",
  "rand 0.10.3",
+ "rand 0.8.8",
  "tls_codec",
 ]
 
@@ -6189,7 +6188,7 @@ version = "0.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "680998035259dcfcafe653688bf2aa6d3e2dc05e98be6ab46afb089dc84f1df8"
 dependencies = [
- "proc-macro-crate 3.5.0",
+ "proc-macro-crate 1.3.1",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -6206,8 +6205,8 @@ dependencies = [
 
 [[package]]
 name = "nym-api-requests"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bs58",
  "celes",
@@ -6226,11 +6225,13 @@ dependencies = [
  "nym-directory-contract-common",
  "nym-ecash-signer-check-types",
  "nym-ecash-time",
+ "nym-geolocation-contract-common",
  "nym-kkt-ciphersuite",
  "nym-mixnet-contract-common",
  "nym-network-defaults",
  "nym-node-requests",
  "nym-noise-keys",
+ "nym-performance-contract-common",
  "nym-serde-helpers",
  "nym-ticketbooks-merkle",
  "schemars 0.8.22",
@@ -6250,7 +6251,7 @@ dependencies = [
 
 [[package]]
 name = "nym-apple-network"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "block2",
  "dispatch2",
@@ -6262,8 +6263,8 @@ dependencies = [
 
 [[package]]
 name = "nym-authenticator-requests"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "base64 0.22.1",
  "bincode",
@@ -6286,8 +6287,8 @@ dependencies = [
 
 [[package]]
 name = "nym-bandwidth-controller"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "async-trait",
  "log",
@@ -6308,16 +6309,18 @@ dependencies = [
 
 [[package]]
 name = "nym-bandwidth-fetcher"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "anyhow",
  "async-trait",
  "log",
  "nym-bandwidth-controller",
  "nym-credentials",
+ "nym-credentials-interface",
  "nym-crypto",
  "nym-ecash-time",
+ "nym-sqlcipher",
  "nym-validator-client",
  "rand 0.10.3",
  "sqlx",
@@ -6329,8 +6332,8 @@ dependencies = [
 
 [[package]]
 name = "nym-bin-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "const-str",
  "log",
@@ -6361,8 +6364,8 @@ dependencies = [
 
 [[package]]
 name = "nym-bridges-types"
-version = "0.3.0"
-source = "git+https://github.com/nymtech/nym-bridges?rev=f808132033cd5c6e93b45441bec35d98474d6720#f808132033cd5c6e93b45441bec35d98474d6720"
+version = "0.4.0"
+source = "git+https://github.com/nymtech/nym-bridges?rev=b6c34b84b2d8e95864c21ab03ace554b5e675e72#b6c34b84b2d8e95864c21ab03ace554b5e675e72"
 dependencies = [
  "serde",
  "uniffi",
@@ -6370,16 +6373,18 @@ dependencies = [
 
 [[package]]
 name = "nym-client-core"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "arc-swap",
  "async-trait",
  "base64 0.22.1",
  "bs58",
  "cfg-if",
+ "crossbeam-channel",
+ "dashmap",
  "futures",
- "gloo-timers 0.4.0",
+ "gloo-timers",
  "http-body-util",
  "humantime",
  "hyper 1.12.0",
@@ -6397,19 +6402,22 @@ dependencies = [
  "nym-gateway-requests",
  "nym-http-api-client",
  "nym-id",
+ "nym-lp",
+ "nym-lp-data",
+ "nym-lp-gateway-client",
  "nym-mixnet-client",
  "nym-mixnet-contract-common",
  "nym-network-defaults",
  "nym-nonexhaustive-delayqueue",
  "nym-pemstore",
  "nym-sphinx",
+ "nym-sqlcipher",
  "nym-statistics-common",
  "nym-task",
  "nym-topology",
  "nym-validator-client",
  "nym-wasm-utils",
  "rand 0.10.3",
- "rand_chacha 0.10.0",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -6431,8 +6439,8 @@ dependencies = [
 
 [[package]]
 name = "nym-client-core-config-types"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "humantime-serde",
  "nym-config",
@@ -6447,14 +6455,16 @@ dependencies = [
 
 [[package]]
 name = "nym-client-core-gateways-storage"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "anyhow",
  "async-trait",
  "nym-crypto",
  "nym-gateway-client",
  "nym-gateway-requests",
+ "nym-sqlcipher",
+ "rand 0.10.3",
  "serde",
  "sqlx",
  "thiserror 2.0.20",
@@ -6467,14 +6477,15 @@ dependencies = [
 
 [[package]]
 name = "nym-client-core-surb-storage"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "anyhow",
  "async-trait",
  "dashmap",
  "nym-crypto",
  "nym-sphinx",
+ "nym-sqlcipher",
  "nym-task",
  "sqlx",
  "thiserror 2.0.20",
@@ -6485,8 +6496,8 @@ dependencies = [
 
 [[package]]
 name = "nym-coconut-dkg-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "cosmwasm-schema",
  "cosmwasm-std",
@@ -6499,8 +6510,8 @@ dependencies = [
 
 [[package]]
 name = "nym-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "tracing",
  "tracing-test",
@@ -6508,12 +6519,12 @@ dependencies = [
 
 [[package]]
 name = "nym-common"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 
 [[package]]
 name = "nym-compact-ecash"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bincode",
  "bs58",
@@ -6535,8 +6546,8 @@ dependencies = [
 
 [[package]]
 name = "nym-config"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "dirs 6.0.0",
  "handlebars",
@@ -6550,8 +6561,8 @@ dependencies = [
 
 [[package]]
 name = "nym-config-score"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "cosmwasm-std",
  "nym-contracts-common",
@@ -6561,8 +6572,8 @@ dependencies = [
 
 [[package]]
 name = "nym-contract-attestation"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "async-trait",
  "blake3",
@@ -6579,8 +6590,8 @@ dependencies = [
 
 [[package]]
 name = "nym-contracts-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bs58",
  "cosmwasm-schema",
@@ -6594,8 +6605,8 @@ dependencies = [
 
 [[package]]
 name = "nym-credential-proxy-requests"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "async-trait",
  "nym-credentials",
@@ -6615,8 +6626,8 @@ dependencies = [
 
 [[package]]
 name = "nym-credential-storage"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -6625,6 +6636,7 @@ dependencies = [
  "nym-compact-ecash",
  "nym-credentials",
  "nym-ecash-time",
+ "nym-sqlcipher",
  "serde",
  "sqlx",
  "thiserror 2.0.20",
@@ -6635,11 +6647,12 @@ dependencies = [
 
 [[package]]
 name = "nym-credentials"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bincode",
  "cosmrs",
+ "futures",
  "log",
  "nym-api-requests",
  "nym-bls12_381-fork",
@@ -6651,7 +6664,9 @@ dependencies = [
  "nym-network-defaults",
  "nym-serde-helpers",
  "nym-validator-client",
+ "rand 0.10.3",
  "serde",
+ "sha2 0.10.9",
  "thiserror 2.0.20",
  "time",
  "tokio",
@@ -6661,8 +6676,8 @@ dependencies = [
 
 [[package]]
 name = "nym-credentials-interface"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "nym-bls12_381-fork",
  "nym-compact-ecash",
@@ -6680,8 +6695,8 @@ dependencies = [
 
 [[package]]
 name = "nym-crypto"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "aead 0.6.1",
  "aes 0.9.3",
@@ -6714,7 +6729,7 @@ dependencies = [
 
 [[package]]
 name = "nym-dbus"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "dbus",
  "libc",
@@ -6725,12 +6740,13 @@ dependencies = [
 
 [[package]]
 name = "nym-directory-contract-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "cosmwasm-schema",
  "cosmwasm-std",
  "cw-controllers",
+ "nym-contracts-common",
  "nym-mixnet-contract-common",
  "schemars 0.8.22",
  "serde",
@@ -6739,9 +6755,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "nym-directory-types"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
+dependencies = [
+ "prost 0.13.5",
+ "serde",
+ "thiserror 2.0.20",
+]
+
+[[package]]
 name = "nym-ecash-contract-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bs58",
  "cosmwasm-schema",
@@ -6754,8 +6780,8 @@ dependencies = [
 
 [[package]]
 name = "nym-ecash-signer-check-types"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "nym-coconut-dkg-common",
  "nym-crypto",
@@ -6770,8 +6796,8 @@ dependencies = [
 
 [[package]]
 name = "nym-ecash-time"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "nym-compact-ecash",
  "time",
@@ -6779,8 +6805,8 @@ dependencies = [
 
 [[package]]
 name = "nym-exit-policy"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "serde",
  "serde_json",
@@ -6790,24 +6816,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "nym-favorites"
-version = "2026.16.0-beta.1"
-dependencies = [
- "async-trait",
- "itertools 0.15.0",
- "nym-gateway-directory",
- "nym-vpn-lib-types",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
-]
-
-[[package]]
 name = "nym-gateway-client"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "futures",
  "getrandom 0.2.17",
@@ -6845,7 +6856,7 @@ dependencies = [
 
 [[package]]
 name = "nym-gateway-directory"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "anyhow",
  "async-compression",
@@ -6872,8 +6883,8 @@ dependencies = [
 
 [[package]]
 name = "nym-gateway-requests"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bs58",
  "futures",
@@ -6901,23 +6912,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "nym-gateway-selectors"
+version = "2027.1.0-beta.1"
+dependencies = [
+ "async-trait",
+ "itertools 0.15.0",
+ "nym-gateway-directory",
+ "nym-vpn-lib-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "nym-geolocation-contract-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "cosmwasm-schema",
  "cosmwasm-std",
  "cw-controllers",
+ "nym-contracts-common",
  "nym-mixnet-contract-common",
  "schemars 0.8.22",
  "serde",
+ "serde_json",
  "thiserror 2.0.20",
+ "utoipa",
 ]
 
 [[package]]
 name = "nym-group-contract-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "cosmwasm-schema",
  "cw-controllers",
@@ -6928,8 +6957,8 @@ dependencies = [
 
 [[package]]
 name = "nym-http-api-client"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -6965,8 +6994,8 @@ dependencies = [
 
 [[package]]
 name = "nym-http-api-client-macro"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "proc-macro-crate 3.5.0",
  "proc-macro2",
@@ -6977,8 +7006,8 @@ dependencies = [
 
 [[package]]
 name = "nym-http-api-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bincode",
  "serde",
@@ -6988,8 +7017,8 @@ dependencies = [
 
 [[package]]
 name = "nym-id"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "nym-credential-storage",
  "nym-credentials",
@@ -7001,8 +7030,8 @@ dependencies = [
 
 [[package]]
 name = "nym-ip-packet-requests"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bincode",
  "bytes",
@@ -7021,7 +7050,7 @@ dependencies = [
 
 [[package]]
 name = "nym-ipc"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "block2",
  "cc",
@@ -7039,34 +7068,118 @@ dependencies = [
 ]
 
 [[package]]
-name = "nym-kkt-ciphersuite"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+name = "nym-kkt"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
+ "libcrux-chacha20poly1305",
+ "libcrux-ecdh",
+ "libcrux-kem",
+ "libcrux-ml-kem",
+ "libcrux-psq",
+ "num_enum",
+ "nym-crypto",
+ "nym-kkt-ciphersuite",
+ "nym-kkt-context",
+ "nym-pemstore",
+ "rand 0.10.3",
+ "strum",
+ "thiserror 2.0.20",
+ "zeroize",
+]
+
+[[package]]
+name = "nym-kkt-ciphersuite"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
+dependencies = [
+ "blake3",
+ "libcrux-sha3",
  "num_enum",
  "semver",
+ "serde",
+ "serde_with",
  "strum",
  "strum_macros",
  "thiserror 2.0.20",
 ]
 
 [[package]]
+name = "nym-kkt-context"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
+dependencies = [
+ "num_enum",
+ "nym-kkt-ciphersuite",
+ "thiserror 2.0.20",
+]
+
+[[package]]
+name = "nym-lp"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
+dependencies = [
+ "async-trait",
+ "bs58",
+ "bytes",
+ "getrandom 0.4.3",
+ "libcrux-psq",
+ "nym-common 3.0.1",
+ "nym-crypto",
+ "nym-kkt",
+ "nym-kkt-ciphersuite",
+ "nym-lp-data",
+ "rand 0.10.3",
+ "serde",
+ "socket2 0.6.5",
+ "thiserror 2.0.20",
+ "tls_codec",
+ "tokio",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
 name = "nym-lp-data"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bytes",
+ "dashmap",
  "num_enum",
- "nym-common 1.22.3",
+ "nym-common 3.0.1",
+ "nym-sphinx-params",
+ "rand 0.10.3",
  "semver",
  "thiserror 2.0.20",
  "tracing",
 ]
 
 [[package]]
+name = "nym-lp-gateway-client"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
+dependencies = [
+ "async-trait",
+ "bincode",
+ "bytes",
+ "nym-crypto",
+ "nym-lp",
+ "nym-lp-data",
+ "nym-registration-common",
+ "nym-topology",
+ "rand 0.10.3",
+ "semver",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
+ "wasmtimer",
+]
+
+[[package]]
 name = "nym-lthash"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "blake3",
  "digest 0.10.7",
@@ -7076,8 +7189,8 @@ dependencies = [
 
 [[package]]
 name = "nym-metrics"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "dashmap",
  "lazy_static",
@@ -7087,8 +7200,8 @@ dependencies = [
 
 [[package]]
 name = "nym-mixnet-client"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "dashmap",
  "futures",
@@ -7105,8 +7218,8 @@ dependencies = [
 
 [[package]]
 name = "nym-mixnet-contract-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bs58",
  "cosmwasm-schema",
@@ -7126,8 +7239,8 @@ dependencies = [
 
 [[package]]
 name = "nym-multisig-contract-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "cosmwasm-schema",
  "cosmwasm-std",
@@ -7142,8 +7255,8 @@ dependencies = [
 
 [[package]]
 name = "nym-network-defaults"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "cargo_metadata 0.19.2",
  "dotenvy",
@@ -7158,8 +7271,8 @@ dependencies = [
 
 [[package]]
 name = "nym-network-monitors-contract-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "cosmwasm-schema",
  "cosmwasm-std",
@@ -7171,8 +7284,8 @@ dependencies = [
 
 [[package]]
 name = "nym-node-families-contract-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "cosmwasm-schema",
  "cosmwasm-std",
@@ -7187,13 +7300,15 @@ dependencies = [
 
 [[package]]
 name = "nym-node-requests"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "celes",
+ "hex",
  "humantime-serde",
  "nym-bin-common",
  "nym-crypto",
+ "nym-directory-types",
  "nym-exit-policy",
  "nym-kkt-ciphersuite",
  "nym-noise-keys",
@@ -7212,8 +7327,8 @@ dependencies = [
 
 [[package]]
 name = "nym-noise"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "arc-swap",
  "bytes",
@@ -7233,8 +7348,8 @@ dependencies = [
 
 [[package]]
 name = "nym-noise-keys"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "nym-crypto",
  "schemars 0.8.22",
@@ -7244,8 +7359,8 @@ dependencies = [
 
 [[package]]
 name = "nym-nonexhaustive-delayqueue"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "tokio",
  "tokio-stream",
@@ -7255,14 +7370,14 @@ dependencies = [
 
 [[package]]
 name = "nym-offline-monitor"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "async-trait",
  "debounced",
  "dispatch2",
  "futures",
  "nym-apple-network",
- "nym-common 2026.16.0-beta.1",
+ "nym-common 2027.1.0-beta.1",
  "nym-routing",
  "nym-windows",
  "thiserror 2.0.20",
@@ -7274,8 +7389,8 @@ dependencies = [
 
 [[package]]
 name = "nym-ordered-buffer"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "log",
  "thiserror 2.0.20",
@@ -7283,8 +7398,8 @@ dependencies = [
 
 [[package]]
 name = "nym-pemstore"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "pem",
  "pkcs8 0.11.0",
@@ -7296,8 +7411,8 @@ dependencies = [
 
 [[package]]
 name = "nym-performance-contract-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "cosmwasm-schema",
  "cosmwasm-std",
@@ -7306,11 +7421,12 @@ dependencies = [
  "schemars 0.8.22",
  "serde",
  "thiserror 2.0.20",
+ "utoipa",
 ]
 
 [[package]]
 name = "nym-platform-metadata"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "hex",
  "nym-dbus",
@@ -7323,7 +7439,7 @@ dependencies = [
 
 [[package]]
 name = "nym-qr-pairing-requests"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "nym-serde-helpers",
  "serde",
@@ -7332,8 +7448,8 @@ dependencies = [
 
 [[package]]
 name = "nym-registration-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bincode",
  "nym-authenticator-requests",
@@ -7341,23 +7457,25 @@ dependencies = [
  "nym-crypto",
  "nym-ip-packet-requests",
  "nym-kkt-ciphersuite",
+ "nym-lp-data",
  "nym-sphinx",
  "nym-wireguard-types",
  "serde",
+ "thiserror 2.0.20",
  "time",
  "tracing",
 ]
 
 [[package]]
 name = "nym-routing"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "bitflags 2.13.2",
  "futures",
  "ipnetwork",
  "libc",
  "nix 0.31.3",
- "nym-common 2026.16.0-beta.1",
+ "nym-common 2027.1.0-beta.1",
  "nym-windows",
  "rtnetlink",
  "system-configuration 0.8.0",
@@ -7370,8 +7488,8 @@ dependencies = [
 
 [[package]]
 name = "nym-sdk"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7401,6 +7519,7 @@ dependencies = [
  "nym-socks5-requests",
  "nym-sphinx",
  "nym-sphinx-addressing",
+ "nym-sqlcipher",
  "nym-statistics-common",
  "nym-task",
  "nym-topology",
@@ -7417,13 +7536,12 @@ dependencies = [
  "tracing",
  "url",
  "uuid",
- "zeroize",
 ]
 
 [[package]]
 name = "nym-serde-helpers"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "serde",
  "serde_with",
@@ -7432,8 +7550,8 @@ dependencies = [
 
 [[package]]
 name = "nym-service-provider-requests-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "serde",
  "thiserror 2.0.20",
@@ -7441,8 +7559,8 @@ dependencies = [
 
 [[package]]
 name = "nym-service-providers-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "async-trait",
  "log",
@@ -7457,8 +7575,8 @@ dependencies = [
 
 [[package]]
 name = "nym-socks5-client-core"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "anyhow",
  "dirs 6.0.0",
@@ -7490,8 +7608,8 @@ dependencies = [
 
 [[package]]
 name = "nym-socks5-proxy-helpers"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bytes",
  "futures",
@@ -7505,8 +7623,8 @@ dependencies = [
 
 [[package]]
 name = "nym-socks5-requests"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bincode",
  "log",
@@ -7521,10 +7639,11 @@ dependencies = [
 
 [[package]]
 name = "nym-sphinx"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "nym-crypto",
+ "nym-lp-data",
  "nym-metrics",
  "nym-sphinx-acknowledgements",
  "nym-sphinx-addressing",
@@ -7547,8 +7666,8 @@ dependencies = [
 
 [[package]]
 name = "nym-sphinx-acknowledgements"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "nym-crypto",
  "nym-pemstore",
@@ -7565,19 +7684,23 @@ dependencies = [
 
 [[package]]
 name = "nym-sphinx-addressing"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
+ "blake3",
+ "bs58",
+ "num_enum",
  "nym-crypto",
  "nym-sphinx-types",
  "serde",
+ "strum",
  "thiserror 2.0.20",
 ]
 
 [[package]]
 name = "nym-sphinx-anonymous-replies"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bs58",
  "nym-crypto",
@@ -7594,8 +7717,8 @@ dependencies = [
 
 [[package]]
 name = "nym-sphinx-chunking"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "dashmap",
  "log",
@@ -7613,8 +7736,8 @@ dependencies = [
 
 [[package]]
 name = "nym-sphinx-cover"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "nym-crypto",
  "nym-sphinx-acknowledgements",
@@ -7631,8 +7754,8 @@ dependencies = [
 
 [[package]]
 name = "nym-sphinx-forwarding"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "nym-sphinx-addressing",
  "nym-sphinx-anonymous-replies",
@@ -7643,8 +7766,8 @@ dependencies = [
 
 [[package]]
 name = "nym-sphinx-framing"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "bytes",
  "cfg-if",
@@ -7660,8 +7783,8 @@ dependencies = [
 
 [[package]]
 name = "nym-sphinx-params"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "nym-crypto",
  "nym-sphinx-types",
@@ -7671,8 +7794,8 @@ dependencies = [
 
 [[package]]
 name = "nym-sphinx-routing"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "nym-sphinx-addressing",
  "nym-sphinx-types",
@@ -7681,17 +7804,32 @@ dependencies = [
 
 [[package]]
 name = "nym-sphinx-types"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "sphinx-packet",
  "thiserror 2.0.20",
 ]
 
 [[package]]
+name = "nym-sqlcipher"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
+dependencies = [
+ "hex",
+ "libsqlite3-sys",
+ "rand 0.10.3",
+ "sqlx",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
 name = "nym-statistics-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "futures",
  "log",
@@ -7715,8 +7853,8 @@ dependencies = [
 
 [[package]]
 name = "nym-task"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "cfg-if",
  "futures",
@@ -7732,8 +7870,8 @@ dependencies = [
 
 [[package]]
 name = "nym-ticketbooks-merkle"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "nym-credentials-interface",
  "nym-serde-helpers",
@@ -7747,19 +7885,23 @@ dependencies = [
 
 [[package]]
 name = "nym-topology"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "async-trait",
  "nym-api-requests",
  "nym-crypto",
+ "nym-lp",
+ "nym-lp-data",
  "nym-mixnet-contract-common",
  "nym-sphinx-addressing",
  "nym-sphinx-types",
  "rand 0.10.3",
  "reqwest 0.13.5",
+ "semver",
  "serde",
  "serde_json",
+ "serde_with",
  "thiserror 2.0.20",
  "time",
  "tracing",
@@ -7767,8 +7909,8 @@ dependencies = [
 
 [[package]]
 name = "nym-upgrade-mode-check"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "jwt-simple",
  "nym-crypto",
@@ -7784,8 +7926,8 @@ dependencies = [
 
 [[package]]
 name = "nym-validator-client"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -7839,8 +7981,8 @@ dependencies = [
 
 [[package]]
 name = "nym-vesting-contract-common"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "cosmwasm-schema",
  "cosmwasm-std",
@@ -7851,21 +7993,31 @@ dependencies = [
 ]
 
 [[package]]
-name = "nym-vpn-api-client"
-version = "2026.16.0-beta.1"
+name = "nym-vpn-account"
+version = "2027.1.0-beta.1"
 dependencies = [
- "async-trait",
- "backon",
- "base64-url",
  "bip39",
  "bs58",
+ "nym-config",
+ "nym-credentials-interface",
+ "nym-validator-client",
+ "nym-vpn-api-client",
+ "thiserror 2.0.20",
+ "zeroize",
+]
+
+[[package]]
+name = "nym-vpn-api-client"
+version = "2027.1.0-beta.1"
+dependencies = [
+ "async-trait",
+ "base64-url",
+ "bip39",
  "futures",
  "hex",
  "itertools 0.15.0",
  "nym-bridges-types",
- "nym-common 2026.16.0-beta.1",
- "nym-compact-ecash",
- "nym-config",
+ "nym-common 2027.1.0-beta.1",
  "nym-contracts-common",
  "nym-credential-proxy-requests",
  "nym-crypto",
@@ -7883,12 +8035,11 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
- "zeroize",
 ]
 
 [[package]]
 name = "nym-vpn-app"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "anyhow",
  "build-info",
@@ -7904,7 +8055,7 @@ dependencies = [
  "itertools 0.15.0",
  "ksni",
  "notify",
- "nym-favorites",
+ "nym-gateway-selectors",
  "nym-platform-metadata",
  "nym-vpn-lib-types",
  "nym-vpn-proto",
@@ -7951,7 +8102,7 @@ dependencies = [
 
 [[package]]
 name = "nym-vpn-lib-types"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "bip39",
  "ipnetwork",
@@ -7964,6 +8115,7 @@ dependencies = [
  "nym-sdk",
  "nym-statistics-common",
  "nym-validator-client",
+ "nym-vpn-account",
  "nym-vpn-api-client",
  "nym-vpn-network-config",
  "serde",
@@ -7979,10 +8131,10 @@ dependencies = [
 
 [[package]]
 name = "nym-vpn-network-config"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "itertools 0.15.0",
- "nym-common 2026.16.0-beta.1",
+ "nym-common 2027.1.0-beta.1",
  "nym-http-api-client",
  "nym-network-defaults",
  "nym-offline-monitor",
@@ -8003,7 +8155,7 @@ dependencies = [
 
 [[package]]
 name = "nym-vpn-proto"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "hyper 1.12.0",
  "nym-ipc",
@@ -8022,11 +8174,12 @@ dependencies = [
 
 [[package]]
 name = "nym-wasm-utils"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "futures",
  "getrandom 0.2.17",
+ "getrandom 0.4.3",
  "gloo-net",
  "gloo-utils",
  "js-sys",
@@ -8037,7 +8190,7 @@ dependencies = [
 
 [[package]]
 name = "nym-windows"
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 dependencies = [
  "bitflags 2.13.2",
  "futures",
@@ -8051,8 +8204,8 @@ dependencies = [
 
 [[package]]
 name = "nym-wireguard-types"
-version = "1.22.3"
-source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.21-hanoi#bc859f8d0c686d4484d476cd3d7e34a722e598f5"
+version = "3.0.1"
+source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
 dependencies = [
  "base64 0.22.1",
  "nym-crypto",
@@ -8486,7 +8639,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.45.0",
 ]
 
 [[package]]
@@ -9284,7 +9437,7 @@ version = "0.14.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "03da047801ff44bb6a4d407d4860c05fd70bb81714e6b2f3812603d5b145b042"
 dependencies = [
- "heck 0.5.0",
+ "heck 0.4.1",
  "itertools 0.14.0",
  "log",
  "multimap",
@@ -10767,13 +10920,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sha3"
+version = "0.10.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77fd7028345d415a4034cf8777cd4f8ab1851274233b45f84e3d955502d93874"
+dependencies = [
+ "digest 0.10.7",
+ "keccak 0.1.6",
+]
+
+[[package]]
 name = "shake"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09057cb2149ad4cbd2da1e26b351f9a4c354219421229c69c3063e6f61947c4a"
 dependencies = [
  "digest 0.11.3",
- "keccak",
+ "keccak 0.2.2",
  "sponge-cursor",
 ]
 

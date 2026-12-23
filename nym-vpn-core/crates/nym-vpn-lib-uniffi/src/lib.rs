@@ -182,9 +182,10 @@ uniffi::use_remote_type!(nym_vpn_lib_types::PathBuf);
 
 mod environment;
 pub(crate) mod error;
-mod favorites;
 mod gateway_cache;
 mod offline_monitor;
+mod selectors;
+mod vpn_api_client;
 
 #[cfg(target_os = "macos")]
 mod authorization_token;
@@ -209,6 +210,8 @@ mod vpn_account_storage;
 mod vpn_service;
 #[cfg(any(target_os = "android", target_os = "ios"))]
 mod vpn_service_command_sender;
+#[cfg(any(target_os = "android", target_os = "ios"))]
+mod wake_signal;
 
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub use mobile::*;

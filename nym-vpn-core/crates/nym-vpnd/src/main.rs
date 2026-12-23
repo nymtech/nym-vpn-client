@@ -3,9 +3,10 @@
 
 mod cli;
 mod command_interface;
-#[cfg(target_os = "linux")]
 mod core_dumps;
 mod environment;
+#[cfg(target_os = "macos")]
+mod full_disk_access;
 mod shutdown_handler;
 #[cfg(windows)]
 mod windows_service;
@@ -52,9 +53,11 @@ async fn main() -> anyhow::Result<()> {
         Command::UninstallService => {
             uninstall_split_tunnel_driver_service()
                 .context("Failed to uninstall split tunnel driver service")
-                .or(uninstall_service()
-                    .await
-                    .context("Failed to uninstall Windows service"))?;
+                .and(
+                    uninstall_service()
+                        .await
+                        .context("Failed to uninstall Windows service"),
+                )?;
             Ok(())
         }
         #[cfg(windows)]
@@ -65,6 +68,14 @@ async fn main() -> anyhow::Result<()> {
                 .context("Failed to start Windows service")?;
             Ok(())
         }
+        #[cfg(target_os = "macos")]
+        Command::CheckFullDiskAccess => {
+            if nym_vpn_lib::has_full_disk_access() {
+                Ok(())
+            } else {
+                anyhow::bail!("Full disk access is not granted")
+            }
+        }
         Command::RunStandalone => run_vpn_service(cli_args, RunArgs::default()).await,
         Command::RunAsService(run_args) | Command::RunWithArgs(run_args) => {
             run_vpn_service(cli_args, run_args).await
@@ -73,7 +84,7 @@ async fn main() -> anyhow::Result<()> {
 }
 
 async fn run_vpn_service(cli_args: CliArgs, run_args: RunArgs) -> anyhow::Result<()> {
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     core_dumps::disable().context("Failed to disable core dumps")?;
 
     let mut paths = Paths::new();
@@ -221,6 +232,8 @@ async fn spawn_vpn_service(
         sentry_enabled: parameters.sentry_enabled,
         user_agent: parameters.user_agent,
         service_storage_type: ServiceConfigStorageType::Persistent,
+        #[cfg(target_os = "macos")]
+        full_disk_access_probe: Box::new(full_disk_access::SubcommandProbe),
     };
 
     let command_shutdown_token = CancellationToken::new();
@@ -238,7 +251,7 @@ async fn spawn_vpn_service(
         tunnel_event_tx,
         log_file_remover_handle,
         vpn_service_params,
-        shutdown_token.child_token(),
+        shutdown_token,
     );
 
     let join_handle = tokio::spawn(async move {

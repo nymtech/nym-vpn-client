@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use crate::{
-    SharedAccountState,
+    Error, SharedAccountState,
     commands::{AccountCommand, CommonCommand, ReturnSender, common_handler, handler},
     state_machine::{
         AccountControllerStateHandler, NextAccountControllerState, PrivateAccountControllerState,
@@ -10,7 +10,6 @@ use crate::{
     },
 };
 use nym_offline_monitor::ConnectivityMonitor;
-use nym_vpn_lib_types::AccountCommandError;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -48,13 +47,15 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for OfflineState {
             Some(command) = command_rx.recv() => {
                 // Intentionnally no command grouping for clarity
                 match command {
-                    AccountCommand::CreateAccount(return_sender) => {
-                        return_sender.send(handler::handle_create_account(shared_state).await)
+                    AccountCommand::CreateAccount(return_sender, Some(_)) => return_no_connectivity(return_sender),
+                    AccountCommand::CreateAccount(return_sender, None) => {
+                        return_sender.send(handler::handle_create_account(shared_state, None).await)
                     },
                     AccountCommand::StoreAccount(return_sender, account) => {
                         return_sender.send(handler::handle_store_account(shared_state, account).await)
                     },
                     AccountCommand::RegisterAccount(return_sender, _, _) => return_no_connectivity(return_sender),
+                    AccountCommand::RedeemFreepass(return_sender, _, _) => return_no_connectivity(return_sender),
                     // Before that command gets sent to the AC, the tunnel must be in Disconnected state, so we shouldn't ever end up here
                     // If we nevertheless do, we can't forget the account, because maybe the tunnel is in Offline {reconnect : true} state, and we shouldn't remove the account if it's the case
                     AccountCommand::ForgetAccount(return_sender) => return_no_connectivity(return_sender),
@@ -99,6 +100,7 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for OfflineState {
                             CommonCommand::GetAccountSummary(return_sender) => return_sender.send(common_handler::handle_get_account_summary(shared_state).await),
                             CommonCommand::IsTrialEligible(return_sender) => return_no_connectivity(return_sender),
                             CommonCommand::CheckAppleIntroOfferEligibility(return_sender, _, _) => return_no_connectivity(return_sender),
+                            CommonCommand::ApplyFreepass(return_sender, _) => return_no_connectivity(return_sender),
                             CommonCommand::GetDeeplink(return_sender, params) => return_sender.send(common_handler::handle_get_deeplink(shared_state, params).await),
                             CommonCommand::GetAutologinDeeplink(return_sender, params) => return_sender.send(common_handler::handle_get_autologin_deeplink(shared_state, params).await),
                             CommonCommand::DeriveDeeplinkMnemonic(return_sender, deeplink_callback_url) => return_sender.send(common_handler::handle_derive_deeplink_mnemonic(shared_state, deeplink_callback_url).await),
@@ -123,9 +125,9 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for OfflineState {
     }
 }
 
-fn return_no_connectivity<S>(result_tx: ReturnSender<S, AccountCommandError>)
+fn return_no_connectivity<S>(result_tx: ReturnSender<S, Error>)
 where
     S: std::fmt::Debug + std::marker::Send,
 {
-    result_tx.send(Err(AccountCommandError::Offline))
+    result_tx.send(Err(Error::Offline))
 }

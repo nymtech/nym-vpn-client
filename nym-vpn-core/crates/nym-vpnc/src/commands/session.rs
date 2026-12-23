@@ -55,11 +55,11 @@ async fn respond(line: &str, rpc_client: RpcClient) -> Result<bool> {
         Command::Disconnect { wait } => Command::disconnect(rpc_client, wait).await?,
         Command::Status { listen } => Command::status(rpc_client, listen).await?,
         Command::Info => Command::info(rpc_client).await?,
-        Command::GetConfig => Command::get_config(rpc_client).await?,
         Command::Gateway(args) => args.execute(rpc_client).await?,
         Command::Tunnel { subcommand } => subcommand.execute(rpc_client).await?,
         Command::Lan { subcommand } => subcommand.execute(rpc_client).await?,
         Command::AdBlock { subcommand } => subcommand.execute(rpc_client).await?,
+        Command::AutoConnect { subcommand } => subcommand.execute(rpc_client).await?,
         Command::Dns { subcommand } => subcommand.execute(rpc_client).await?,
         Command::Network { subcommand } => subcommand.execute(rpc_client).await?,
         Command::Account { subcommand } => subcommand.execute(rpc_client).await?,
@@ -77,7 +77,6 @@ async fn respond(line: &str, rpc_client: RpcClient) -> Result<bool> {
         Command::Diagnostic { subcommand } => {
             crate::commands::diagnostic::execute(subcommand, rpc_client).await?
         }
-        Command::Favorites { subcommand } => subcommand.execute().await?,
         #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         Command::SplitTunnel { subcommand } => subcommand.execute(rpc_client).await?,
         Command::Profile { subcommand } => subcommand.execute(rpc_client).await?,

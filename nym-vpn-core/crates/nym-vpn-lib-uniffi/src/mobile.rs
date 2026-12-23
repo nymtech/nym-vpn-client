@@ -12,9 +12,9 @@ use tokio::runtime::Runtime;
 
 #[cfg(not(target_os = "android"))]
 use nym_vpn_lib_types::{
-    BridgeMode, CustomDnsSettings, EntryPoint, ExitPoint, FrontingMode, GatewayIndependence,
-    GatewaySelectionAlgorithmConfig, GeoExclusionSettings, MixnetTrafficConfig,
-    NetworkStatisticsConfig, Profile, SplitTunnelSettings, VpnServiceConfig,
+    BridgeMode, BridgeTransport, CustomDnsSettings, EntryPoint, ExitPoint, FrontingMode,
+    GatewayIndependence, GatewaySelectionAlgorithmConfig, GeoExclusionSettings,
+    MixnetTrafficConfig, NetworkStatisticsConfig, Profile, SplitTunnelSettings, VpnServiceConfig,
 };
 use nym_vpn_lib_types::{DiagnosticRunParams, PrivyDerivationMessage, UserAgent};
 
@@ -109,6 +109,8 @@ pub struct VPNConfig {
 
     #[cfg(not(target_os = "android"))]
     pub fronting_mode: FrontingMode,
+    #[cfg(not(target_os = "android"))]
+    pub transport_preference: Option<BridgeTransport>,
 
     /// Custom DNS used when enabled and not empty.
     #[cfg(not(target_os = "android"))]
@@ -148,21 +150,21 @@ impl VPNConfig {
             enable_ad_blocking: self.enable_ad_blocking,
             enable_conflict_detection: false,
             fronting_mode: self.fronting_mode,
-
-            // Always true on mobile platforms
-            netstack: true,
+            transport_preference: self.transport_preference,
 
             residential_exit: self.residential_exit,
             custom_dns: self.custom_dns.clone(),
             min_gateway_vpn_performance: None,
             mixnet_traffic: self.mixnet_traffic.clone().unwrap_or_default(),
             network_stats: self.network_stats.unwrap_or_default(),
-            gateway_selection_algorithm_config: self.gateway_selection_algorithm_config.clone(),
+            gateway_selection_algorithm_config: self.gateway_selection_algorithm_config,
             gateway_independence: self.gateway_independence,
 
             // Not available via vpn service on mobile platforms
             split_tunnel: SplitTunnelSettings::default(),
             geo_exclusion: GeoExclusionSettings::default(),
+            default_dns: Default::default(),
+            auto_connect: false,
         })
     }
 }
@@ -206,12 +208,12 @@ mod android_tls {
         };
 
         let crypto_provider = rustls::crypto::CryptoProvider::get_default()
-            .unwrap_or(&Arc::new(rustls::crypto::ring::default_provider()))
+            .unwrap_or(&Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
             .clone();
 
         let tls_config = ClientConfig::builder_with_provider(crypto_provider)
             .with_safe_default_protocol_versions()
-            .expect("ring supports TLS 1.2 and 1.3")
+            .expect("aws-lc-rs supports TLS 1.2 and 1.3")
             .with_root_certificates(root_store)
             .with_no_client_auth();
 

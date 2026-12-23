@@ -11,7 +11,9 @@ import {
   AppError,
   AppState,
   BridgeMode,
+  BridgeTransport,
   CodeDependency,
+  ConnectingRoute,
   ConnectingState,
   DaemonStatus,
   DiagnosticsSuggestedReason,
@@ -59,6 +61,8 @@ export type StateAction =
   | { type: 'set-tunnel-connected'; tunnel: Tunnel }
   | { type: 'set-tunnel-disconnected' }
   | { type: 'set-tunnel-connecting'; state: ConnectingState }
+  | { type: 'set-connecting-route'; route: ConnectingRoute | null }
+  | { type: 'clear-route-landed' }
   | { type: 'set-tunnel-disconnecting'; action: TunnelAction | null }
   | { type: 'set-tunnel-offline'; reconnect: boolean | null }
   | { type: 'set-tunnel-inerror'; error: TunnelError }
@@ -92,6 +96,7 @@ export type StateAction =
   | { type: 'set-backend-flags'; flags: FeatureFlags }
   | { type: 'set-bridge-mode'; mode: BridgeMode }
   | { type: 'set-fronting-mode'; mode: FrontingMode }
+  | { type: 'set-transport-preference'; transport: BridgeTransport | null }
   | { type: 'set-custom-dns-enabled'; enabled: boolean }
   | { type: 'set-custom-dns'; dns: string[] }
   | { type: 'set-default-dns'; dns: string[] }
@@ -139,6 +144,7 @@ export const initialState: AppState = {
   bridgeMode: 'off',
   allowLan: false,
   frontingMode: 'onRetry',
+  transportPreference: null,
   enableAdBlocking: false,
   enableConflictDetection: true,
   backendFlags: {
@@ -233,6 +239,7 @@ export const createMainSlice: StateCreator<BoundStore, [], [], MainSlice> = (
           vpnMode: action.config.vpnMode,
           bridgeMode: action.config.bridgeMode,
           frontingMode: action.config.frontingMode,
+          transportPreference: action.config.transportPreference,
           ipv6Support: !action.config.disableIpv6,
           allowLan: action.config.allowLan,
           customDnsEnabled: action.config.enableCustomDns,
@@ -314,11 +321,11 @@ export const createMainSlice: StateCreator<BoundStore, [], [], MainSlice> = (
         break;
 
       case 'connect':
-        set({ state: 'connecting' });
+        set({ state: 'connecting', connectingState: null });
         break;
 
       case 'disconnect':
-        set({ state: 'disconnecting' });
+        set({ state: 'disconnecting', connectingState: null });
         break;
 
       case 'set-version':
@@ -333,7 +340,11 @@ export const createMainSlice: StateCreator<BoundStore, [], [], MainSlice> = (
         set({ diagnosticsSuggestedReason: action.reason });
         break;
 
-      case 'set-tunnel-connected':
+      case 'set-tunnel-connected': {
+        const prev = get().connectingState;
+        // a route showed while connecting: keep the landed line for the connected state
+        const landed =
+          get().state === 'connecting' && !!(prev?.route || prev?.routeLanded);
         set({
           state: 'connected',
           tunnel: action.tunnel,
@@ -343,8 +354,22 @@ export const createMainSlice: StateCreator<BoundStore, [], [], MainSlice> = (
             : dayjs(),
           tunnelError: null,
           error: null,
-          connectingState: null,
+          connectingState: landed
+            ? {
+                ...prev,
+                route: null,
+                routeLanded: true,
+                routeLandedAt: Date.now(),
+              }
+            : null,
         });
+        break;
+      }
+
+      case 'clear-route-landed':
+        if (get().state === 'connected') {
+          set({ connectingState: null });
+        }
         break;
 
       case 'set-tunnel-disconnected':
@@ -358,13 +383,52 @@ export const createMainSlice: StateCreator<BoundStore, [], [], MainSlice> = (
         });
         break;
 
-      case 'set-tunnel-connecting':
+      case 'set-tunnel-connecting': {
+        const prev = get().connectingState;
         set({
           state: 'connecting',
-          connectingState: action.state,
+          connectingState: {
+            ...action.state,
+            route: prev?.route,
+            routeLanded:
+              get().state === 'connecting' &&
+              prev?.retryAttempt === action.state.retryAttempt &&
+              !!prev.routeLanded,
+          },
           tunnelError: null,
         });
         break;
+      }
+
+      case 'set-connecting-route': {
+        const prev = get().connectingState;
+        if (get().state !== 'connecting' || !prev) {
+          break;
+        }
+        // the tunnel step never uses the API, nor does dVPN gateway registration
+        if (
+          action.route &&
+          (prev.progress === 'connecting-tunnel' ||
+            (prev.progress === 'registering-with-gateways' &&
+              prev.tunnelType === 'wg'))
+        ) {
+          break;
+        }
+        // forward only: a shown step is never lowered while connecting
+        const rank = { main: 0, front: 1, relay: 2 };
+        const route =
+          action.route && prev.route && rank[prev.route] > rank[action.route]
+            ? prev.route
+            : action.route;
+        set({
+          connectingState: {
+            ...prev,
+            route,
+            routeLanded: !action.route && !!(prev.route || prev.routeLanded),
+          },
+        });
+        break;
+      }
 
       case 'set-tunnel-disconnecting':
         set({
@@ -484,6 +548,10 @@ export const createMainSlice: StateCreator<BoundStore, [], [], MainSlice> = (
 
       case 'set-fronting-mode':
         set({ frontingMode: action.mode });
+        break;
+
+      case 'set-transport-preference':
+        set({ transportPreference: action.transport });
         break;
 
       case 'set-custom-dns-enabled':

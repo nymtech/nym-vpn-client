@@ -37,6 +37,7 @@ subprojects {
 			exclude("**/nym_vpn_lib_types/**")
 			exclude("**/tun_provider/**")
 			exclude("**/nym_bridges_types/**")
+			exclude("**/nym_secure_enclave/**")
 			include("**/kotlin/**")
 		}
 	}

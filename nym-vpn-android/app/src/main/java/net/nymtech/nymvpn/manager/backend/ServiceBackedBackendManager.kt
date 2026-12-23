@@ -4,6 +4,7 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +34,10 @@ import net.nymtech.nymvpn.util.StringValue
 import net.nymtech.vpn.backend.Tunnel
 import net.nymtech.vpn.config.CoreVpnConfigUpdate
 import net.nymtech.vpn.model.RecentGateways
+import net.nymtech.vpn.model.account.CreateAccountError
+import net.nymtech.vpn.model.account.CreateAccountResult
+import net.nymtech.vpn.model.freepass.FreepassError
+import net.nymtech.vpn.model.freepass.FreepassResult
 import net.nymtech.vpn.model.connect.ConnectInitRequest
 import net.nymtech.vpn.model.connect.ConnectResult
 import nym_vpn_lib_types.AccountControllerState
@@ -42,6 +47,7 @@ import nym_vpn_lib_types.DeeplinkKind
 import nym_vpn_lib_types.FeatureFlags
 import nym_vpn_lib_types.GatewayType
 import nym_vpn_lib_types.GetDeeplinkParams
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.TentativeGateways
 import nym_vpn_lib_types.TunnelType
@@ -209,6 +215,7 @@ class ServiceBackedBackendManager @Inject constructor(
 
 	override fun getState(): Tunnel.State = serviceConnectionManager.apiFlow.value?.getState() ?: Tunnel.State.Down
 
+	@OptIn(ExperimentalCoroutinesApi::class)
 	private fun observeVpnServiceEvents() {
 		eventReducer.observe(
 			scope = applicationScope,
@@ -235,12 +242,12 @@ class ServiceBackedBackendManager @Inject constructor(
 
 	override suspend fun removeMnemonic() {
 		serviceConnectionManager.withApi { it.removeMnemonic() }
-		refreshIdentityState()
+		if (!refreshIdentityState()) clearIdentityState()
 	}
 
 	override suspend fun deleteAccount() {
 		serviceConnectionManager.withApi { it.deleteAccount() }
-		refreshIdentityState()
+		if (!refreshIdentityState()) clearIdentityState()
 	}
 
 	override suspend fun isMnemonicStored(): Boolean = serviceConnectionManager.withApi { it.isMnemonicStored() }
@@ -264,11 +271,24 @@ class ServiceBackedBackendManager @Inject constructor(
 		null
 	}
 
-	override suspend fun getMnemonic(): List<String> = serviceConnectionManager.withApi { it.getStoredMnemonic().split(" ") }
-	override suspend fun createAccount() {
-		serviceConnectionManager.withApi { it.createAccount() }
-		refreshIdentityState()
+	override suspend fun getExcludedGatewaySelectors(): List<GatewaySelector>? = runCatching {
+		serviceConnectionManager.withApi { it.getExcludedGatewaySelectors() }
+	}.getOrElse {
+		Timber.tag(TAG).w(it, "getExcludedGatewaySelectors failed")
+		null
 	}
+
+	override suspend fun addExcludedGatewaySelector(selector: GatewaySelector) = serviceConnectionManager.withApi { it.addExcludedGatewaySelector(selector) }
+
+	override suspend fun removeExcludedGatewaySelector(selector: GatewaySelector) = serviceConnectionManager.withApi { it.removeExcludedGatewaySelector(selector) }
+
+	override suspend fun getMnemonic(): List<String> = serviceConnectionManager.withApi { it.getStoredMnemonic().split(" ") }
+	override suspend fun createAccount(freepass: String?): CreateAccountResult {
+		val result = serviceConnectionManager.withApiResult(FreepassError, { CreateAccountResult.Failed(CreateAccountError.from(it)) }) { it.createAccount(freepass) }
+		if (result is CreateAccountResult.Created) refreshIdentityState()
+		return result
+	}
+	override suspend fun redeemFreepass(code: String): FreepassResult = serviceConnectionManager.withApiResult(FreepassError, FreepassResult::Failed) { it.redeemFreepass(code) }
 	override suspend fun registerAccount(purchaseToken: String?): String = serviceConnectionManager.withApi { it.registerAccount(purchaseToken) }
 	override suspend fun refreshAccount() {
 		serviceConnectionManager.withApi { it.refreshAccount() }
@@ -313,12 +333,16 @@ class ServiceBackedBackendManager @Inject constructor(
 	}
 
 	override suspend fun storeDeeplinkAccount(url: String) {
-		runCatching {
+		try {
 			serviceConnectionManager.withApi { it.storeDeeplinkAccount(url = url) }
-		}.onFailure {
-			Timber.tag(TAG).e(it, "Failed to store deeplink account")
+		} finally {
+			refreshIdentityState()
 		}
+	}
+
+	override suspend fun refreshStoredAccount() {
 		refreshIdentityState()
+		refreshAccountSummary()
 	}
 
 	override suspend fun getAccountMode(): StoredAccountMode? = serviceConnectionManager.withApi { it.getAccountMode() }
@@ -373,7 +397,7 @@ class ServiceBackedBackendManager @Inject constructor(
 		.filter { !it.passThroughVpn }
 		.map { it.packageName }
 
-	private suspend fun refreshIdentityState() {
+	private suspend fun refreshIdentityState(): Boolean {
 		val updateData = runCatching {
 			serviceConnectionManager.withApi { api ->
 				val stored = api.isMnemonicStored()
@@ -383,12 +407,14 @@ class ServiceBackedBackendManager @Inject constructor(
 
 				listOf(stored, devId, accId, state)
 			}
-		}.getOrNull()
+		}.onFailure {
+			Timber.tag(TAG).w(it, "IdentityRefreshFailed")
+		}.getOrNull() ?: return false
 
-		val mnemonicStored = updateData?.get(0) as? Boolean ?: false
-		val deviceId = updateData?.get(1) as? String
-		val accountId = updateData?.get(2) as? String
-		val accountState = updateData?.get(3) as? AccountControllerState
+		val mnemonicStored = updateData[0] as? Boolean ?: false
+		val deviceId = updateData[1] as? String
+		val accountId = updateData[2] as? String
+		val accountState = updateData[3] as? AccountControllerState
 
 		_state.update {
 			it.copy(
@@ -398,6 +424,11 @@ class ServiceBackedBackendManager @Inject constructor(
 				accountState = accountState ?: it.accountState,
 			)
 		}
+		return true
+	}
+
+	private fun clearIdentityState() {
+		_state.update { it.copy(isMnemonicStored = false, deviceId = null, accountId = null) }
 	}
 }
 

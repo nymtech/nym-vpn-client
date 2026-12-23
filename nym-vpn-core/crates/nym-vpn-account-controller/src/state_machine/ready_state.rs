@@ -4,7 +4,7 @@
 use std::pin::Pin;
 
 use crate::{
-    SharedAccountState,
+    Error, SharedAccountState,
     commands::{AccountCommand, ReturnSender, common_handler, handler},
     state_machine::{
         ACCOUNT_UPDATE_INTERVAL_READY, AccountControllerStateHandler, LoggedOutState,
@@ -13,7 +13,6 @@ use crate::{
     },
 };
 use nym_offline_monitor::ConnectivityMonitor;
-use nym_vpn_lib_types::AccountCommandError;
 use tokio::{sync::mpsc, time::Sleep};
 use tokio_util::sync::CancellationToken;
 
@@ -77,9 +76,13 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for ReadyState {
             },
             Some(command) = command_rx.recv() => {
                 match command {
-                    AccountCommand::CreateAccount(return_sender) |  AccountCommand::StoreAccount(return_sender, _) => return_existing_account(return_sender),
+                    AccountCommand::CreateAccount(return_sender, _) |  AccountCommand::StoreAccount(return_sender, _) => return_existing_account(return_sender),
                     AccountCommand::RegisterAccount(return_sender, account, platform) => {
                         let res = handler::handle_register_account(shared_state, account, platform).await;
+                        return_sender.send(res);
+                    }
+                    AccountCommand::RedeemFreepass(return_sender, account, code) => {
+                        let res = handler::handle_redeem_freepass(shared_state, account, code).await;
                         return_sender.send(res);
                     }
                     AccountCommand::ForgetAccount(return_sender) => {
@@ -122,8 +125,8 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for ReadyState {
                         let res = handler::handle_rotate_keys(shared_state).await;
                         return_sender.send(res);
                     },
-                    AccountCommand::AccountBalance(return_sender) => return_sender.send(Err(AccountCommandError::AccountNotDecentralised)),
-                    AccountCommand::ObtainTicketbooks(return_sender) => return_sender.send(Err(AccountCommandError::AccountNotDecentralised)),
+                    AccountCommand::AccountBalance(return_sender) => return_sender.send(Err(Error::AccountNotDecentralised)),
+                    AccountCommand::ObtainTicketbooks(return_sender) => return_sender.send(Err(Error::AccountNotDecentralised)),
                     AccountCommand::ResetDeviceIdentity(return_sender, seed) => {
                         let res = handler::handle_reset_device_identity(shared_state, seed).await;
                         let error = res.is_err();
@@ -175,9 +178,9 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for ReadyState {
     }
 }
 
-fn return_existing_account<S>(result_tx: ReturnSender<S, AccountCommandError>)
+fn return_existing_account<S>(result_tx: ReturnSender<S, Error>)
 where
     S: std::fmt::Debug + std::marker::Send,
 {
-    result_tx.send(Err(AccountCommandError::ExistingAccount))
+    result_tx.send(Err(Error::ExistingAccount))
 }

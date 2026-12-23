@@ -371,7 +371,7 @@ impl From<nym_gateway_directory::ExitPoint> for ExitPoint {
 )]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "typescript-bindings", serde(rename_all = "camelCase"))]
-pub enum FavoriteSelector {
+pub enum GatewaySelector {
     // A favorite gateway identity.
     Gateway {
         #[cfg_attr(feature = "typescript-bindings", ts(as = "String"))]
@@ -397,15 +397,35 @@ pub enum FavoriteSelector {
 )]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "typescript-bindings", serde(rename_all = "camelCase"))]
-pub struct FavoriteSelectors {
-    pub entry: Vec<FavoriteSelector>,
-    pub exit: Vec<FavoriteSelector>,
+pub struct FavoriteGatewaySelectors {
+    pub entry: Vec<GatewaySelector>,
+    pub exit: Vec<GatewaySelector>,
 }
 
-impl std::fmt::Display for FavoriteSelectors {
+impl std::fmt::Display for FavoriteGatewaySelectors {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "entry: {:?}", self.entry)?;
         write!(f, "exit: {:?}", self.exit)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "typescript-bindings",
+    derive(TS),
+    ts(export),
+    ts(export_to = "bindings.ts")
+)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "typescript-bindings", serde(rename_all = "camelCase"))]
+pub struct ExcludedGatewaySelectors {
+    pub excluded: Vec<GatewaySelector>,
+}
+
+impl std::fmt::Display for ExcludedGatewaySelectors {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "excluded: {:?}", self.excluded)
     }
 }
 

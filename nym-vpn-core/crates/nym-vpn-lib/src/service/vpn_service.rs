@@ -32,8 +32,11 @@ use tokio_util::sync::CancellationToken;
 use nym_authorization_service::AuthorizationService;
 use nym_authorization_service::Client;
 use nym_common::trace_err_chain;
-use nym_favorites::RecentsManager;
 use nym_gateway_directory::{GatewayFilter, GatewayFilters, GatewayList};
+use nym_gateway_selectors::{
+    GatewaySelectorsError, GatewaySelectorsManager, RecentsManager,
+    exclusion::SharedExcludedGatewaySelectors,
+};
 use nym_statistics::{
     StatisticsCommandsSender, StatisticsController, StatisticsControllerError, StatisticsSender,
 };
@@ -41,7 +44,7 @@ use nym_vpn_account_controller::{
     AccountCommandSender, AccountController, AccountControllerChannels, AccountControllerClients,
     AccountControllerConfig, AccountStateReceiver, NyxdClient,
 };
-use nym_vpn_api_client::api_urls_to_urls;
+use nym_vpn_api_client::{VpnApiClientProvider, api_urls_to_urls, fronted_http_client};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::ErrorStateReason;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -51,26 +54,26 @@ use nym_vpn_lib_types::SplitTunnelExcludedProcess;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use nym_vpn_lib_types::SplitTunnelExcludedProcessList;
 use nym_vpn_lib_types::{
-    AccountBalanceResponse, AccountCommandError, AccountControllerState, AppCompatibility,
+    AccountBalanceResponse, AccountControllerError, AccountControllerState, AppCompatibility,
     AutologinResponse, DeeplinkClient, DeeplinkKind, DiagnosticRegisterParams, DiagnosticReport,
-    DiagnosticRunParams, DnsServer, EnableSocks5Request, EntryPoint, ExitPoint, FeatureFlags,
-    Gateway, GetDeeplinkParams, ListGatewaysOptions, LogPath, LookupGatewayFilters,
-    MixnetTrafficConfig, NetworkStatisticsIdentity, NymNetworkDetails, NymVpnDevice, NymVpnNetwork,
-    NymVpnUsage, ParsedAccountLinks, Profile, QrPairingConfirmation, QrUrl, RecentGateways,
-    RegistrationReport, StorableAccount, StoreAccountRequest, StoredAccountMode, SystemMessage,
-    TargetState, TentativeGateways, TunnelEvent, TunnelState, TunnelType, VpnAccountSummary,
-    VpnServiceConfig, VpnServiceInfo,
+    DiagnosticRunParams, DnsServer, EnableSocks5Request, EntryPoint, ExcludedGatewaySelectors,
+    ExitPoint, FeatureFlags, Gateway, GatewaySelector, GetDeeplinkParams, ListGatewaysOptions,
+    LogPath, LookupGatewayFilters, MixnetTrafficConfig, NetworkStatisticsIdentity,
+    NymNetworkDetails, NymVpnDevice, NymVpnNetwork, NymVpnUsage, ParsedAccountLinks, Profile,
+    QrPairingConfirmation, QrUrl, RecentGateways, RegistrationReport, StorableAccount,
+    StoreAccountRequest, StoredAccountMode, SystemMessage, TargetState, TentativeGateways,
+    TunnelEvent, TunnelState, TunnelType, VpnAccountSummary, VpnServiceConfig, VpnServiceInfo,
 };
 #[cfg(any(target_os = "android", target_os = "ios"))]
 use nym_vpn_lib_types::{RegisterAccountRequest, RegisterAccountResponse};
 use nym_vpn_network_config::{DiscoveryRefresher, Network, NetworkCache};
 
 use super::{
-    Socks5Error, Socks5Service, Socks5Status,
+    Socks5Error, Socks5Service, Socks5Status, api_route,
     config::{NetworkEnvironments, VpnServiceConfigManager},
     error::{
         AccountLinksError, Error, GeoExclusionConfigError, GlobalConfigError, ListGatewaysError,
-        Result, SetCustomDnsError, SetNetworkError,
+        Result, SetCustomDnsError, SetNetworkError, SetTransportPreferenceError,
     },
     socks5::Socks5EnableConfig,
     socks5_idle_timeout, socks5_request_timeout,
@@ -82,8 +85,9 @@ use crate::tunnel_provider::OSTunProvider;
 #[cfg(target_os = "linux")]
 use crate::tunnel_state_machine::LinuxSplitTunnelConfiguration;
 use crate::{
-    DEFAULT_DNS_SERVERS_CONFIG, NodeIdentity, UserAgent, VpnTopologyService,
+    NodeIdentity, UserAgent, VpnTopologyService, VpnTopologyServiceHandle,
     config::GlobalConfig,
+    default_dns_servers::DefaultDnsServers,
     gateway_directory::{
         self, GatewayCache, GatewayCacheHandle, GatewayClient, GatewayMinPerformance,
     },
@@ -92,7 +96,7 @@ use crate::{
     tunnel_state_machine::{
         GatewayPerformanceOptions, NymConfig, TunnelCommand, TunnelConstants, TunnelStateMachine,
         TunnelStateMachineArguments, dns_servers_from_hickory_config,
-        tunnel::gateway_provider::GatewayProvider,
+        tunnel::gateway_provider::{GatewayProvider, GatewayProviderSettings},
     },
 };
 
@@ -126,14 +130,19 @@ pub enum VpnServiceCommand {
     SetExitPoint(oneshot::Sender<()>, ExitPoint),
     SetDisableIPv6(oneshot::Sender<()>, bool),
     SetEnableTwoHop(oneshot::Sender<()>, bool),
-    SetNetstack(oneshot::Sender<()>, bool),
     SetAllowLan(oneshot::Sender<()>, bool),
     SetBridgeMode(oneshot::Sender<()>, nym_vpn_lib_types::BridgeMode),
     SetEnableAdBlocking(oneshot::Sender<()>, bool),
     SetEnableConflictDetection(oneshot::Sender<()>, bool),
     SetFrontingMode(oneshot::Sender<()>, nym_vpn_lib_types::FrontingMode),
+    SetTransportPreference(
+        oneshot::Sender<Result<(), SetTransportPreferenceError>>,
+        Option<nym_vpn_lib_types::BridgeTransport>,
+    ),
     SetResidentialExit(oneshot::Sender<()>, bool),
+    SetAutoConnect(oneshot::Sender<()>, bool),
     SetEnableCustomDns(oneshot::Sender<()>, bool),
+    SetEnableQuad9(oneshot::Sender<()>, bool),
     SetCustomDns(
         oneshot::Sender<Result<(), SetCustomDnsError>>,
         Vec<DnsServer>,
@@ -172,39 +181,39 @@ pub enum VpnServiceCommand {
     GetTunnelState(oneshot::Sender<TunnelState>, ()),
     #[cfg(any(target_os = "android", target_os = "ios"))]
     RegisterAccount(
-        oneshot::Sender<Result<RegisterAccountResponse, AccountCommandError>>,
+        oneshot::Sender<Result<RegisterAccountResponse, AccountControllerError>>,
         RegisterAccountRequest,
     ),
     CreateAccount(
-        oneshot::Sender<Result<(), AccountCommandError>>,
-        ClientRequest<()>,
+        oneshot::Sender<Result<(), AccountControllerError>>,
+        ClientRequest<Option<String>>,
     ),
     StoreAccount(
-        oneshot::Sender<Result<(), AccountCommandError>>,
+        oneshot::Sender<Result<(), AccountControllerError>>,
         ClientRequest<StoreAccountRequest>,
     ),
     GetStoredMnemonic(
-        oneshot::Sender<Result<String, AccountCommandError>>,
+        oneshot::Sender<Result<String, AccountControllerError>>,
         ClientRequest<()>,
     ),
     DecentralisedBalance(oneshot::Sender<AccountBalanceResponse>, ()),
-    DecentralisedObtainTicketbooks(oneshot::Sender<Result<(), AccountCommandError>>, ()),
+    DecentralisedObtainTicketbooks(oneshot::Sender<Result<(), AccountControllerError>>, ()),
     IsAccountStored(oneshot::Sender<bool>, ()),
     ForgetAccount(
-        oneshot::Sender<Result<(), AccountCommandError>>,
+        oneshot::Sender<Result<(), AccountControllerError>>,
         ClientRequest<()>,
     ),
     DeleteAccount(
-        oneshot::Sender<Result<(), AccountCommandError>>,
+        oneshot::Sender<Result<(), AccountControllerError>>,
         ClientRequest<()>,
     ),
-    RotateKeys(oneshot::Sender<Result<(), AccountCommandError>>, ()),
+    RotateKeys(oneshot::Sender<Result<(), AccountControllerError>>, ()),
     GetAccountIdentity(
-        oneshot::Sender<Result<Option<String>, AccountCommandError>>,
+        oneshot::Sender<Result<Option<String>, AccountControllerError>>,
         (),
     ),
     GetCanonicalAccountIdentity(
-        oneshot::Sender<Result<Option<String>, AccountCommandError>>,
+        oneshot::Sender<Result<Option<String>, AccountControllerError>>,
         (),
     ),
     GetAccountMode(oneshot::Sender<Option<StoredAccountMode>>, ()),
@@ -215,23 +224,23 @@ pub enum VpnServiceCommand {
     GetAccountState(oneshot::Sender<AccountControllerState>, ()),
     RefreshAccountState(oneshot::Sender<()>, bool),
     GetAccountUsage(
-        oneshot::Sender<Result<Vec<NymVpnUsage>, AccountCommandError>>,
+        oneshot::Sender<Result<Vec<NymVpnUsage>, AccountControllerError>>,
         (),
     ),
     ResetDeviceIdentity(
-        oneshot::Sender<Result<(), AccountCommandError>>,
+        oneshot::Sender<Result<(), AccountControllerError>>,
         ClientRequest<Option<Seed>>,
     ),
     GetDeviceIdentity(
-        oneshot::Sender<Result<Option<String>, AccountCommandError>>,
+        oneshot::Sender<Result<Option<String>, AccountControllerError>>,
         (),
     ),
     GetDevices(
-        oneshot::Sender<Result<Vec<NymVpnDevice>, AccountCommandError>>,
+        oneshot::Sender<Result<Vec<NymVpnDevice>, AccountControllerError>>,
         ClientRequest<()>,
     ),
     GetActiveDevices(
-        oneshot::Sender<Result<Vec<NymVpnDevice>, AccountCommandError>>,
+        oneshot::Sender<Result<Vec<NymVpnDevice>, AccountControllerError>>,
         ClientRequest<()>,
     ),
     GetAvailableTickets(
@@ -240,36 +249,37 @@ pub enum VpnServiceCommand {
     ),
     RestockTicketbooks(oneshot::Sender<Result<(), BandwidthControllerError>>, ()),
     GetAccountSummary(
-        oneshot::Sender<Result<Option<VpnAccountSummary>, AccountCommandError>>,
+        oneshot::Sender<Result<Option<VpnAccountSummary>, AccountControllerError>>,
         (),
     ),
-    HandleSubscriptionPayment(oneshot::Sender<Result<(), AccountCommandError>>, ()),
-    IsTrialEligible(oneshot::Sender<Result<bool, AccountCommandError>>, ()),
+    HandleSubscriptionPayment(oneshot::Sender<Result<(), AccountControllerError>>, ()),
+    IsTrialEligible(oneshot::Sender<Result<bool, AccountControllerError>>, ()),
+    RedeemFreepass(oneshot::Sender<Result<(), AccountControllerError>>, String),
     GetDeeplink(
-        oneshot::Sender<Result<String, AccountCommandError>>,
+        oneshot::Sender<Result<String, AccountControllerError>>,
         GetDeeplinkParams,
     ),
     GetAutologinDeeplink(
-        oneshot::Sender<Result<AutologinResponse, AccountCommandError>>,
+        oneshot::Sender<Result<AutologinResponse, AccountControllerError>>,
         ClientRequest<GetDeeplinkParams>,
     ),
     DeeplinkStoreAccount(
-        oneshot::Sender<Result<(), AccountCommandError>>,
+        oneshot::Sender<Result<(), AccountControllerError>>,
         ClientRequest<String>,
     ),
     StartPairing(
-        oneshot::Sender<Result<QrUrl, AccountCommandError>>,
+        oneshot::Sender<Result<QrUrl, AccountControllerError>>,
         ClientRequest<()>,
     ),
     ScannedKey(
-        oneshot::Sender<Result<QrPairingConfirmation, AccountCommandError>>,
+        oneshot::Sender<Result<QrPairingConfirmation, AccountControllerError>>,
         String,
     ),
     VerifiedPairingPin(
-        oneshot::Sender<Result<(), AccountCommandError>>,
+        oneshot::Sender<Result<(), AccountControllerError>>,
         ClientRequest<u32>,
     ),
-    CancelPairingProcess(oneshot::Sender<Result<(), AccountCommandError>>, ()),
+    CancelPairingProcess(oneshot::Sender<Result<(), AccountControllerError>>, ()),
     GetLogPath(oneshot::Sender<Option<LogPath>>, ()),
     DeleteLogFile(oneshot::Sender<()>, ()),
     IsSentryEnabled(oneshot::Sender<bool>, ()),
@@ -323,6 +333,15 @@ pub enum VpnServiceCommand {
     #[cfg(target_os = "macos")]
     NeedFullDiskPermissions(oneshot::Sender<bool>, ()),
     SetProfile(oneshot::Sender<()>, Profile),
+    AddExcludedGatewaySelector(
+        oneshot::Sender<Result<(), GatewaySelectorsError>>,
+        GatewaySelector,
+    ),
+    RemoveExcludedGatewaySelector(
+        oneshot::Sender<Result<(), GatewaySelectorsError>>,
+        GatewaySelector,
+    ),
+    GetExcludedGatewaySelectors(oneshot::Sender<ExcludedGatewaySelectors>, ()),
 }
 
 /// Type of service configuration storage used by the VPN service.
@@ -332,6 +351,12 @@ pub enum ServiceConfigStorageType {
 
     /// Persistent configuration that reads and writes service configuration from disk.
     Persistent,
+}
+
+/// Checks whether full-disk access is granted at the time of the call.
+#[cfg(target_os = "macos")]
+pub trait FullDiskAccessProbe: Send + Sync {
+    fn probe(&self) -> bool;
 }
 
 pub struct NymVpnServiceParameters {
@@ -346,6 +371,8 @@ pub struct NymVpnServiceParameters {
     pub tun_provider: Arc<dyn AndroidTunProvider>,
     #[cfg(target_os = "android")]
     pub connectivity_monitor: Box<dyn nym_offline_monitor::NativeConnectivityAdapter + 'static>,
+    #[cfg(target_os = "macos")]
+    pub full_disk_access_probe: Box<dyn FullDiskAccessProbe>,
 }
 
 pub struct NymVpnService {
@@ -395,6 +422,9 @@ pub struct NymVpnService {
     // Tunnel state machine handle
     state_machine_handle: Option<JoinHandle<()>>,
 
+    // Publishes the API route while the tunnel is connecting
+    api_route_task: JoinHandle<()>,
+
     // Account controller handle
     account_controller_handle: JoinHandle<()>,
 
@@ -404,8 +434,13 @@ pub struct NymVpnService {
     // Bandwidth controller handle
     bandwidth_controller_handle: JoinHandle<()>,
 
+    // Topology service handle
+    topology_service: VpnTopologyServiceHandle,
+
     // Topology service join handle
     topology_service_join_handle: JoinHandle<()>,
+
+    vpn_api_client_provider: VpnApiClientProvider,
 
     // Configuration Manager
     config_manager: VpnServiceConfigManager,
@@ -464,12 +499,21 @@ pub struct NymVpnService {
     // Manager of recent gateways
     recents_manager: RecentsManager<GatewayCacheHandle>,
 
+    // Manager of excluded gateway selectors
+    excluded_gateway_selectors_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
+
     #[cfg(target_os = "linux")]
     split_tunnel_pid_manager: nym_split_tunnel::PidManager,
 
     // Unlocked with the authorization token obtained in the user's session
     #[cfg(target_os = "macos")]
     authorization_service: AuthorizationService,
+
+    #[cfg(target_os = "macos")]
+    full_disk_access_probe: Box<dyn FullDiskAccessProbe>,
+
+    // List of default DNS servers that can be affected by user location or exit gateway
+    default_dns_servers: DefaultDnsServers,
 }
 
 impl NymVpnService {
@@ -716,15 +760,26 @@ impl NymVpnService {
         .map_err(Error::CreateGatewayClient)?;
 
         let (network_tx, network_rx) = watch::channel(network_env.clone());
+        let vpn_api_client_provider = VpnApiClientProvider::new(nym_vpn_api_client.clone());
         let nym_config = NymConfig {
             paths: paths.clone(),
             gateway_config: gateway_config.clone(),
             network_rx,
+            vpn_api_client: vpn_api_client_provider.clone(),
         };
 
-        let gateway_directory_client =
-            GatewayClient::new(gateway_config, parameters.user_agent.clone())
-                .map_err(Error::CreateGatewayClient)?;
+        let urls = api_urls_to_urls(&nym_api_urls).map_err(Error::ConvertApiUrls)?;
+
+        let nym_api_client =
+            fronted_http_client(urls.clone(), Some(parameters.user_agent.clone()), None)
+                .map_err(Error::ConvertApiUrls)?;
+
+        // Shared with the account controller and topology, so all know the addresses any has found.
+        let gateway_directory_client = GatewayClient::with_vpn_api_client(
+            gateway_config.clone(),
+            vpn_api_client_provider.clone(),
+            nym_api_client.clone(),
+        );
         let (gateway_cache_handle, gateway_cache_join_handle) = GatewayCache::spawn(
             gateway_directory_client.clone(),
             connectivity_handle.clone(),
@@ -733,18 +788,8 @@ impl NymVpnService {
             network_name == "mainnet",
         );
 
-        let urls = api_urls_to_urls(&nym_api_urls).map_err(Error::ConvertApiUrls)?;
-
-        let (topology_service, topology_service_join_handle) = VpnTopologyService::spawn(
-            urls.clone(),
-            parameters.user_agent.clone(),
-            services_shutdown_token.child_token(),
-        );
-
-        let cloned_topology_service = topology_service.clone();
-        tokio::spawn(async move {
-            let _ = cloned_topology_service.fetch().await;
-        });
+        let (topology_service, topology_service_join_handle) =
+            VpnTopologyService::spawn(nym_api_client, services_shutdown_token.child_token());
 
         let (discovery_refresher_event_tx, discovery_refresher_event_rx) =
             mpsc::unbounded_channel();
@@ -798,28 +843,33 @@ impl NymVpnService {
             net_cls: split_tunnel_pid_manager.net_cls_classid(),
         };
 
-        let (gateway_provider, gateway_provider_handle) = GatewayProvider::new(
-            gateway_cache_handle.clone(),
-            nym_vpn_api_client,
-            tunnel_settings.clone(),
-            wireguard_keys_db,
-            state_machine_shutdown_token.child_token(),
-        );
-
         let recents_manager = RecentsManager::new(
-            nym_config.paths.network_data_dir.clone(),
+            &nym_config.paths.network_data_dir,
             gateway_cache_handle.clone(),
         )
         .await;
+        let excluded_gateway_selectors_manager =
+            GatewaySelectorsManager::new_excluded(&nym_config.paths.network_data_dir).await;
+
+        let (gateway_provider, gateway_provider_handle) = GatewayProvider::new(
+            gateway_cache_handle.clone(),
+            nym_vpn_api_client,
+            GatewayProviderSettings::from(&tunnel_settings),
+            wireguard_keys_db,
+            excluded_gateway_selectors_manager.clone(),
+            state_machine_shutdown_token.child_token(),
+        );
 
         let (file_updater, file_updater_handle) =
             nym_file_updater::FileUpdater::new().map_err(Error::CreateFileUpdater)?;
         tokio::spawn(file_updater.run(services_shutdown_token.child_token()));
 
+        let default_dns_servers = DefaultDnsServers::new(tunnel_settings.default_dns.enable_quad9);
         let state_machine_handle = TunnelStateMachine::spawn(TunnelStateMachineArguments {
             command_receiver,
             event_sender,
             nym_config,
+            default_dns_servers: default_dns_servers.clone(),
             tunnel_settings,
             tunnel_constants,
             account_command_tx: account_command_tx.clone(),
@@ -847,6 +897,12 @@ impl NymVpnService {
         .await
         .map_err(Error::StateMachine)?;
 
+        let api_route_task = api_route::spawn_publisher(
+            vpn_api_client_provider.clone(),
+            topology_service.nym_api_client(),
+            tunnel_event_tx.clone(),
+        );
+
         Ok(Self {
             paths,
             network_tx,
@@ -861,10 +917,13 @@ impl NymVpnService {
             tunnel_state: watch::Sender::new(tunnel_state),
             tunnel_settings_update_timer: Box::pin(Fuse::terminated()),
             state_machine_handle: Some(state_machine_handle),
+            api_route_task,
             account_controller_handle,
             statistics_controller_handle,
             bandwidth_controller_handle,
+            topology_service,
             topology_service_join_handle,
+            vpn_api_client_provider,
             config_manager,
             command_sender,
             event_receiver,
@@ -887,10 +946,14 @@ impl NymVpnService {
             gateway_provider,
             gateway_provider_handle,
             recents_manager,
+            excluded_gateway_selectors_manager,
             #[cfg(target_os = "linux")]
             split_tunnel_pid_manager,
             #[cfg(target_os = "macos")]
             authorization_service: AuthorizationService::default(),
+            #[cfg(target_os = "macos")]
+            full_disk_access_probe: parameters.full_disk_access_probe,
+            default_dns_servers,
         })
     }
 
@@ -903,6 +966,11 @@ impl NymVpnService {
             self.tunnel_state.subscribe(),
             self.services_shutdown_token.child_token(),
         ));
+
+        if !self.auto_connect().await {
+            // Refresh topology only if auto-connect is disabled
+            self.fetch_initial_topology();
+        }
 
         loop {
             tokio::select! {
@@ -978,6 +1046,8 @@ impl NymVpnService {
             tracing::error!("Failed to join on statistics controller handle: {e}");
         }
 
+        self.api_route_task.abort();
+
         if let Err(e) = self.gateway_cache_join_handle.await {
             tracing::error!("Failed to join on gateway cache handle: {e}");
         }
@@ -1008,6 +1078,41 @@ impl NymVpnService {
         tracing::info!("Exiting vpn service run loop");
 
         Ok(())
+    }
+
+    /// Returns true if auto-connect is enabled and account is set.
+    async fn should_auto_connect(&self) -> bool {
+        if self.config_manager.config().auto_connect {
+            self.account_command_tx
+                .get_account_id()
+                .await
+                .map(|account_id| account_id.is_some())
+                .unwrap_or_else(|err| {
+                    tracing::error!("Failed to get account id for auto-connect: {err}");
+                    false
+                })
+        } else {
+            false
+        }
+    }
+
+    /// Returns true if auto-connect was issued
+    async fn auto_connect(&mut self) -> bool {
+        if self.should_auto_connect().await {
+            tracing::info!("Auto-connect is enabled, connecting");
+            self.set_target_state(TargetState::Secured).await;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Initiate mixnet topology fetch in background
+    fn fetch_initial_topology(&self) {
+        let cloned_topology_service = self.topology_service.clone();
+        tokio::spawn(async move {
+            let _ = cloned_topology_service.fetch().await;
+        });
     }
 
     async fn set_target_state(&mut self, new_state: TargetState) -> bool {
@@ -1095,6 +1200,23 @@ impl NymVpnService {
         }
 
         tracing::info!("Network environment updated");
+        if let Err(err) = self
+            .vpn_api_client_provider
+            .update_network(new_network.nym_network_details(), &self.user_agent)
+            .await
+        {
+            // The cache keeps the old clients, so it never mixes old and new addresses.
+            tracing::warn!("Failed to rebuild the VPN API client: {err}");
+            return;
+        }
+
+        // The tracker watches the client that was just replaced
+        self.api_route_task.abort();
+        self.api_route_task = api_route::spawn_publisher(
+            self.vpn_api_client_provider.clone(),
+            self.topology_service.nym_api_client(),
+            self.tunnel_event_tx.clone(),
+        );
 
         // Point the gateway client at the refreshed API endpoints
         crate::cache_refresh::update_caches_for_network(
@@ -1106,6 +1228,7 @@ impl NymVpnService {
                     .gateway_performance_options,
             ),
             &self.user_agent,
+            &self.vpn_api_client_provider,
         )
         .await;
     }
@@ -1117,7 +1240,11 @@ impl NymVpnService {
         self.handle_service_command(command).await;
         let elapsed = start.elapsed();
         if elapsed.as_millis() > 100 {
-            tracing::warn!("{command_str} took {} ms to execute", elapsed.as_millis());
+            tracing::warn!(
+                skip_sentry = true,
+                "{command_str} took {} ms to execute",
+                elapsed.as_millis()
+            );
         }
     }
 
@@ -1160,9 +1287,11 @@ impl NymVpnService {
                 self.handle_set_fronting_mode(fronting_mode).await;
                 let _ = tx.send(());
             }
-            VpnServiceCommand::SetNetstack(tx, netstack) => {
-                self.handle_set_netstack(netstack).await;
-                let _ = tx.send(());
+            VpnServiceCommand::SetTransportPreference(tx, transport_preference) => {
+                let _ = tx.send(
+                    self.handle_set_transport_preference(transport_preference)
+                        .await,
+                );
             }
             VpnServiceCommand::SetAllowLan(tx, allow_lan) => {
                 self.handle_set_allow_lan(allow_lan).await;
@@ -1176,8 +1305,16 @@ impl NymVpnService {
                 self.handle_set_residential_exit(residential_exit).await;
                 let _ = tx.send(());
             }
+            VpnServiceCommand::SetAutoConnect(tx, auto_connect) => {
+                self.handle_set_auto_connect(auto_connect).await;
+                let _ = tx.send(());
+            }
             VpnServiceCommand::SetEnableCustomDns(tx, enable_custom_dns) => {
                 self.handle_set_enable_custom_dns(enable_custom_dns).await;
+                let _ = tx.send(());
+            }
+            VpnServiceCommand::SetEnableQuad9(tx, enable_quad9) => {
+                self.handle_set_enable_quad9(enable_quad9).await;
                 let _ = tx.send(());
             }
             VpnServiceCommand::SetCustomDns(tx, dns_servers) => {
@@ -1248,7 +1385,10 @@ impl NymVpnService {
                 let _ = tx.send(self.handle_register_account(request).await);
             }
             VpnServiceCommand::CreateAccount(tx, request) => {
-                let _ = tx.send(self.handle_create_account(request.client).await);
+                let _ = tx.send(
+                    self.handle_create_account(request.params, request.client)
+                        .await,
+                );
             }
             VpnServiceCommand::StoreAccount(tx, request) => {
                 let _ = tx.send(
@@ -1328,6 +1468,9 @@ impl NymVpnService {
             }
             VpnServiceCommand::IsTrialEligible(tx, ()) => {
                 self.handle_is_trial_eligible(tx);
+            }
+            VpnServiceCommand::RedeemFreepass(tx, code) => {
+                self.handle_redeem_freepass(tx, code);
             }
             VpnServiceCommand::GetDeeplink(tx, params) => {
                 let _ = tx.send(self.handle_get_deeplink(params).await);
@@ -1469,7 +1612,16 @@ impl NymVpnService {
             #[cfg(target_os = "macos")]
             VpnServiceCommand::NeedFullDiskPermissions(tx, ()) => {
                 let has_fda = nym_split_tunnel::has_full_disk_access();
-                let _ = tx.send(!has_fda);
+
+                let granted = has_fda || self.full_disk_access_probe.probe();
+                let _ = tx.send(!granted);
+
+                // Restart, since ES clients may not get full access in a process started without it
+                if !has_fda && granted {
+                    tracing::info!("Full-disk access was granted, restarting the daemon");
+                    self.shutdown_token.cancel();
+                    // todo: lock firewall, reconnect on restart if tunnel was connected
+                }
             }
             VpnServiceCommand::SetGeoExclusionEnabled(tx, enabled) => {
                 self.handle_set_geo_exclusion_enabled(enabled).await;
@@ -1490,6 +1642,15 @@ impl NymVpnService {
             VpnServiceCommand::SetProfile(tx, profile) => {
                 self.handle_set_profile(profile).await;
                 let _ = tx.send(());
+            }
+            VpnServiceCommand::AddExcludedGatewaySelector(tx, selector) => {
+                let _ = tx.send(self.handle_add_excluded_gateway_selector(selector).await);
+            }
+            VpnServiceCommand::RemoveExcludedGatewaySelector(tx, selector) => {
+                let _ = tx.send(self.handle_remove_excluded_gateway_selector(selector).await);
+            }
+            VpnServiceCommand::GetExcludedGatewaySelectors(tx, ()) => {
+                self.handle_get_excluded_gateway_selectors(tx);
             }
         }
     }
@@ -1533,11 +1694,6 @@ impl NymVpnService {
         self.update_tunnel_settings_with_throttle();
     }
 
-    async fn handle_set_netstack(&mut self, netstack: bool) {
-        self.config_manager.set_netstack(netstack).await;
-        self.update_tunnel_settings_with_throttle();
-    }
-
     async fn handle_set_allow_lan(&mut self, allow_lan: bool) {
         self.config_manager.set_allow_lan(allow_lan).await;
         self.update_tunnel_settings_with_throttle();
@@ -1567,6 +1723,28 @@ impl NymVpnService {
         self.update_tunnel_settings_with_throttle();
     }
 
+    async fn handle_set_transport_preference(
+        &mut self,
+        transport_preference: Option<nym_vpn_lib_types::BridgeTransport>,
+    ) -> Result<(), SetTransportPreferenceError> {
+        let fallback_enabled = self
+            .network_tx
+            .borrow()
+            .bridge_transports_enabled()
+            .unwrap_or(false);
+        validate_transport_preference(transport_preference, fallback_enabled)?;
+
+        self.config_manager
+            .set_transport_preference(transport_preference)
+            .await;
+        self.update_tunnel_settings_with_throttle();
+        Ok(())
+    }
+
+    async fn handle_set_auto_connect(&mut self, auto_connect: bool) {
+        self.config_manager.set_auto_connect(auto_connect).await;
+    }
+
     async fn handle_set_residential_exit(&mut self, residential_exit: bool) {
         self.config_manager
             .set_residential_exit(residential_exit)
@@ -1585,6 +1763,12 @@ impl NymVpnService {
             if !enable_custom_dns || !config.custom_dns.dns_servers.is_empty() {
                 self.update_tunnel_settings_with_throttle();
             }
+        }
+    }
+
+    async fn handle_set_enable_quad9(&mut self, enable_quad9: bool) {
+        if self.config_manager.set_enable_quad9(enable_quad9).await {
+            self.update_tunnel_settings_with_throttle();
         }
     }
 
@@ -1608,8 +1792,7 @@ impl NymVpnService {
                     addr: dns_server.address(),
                 });
             }
-            dns_server.normalize_port();
-            dns_server.normalize_query_path();
+            dns_server.normalize();
         }
 
         if self.config_manager.set_custom_dns(dns_servers).await {
@@ -1719,7 +1902,8 @@ impl NymVpnService {
     }
 
     fn handle_get_default_dns(&self) -> Vec<DnsServer> {
-        DEFAULT_DNS_SERVERS_CONFIG
+        self.default_dns_servers
+            .get_dns_servers()
             .iter()
             .flat_map(dns_servers_from_hickory_config)
             .collect()
@@ -1780,7 +1964,7 @@ impl NymVpnService {
         });
     }
 
-    fn socks5_lookup(
+    async fn socks5_lookup(
         &self,
         exit_gateways: &GatewayList,
         exit_point: gateway_directory::ExitPoint,
@@ -1788,11 +1972,13 @@ impl NymVpnService {
         // VPN not connected or gateway doesn't support SOCKS5 - do selection
         tracing::debug!("Selecting SOCKS5 exit node for exit point: {exit_point:?}",);
 
-        let exit_filters = if self.config_manager.config().residential_exit {
+        let mut exit_filters = if self.config_manager.config().residential_exit {
             GatewayFilters::from(&[GatewayFilter::Residential, GatewayFilter::Exit])
         } else {
             GatewayFilters::default()
         };
+        exit_filters =
+            exit_filters.with(&self.excluded_gateway_selectors_manager.get_filters().await);
 
         let selected_gateway = exit_gateways
             .find_best_socks5_gateway(&exit_point, &exit_filters)
@@ -1904,6 +2090,26 @@ impl NymVpnService {
     ) -> Result<(), Socks5Error> {
         tracing::info!("Enabling SOCKS5 client: {:?}", enable_socks5_request);
 
+        // A network refresh leaves fresh clients in the cache; install the shared ones, as a connect does.
+        let network = self.network_tx.borrow().clone();
+        let gateway_config = crate::cache_refresh::gateway_config_for_network(
+            &network,
+            min_gateway_performance(
+                self.config_manager
+                    .generate_tunnel_settings()
+                    .gateway_performance_options,
+            ),
+        )
+        .map_err(|e| Socks5Error::InvalidConfig(format!("Failed to build gateway config: {e}")))?;
+        let gateway_client = GatewayClient::with_vpn_api_client(
+            gateway_config,
+            self.vpn_api_client_provider.clone(),
+            self.topology_service.nym_api_client(),
+        );
+        self.gateway_cache_handle
+            .replace_gateway_client(gateway_client)
+            .ok();
+
         // Get gateways from VPN API with SOCKS5 probe data
         // This includes all VPN gateways (Wg type) with SOCKS5 scores, not just MixnetExit
         let exit_gateways: nym_gateway_directory::GatewayList = self
@@ -1949,11 +2155,13 @@ impl NymVpnService {
 
                 let exit_point = nym_gateway_directory::ExitPoint::Random;
 
-                let exit_filters = if self.config_manager.config().residential_exit {
+                let mut exit_filters = if self.config_manager.config().residential_exit {
                     GatewayFilters::from(&[GatewayFilter::Residential, GatewayFilter::Exit])
                 } else {
                     GatewayFilters::default()
                 };
+                exit_filters =
+                    exit_filters.with(&self.excluded_gateway_selectors_manager.get_filters().await);
 
                 let selected_gateway = exit_gateways
                     .find_best_socks5_gateway(&exit_point, &exit_filters)
@@ -1984,7 +2192,8 @@ impl NymVpnService {
                         nym_gateway_directory::ExitPoint::Country {
                             two_letter_iso_country_code: two_letter_iso_country_code.clone(),
                         },
-                    )?
+                    )
+                    .await?
                 }
             }
             ExitPoint::Region { region } => {
@@ -1996,7 +2205,8 @@ impl NymVpnService {
                         nym_gateway_directory::ExitPoint::Region {
                             region: region.clone(),
                         },
-                    )?
+                    )
+                    .await?
                 }
             }
         };
@@ -2062,8 +2272,10 @@ impl NymVpnService {
                 request_timeout,
                 idle_timeout,
                 network_details,
+                topology_service: Some(self.topology_service.clone()),
                 vpn_exit_gateway_identity, // Exclude VPN exit gateway during random selection
                 bandwidth_command_tx: self.bandwidth_command_tx.clone(),
+                excluded_gateway_selectors_manager: self.excluded_gateway_selectors_manager.clone(),
             })
             .await?;
 
@@ -2094,12 +2306,12 @@ impl NymVpnService {
     async fn handle_register_account(
         &self,
         request: RegisterAccountRequest,
-    ) -> Result<RegisterAccountResponse, AccountCommandError> {
+    ) -> Result<RegisterAccountResponse, AccountControllerError> {
         let stored_account = self
             .account_command_tx
             .get_stored_account()
             .await?
-            .ok_or(AccountCommandError::NoAccountStored)?;
+            .ok_or(AccountControllerError::NoAccountStored)?;
 
         self.account_command_tx
             .register_account(
@@ -2111,13 +2323,13 @@ impl NymVpnService {
 
     /// On macOS, fails unless `client` is the client that authorized the service. Requests without
     /// a known client are rejected.
-    fn ensure_authorized(&self, _client: Option<Client>) -> Result<(), AccountCommandError> {
+    fn ensure_authorized(&self, _client: Option<Client>) -> Result<(), AccountControllerError> {
         #[cfg(target_os = "macos")]
         {
             if _client.is_some_and(|client| self.authorization_service.is_authorized(&client)) {
                 Ok(())
             } else {
-                Err(AccountCommandError::UserPresenceRequired)
+                Err(AccountControllerError::UserPresenceRequired)
             }
         }
 
@@ -2129,33 +2341,54 @@ impl NymVpnService {
 
     async fn handle_create_account(
         &self,
+        freepass: Option<String>,
         client: Option<Client>,
-    ) -> Result<(), AccountCommandError> {
+    ) -> Result<(), AccountControllerError> {
         self.ensure_authorized(client)?;
-        self.account_command_tx.create_account_command().await
+        self.account_command_tx
+            .create_account_command(freepass)
+            .await
     }
 
     async fn handle_store_account(
         &mut self,
         store_request: StoreAccountRequest,
         client: Option<Client>,
-    ) -> Result<(), AccountCommandError> {
+    ) -> Result<(), AccountControllerError> {
         self.ensure_authorized(client)?;
         let account = StorableAccount::try_from(store_request)
-            .map_err(|err| AccountCommandError::InvalidSecret(err.to_string()))?;
-        self.account_command_tx.store_account(account).await
+            .map_err(|err| AccountControllerError::InvalidSecret(err.to_string()))?;
+
+        self.set_account(account).await?;
+        Ok(())
+    }
+
+    /// Set account, auto-connect the tunnel if enabled.
+    async fn set_account(
+        &mut self,
+        account: StorableAccount,
+    ) -> Result<(), AccountControllerError> {
+        self.account_command_tx.store_account(account).await?;
+
+        // Auto connect once user logged in
+        if self.should_auto_connect().await {
+            tracing::info!("Auto-connect is enabled, connecting");
+            self.set_target_state(TargetState::Secured).await;
+        }
+
+        Ok(())
     }
 
     async fn handle_get_stored_mnemonic(
         &mut self,
         client: Option<Client>,
-    ) -> Result<String, AccountCommandError> {
+    ) -> Result<String, AccountControllerError> {
         self.ensure_authorized(client)?;
         let stored_account = self
             .account_command_tx
             .get_stored_account()
             .await?
-            .ok_or(AccountCommandError::NoAccountStored)?;
+            .ok_or(AccountControllerError::NoAccountStored)?;
 
         Ok(stored_account.mnemonic.to_string())
     }
@@ -2170,7 +2403,9 @@ impl NymVpnService {
         }
     }
 
-    async fn handle_decentralised_obtain_ticketbooks(&mut self) -> Result<(), AccountCommandError> {
+    async fn handle_decentralised_obtain_ticketbooks(
+        &mut self,
+    ) -> Result<(), AccountControllerError> {
         tracing::info!("received request to ensure enough ticketbooks of each type");
 
         self.account_command_tx
@@ -2189,10 +2424,10 @@ impl NymVpnService {
     async fn handle_forget_account(
         &mut self,
         client: Option<Client>,
-    ) -> Result<(), AccountCommandError> {
+    ) -> Result<(), AccountControllerError> {
         self.ensure_authorized(client)?;
         if *self.tunnel_state.borrow() != TunnelState::Disconnected {
-            return Err(AccountCommandError::internal(
+            return Err(AccountControllerError::internal(
                 "Unable to forget account while connected",
             ));
         }
@@ -2215,10 +2450,10 @@ impl NymVpnService {
     async fn handle_delete_account(
         &mut self,
         client: Option<Client>,
-    ) -> Result<(), AccountCommandError> {
+    ) -> Result<(), AccountControllerError> {
         self.ensure_authorized(client)?;
         if *self.tunnel_state.borrow() != TunnelState::Disconnected {
-            return Err(AccountCommandError::internal(
+            return Err(AccountControllerError::internal(
                 "Unable to delete account while connected",
             ));
         }
@@ -2240,10 +2475,10 @@ impl NymVpnService {
         Ok(())
     }
 
-    async fn handle_rotate_keys(&mut self) -> Result<(), AccountCommandError> {
+    async fn handle_rotate_keys(&mut self) -> Result<(), AccountControllerError> {
         // TODO: temporary, until key rotation can be done while connected
         if *self.tunnel_state.borrow() != TunnelState::Disconnected {
-            return Err(AccountCommandError::internal(
+            return Err(AccountControllerError::internal(
                 "Unable to rotate keys while connected",
             ));
         }
@@ -2251,13 +2486,13 @@ impl NymVpnService {
         self.account_command_tx.rotate_keys().await
     }
 
-    async fn handle_get_account_identity(&self) -> Result<Option<String>, AccountCommandError> {
+    async fn handle_get_account_identity(&self) -> Result<Option<String>, AccountControllerError> {
         self.account_command_tx.get_account_id().await
     }
 
     async fn handle_get_canonical_account_identity(
         &self,
-    ) -> Result<Option<String>, AccountCommandError> {
+    ) -> Result<Option<String>, AccountControllerError> {
         self.account_command_tx.get_canonical_account_id().await
     }
 
@@ -2300,7 +2535,7 @@ impl NymVpnService {
         let _ = self.account_command_tx.refresh_account_state(force).await;
     }
 
-    async fn handle_get_usage(&self) -> Result<Vec<NymVpnUsage>, AccountCommandError> {
+    async fn handle_get_usage(&self) -> Result<Vec<NymVpnUsage>, AccountControllerError> {
         self.account_command_tx
             .get_usage()
             .await
@@ -2311,10 +2546,10 @@ impl NymVpnService {
         &mut self,
         seed: Option<[u8; 32]>,
         client: Option<Client>,
-    ) -> Result<(), AccountCommandError> {
+    ) -> Result<(), AccountControllerError> {
         self.ensure_authorized(client)?;
         if *self.tunnel_state.borrow() != TunnelState::Disconnected {
-            return Err(AccountCommandError::internal(
+            return Err(AccountControllerError::internal(
                 "Unable to reset device identity while connected",
             ));
         }
@@ -2330,14 +2565,14 @@ impl NymVpnService {
         Ok(())
     }
 
-    async fn handle_get_device_identity(&self) -> Result<Option<String>, AccountCommandError> {
+    async fn handle_get_device_identity(&self) -> Result<Option<String>, AccountControllerError> {
         self.account_command_tx.get_device_identity().await
     }
 
     async fn handle_get_devices(
         &self,
         client: Option<Client>,
-    ) -> Result<Vec<NymVpnDevice>, AccountCommandError> {
+    ) -> Result<Vec<NymVpnDevice>, AccountControllerError> {
         self.ensure_authorized(client)?;
         Ok(self
             .account_command_tx
@@ -2351,7 +2586,7 @@ impl NymVpnService {
     async fn handle_get_active_devices(
         &self,
         client: Option<Client>,
-    ) -> Result<Vec<NymVpnDevice>, AccountCommandError> {
+    ) -> Result<Vec<NymVpnDevice>, AccountControllerError> {
         self.ensure_authorized(client)?;
         Ok(self
             .account_command_tx
@@ -2375,20 +2610,20 @@ impl NymVpnService {
 
     async fn handle_get_account_summary(
         &self,
-    ) -> Result<Option<VpnAccountSummary>, AccountCommandError> {
+    ) -> Result<Option<VpnAccountSummary>, AccountControllerError> {
         self.account_command_tx.get_account_summary().await
     }
 
-    async fn handle_subscription_payment(&self) -> Result<(), AccountCommandError> {
+    async fn handle_subscription_payment(&self) -> Result<(), AccountControllerError> {
         if !self.handle_is_account_stored().await {
-            return Err(AccountCommandError::NoAccountStored);
+            return Err(AccountControllerError::NoAccountStored);
         }
         self.account_command_tx.refresh_account_state(true).await
     }
 
     fn handle_is_trial_eligible(
         &self,
-        completion_tx: oneshot::Sender<Result<bool, AccountCommandError>>,
+        completion_tx: oneshot::Sender<Result<bool, AccountControllerError>>,
     ) {
         let account_command_tx = self.account_command_tx.clone();
 
@@ -2399,17 +2634,36 @@ impl NymVpnService {
         });
     }
 
+    fn handle_redeem_freepass(
+        &self,
+        completion_tx: oneshot::Sender<Result<(), AccountControllerError>>,
+        code: String,
+    ) {
+        let account_command_tx = self.account_command_tx.clone();
+
+        tokio::spawn(async move {
+            let result = account_command_tx.apply_freepass(code).await;
+            if result.is_ok() {
+                // Pick up the new subscription without waiting for the next sync.
+                if let Err(err) = account_command_tx.refresh_account_state(true).await {
+                    tracing::warn!("Failed to refresh account after redeeming free pass: {err}");
+                }
+            }
+            completion_tx.send(result).ok();
+        });
+    }
+
     async fn handle_get_deeplink(
         &self,
         params: GetDeeplinkParams,
-    ) -> Result<String, AccountCommandError> {
+    ) -> Result<String, AccountControllerError> {
         let account_management = self
             .network_tx
             .borrow()
             .nym_vpn_network
             .account_management
             .clone()
-            .ok_or(AccountCommandError::DeeplinkError(
+            .ok_or(AccountControllerError::DeeplinkError(
                 "No account management data is available at this time".to_string(),
             ))?;
 
@@ -2420,17 +2674,17 @@ impl NymVpnService {
                     DeeplinkClient::Desktop => account_management.privy_desktop_url(&params.locale),
                     DeeplinkClient::Web => account_management.privy_web_url(&params.locale),
                 };
-                url.ok_or(AccountCommandError::DeeplinkError(
+                url.ok_or(AccountControllerError::DeeplinkError(
                     "The privy path could not be determined".to_string(),
                 ))?
             }
             DeeplinkKind::CreateAccount => account_management.pricing_url(&params.locale).ok_or(
-                AccountCommandError::DeeplinkError(
+                AccountControllerError::DeeplinkError(
                     "The create account path could not be determined".to_string(),
                 ),
             )?,
             _ => {
-                return Err(AccountCommandError::DeeplinkError(
+                return Err(AccountControllerError::DeeplinkError(
                     "Invalid deeplink kind".to_string(),
                 ));
             }
@@ -2445,7 +2699,7 @@ impl NymVpnService {
         &self,
         params: GetDeeplinkParams,
         client: Option<Client>,
-    ) -> Result<AutologinResponse, AccountCommandError> {
+    ) -> Result<AutologinResponse, AccountControllerError> {
         self.ensure_authorized(client)?;
         let account_management = self
             .network_tx
@@ -2453,7 +2707,7 @@ impl NymVpnService {
             .nym_vpn_network
             .account_management
             .clone()
-            .ok_or(AccountCommandError::DeeplinkError(
+            .ok_or(AccountControllerError::DeeplinkError(
                 "No account management data is available at this time".to_string(),
             ))?;
 
@@ -2463,7 +2717,7 @@ impl NymVpnService {
             DeeplinkClient::Web => account_management.autologin_web_url(&params.locale),
         };
 
-        let base_url = opt_url.ok_or(AccountCommandError::DeeplinkError(
+        let base_url = opt_url.ok_or(AccountControllerError::DeeplinkError(
             "The autologin path could not be determined".to_string(),
         ))?;
 
@@ -2473,10 +2727,10 @@ impl NymVpnService {
     }
 
     async fn handle_deeplink_store_account(
-        &self,
+        &mut self,
         deeplink_url: String,
         client: Option<Client>,
-    ) -> Result<(), AccountCommandError> {
+    ) -> Result<(), AccountControllerError> {
         self.ensure_authorized(client)?;
         let deeplink_mnemonic = self
             .account_command_tx
@@ -2489,11 +2743,9 @@ impl NymVpnService {
         };
 
         match deeplink_mnemonic.kind {
-            DeeplinkKind::Privy | DeeplinkKind::CreateAccount => {
-                self.account_command_tx.store_account(account).await
-            }
+            DeeplinkKind::Privy | DeeplinkKind::CreateAccount => self.set_account(account).await,
             DeeplinkKind::PrivyLink => self.account_command_tx.link_account(account).await,
-            _ => Err(AccountCommandError::DeeplinkError(
+            _ => Err(AccountControllerError::DeeplinkError(
                 "Invalid deeplink kind".to_string(),
             )),
         }
@@ -2502,7 +2754,7 @@ impl NymVpnService {
     async fn handle_start_pairing(
         &self,
         client: Option<Client>,
-    ) -> Result<QrUrl, AccountCommandError> {
+    ) -> Result<QrUrl, AccountControllerError> {
         self.ensure_authorized(client)?;
         self.account_command_tx.start_pairing().await
     }
@@ -2510,7 +2762,7 @@ impl NymVpnService {
     async fn handle_scanned_key(
         &self,
         pub_key: String,
-    ) -> Result<QrPairingConfirmation, AccountCommandError> {
+    ) -> Result<QrPairingConfirmation, AccountControllerError> {
         self.account_command_tx.scanned_key(pub_key).await
     }
 
@@ -2518,14 +2770,14 @@ impl NymVpnService {
         &self,
         session_id: u32,
         client: Option<Client>,
-    ) -> Result<(), AccountCommandError> {
+    ) -> Result<(), AccountControllerError> {
         self.ensure_authorized(client)?;
         self.account_command_tx
             .verified_pairing_pin(session_id)
             .await
     }
 
-    async fn handle_cancel_pairing_process(&self) -> Result<(), AccountCommandError> {
+    async fn handle_cancel_pairing_process(&self) -> Result<(), AccountControllerError> {
         self.account_command_tx.cancel_pairing_process().await
     }
 
@@ -2598,14 +2850,21 @@ impl NymVpnService {
     fn handle_run_diagnostic(
         &self,
         params: DiagnosticRunParams,
-        completion_tx: oneshot::Sender<DiagnosticReport>,
+        mut completion_tx: oneshot::Sender<DiagnosticReport>,
     ) {
         let network = *self.network_tx.borrow().clone();
 
         // Spawned because a diagnostic can take minutes on a blocked network, and the command loop
         // must stay free to handle a disconnect meanwhile.
         tokio::spawn(async move {
-            let report = DiagnosticHandler::run(network, params).await;
+            let report = tokio::select! {
+                report = DiagnosticHandler::run(network, params) => report,
+                // The caller stopped waiting for the report
+                _ = completion_tx.closed() => {
+                    tracing::info!("Diagnostic cancelled");
+                    return;
+                }
+            };
             match serde_json::to_string_pretty(&report) {
                 Ok(report_log) => tracing::info!("{report_log}"),
                 Err(e) => tracing::error!("Error serializing report :{e}"),
@@ -2769,10 +3028,63 @@ impl NymVpnService {
         });
     }
 
+    async fn handle_add_excluded_gateway_selector(
+        &mut self,
+        selector: GatewaySelector,
+    ) -> Result<(), GatewaySelectorsError> {
+        self.excluded_gateway_selectors_manager
+            .add_excluded(selector)
+            .await?;
+        // Pre-computed selections may use what was just excluded.
+        self.gateway_provider.reset_selections().await;
+        Ok(())
+    }
+
+    async fn handle_remove_excluded_gateway_selector(
+        &mut self,
+        selector: GatewaySelector,
+    ) -> Result<(), GatewaySelectorsError> {
+        self.excluded_gateway_selectors_manager
+            .remove_excluded(selector)
+            .await?;
+        // Let the next selections use what is allowed again.
+        self.gateway_provider.reset_selections().await;
+        Ok(())
+    }
+
+    fn handle_get_excluded_gateway_selectors(&self, tx: oneshot::Sender<ExcludedGatewaySelectors>) {
+        let excluded_gateway_selectors_manager = self.excluded_gateway_selectors_manager.clone();
+        tokio::spawn(async move {
+            let res = excluded_gateway_selectors_manager
+                .get_cache()
+                .read()
+                .await
+                .clone();
+            let _ = tx.send(res);
+        });
+    }
+
     async fn handle_set_profile(&mut self, profile: Profile) {
         self.config_manager.set_profile(profile).await;
         self.update_tunnel_settings_with_throttle();
     }
+}
+
+/// A TLS or SSH pin is unusable once `bridge_candidates` drops fallback transports for
+/// `!fallback_enabled`; reject it here instead of silently storing a pin nothing can dial.
+fn validate_transport_preference(
+    transport_preference: Option<nym_vpn_lib_types::BridgeTransport>,
+    fallback_enabled: bool,
+) -> Result<(), SetTransportPreferenceError> {
+    let needs_fallback = matches!(
+        transport_preference,
+        Some(nym_vpn_lib_types::BridgeTransport::Tls)
+            | Some(nym_vpn_lib_types::BridgeTransport::Ssh)
+    );
+    if needs_fallback && !fallback_enabled {
+        return Err(SetTransportPreferenceError::FallbackTransportsDisabled);
+    }
+    Ok(())
 }
 
 /// The thresholds the tunnel monitor installs on connect. The gateway cache is cleared when a
@@ -2910,5 +3222,29 @@ mod tests {
             0,
             "receiver should not observe a change when network is unchanged"
         );
+    }
+
+    #[test]
+    fn tls_or_ssh_pin_rejected_when_fallback_transports_disabled() {
+        use nym_vpn_lib_types::BridgeTransport;
+
+        assert!(matches!(
+            validate_transport_preference(Some(BridgeTransport::Tls), false),
+            Err(SetTransportPreferenceError::FallbackTransportsDisabled)
+        ));
+        assert!(matches!(
+            validate_transport_preference(Some(BridgeTransport::Ssh), false),
+            Err(SetTransportPreferenceError::FallbackTransportsDisabled)
+        ));
+    }
+
+    #[test]
+    fn quic_or_no_pin_allowed_regardless_of_fallback_transports_flag() {
+        use nym_vpn_lib_types::BridgeTransport;
+
+        assert!(validate_transport_preference(Some(BridgeTransport::Quic), false).is_ok());
+        assert!(validate_transport_preference(None, false).is_ok());
+        assert!(validate_transport_preference(Some(BridgeTransport::Tls), true).is_ok());
+        assert!(validate_transport_preference(Some(BridgeTransport::Ssh), true).is_ok());
     }
 }

@@ -55,6 +55,7 @@ pub enum AuthenticaticationResult {
     Closed = 0,
     Accepted = 1,
     Denied = 2,
+    NoAuthenticationAgent = 3,
 }
 
 impl From<AuthenticaticationResult> for u8 {
@@ -69,6 +70,8 @@ impl From<u8> for AuthenticaticationResult {
             AuthenticaticationResult::Closed
         } else if value == 1 {
             AuthenticaticationResult::Accepted
+        } else if value == 3 {
+            AuthenticaticationResult::NoAuthenticationAgent
         } else {
             AuthenticaticationResult::Denied
         }
@@ -123,7 +126,12 @@ mod tests {
         assert!(matches!(zero, AuthenticaticationResult::Closed));
         let one = AuthenticaticationResult::from(1);
         assert!(matches!(one, AuthenticaticationResult::Accepted));
-        for idx in 2u8..255 {
+        let three = AuthenticaticationResult::from(3);
+        assert!(matches!(
+            three,
+            AuthenticaticationResult::NoAuthenticationAgent
+        ));
+        for idx in (2u8..255).filter(|idx| *idx != 3) {
             let other = AuthenticaticationResult::from(idx);
             assert!(matches!(other, AuthenticaticationResult::Denied));
         }

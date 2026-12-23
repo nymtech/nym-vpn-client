@@ -4,9 +4,11 @@
 mod account;
 #[cfg(any(target_os = "android", target_os = "ios", test))]
 mod blocking_tun;
+mod bridge_redial;
 mod custom_dns;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod dns_handler;
+mod dns_options_resolver;
 mod entry_blame;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod gateway_ext;
@@ -14,6 +16,7 @@ mod ipv6_availability;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod route_handler;
 mod states;
+mod transport_preference;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod tun_ipv6;
 #[cfg(any(target_os = "ios", target_os = "android"))]
@@ -43,31 +46,30 @@ use crate::tunnel_state_machine::blocking_tun::{
     BLOCKING_INTERFACE_ADDRS, blocking_tunnel_settings,
 };
 
-use crate::adblocker;
 #[cfg(not(target_os = "android"))]
 use crate::resolver;
 #[cfg(not(target_os = "ios"))]
 use crate::socks5_proxy::Socks5ProxyManager;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use crate::socks5_proxy::find_proxy_binary;
+use crate::{adblocker, tunnel_state_machine::tunnel::gateway_provider::GatewayProviderSettings};
 
 use crate::{
     GatewayProviderError, UserAgent, bandwidth_monitor::Error as BandwidthMonitorError,
-    mixnet::VpnTopologyServiceHandle,
+    default_dns_servers::DefaultDnsServers, mixnet::VpnTopologyServiceHandle,
     tunnel_state_machine::tunnel::gateway_provider::GatewayProvider,
 };
-use custom_dns::DnsServerExt;
 pub(crate) use custom_dns::dns_servers_from_hickory_config;
+#[cfg(not(target_os = "android"))]
+use dns_options_resolver::DnsOptionsResolver;
 
 use hickory_resolver::config::NameServerConfig;
-#[cfg(not(target_os = "ios"))]
-use hickory_resolver::config::ProtocolConfig;
 use nym_bandwidth_controller::{
     error::BandwidthControllerError, requests::BandwidthControllerRequestSender,
 };
 use nym_config::defaults::{WG_METADATA_PORT, WG_TUN_DEVICE_IP_ADDRESS_V4};
 use nym_credentials_interface::TicketType;
-use nym_favorites::RecentsManager;
+use nym_gateway_selectors::RecentsManager;
 use nym_offline_monitor::ConnectivityHandle;
 use nym_registration_client::MixnetClientConfig;
 use nym_statistics::StatisticsSender;
@@ -84,13 +86,15 @@ use tokio_util::sync::CancellationToken;
 use nym_firewall::{Firewall, FirewallArguments, InitialFirewallState};
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use nym_gateway_directory::ResolvedConfig;
-use nym_gateway_directory::{Config as GatewayDirectoryConfig, GatewayCacheHandle, NodeIdentity};
+use nym_gateway_directory::{
+    Config as GatewayDirectoryConfig, Gateway, GatewayCacheHandle, Location, NodeIdentity,
+};
 use nym_vpn_lib_types::{
-    AccountControllerErrorStateReason, ActionAfterDisconnect, BridgeMode, ConflictDetected,
-    ConnectionData, DiagnosticsSuggestionReason, DnsServer, EntryPoint, ErrorStateReason,
-    EstablishConnectionData, EstablishConnectionState, ExitPoint, GatewayIndependence,
-    GatewaySelectionAlgorithmConfig, GeoExclusionSettings, SelectorFallbackState,
-    SplitTunnelSettings, TunnelEvent, TunnelState, TunnelType,
+    AccountControllerErrorStateReason, ActionAfterDisconnect, BridgeMode, BridgeTransport,
+    ConflictDetected, ConnectionData, DefaultDnsSettings, DiagnosticsSuggestionReason, DnsServer,
+    EntryPoint, ErrorStateReason, EstablishConnectionData, EstablishConnectionState, ExitPoint,
+    GatewayIndependence, GatewaySelectionAlgorithmConfig, GeoExclusionSettings,
+    SelectorFallbackState, SplitTunnelSettings, TunnelEvent, TunnelState, TunnelType,
 };
 
 use tunnel::SelectedGateways;
@@ -200,6 +204,9 @@ pub struct TunnelSettings {
     /// DNS configuration.
     pub dns: DnsOptions,
 
+    /// Default DNS servers settings.
+    pub default_dns: DefaultDnsSettings,
+
     /// Split tunneling settings.
     pub split_tunnel: SplitTunnelSettings,
 
@@ -263,114 +270,6 @@ impl TunnelSettings {
         }
     }
 
-    pub fn resolver_config(&self) -> ResolverConfig {
-        let defaults = || crate::DEFAULT_DNS_SERVERS_CONFIG.clone();
-
-        let mut config = match self.dns {
-            DnsOptions::Default => defaults(),
-            DnsOptions::Custom(ref dns_servers) => {
-                if dns_servers.is_empty() {
-                    defaults()
-                } else {
-                    dns_servers
-                        .iter()
-                        .map(|ns| ns.to_name_server_config())
-                        .collect()
-                }
-            }
-        };
-        config.retain(|ns| ns.ip.is_ipv4() || (ns.ip.is_ipv6() && self.enable_ipv6));
-        ResolverConfig(config)
-    }
-
-    /// Returns IP addresses of the DNS servers suitable for Android DNS configuration.
-    ///
-    /// If Private DNS is enabled, these IPs will be probed for DoT before falling back to UDP/TCP.
-    #[cfg(target_os = "android")]
-    pub fn android_tunnel_dns(&self) -> Vec<IpAddr> {
-        let defaults = || {
-            let mut seen = HashSet::new();
-            crate::DEFAULT_DNS_SERVERS_CONFIG
-                .iter()
-                .filter(|ns| {
-                    // Android only supports TCP/UDP 53 and TLS (853)
-                    ns.connections.iter().any(|conn| {
-                        matches!(
-                            conn.protocol,
-                            ProtocolConfig::Tls { .. } | ProtocolConfig::Udp | ProtocolConfig::Tcp
-                        )
-                    })
-                })
-                .map(|ns| ns.ip)
-                .filter(|ip| seen.insert(*ip))
-                .collect()
-        };
-
-        let mut addrs: Vec<IpAddr> = match self.dns {
-            DnsOptions::Default => defaults(),
-            DnsOptions::Custom(ref dns_servers) => {
-                if dns_servers.is_empty() {
-                    defaults()
-                } else {
-                    let mut seen = HashSet::new();
-                    dns_servers
-                        .iter()
-                        .filter(|dns_server| {
-                            // Android only supports TCP/UDP 53 and TLS (853)
-                            matches!(dns_server, DnsServer::Tls { .. } | DnsServer::Plain { .. })
-                        })
-                        .map(|dns_server| dns_server.address())
-                        .filter(|ip| seen.insert(*ip))
-                        .collect()
-                }
-            }
-        };
-        addrs.retain(|v| v.is_ipv4() || (v.is_ipv6() && self.enable_ipv6));
-        addrs
-    }
-
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    pub fn allowed_dns_endpoints(&self) -> Vec<nym_firewall::Endpoint> {
-        match self.dns {
-            DnsOptions::Custom(ref dns_servers) => {
-                if dns_servers.is_empty() {
-                    self.allowed_default_dns_endpoints()
-                } else {
-                    dns_servers
-                        .iter()
-                        .filter(|dns_server| {
-                            let ip = dns_server.address();
-                            ip.is_ipv4() || (ip.is_ipv6() && self.enable_ipv6)
-                        })
-                        .flat_map(|dns_server| dns_server.firewall_endpoints())
-                        .collect()
-                }
-            }
-            DnsOptions::Default => self.allowed_default_dns_endpoints(),
-        }
-    }
-
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    pub fn allowed_default_dns_endpoints(&self) -> Vec<nym_firewall::Endpoint> {
-        crate::DEFAULT_DNS_SERVERS_CONFIG
-            .iter()
-            .filter(|ns| ns.ip.is_ipv4() || (ns.ip.is_ipv6() && self.enable_ipv6))
-            .flat_map(|ns| {
-                ns.connections.iter().map(|conn| {
-                    let proto = match conn.protocol {
-                        ProtocolConfig::Udp
-                        | ProtocolConfig::H3 { .. }
-                        | ProtocolConfig::Quic { .. } => nym_firewall::TransportProtocol::Udp,
-                        ProtocolConfig::Tcp
-                        | ProtocolConfig::Https { .. }
-                        | ProtocolConfig::Tls { .. } => nym_firewall::TransportProtocol::Tcp,
-                    };
-                    nym_firewall::Endpoint::new(ns.ip, conn.port, proto)
-                })
-            })
-            .collect::<Vec<_>>()
-    }
-
     pub fn diff(&self, other: &Self) -> TunnelSettingsDiff {
         let mut diff = TunnelSettingsDiff::default();
 
@@ -425,6 +324,9 @@ impl TunnelSettings {
         if self.dns != other.dns {
             diff.add(TunnelSettingsDiffFields::Dns);
         }
+        if self.default_dns != other.default_dns {
+            diff.add(TunnelSettingsDiffFields::DefaultDns);
+        }
         if self.split_tunnel != other.split_tunnel {
             diff.add(TunnelSettingsDiffFields::SplitTunnel);
         }
@@ -473,6 +375,7 @@ pub enum TunnelSettingsDiffFields {
     EntryPoint,
     ExitPoint,
     Dns,
+    DefaultDns,
     SplitTunnel,
     GeoExclusion,
     GeoExclusionEnabled,
@@ -489,11 +392,11 @@ impl TunnelSettingsDiffFields {
             Self::EnableIpv6
             | Self::TunnelType
             | Self::ResidentialExit
-            | Self::QUIC
             | Self::EntryPoint
             | Self::ExitPoint
             | Self::GatewayPerformanceOptions
             | Self::Dns
+            | Self::DefaultDns
             | Self::GatewaySelectionAlgorithmConfig
             | Self::GatewayIndependence => true,
             Self::EnableAdBlocking => {
@@ -512,7 +415,8 @@ impl TunnelSettingsDiffFields {
                 tunnel_type == TunnelType::Mixnet
             }
             // As LP is only Wg mode, only reconnect if two-hop mode. This will change in the future
-            Self::WireguardTunnelOptions => tunnel_type == TunnelType::Wireguard,
+            // Bridges are Wg only too, so the bridge mode does not matter in Mixnet.
+            Self::WireguardTunnelOptions | Self::QUIC => tunnel_type == TunnelType::Wireguard,
         }
     }
 }
@@ -557,6 +461,10 @@ impl TunnelSettingsDiff {
         self.is_field_changed(&TunnelSettingsDiffFields::QUIC)
     }
 
+    pub fn default_dns_changed(&self) -> bool {
+        self.is_field_changed(&TunnelSettingsDiffFields::DefaultDns)
+    }
+
     pub fn split_tunnel_changed(&self) -> bool {
         self.is_field_changed(&TunnelSettingsDiffFields::SplitTunnel)
     }
@@ -597,22 +505,10 @@ pub struct MixnetTunnelOptions {
     pub mtu: Option<u16>,
 }
 
-#[derive(Debug, Default, Clone, Eq, PartialEq)]
-pub enum WireguardMultihopMode {
-    /// Multihop using two tun devices to nest tunnels.
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    #[default]
-    TunTun,
-
-    #[cfg_attr(any(target_os = "ios", target_os = "android"), default)]
-    /// Netstack based multihop.
-    Netstack,
-}
-
-#[derive(Debug, Default, Clone, Eq, PartialEq)]
+#[derive(Debug, Default, Clone, Copy, Eq, PartialEq)]
 pub struct WireguardTunnelOptions {
-    pub multihop_mode: WireguardMultihopMode,
     pub bridge_mode: BridgeMode,
+    pub transport_preference: Option<BridgeTransport>,
 }
 
 #[derive(Debug, Default, Clone, Eq, PartialEq)]
@@ -841,8 +737,13 @@ pub struct SharedState {
     #[cfg(target_os = "linux")]
     nm_connectivity_check_enabled: Option<bool>,
     gateway_provider: GatewayProvider<GatewayCacheHandle>,
+    default_dns_servers: DefaultDnsServers,
+    /// Notified when the user geo location is looked up.
+    user_location_rx: watch::Receiver<Option<Location>>,
     /// Tracks pre-handshake connection failures to attribute blame to the entry gateway.
     entry_blame: entry_blame::EntryBlameTracker<NodeIdentity>,
+    /// Bridge transports that connected but carried no traffic, skipped until the network is lost or the tunnel is disconnected.
+    bridge_failover: transport_preference::BridgeFailover,
     topology_service: VpnTopologyServiceHandle,
     recents_manager: RecentsManager<GatewayCacheHandle>,
     discovery_refresher_command_tx: mpsc::UnboundedSender<DiscoveryRefresherCommand>,
@@ -855,6 +756,39 @@ pub struct SharedState {
 }
 
 impl SharedState {
+    #[cfg(not(target_os = "android"))]
+    fn dns_options_resolver(&self) -> DnsOptionsResolver<'_> {
+        DnsOptionsResolver::new(
+            &self.tunnel_settings.dns,
+            self.tunnel_settings.enable_ipv6,
+            &self.default_dns_servers,
+        )
+    }
+
+    /// Update default DNS servers based on user location and exit gateway and apply them to the
+    /// shared HTTP resolver.
+    fn update_default_dns_servers(&self, exit_gateway: Option<&Gateway>) {
+        let user_location = self.gateway_provider.user_location();
+        let changed = self.default_dns_servers.update(
+            &self.tunnel_settings.default_dns,
+            user_location
+                .as_ref()
+                .map(|location| location.two_letter_iso_country_code.as_str()),
+            exit_gateway.and_then(|gateway| gateway.two_letter_iso_country_code()),
+        );
+
+        if changed {
+            self.apply_default_dns_servers();
+        }
+    }
+
+    /// Set name servers on shared DNS resolver
+    fn apply_default_dns_servers(&self) {
+        let dns_resolver: nym_http_api_client::HickoryDnsResolver =
+            nym_http_api_client::HickoryDnsResolver::shared();
+        dns_resolver.set_name_servers(self.default_dns_servers.get_dns_servers());
+    }
+
     /// Unpause discovery / account / gateway cache. This is not a device kill-switch; on Android
     /// other apps follow the VpnService interface, not this flag.
     async fn allow_networking(&self) {
@@ -1056,15 +990,46 @@ impl SharedState {
             .map_err(|err| nym_split_tunnel::SplitTunnelErrorCause::from(&err))
     }
 
+    fn bridge_fallback_enabled(&self) -> bool {
+        self.nym_config
+            .network_rx
+            .borrow()
+            .bridge_transports_enabled()
+            .unwrap_or(false)
+    }
+
+    /// The tunnel settings with the transport that Auto moved on to after a bridge failure.
+    fn effective_tunnel_settings(&self) -> TunnelSettings {
+        let mut tunnel_settings = self.tunnel_settings.clone();
+        if self
+            .nym_config
+            .network_rx
+            .borrow()
+            .bridge_transports_enabled()
+            .unwrap_or(false)
+            && let Some(transport) = self.bridge_failover.next_transport()
+        {
+            tunnel_settings
+                .wireguard_tunnel_options
+                .transport_preference
+                .get_or_insert(transport);
+        }
+        tunnel_settings
+    }
+
     async fn set_tunnel_settings(&mut self, tunnel_settings: TunnelSettings, use_bridges: bool) {
-        self.tunnel_settings = tunnel_settings.clone();
+        if self.tunnel_settings.wireguard_tunnel_options != tunnel_settings.wireguard_tunnel_options
+        {
+            self.bridge_failover.clear();
+        }
         if let Err(err) = self
             .gateway_provider
-            .set_tunnel_settings(tunnel_settings, use_bridges)
+            .set_tunnel_settings(GatewayProviderSettings::from(&tunnel_settings), use_bridges)
             .await
         {
             tracing::error!("Could not update gateway provider with new tunnel settings: {err:?}");
         }
+        self.tunnel_settings = tunnel_settings;
     }
 
     #[cfg(not(target_os = "ios"))]
@@ -1223,6 +1188,7 @@ pub struct NymConfig {
     pub paths: NymConfigPaths,
     pub gateway_config: GatewayDirectoryConfig,
     pub network_rx: watch::Receiver<Box<Network>>,
+    pub vpn_api_client: nym_vpn_api_client::VpnApiClientProvider,
 }
 
 const DIAGNOSTICS_SUGGESTION_RETRY_THRESHOLD: u32 = 3;
@@ -1339,6 +1305,7 @@ pub struct TunnelStateMachineArguments {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub split_tunnel: nym_split_tunnel::SplitTunnelHandle,
     pub gateway_provider: GatewayProvider<GatewayCacheHandle>,
+    pub default_dns_servers: DefaultDnsServers,
     pub recents_manager: RecentsManager<GatewayCacheHandle>,
     #[cfg(target_os = "linux")]
     pub split_tunnel_config: LinuxSplitTunnelConfiguration,
@@ -1456,8 +1423,11 @@ impl TunnelStateMachine {
             statistics_event_sender: args.statistics_event_sender,
             #[cfg(target_os = "linux")]
             nm_connectivity_check_enabled: None,
+            user_location_rx: args.gateway_provider.subscribe_user_location(),
             gateway_provider: args.gateway_provider,
+            default_dns_servers: args.default_dns_servers,
             entry_blame: entry_blame::EntryBlameTracker::default(),
+            bridge_failover: Default::default(),
             topology_service: args.topology_service,
             recents_manager: args.recents_manager,
             discovery_refresher_command_tx: args.discovery_refresher_command_tx,
@@ -1467,6 +1437,9 @@ impl TunnelStateMachine {
             #[cfg(not(target_os = "ios"))]
             shutdown_token: args.shutdown_token.clone(),
         };
+
+        // Apply default DNS servers to avoid discrepancy between defaults in here and monorepo
+        shared_state.apply_default_dns_servers();
 
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         if let Err(err) = shared_state.set_split_tunnel_exclude_paths().await {
@@ -1739,9 +1712,6 @@ pub enum Error {
     #[error("wireguard key database")]
     WireguardKeyDb(#[source] nym_vpn_store::keys::wireguard::KeysDbError),
 
-    #[error("failed to create gateway directory client")]
-    GatewayDirectoryClient(#[source] nym_gateway_directory::Error),
-
     #[error("failed to create icmp probe")]
     CreateIcmpProbe(#[source] nym_connection_monitor::IcmpProbeError),
 
@@ -1757,6 +1727,13 @@ pub enum Error {
 
     #[error("gateway provider shut down")]
     GatewayProviderDown,
+
+    #[error(
+        "the pinned bridge transport has no usable candidates for this gateway right now \
+         (it may lack that transport, or the network may have disabled TLS/SSH bridge \
+         fallback since the preference was set)"
+    )]
+    TransportPreferenceUnavailable,
 }
 
 impl Error {
@@ -1790,6 +1767,8 @@ impl Error {
             #[cfg(windows)]
             Self::SetupWintunAdapter(_) => ErrorStateReason::TunDevice,
             Self::Tunnel(e) => e.error_state_reason()?,
+            // Retryable, same as an ordinary bridge-connect failure (`Transport(_)` above).
+            Self::TransportPreferenceUnavailable => None?,
             #[cfg(any(target_os = "ios", target_os = "android"))]
             Self::ConfigureTunnelProvider(_) => ErrorStateReason::TunnelProvider,
             #[cfg(target_os = "ios")]
@@ -1799,7 +1778,6 @@ impl Error {
             Self::Account(e) => e.error_state_reason()?,
             Self::Ipv6Unavailable => ErrorStateReason::Ipv6Unavailable,
             Self::WireguardKeyDb(e) => ErrorStateReason::Internal(e.to_string()),
-            Self::GatewayDirectoryClient(e) => ErrorStateReason::Internal(e.to_string()),
             Self::CreateIcmpProbe(e) => ErrorStateReason::Internal(e.to_string()),
             Self::CreateTcpProbe(e) => ErrorStateReason::Internal(e.to_string()),
             Self::ProbeRequiresIPv4Addr => ErrorStateReason::Internal(self.to_string()),
@@ -1932,6 +1910,7 @@ impl account::Error {
                 }) => Some(ErrorStateReason::Internal(format!(
                     "Account API failure: {context} {details}"
                 ))),
+                e => Some(ErrorStateReason::Internal(e.to_string())),
             },
         }
     }
@@ -1954,5 +1933,18 @@ impl From<tunnel::transports::TransportError> for Error {
 impl From<nym_registration_client::RegistrationClientError> for Error {
     fn from(value: nym_registration_client::RegistrationClientError) -> Self {
         Self::Tunnel(Box::new(tunnel::Error::RegistrationClient(Box::new(value))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tunnel_settings_diff_bridge_mode_reconnects_only_for_wireguard() {
+        let diff = TunnelSettingsDiff(HashSet::from([TunnelSettingsDiffFields::QUIC]));
+
+        assert!(diff.should_reconnect(TunnelType::Wireguard));
+        assert!(!diff.should_reconnect(TunnelType::Mixnet));
     }
 }

@@ -3,11 +3,35 @@
 
 use anyhow::Result;
 
-use nym_vpn_lib_types::BridgeMode;
+use nym_vpn_lib_types::{BridgeMode, BridgeTransport, VpnServiceConfig};
 use nym_vpn_proto::rpc_client::RpcClient;
 
-use crate::{boolean_option::BooleanOption, display_helpers::display_on_off};
+use crate::{
+    boolean_option::BooleanOption,
+    display_helpers::{Rows, display_on_off},
+};
 use clap::builder::ValueParser;
+
+/// Transport preference, with an extra `auto` to clear back to no preference.
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub enum TransportPreferenceArg {
+    /// No preference: use whichever transport connects
+    Auto,
+    Quic,
+    Tls,
+    Ssh,
+}
+
+impl From<TransportPreferenceArg> for Option<BridgeTransport> {
+    fn from(value: TransportPreferenceArg) -> Self {
+        match value {
+            TransportPreferenceArg::Auto => None,
+            TransportPreferenceArg::Quic => Some(BridgeTransport::Quic),
+            TransportPreferenceArg::Tls => Some(BridgeTransport::Tls),
+            TransportPreferenceArg::Ssh => Some(BridgeTransport::Ssh),
+        }
+    }
+}
 
 #[derive(Debug, Clone, clap::Subcommand)]
 pub enum Command {
@@ -15,11 +39,11 @@ pub enum Command {
     Get,
 
     /// Update tunnel configuration
+    #[command(arg_required_else_help = true)]
     Set(Box<SetParams>),
 }
 
 #[derive(Debug, Clone, clap::Args)]
-#[group(required = true, multiple = true)]
 pub struct SetParams {
     /// Enable or disable IPv6
     #[arg(long, value_parser = clap::value_parser!(BooleanOption))]
@@ -29,15 +53,15 @@ pub struct SetParams {
     #[arg(long, value_parser = clap::value_parser!(BooleanOption))]
     two_hop: Option<BooleanOption>,
 
-    /// Enable or disable netstack in two-hop mode
-    /// Normally this is only used for testing purposes and should always be off
-    #[arg(long, value_parser = clap::value_parser!(BooleanOption))]
-    netstack: Option<BooleanOption>,
-
     /// Set the bridge mode: auto tries plain WireGuard first and uses a bridge when that fails,
     /// on always uses a bridge, off never does.
     #[arg(long, value_enum)]
     bridge_mode: Option<BridgeMode>,
+
+    /// Pin the bridge transport to use when bridging (ignored unless a bridge is in use); auto
+    /// clears the pin and lets the client pick
+    #[arg(long, value_enum)]
+    transport_preference: Option<TransportPreferenceArg>,
 
     /// Set the average delay for a loop cover packet (milliseconds)
     #[arg(
@@ -89,22 +113,12 @@ impl Command {
         match self {
             Command::Get => {
                 let config = rpc_client.get_config().await?;
-                println!("IPv6: {}", display_on_off(!config.disable_ipv6));
-                println!("Two-hop: {}", display_on_off(config.enable_two_hop));
-                println!("Netstack: {}", display_on_off(config.netstack));
-                println!("Circumvention transports: {:?}", config.bridge_mode);
-                println!("Mixnet traffic configuration: {}", config.mixnet_traffic);
-                println!("Gateway independence: {}", config.gateway_independence);
-
+                print_config(&config);
                 Ok(())
             }
             Command::Set(params) => {
                 if let Some(two_hop) = params.two_hop {
                     rpc_client.set_enable_two_hop(*two_hop).await?;
-                }
-
-                if let Some(netstack) = params.netstack {
-                    rpc_client.set_netstack(*netstack).await?;
                 }
 
                 if let Some(ipv6) = params.ipv6 {
@@ -113,6 +127,12 @@ impl Command {
 
                 if let Some(bridge_mode) = params.bridge_mode {
                     rpc_client.set_bridge_mode(bridge_mode).await?;
+                }
+
+                if let Some(transport_preference) = params.transport_preference {
+                    rpc_client
+                        .set_transport_preference(transport_preference.into())
+                        .await?;
                 }
 
                 if params.loop_cover_stream_average_delay.is_some()
@@ -162,4 +182,98 @@ impl Command {
             }
         }
     }
+}
+
+fn print_config(config: &VpnServiceConfig) {
+    let mixnet_traffic = &config.mixnet_traffic;
+    let gateway_independence = &config.gateway_independence;
+
+    Rows::default()
+        .row("IPv6", display_on_off(!config.disable_ipv6))
+        .row("Two-hop", display_on_off(config.enable_two_hop))
+        .row("Bridge mode", display_bridge_mode(config.bridge_mode))
+        .row(
+            "Transport preference",
+            display_transport_preference(config.transport_preference),
+        )
+        .row(
+            "Geo location",
+            display_on_off(
+                config
+                    .gateway_selection_algorithm_config
+                    .enable_geo_location,
+            ),
+        )
+        .row(
+            "Gateway independence",
+            display_on_off(gateway_independence.active()),
+        )
+        .row(
+            "  Different node family",
+            display_on_off(gateway_independence.different_node_family),
+        )
+        .row(
+            "  Different ASN",
+            display_on_off(gateway_independence.different_asn),
+        )
+        .row(
+            "  Different subnet",
+            display_on_off(gateway_independence.different_subnet),
+        )
+        .row(
+            "  Notifications",
+            display_on_off(gateway_independence.enable_notifications),
+        )
+        .blank()
+        .section("Mixnet traffic")
+        .row(
+            "  Loop cover stream delay",
+            display_optional(mixnet_traffic.poisson_parameter_for_loop_cover_stream, "ms"),
+        )
+        .row(
+            "  Average packet delay",
+            display_optional(mixnet_traffic.average_packet_delay, "ms"),
+        )
+        .row(
+            "  Message sending delay",
+            display_optional(mixnet_traffic.message_sending_average_delay, "ms"),
+        )
+        .row(
+            "  Real traffic Poisson rate",
+            display_on_off(!mixnet_traffic.disable_poisson_rate),
+        )
+        .row(
+            "  Background cover traffic",
+            display_on_off(!mixnet_traffic.disable_background_cover_traffic),
+        )
+        .row(
+            "  Min mixnode performance",
+            display_optional(mixnet_traffic.min_mixnode_performance, "%"),
+        )
+        .row(
+            "  Min gateway performance",
+            display_optional(mixnet_traffic.min_gateway_mixnet_performance, "%"),
+        )
+        .print();
+}
+
+fn display_bridge_mode(bridge_mode: BridgeMode) -> &'static str {
+    match bridge_mode {
+        BridgeMode::Auto => "auto",
+        BridgeMode::On => "on",
+        BridgeMode::Off => "off",
+    }
+}
+
+fn display_transport_preference(transport_preference: Option<BridgeTransport>) -> &'static str {
+    match transport_preference {
+        None => "auto",
+        Some(BridgeTransport::Quic) => "quic",
+        Some(BridgeTransport::Tls) => "tls",
+        Some(BridgeTransport::Ssh) => "ssh",
+    }
+}
+
+fn display_optional<T: std::fmt::Display>(value: Option<T>, unit: &str) -> String {
+    value.map_or_else(|| "default".to_owned(), |value| format!("{value}{unit}"))
 }

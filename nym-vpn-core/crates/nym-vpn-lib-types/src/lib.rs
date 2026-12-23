@@ -58,10 +58,10 @@ mod user_agent;
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub use account::RegisterAccountRequest;
 pub use account::{
-    AccountCommandError, NymVpnSubscription, NymVpnSubscriptionKind, NymVpnSubscriptionStatus,
+    AccountControllerError, NymVpnSubscription, NymVpnSubscriptionKind, NymVpnSubscriptionStatus,
     RegisterAccountResponse, StoredAccountMode, Subscription, VpnAccountAuthMethod,
     VpnAccountStatus, VpnAccountSummary, VpnApiError, VpnApiErrorResponse,
-    controller_error::{AccountControllerError, AccountControllerErrorStateReason},
+    controller_error::AccountControllerErrorStateReason,
     controller_event::AccountControllerEvent,
     controller_state::AccountControllerState,
     deeplink::{AutologinResponse, DeeplinkClient, DeeplinkKind, GetDeeplinkParams},
@@ -80,12 +80,12 @@ pub use diagnostic::{
     HttpReport, HybridTransportReport, PingReport, RegistrationMode, RegistrationReport,
 };
 pub use gateway::{
-    Asn, AsnKind, BridgeInformation, BridgeParameters, Country, Entry, EntryPoint, Exit, ExitPoint,
-    FavoriteSelector, FavoriteSelectors, Gateway, GatewayFilter, GatewayType,
-    GetRecentGatewaysParams, LewesProtocolDetails, LewesProtocolDetailsData, Location,
-    LookupGatewayFilters, Lp, NodeIdentity, ParseRecipientError, Performance, Probe, ProbeOutcome,
-    QuicClientOptions, RecentGateways, Recipient, Score, Socks5, SshClientOptions,
-    TentativeGateways, TlsClientOptions,
+    Asn, AsnKind, BridgeInformation, BridgeParameters, Country, Entry, EntryPoint,
+    ExcludedGatewaySelectors, Exit, ExitPoint, FavoriteGatewaySelectors, Gateway, GatewayFilter,
+    GatewaySelector, GatewayType, GetRecentGatewaysParams, LewesProtocolDetails,
+    LewesProtocolDetailsData, Location, LookupGatewayFilters, Lp, NodeIdentity,
+    ParseRecipientError, Performance, Probe, ProbeOutcome, QuicClientOptions, RecentGateways,
+    Recipient, Score, Socks5, SshClientOptions, TentativeGateways, TlsClientOptions,
 };
 pub use gateway_independence::GatewayIndependence;
 pub use gateway_selection_algorithm::GatewaySelectionAlgorithmConfig;
@@ -107,9 +107,9 @@ pub use rpc_requests::{
 pub use service::default_vpn_service_config;
 pub use service::{
     BackgroundCoverTrafficRate, BridgeMode, ContinuousTrafficSendingRate, CustomDnsSettings,
-    DnsServer, FrontingMode, GeoExclusionSettings, MixingDelay, MixnetTrafficConfig,
-    MixnetTrafficConfigValidationError, MixnetTrafficDefaults, PlainDnsProtocol, SplitApp,
-    SplitTunnelSettings, TargetState, VpnServiceConfig, VpnServiceInfo,
+    DefaultDnsSettings, DnsServer, FrontingMode, GeoExclusionSettings, MixingDelay,
+    MixnetTrafficConfig, MixnetTrafficConfigValidationError, MixnetTrafficDefaults,
+    PlainDnsProtocol, SplitApp, SplitTunnelSettings, TargetState, VpnServiceConfig, VpnServiceInfo,
 };
 pub use socks5::{EnableSocks5Request, HttpRpcSettings, Socks5Settings, Socks5State, Socks5Status};
 pub use split_tunnel::{SplitTunnelExcludedProcess, SplitTunnelExcludedProcessList};
@@ -118,7 +118,9 @@ pub use tunnel_event::{
     DiagnosticsSuggestionReason, MixnetEvent, PairingEvent, PairingResult, SphinxPacketRates,
     TunnelEvent,
 };
-pub use tunnel_state::{ActionAfterDisconnect, ErrorStateReason, TunnelState, TunnelType};
+pub use tunnel_state::{
+    ActionAfterDisconnect, ApiRoute, ApiRoutes, ErrorStateReason, TunnelState, TunnelType,
+};
 pub use user_agent::UserAgent;
 
 #[cfg(feature = "uniffi-bindings")]

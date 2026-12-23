@@ -26,6 +26,8 @@ public extension Nym.TextStyle {
     static let bodySmall       = Nym.TextStyle(font: .Nym.bodySmall, tracking: 1.5, lineSpacing: 2)
     static let bodySmallBold   = Nym.TextStyle(font: .Nym.bodySmallBold, tracking: 0.5)
     static let subheading      = Nym.TextStyle(font: .Nym.subheading, tracking: 2)
+    static let pillLabel       = Nym.TextStyle(font: .Nym.pillLabel, tracking: 0.3)
+    static let pillValue       = Nym.TextStyle(font: .Nym.pillValue)
 }
 
 public extension View {

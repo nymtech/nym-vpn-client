@@ -11,6 +11,7 @@ import ErrorReason
 #if os(iOS)
 import ErrorHandler
 import NymVPNLib
+import NymVpnApiClientStore
 import Tunnels
 import AppVersionProvider
 #elseif os(macOS)
@@ -50,8 +51,10 @@ import PathManager
     var registrationCapturedEnvString: String?
     private var accountRegistrationTask: Task<Void, Error>?
     var accountControllerShutdown: (() async -> Void)?
-    /// Receives the account controller events, such as QR pairing results. Nothing consumes them yet.
+    /// Receives the account controller events, such as QR pairing results.
     let accountControllerEventListener = AccountControllerEventListener()
+    /// Holds a pairing session; other account calls reuse it meanwhile.
+    var pairingController: NymAccountController?
     private(set) var isLoggingOut = false
     var hasPreparedRegisteredAccountThisSession = false
 #endif
@@ -619,11 +622,11 @@ extension CredentialsManager {
             if delay != .zero {
                 try? await Task.sleep(for: delay)
             }
-            await fetchAccountSummary()
+            let fetched = await fetchAccountSummary()
             if untilActive {
                 if accountSummary?.isActive == true { break }
             } else {
-                if accountSummary != nil { break }
+                if fetched, accountSummary != nil { break }
             }
         }
 #endif
@@ -632,19 +635,24 @@ extension CredentialsManager {
 
     /// Silent poller path: never throws. On failure keeps the last good summary and only
     /// raises `accountSummaryLastFetchFailed`.
-    private func fetchAccountSummary() async {
-        guard isValidCredentialImported else { return }
+    /// Returns whether the fetch succeeded.
+    private func fetchAccountSummary() async -> Bool {
+        guard isValidCredentialImported else { return false }
 #if os(macOS)
         // On gRPC failure keep the last good summary; only flag the failure.
         do {
             accountSummary = try await grpcManager.accountSummary()
             accountSummaryLastFetchFailed = false
+            return true
         } catch {
             accountSummaryLastFetchFailed = true
             logger.error(
                 "fetchAccountSummary (macOS) failed operation=accountSummary \(Self.sanitizedAccountSummaryErrorLog(error))"
             )
+            return false
         }
+#else
+        return false
 #endif
     }
 

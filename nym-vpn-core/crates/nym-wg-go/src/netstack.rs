@@ -12,8 +12,7 @@ use std::{
 };
 
 use nym_crypto::asymmetric::x25519;
-#[cfg(windows)]
-use nym_windows::net::AddressFamily;
+use zeroize::Zeroizing;
 
 use super::{
     Error, LoggingCallback, PeerConfig, PeerEndpointUpdate, Result, uapi::UapiConfigBuilder,
@@ -29,9 +28,6 @@ pub struct InterfaceConfig {
     pub local_addrs: Vec<IpAddr>,
     pub dns_addrs: Vec<IpAddr>,
     pub mtu: u16,
-    /// Mark used for mark-based routing.
-    #[cfg(target_os = "linux")]
-    pub fwmark: Option<u32>,
     #[cfg(feature = "amnezia")]
     pub azwg_config: Option<AmneziaConfig>,
 }
@@ -43,8 +39,6 @@ impl fmt::Debug for InterfaceConfig {
             .field("local_addrs", &self.local_addrs)
             .field("dns_addrs", &self.dns_addrs)
             .field("mtu", &self.mtu);
-        #[cfg(target_os = "linux")]
-        d.field("fwmark", &self.fwmark);
         #[cfg(feature = "amnezia")]
         d.field("azwg_config", &self.azwg_config);
         d.finish()
@@ -59,17 +53,13 @@ pub struct Config {
 }
 
 impl Config {
-    fn into_uapi_config(self) -> Vec<u8> {
-        let mut config_builder = UapiConfigBuilder::new();
+    /// Returns nul-terminated UAPI configuration
+    fn into_uapi_config(self) -> Zeroizing<Vec<u8>> {
+        let mut config_builder = UapiConfigBuilder::default();
         config_builder.add(
             "private_key",
-            self.interface.keypair.private_key().to_bytes().as_ref(),
+            self.interface.keypair.private_key().as_bytes().as_ref(),
         );
-
-        #[cfg(target_os = "linux")]
-        if let Some(fwmark) = self.interface.fwmark {
-            config_builder.add("fwmark", fwmark.to_string().as_str());
-        }
 
         #[cfg(feature = "amnezia")]
         if let Some(azwg_config) = &self.interface.azwg_config {
@@ -83,7 +73,7 @@ impl Config {
             }
         }
 
-        config_builder.into_bytes()
+        config_builder.into_bytes_with_nul()
     }
 }
 
@@ -124,7 +114,8 @@ impl Tunnel {
             .map_err(|_| Error::ConvertToCString("interface local addrs"))?;
         let dns_addrs = CString::new(to_comma_separated_addrs(&config.interface.dns_addrs))
             .map_err(|_| Error::ConvertToCString("interface dns addrs"))?;
-        let settings = CString::new(config.into_uapi_config())
+        let uapi_config = config.into_uapi_config();
+        let settings = CStr::from_bytes_with_nul(&uapi_config)
             .map_err(|_| Error::ConvertToCString("uapi config"))?;
 
         let tunnel_handle = unsafe {
@@ -154,11 +145,12 @@ impl Tunnel {
 
     /// Update the endpoints of peers matched by public key.
     pub fn update_peers(&mut self, peer_updates: &[PeerEndpointUpdate]) -> Result<()> {
-        let mut config_builder = UapiConfigBuilder::new();
+        let mut config_builder = UapiConfigBuilder::default();
         for peer_update in peer_updates {
             peer_update.append_to(&mut config_builder);
         }
-        let settings = CString::new(config_builder.into_bytes())
+        let uapi_config = config_builder.into_bytes_with_nul();
+        let settings = CStr::from_bytes_with_nul(&uapi_config)
             .map_err(|_| Error::ConvertToCString("peer update config"))?;
         let ret_code = unsafe { wgNetSetConfig(self.tunnel_handle, settings.as_ptr()) };
 
@@ -319,13 +311,6 @@ impl Tunnel {
     pub fn bump_sockets(&mut self) {
         unsafe { wgNetBumpSockets(self.tunnel_handle) }
     }
-
-    /// Re-bind tunnel socket to the new network interface.
-    /// Pass 0 for the interface to bind to blackhole.
-    #[cfg(windows)]
-    pub fn rebind_tunnel_socket(&mut self, address_family: AddressFamily, interface_index: u32) {
-        unsafe { wgNetRebindTunnelSocket(address_family.to_af_family(), interface_index) }
-    }
 }
 
 impl Drop for Tunnel {
@@ -479,13 +464,6 @@ unsafe extern "C" {
     /// Re-attach wireguard-go to the tunnel interface.
     #[cfg(target_os = "ios")]
     unsafe fn wgNetBumpSockets(net_tunnel_handle: i32);
-
-    /// Re-bind tunnel socket to the new interface.
-    ///
-    /// - `family` - address family
-    /// - `interface_index` - index of network interface to which the tunnel socket should be bound to. Pass 0 to bind to blackhole.
-    #[cfg(windows)]
-    unsafe fn wgNetRebindTunnelSocket(address_family: u16, interface_index: u32);
 
     /// Frees a pointer allocated by the go runtime - useful to free return value of wgGetConfig
     unsafe fn wgFreePtr(ptr: *mut c_void);

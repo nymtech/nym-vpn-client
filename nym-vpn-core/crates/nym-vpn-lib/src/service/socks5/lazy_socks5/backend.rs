@@ -4,7 +4,7 @@
 //! Lifecycle of the Nym mixnet client behind the lazy SOCKS5 wrapper.
 
 use super::{LazySocks5, LazySocks5Error, SharedState};
-use nym_gateway_directory::ScoreValue;
+use nym_gateway_directory::{GatewayFilters, ScoreValue};
 use nym_sdk::mixnet::{MixnetClientBuilder, Socks5, StoragePaths};
 use nym_vpn_lib_types::{TunnelState, TunnelType};
 use rand::seq::IndexedRandom;
@@ -103,6 +103,14 @@ impl LazySocks5 {
                 "Using network environment: {}",
                 network_details.network_name
             );
+        }
+
+        // Without these the SDK looks gateways up with a client of its own that only knows the
+        // first nym-api address.
+        if let Some(ref topology_service) = shared.config.topology_service {
+            builder = builder
+                .custom_topology_provider(Box::new(topology_service.make_topology_provider()))
+                .with_nym_api_client(topology_service.nym_api_client());
         }
 
         // Configure gateway if specified
@@ -419,8 +427,17 @@ impl LazySocks5 {
         let mut medium_score_nodes = Vec::new();
         let mut excluded_by_score = 0;
 
+        let filters = GatewayFilters::from(
+            &shared
+                .config
+                .excluded_gateway_selectors_manager
+                .get_filters()
+                .await,
+        );
+
         for (node, nr_address, socks5_score) in nymnodes
             .into_iter()
+            .filter(|gw| gw.matches_all_filters(None, &filters))
             .filter_map(|gw| {
                 // Check if node has Network Requester address first
                 // No NR address, skip
@@ -531,7 +548,7 @@ mod tests {
     #[tokio::test]
     async fn test_gateway_cache_handle_not_provided() {
         // Test that random NR selection fails gracefully without gateway cache
-        let mut config = create_test_config();
+        let mut config = create_test_config().await;
         config.network_requester_address = None; // Request random
         config.gateway_cache_handle = None; // But no cache handle provided
 

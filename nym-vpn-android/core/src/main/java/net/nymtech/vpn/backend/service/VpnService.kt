@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import net.nymtech.vpn.backend.Tunnel
 import net.nymtech.vpn.backend.VpnConnectivityBridge
 import net.nymtech.vpn.backend.api.VpnServiceApi
@@ -99,6 +98,8 @@ class VpnService :
 	private lateinit var connectivity: VpnConnectivityBridge
 	private lateinit var api: VpnServiceApi
 
+	private fun systemBlocksWithoutVpn(): Boolean? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) isAlwaysOn && isLockdownEnabled else null
+
 	override fun onCreate() {
 		super.onCreate()
 
@@ -123,7 +124,7 @@ class VpnService :
 			service = this,
 			scope = ioScope,
 		)
-		api = VpnServiceApiImpl(core = core, events = events)
+		api = VpnServiceApiImpl(core = core, events = events, lockdownProbe = ::systemBlocksWithoutVpn)
 
 		Timber.tag(TAG).i("ServiceCreated")
 		_events.tryEmit(VpnServiceEvent.Log("VpnService created"))
@@ -146,8 +147,10 @@ class VpnService :
 			getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(competingVpnCallback)
 		}
 
-		runCatching { runBlocking(Dispatchers.IO) { core.disconnectLocked() } }
+		core.release()
 		runCatching { ioScope.cancel() }
+		// Separate scope so the core is still told to disconnect after ioScope is cancelled.
+		CoroutineScope(Dispatchers.IO).launch { core.disconnectCore() }
 
 		tun.closeInterfaceSafely()
 		foreground.stopForegroundSafely()
@@ -206,8 +209,8 @@ class VpnService :
 		foreground.cancelForegroundNotificationSafely()
 
 		tun.closeInterfaceSafely()
-		runBlocking(Dispatchers.IO) { runCatching { core.disconnectBestEffort("revoke") } }
-		stopSelf()
+		// super.onRevoke() calls stopSelf(); if that cancels this job, onDestroy disconnects the core.
+		ioScope.launch { core.disconnectBestEffort("revoke") }
 
 		super.onRevoke()
 	}

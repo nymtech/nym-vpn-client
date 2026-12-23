@@ -309,6 +309,8 @@ async fn authenticate_with_prompt(
 
     if auth_result.is_authorized {
         Ok(())
+    } else if auth_result.is_challenge {
+        Err(AuthenticationError::NoAuthenticationAgent)
     } else {
         Err(AuthenticationError::AuthorizationDenied)
     }
@@ -422,6 +424,7 @@ mod tests {
 
     struct MockPrompter {
         is_authorized: bool,
+        is_challenge: bool,
     }
 
     #[async_trait::async_trait]
@@ -432,7 +435,7 @@ mod tests {
         ) -> Result<AuthorizationResult, AuthenticationError> {
             Ok(AuthorizationResult {
                 is_authorized: self.is_authorized,
-                is_challenge: Default::default(),
+                is_challenge: self.is_challenge,
                 details: Default::default(),
             })
         }
@@ -513,6 +516,7 @@ mod tests {
             getsockopt(&server, PeerCredentials).unwrap(),
             MockPrompter {
                 is_authorized: true,
+                is_challenge: false,
             },
         )
         .await
@@ -526,11 +530,27 @@ mod tests {
             getsockopt(&server, PeerCredentials).unwrap(),
             MockPrompter {
                 is_authorized: false,
+                is_challenge: false,
             },
         )
         .await
         .unwrap_err();
         assert!(matches!(err, AuthenticationError::AuthorizationDenied));
+    }
+
+    #[tokio::test]
+    async fn no_agent_for_prompt() {
+        let (_, server) = UnixStream::pair().unwrap();
+        let err = authenticate_with_prompt(
+            getsockopt(&server, PeerCredentials).unwrap(),
+            MockPrompter {
+                is_authorized: false,
+                is_challenge: true,
+            },
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(err, AuthenticationError::NoAuthenticationAgent));
     }
 
     #[test]

@@ -15,7 +15,7 @@ test.describe('Settings', () => {
   });
 
   test('renders all settings correctly', async () => {
-    await expect(settingsPage.row('Account')).toBeVisible();
+    await expect(settingsPage.row('Your account')).toBeVisible();
     await expect(settingsPage.row('Support &')).toBeVisible();
     await expect(settingsPage.row('Kill switch')).toBeVisible();
     await expect(settingsPage.row('Block ads')).toBeVisible();
@@ -23,15 +23,158 @@ test.describe('Settings', () => {
     await expect(settingsPage.row('Bypass LAN')).toBeVisible();
     await expect(settingsPage.row('Customize DNS')).toBeVisible();
     await expect(settingsPage.row('Anti-censorship')).toBeVisible();
+    await expect(settingsPage.row('Connection profiles')).toBeVisible();
+    await expect(settingsPage.row('Mixnet tuning')).toBeVisible();
     await expect(settingsPage.row('App & wallet proxy')).toBeVisible();
-    await expect(settingsPage.row('Launch on')).toBeVisible();
+    await expect(settingsPage.row('Launch at startup')).toBeVisible();
     await expect(settingsPage.row('Appearance')).toBeVisible();
     await expect(settingsPage.row('Data, privacy')).toBeVisible();
     await expect(settingsPage.row('Legal')).toBeVisible();
+    await expect(settingsPage.logoutButton).toBeVisible();
     await expect(settingsPage.quitButton).toBeVisible();
     await expect(settingsPage.appVersion).toBeVisible();
     await expect(settingsPage.daemonVersion).toBeVisible();
     await expect(settingsPage.networkName).toHaveText('mainnet');
+  });
+
+  test('search keeps matches under their section with their description', async ({
+    page,
+  }) => {
+    await settingsPage.search('dns');
+    await expect(settingsPage.row('Customize DNS')).toBeVisible();
+    await expect(page.getByText('Connection', { exact: true })).toBeVisible();
+    await expect(settingsPage.row('Kill switch')).toBeHidden();
+
+    await settingsPage.search('kill');
+    await expect(settingsPage.row('Kill switch')).toContainText(
+      'Always on to protect your data',
+    );
+    await expect(settingsPage.quitButton).toBeHidden();
+  });
+
+  test('search matches a row by its description', async () => {
+    await settingsPage.search('local network');
+    await expect(settingsPage.row('Bypass LAN')).toBeVisible();
+    await expect(settingsPage.row('Kill switch')).toBeHidden();
+  });
+
+  test('search on a section heading keeps the whole section', async () => {
+    await settingsPage.search('routing');
+    await expect(settingsPage.row('Split tunneling')).toBeVisible();
+    await expect(settingsPage.row('App & wallet proxy')).toBeVisible();
+    await expect(settingsPage.row('Legal')).toBeHidden();
+  });
+
+  test('search finds Log out and Quit like any other item', async () => {
+    await settingsPage.search('log out');
+    await expect(settingsPage.logoutButton).toBeVisible();
+    await expect(settingsPage.quitButton).toBeHidden();
+    await expect(settingsPage.noResults).toBeHidden();
+
+    await settingsPage.search('quit');
+    await expect(settingsPage.quitButton).toBeVisible();
+    await expect(settingsPage.logoutButton).toBeHidden();
+  });
+
+  test('search ignores accents and case in keywords', async () => {
+    await settingsPage.search('DÁRK');
+    await expect(settingsPage.row('Appearance')).toContainText(
+      'Includes Dark theme',
+    );
+  });
+
+  test('search skips settings a subpage shows only under a condition', async () => {
+    await settingsPage.search('tls');
+    await expect(settingsPage.row('Anti-censorship')).toBeHidden();
+
+    await settingsPage.search('socks');
+    await expect(settingsPage.row('Geo-exclusion')).toBeHidden();
+
+    await settingsPage.search('disguise');
+    await expect(settingsPage.row('Anti-censorship')).toBeHidden();
+  });
+
+  test('a keyword matches only at a word start', async () => {
+    await settingsPage.search('acket');
+    await expect(settingsPage.row('Mixnet tuning')).toBeHidden();
+
+    await settingsPage.search('pack');
+    await expect(settingsPage.row('Mixnet tuning')).toContainText(
+      'Includes Packet mixing',
+    );
+  });
+
+  // every keyword is shown on the subpage its row opens, except Dark and
+  // Light theme, which sit one tap deeper under Display theme
+  const keywordTargets: [keyword: string, row: string, via?: string][] = [
+    ['Background cover traffic rate', 'Mixnet tuning'],
+    ['Packet mixing', 'Mixnet tuning'],
+    ['Display theme', 'Appearance'],
+    ['Dark theme', 'Appearance', 'Display theme'],
+    ['Light theme', 'Appearance', 'Display theme'],
+    ['Language', 'Appearance'],
+    ['Your app errors & crashes', 'Data, privacy'],
+    ['Run diagnostics', 'Data, privacy'],
+  ];
+  for (const [keyword, row, via] of keywordTargets) {
+    test(`keyword "${keyword}" leads to the page that shows it`, async ({
+      page,
+    }) => {
+      await settingsPage.search(keyword);
+      await expect(settingsPage.row(row)).toContainText(`Includes ${keyword}`);
+      await settingsPage.openRow(row);
+      await expect(settingsPage.searchInput).toBeHidden();
+      if (via) {
+        await expect(settingsPage.row(via)).toBeVisible();
+        await settingsPage.openRow(via);
+      }
+      await expect(
+        page.getByText(keyword, { exact: true }).first(),
+      ).toBeVisible();
+    });
+  }
+
+  test('a row that matches on its own title shows no keyword hint', async () => {
+    await settingsPage.search('mix');
+    const row = settingsPage.row('Mixnet tuning');
+    await expect(row).toContainText('Customize traffic patterns');
+    await expect(row).not.toContainText('Includes');
+  });
+
+  test('Log out asks first: Cancel keeps the account, Log out ends it', async () => {
+    await settingsPage.logoutButton.click();
+    await expect(settingsPage.logoutDialogTitle).toBeVisible();
+    await expect(settingsPage.logoutDialog).toContainText(
+      "Without your passphrase, you can't log back in.",
+    );
+
+    await settingsPage.logoutDialog
+      .getByRole('button', { name: 'Cancel' })
+      .click();
+    await expect(settingsPage.logoutDialogTitle).toBeHidden();
+    await expect(settingsPage.row('Your account')).toBeVisible();
+
+    await settingsPage.logout();
+    await expect(settingsPage.getStartedButton).toBeVisible();
+    await expect(settingsPage.logoutButton).toBeHidden();
+  });
+
+  test('search finds the account row by its own title', async () => {
+    await settingsPage.search('your account');
+    await expect(settingsPage.row('Your account')).toBeVisible();
+    await expect(settingsPage.noResults).toBeHidden();
+  });
+
+  test('search with no match shows no results and clearing restores the list', async () => {
+    await settingsPage.search('zzz');
+    await expect(settingsPage.noResults).toBeVisible();
+    await expect(settingsPage.quitButton).toBeHidden();
+
+    await settingsPage.search('');
+    await expect(settingsPage.noResults).toBeHidden();
+    await expect(settingsPage.row('Your account')).toBeVisible();
+    await expect(settingsPage.row('Legal')).toBeVisible();
+    await expect(settingsPage.quitButton).toBeVisible();
   });
 
   test('closes settings screen correctly', async ({ page }) => {
@@ -84,7 +227,6 @@ test.describe('Settings - anti censorship', () => {
 
   test('renders anti censorship settings correctly', async () => {
     await expect(settingsPage.bridgeModeGroup).toBeVisible();
-    await expect(settingsPage.amneziaToggle).toBeVisible();
     await expect(settingsPage.stealthApiToggle).toBeVisible();
   });
 
@@ -98,12 +240,5 @@ test.describe('Settings - anti censorship', () => {
 
     await expect(auto).toHaveAttribute('aria-checked', 'true');
     await expect(off).toHaveAttribute('aria-checked', 'false');
-  });
-
-  test('keeps AmneziaWG locked on', async () => {
-    const amneziaSwitch = settingsPage.amneziaToggle.getByRole('switch');
-
-    await expect(amneziaSwitch).toBeChecked();
-    await expect(amneziaSwitch).toBeDisabled();
   });
 });

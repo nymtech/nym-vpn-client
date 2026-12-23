@@ -1,0 +1,78 @@
+[package]
+name = "nym-secure-enclave"
+description = "A secure key storage crate for managing encryption keys"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync", "rt"] }
+tracing.workspace = true
+typed-builder.workspace = true
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+zeroize.workspace = true
+
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+uniffi.workspace = true
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+block2.workspace = true
+libc.workspace = true
+objc2.workspace = true
+objc2-foundation = { workspace = true, features = [
+    "std",
+    "NSError",
+    "NSString",
+] }
+objc2-local-authentication = { workspace = true, features = [
+    "std",
+    "block2",
+    "LAContext",
+    "LAError",
+    "objc2-security",
+] }
+tokio-util = { workspace = true, features = ["rt"] }
+objc2-core-foundation = { workspace = true, features = [
+    "std",
+    "CFBase",
+    "CFData",
+    "CFDictionary",
+    "CFError",
+    "CFNumber",
+    "CFString",
+] }
+objc2-security = { workspace = true, features = [
+    "std",
+    "SecAccessControl",
+    "SecBase",
+    "SecItem",
+    "SecKey",
+] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+aes-gcm = { workspace = true, features = ["zeroize"] }
+rand.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security_Cryptography",
+    "Win32_System_TpmBaseServices",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+base64.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-util", "net"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

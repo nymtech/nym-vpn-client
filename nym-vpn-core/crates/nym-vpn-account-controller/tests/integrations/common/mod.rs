@@ -6,11 +6,12 @@ use std::{sync::OnceLock, time::Duration};
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
 use nym_offline_monitor::{Connectivity, ConnectivityMonitor};
+use nym_vpn_account::VpnAccount;
 use nym_vpn_account_controller::{
     AccountCommandSender, AccountController, AccountControllerChannels, AccountControllerClients,
     AccountControllerConfig, AccountStateReceiver, NyxdClient,
 };
-use nym_vpn_api_client::{VpnApiClient, types::VpnAccount};
+use nym_vpn_api_client::VpnApiClient;
 use nym_vpn_lib_types::{AccountControllerState, Mnemonic, StorableAccount, StoredAccountMode};
 use nym_vpn_network_config::Network;
 use nym_vpn_store::{
@@ -22,7 +23,7 @@ use wiremock::{Mock, MockServer};
 use crate::common::credential_proxy::MockCredentialProxy;
 use nym_vpn_api_client::api_urls_to_urls;
 use tokio::{
-    sync::{broadcast, mpsc, watch},
+    sync::{mpsc, watch},
     task::JoinHandle,
 };
 use tokio_util::sync::{CancellationToken, DropGuard};
@@ -177,9 +178,9 @@ impl nym_vpn_store::account_summary::AccountSummaryStorage for MockEphemeralStor
 
     async fn store_summary(
         &self,
-        account: nym_vpn_lib_types::VpnAccountSummary,
+        summary: &nym_vpn_lib_types::VpnAccountSummary,
     ) -> Result<(), Self::StorageError> {
-        self.summary_storage.store_summary(account).await
+        self.summary_storage.store_summary(summary).await
     }
 
     async fn remove_summary(&self) -> Result<(), Self::StorageError> {

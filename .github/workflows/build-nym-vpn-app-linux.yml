@@ -45,7 +45,7 @@ jobs:
             deb_arch: "amd64"
             app_image_arch: "amd64"
             bin_arch: "x64"
-          - os: "ubuntu-22.04-arm"
+          - os: "ubuntu-22.04-8c-arm"
             arch: "aarch64"
             deb_arch: "arm64"
             app_image_arch: "aarch64"
@@ -70,7 +70,7 @@ jobs:
             libsoup-3.0-dev libjavascriptcoregtk-4.1-dev desktop-file-utils xdg-utils
 
       - name: Install rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: rustfmt, clippy
@@ -81,7 +81,7 @@ jobs:
           crate: cargo-license
 
       - name: Install Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 

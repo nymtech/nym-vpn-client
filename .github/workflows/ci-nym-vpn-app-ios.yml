@@ -37,11 +37,11 @@ jobs:
         uses: ./.github/actions/setup-sccache
 
       - name: Install rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: rustfmt, clippy
-          targets: aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim, x86_64-apple-ios
 
       - name: Install Protoc
         uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3.0.0
@@ -49,7 +49,7 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GOLANG_VERSION }}
           cache-dependency-path: wireguard/libwg/go.sum
@@ -96,23 +96,16 @@ jobs:
 
       - name: Build iOS (Debug, unsigned)
         working-directory: nym-vpn-apple
+        # Build for the simulator SDK, not a simulator device: the newest simulator
+        # runtime on the runner can be one that this Xcode can't use. Build only the
+        # architecture that "Build core" built the core library for.
         run: |
           set -euo pipefail
-
-          SIM_NAME=$(xcrun simctl list devices available -j | jq -r '
-            .devices
-            | to_entries
-            | map(select(.key | contains("iOS")))
-            | sort_by(.key)
-            | last
-            | .value[0].name
-          ')
-
-          echo "📱 Picked iOS simulator: $SIM_NAME"
 
           xcodebuild -workspace "NymVPN.xcworkspace" \
            -scheme "NymVPN" \
            -configuration Debug \
-           -destination "platform=iOS Simulator,name=$SIM_NAME" \
-           ONLY_ACTIVE_ARCH=YES \
+           -destination "generic/platform=iOS Simulator" \
+           ARCHS="$(uname -m)" \
+           ONLY_ACTIVE_ARCH=NO \
            build 2>&1 | xcbeautify --renderer github-actions

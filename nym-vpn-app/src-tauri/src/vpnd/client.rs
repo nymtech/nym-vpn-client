@@ -14,7 +14,9 @@ use super::{
     events::{ConflictDetected, DiagnosticsSuggestedReason, MixnetEvent},
     gateway::{Gateway, GatewayType, RecentGateways, parse_gateways},
     tentative_gateways::TentativeGateways,
-    tunnel::{BridgeMode, FrontingMode, Profile, SplitApp, TunnelState},
+    tunnel::{
+        BridgeMode, BridgeTransport, ConnectingRoute, FrontingMode, Profile, SplitApp, TunnelState,
+    },
 };
 
 use anyhow::Result;
@@ -314,6 +316,23 @@ impl VpndClient {
             lib::TunnelEvent::Pairing(event) => {
                 debug!("pairing event: {event}");
             }
+            lib::TunnelEvent::ApiRoutesChanged(routes) => {
+                trace!("api routes event {:?}", routes);
+                // one line is shown, for the more indirect of the two clients; direct is not
+                // forwarded, the screen works out when a route landed from the connect finishing
+                let route = match (routes.vpn_api, routes.nym_api) {
+                    (lib::ApiRoute::Relay, _) | (_, lib::ApiRoute::Relay) => {
+                        Some(ConnectingRoute::Relay)
+                    }
+                    (lib::ApiRoute::Front, _) | (_, lib::ApiRoute::Front) => {
+                        Some(ConnectingRoute::Front)
+                    }
+                    _ => None,
+                };
+                if route.is_some() {
+                    app.emit_connecting_route(route);
+                }
+            }
         }
         Ok(())
     }
@@ -418,6 +437,19 @@ impl VpndClient {
 
         vpnd.set_fronting_mode(mode.into())
             .or_else(async |e| self.handle_rpc_error("set_fronting_mode", e).await)
+            .await
+    }
+
+    /// Pin bridge connections to one transport, or clear back to automatic fallback
+    #[instrument(skip_all)]
+    pub async fn set_transport_preference(
+        &self,
+        transport: Option<BridgeTransport>,
+    ) -> Result<(), VpndError> {
+        let mut vpnd = self.vpnd().await?;
+
+        vpnd.set_transport_preference(transport.map(Into::into))
+            .or_else(async |e| self.handle_rpc_error("set_transport_preference", e).await)
             .await
     }
 
@@ -1270,6 +1302,54 @@ impl VpndClient {
         vpnd.set_geo_exclusion_excluded_countries(countries)
             .or_else(async |e| {
                 self.handle_rpc_error("set_geo_exclusion_excluded_countries", e)
+                    .await
+            })
+            .await
+    }
+
+    /// Get the gateways, countries and regions the user excluded from gateway selection
+    #[instrument(skip_all)]
+    pub async fn excluded_gateway_selectors(&self) -> Result<Vec<lib::GatewaySelector>, VpndError> {
+        let mut vpnd = self.vpnd().await?;
+
+        let excluded = vpnd
+            .get_excluded_gateway_selectors()
+            .or_else(async |e| {
+                self.handle_rpc_error("get_excluded_gateway_selectors", e)
+                    .await
+            })
+            .await?;
+
+        Ok(excluded.excluded)
+    }
+
+    /// Exclude a gateway, country or region from gateway selection
+    #[instrument(skip(self))]
+    pub async fn add_excluded_gateway_selector(
+        &self,
+        selector: lib::GatewaySelector,
+    ) -> Result<(), VpndError> {
+        let mut vpnd = self.vpnd().await?;
+
+        vpnd.add_excluded_gateway_selector(selector)
+            .or_else(async |e| {
+                self.handle_rpc_error("add_excluded_gateway_selector", e)
+                    .await
+            })
+            .await
+    }
+
+    /// Allow an excluded gateway, country or region to be selected again
+    #[instrument(skip(self))]
+    pub async fn remove_excluded_gateway_selector(
+        &self,
+        selector: lib::GatewaySelector,
+    ) -> Result<(), VpndError> {
+        let mut vpnd = self.vpnd().await?;
+
+        vpnd.remove_excluded_gateway_selector(selector)
+            .or_else(async |e| {
+                self.handle_rpc_error("remove_excluded_gateway_selector", e)
                     .await
             })
             .await

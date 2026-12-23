@@ -205,7 +205,7 @@ fun NavBar(
 			)
 
 			route.startsWith(Route.Account::class.qualifiedName!!) -> NavBarState.WithBack(
-				titleRes = R.string.account_title,
+				titleRes = R.string.settings_your_account_title,
 				onBack = { navController.safePopBackStack() },
 			)
 
@@ -214,9 +214,16 @@ fun NavBar(
 				onBack = { navController.safePopBackStack() },
 			)
 
+			route.startsWith(Route.QrScan::class.qualifiedName!!) -> NavBarState.Hidden
+
+			route.startsWith(Route.PairingSignIn::class.qualifiedName!!) -> NavBarState.WithBack(
+				titleRes = R.string.pairing_sign_in_nav_title,
+				onBack = { navController.safePopBackStack() },
+			)
+
 			route.startsWith(Route.MixnetTuning::class.qualifiedName!!) -> NavBarState.WithBack(
 				titleRes = R.string.settings_mixnet_tuning_title,
-				onBack = { navController.safePopBackStack() },
+				onBack = { onBackClick(Route.MixnetTuning) },
 			)
 
 			route.startsWith(Route.Diagnostic::class.qualifiedName!!) -> NavBarState.WithBack(

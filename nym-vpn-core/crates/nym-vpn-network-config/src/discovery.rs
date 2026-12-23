@@ -127,6 +127,7 @@ mod tests {
         fetcher::Fetcher,
         system_messages::Properties,
     };
+    use pretty_assertions::assert_eq;
 
     use std::collections::HashMap;
 
@@ -194,8 +195,11 @@ mod tests {
             .await
             .unwrap();
 
-        // Only compare the base fields
-        assert_eq!(discovery.network_name, fetched.network_name);
+        let mut expected = serde_json::to_value(&discovery).unwrap();
+        let mut actual = serde_json::to_value(&fetched).unwrap();
+        expected.sort_all_objects();
+        actual.sort_all_objects();
+        assert_eq!(expected, actual);
     }
 
     #[test]

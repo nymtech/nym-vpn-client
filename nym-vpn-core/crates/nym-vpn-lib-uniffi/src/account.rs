@@ -3,7 +3,7 @@
 
 use crate::{
     environment::NymEnvironment, error::VpnError, offline_monitor::NymOfflineMonitor,
-    vpn_service::TunnelStatusListener,
+    vpn_api_client::NymVpnApiClient, vpn_service::TunnelStatusListener,
 };
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
@@ -26,7 +26,7 @@ use nym_vpn_lib::storage::VpnClientOnDiskStorage;
 use nym_vpn_lib_types::{
     AccountControllerState, AutologinResponse, DeeplinkClient, DeeplinkKind, GetDeeplinkParams,
     QrPairingConfirmation, QrUrl, RegisterAccountRequest, RegisterAccountResponse, StorableAccount,
-    StoreAccountRequest, StoredAccountMode, TunnelEvent, UserAgent, VpnAccountSummary,
+    StoreAccountRequest, StoredAccountMode, TunnelEvent, VpnAccountSummary,
 };
 
 struct State {
@@ -50,8 +50,8 @@ impl NymAccountController {
     #[uniffi::constructor]
     pub async fn new(
         data_dir: PathBuf,
-        user_agent: UserAgent,
         network_env: Arc<NymEnvironment>,
+        vpn_api_client: Arc<NymVpnApiClient>,
         offline_monitor: Arc<NymOfflineMonitor>,
         event_listener: Arc<dyn TunnelStatusListener>,
     ) -> Result<Self, VpnError> {
@@ -78,14 +78,7 @@ impl NymAccountController {
             tokio::spawn(bandwidth_controller.run(shutdown_token.child_token().into()));
 
         // AC setup
-        let nym_vpn_api_client = nym_vpn_api_client::VpnApiClient::from_network(
-            network_env.inner().nym_network_details(),
-            Some(user_agent.into()),
-        )
-        .await
-        .map_err(|err| VpnError::InternalError {
-            details: err.to_string(),
-        })?;
+        let nym_vpn_api_client = vpn_api_client.provider.get_client().await;
 
         let nyxd_client = NyxdClient::new(network_env.inner());
         let account_controller_config = nym_vpn_account_controller::AccountControllerConfig {
@@ -332,6 +325,19 @@ impl NymAccountController {
             .map_err(VpnError::from)
     }
 
+    /// Redeems a free pass code on the signed-in account, then refreshes the account state.
+    pub async fn redeem_freepass(&self, code: String) -> Result<(), VpnError> {
+        self.account_command_sender.apply_freepass(code).await?;
+        if let Err(err) = self
+            .account_command_sender
+            .refresh_account_state(true)
+            .await
+        {
+            tracing::warn!("Failed to refresh account after redeeming free pass: {err}");
+        }
+        Ok(())
+    }
+
     /// The signed Apple introductory-offer eligibility token for the signed-in account, asked
     /// right before `product.purchase` with the store product id and the customer's
     /// `appTransactionID`. A token is returned only when the account may not be offered a free
@@ -361,10 +367,10 @@ impl NymAccountController {
         Ok(())
     }
 
-    /// Generate the account mnemonic locally and store it.
-    pub async fn create_account(&self) -> Result<(), VpnError> {
+    /// Generate the account mnemonic locally and store it, after redeeming the free pass if given.
+    pub async fn create_account(&self, freepass: Option<String>) -> Result<(), VpnError> {
         self.account_command_sender
-            .create_account_command()
+            .create_account_command(freepass)
             .await
             .map_err(VpnError::from)
     }

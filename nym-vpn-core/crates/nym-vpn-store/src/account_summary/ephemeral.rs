@@ -21,8 +21,8 @@ impl AccountSummaryStorage for InMemoryAccountSummaryStorage {
         Ok(self.summary.lock().await.clone())
     }
 
-    async fn store_summary(&self, account: VpnAccountSummary) -> Result<(), Self::StorageError> {
-        *self.summary.lock().await = Some(account);
+    async fn store_summary(&self, summary: &VpnAccountSummary) -> Result<(), Self::StorageError> {
+        *self.summary.lock().await = Some(summary.clone());
         Ok(())
     }
 

@@ -18,13 +18,12 @@ use std::{
 #[cfg(unix)]
 use std::{os::fd::RawFd, sync::Arc};
 
-use futures::{FutureExt, StreamExt, future::Fuse};
+use futures::{FutureExt, future::Fuse};
 #[cfg(any(target_os = "ios", target_os = "android"))]
 use ipnetwork::{IpNetwork, Ipv4Network, Ipv6Network};
 #[cfg(target_os = "linux")]
 use nix::sys::socket::{SetSockOpt, sockopt::Mark};
 use nym_bandwidth_controller::requests::BandwidthControllerRequestSender;
-use nym_bridges::types::TransportAssociation;
 use nym_gateway_directory::{
     GatewayCacheHandle, GatewayClient, GatewayMinPerformance, NodeIdentity,
 };
@@ -39,7 +38,6 @@ use tun::AsyncDevice;
 #[cfg(windows)]
 use windows::Win32::NetworkManagement::Ndis::NET_LUID_LH;
 
-use nym_authenticator_client::AuthClientMixnetListenerHandle;
 use nym_common::{ErrorExt, trace_err_chain};
 use nym_connection_monitor::{
     ConnectionEvent, ConnectionMonitor, ConnectionStatusEvent, IcmpProbe, IcmpProbeConfig,
@@ -50,20 +48,25 @@ use nym_registration_client::{
     RegistrationClientBuilderConfig, RegistrationClientError, RegistrationMode,
     RegistrationNymNode, RegistrationResult, WireguardRegistrationResult,
 };
+use nym_validator_client::nym_api::NymApiClientExt;
 use nym_vpn_account_controller::{AccountCommandSender, AccountStateReceiver};
 use nym_vpn_api_client::SkewManager;
 use nym_vpn_lib_types::{
-    AccountControllerError, BridgeAddress, BridgeTransport, ConnectionData, ErrorStateReason,
-    EstablishConnectionData, GatewayLightInfo, MixnetConnectionData, NymAddress,
-    TunnelConnectionData, TunnelType, WireguardConnectionData, WireguardNode,
+    AccountControllerError, ConnectionData, ErrorStateReason, EstablishConnectionData,
+    GatewayLightInfo, MixnetConnectionData, NymAddress, TunnelConnectionData, TunnelType,
+    WireguardConnectionData, WireguardNode,
 };
 
+#[cfg(target_os = "android")]
+use super::dns_options_resolver::DnsOptionsResolver;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use super::route_handler::{RouteHandler, RoutingConfig};
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use super::tun_ipv6;
 #[cfg(any(target_os = "ios", target_os = "android"))]
 use super::tun_name;
+#[cfg(any(target_os = "ios", target_os = "android"))]
+use super::tunnel::wireguard::connected_tunnel::NetstackTunnelOptions;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 use super::tunnel::wireguard::connected_tunnel::TunTunTunnelOptions;
 #[cfg(windows)]
@@ -72,7 +75,7 @@ use super::{
     Error, NymConfig, Result, TunnelInterface, TunnelMetadata, TunnelSettings,
     tunnel::{
         self, AnyTunnelHandle, SelectedGateways, Tombstone,
-        wireguard::connected_tunnel::{NetstackTunnelOptions, TunnelOptions},
+        wireguard::connected_tunnel::TunnelOptions,
     },
 };
 #[cfg(target_os = "android")]
@@ -84,10 +87,10 @@ use crate::{
     bandwidth_monitor::BandwidthMonitor,
     mixnet::VpnTopologyServiceHandle,
     tunnel_state_machine::{
-        TunnelConstants, WireguardMultihopMode, account, ipv6_availability,
+        TunnelConstants, account, bridge_redial, ipv6_availability,
         tunnel::{
             gateway_provider::GatewayProvider,
-            mixnet, transports,
+            mixnet,
             wireguard::{
                 ConnectionData as WgConnectionData, MetadataEvent, MetadataReceiver,
                 connected_tunnel::ConnectedTunnel,
@@ -241,6 +244,8 @@ pub enum TunnelMonitorEvent {
         entry_gateway_id: NodeIdentity,
         /// Exit gateway used during the failed attempt.
         exit_gateway_id: NodeIdentity,
+        /// Bridge transport the entry gateway was reached through, if any.
+        bridge_transport: Option<nym_vpn_lib_types::BridgeTransport>,
     },
 }
 
@@ -275,6 +280,8 @@ pub struct TunnelParameters {
     /// Fall back from QUIC to TLS and SSH bridges.
     pub bridge_fallback: bool,
     pub user_agent: UserAgent,
+    #[cfg(target_os = "android")]
+    pub default_dns_servers: crate::default_dns_servers::DefaultDnsServers,
     #[cfg(not(target_os = "android"))]
     pub filtering_resolver_addr: SocketAddr,
 }
@@ -413,9 +420,11 @@ impl TunnelMonitor {
         }
 
         let user_agent = self.tunnel_parameters.user_agent.clone();
-        let gateway_directory_client =
-            GatewayClient::new(gateway_config.clone(), user_agent.clone())
-                .map_err(Error::GatewayDirectoryClient)?;
+        let gateway_directory_client = GatewayClient::with_vpn_api_client(
+            gateway_config.clone(),
+            self.tunnel_parameters.nym_config.vpn_api_client.clone(),
+            self.custom_topology_provider.nym_api_client(),
+        );
 
         self.gateway_provider
             .replace_gateway_client(gateway_directory_client)
@@ -429,7 +438,7 @@ impl TunnelMonitor {
 
                 let new_gateways = self
                     .shutdown_token
-                    .run_until_cancelled(self.gateway_provider.next())
+                    .run_until_cancelled(self.gateway_provider.next_selection())
                     .await
                     .ok_or(tunnel::Error::Cancelled)?
                     .ok_or(Error::GatewayProviderDown)?
@@ -488,16 +497,18 @@ impl TunnelMonitor {
         );
 
         let custom_topology_provider = self.custom_topology_provider.clone();
-        custom_topology_provider
-            .update_config(
-                mixnet_client_config
-                    .min_mixnode_performance
-                    .unwrap_or(DEFAULT_MIN_MIXNODE_PERFORMANCE),
-                mixnet_client_config
-                    .min_gateway_performance
-                    .unwrap_or(DEFAULT_MIN_GATEWAY_PERFORMANCE),
-            )
-            .await;
+        let thresholds_applied = custom_topology_provider.update_config(
+            mixnet_client_config
+                .min_mixnode_performance
+                .unwrap_or(DEFAULT_MIN_MIXNODE_PERFORMANCE),
+            mixnet_client_config
+                .min_gateway_performance
+                .unwrap_or(DEFAULT_MIN_GATEWAY_PERFORMANCE),
+        );
+        // The Mixnet registration client times its startup, which includes the topology fetch.
+        if self.tunnel_parameters.tunnel_settings.tunnel_type_used() == TunnelType::Mixnet {
+            thresholds_applied.await.ok();
+        }
 
         tracing::debug!(
             "Connecting to entry gateway: {}",
@@ -551,6 +562,7 @@ impl TunnelMonitor {
             .custom_topology_provider(Box::new(
                 self.custom_topology_provider.make_topology_provider(),
             ))
+            .nym_api_client(Some(self.custom_topology_provider.nym_api_client()))
             .network_env(nym_network)
             .cancel_token(self.shutdown_token.child_token());
 
@@ -564,6 +576,19 @@ impl TunnelMonitor {
         let shutdown_guard = self.shutdown_token.clone().drop_guard();
 
         let rc_builder = RegistrationClientBuilder::new(rc_builder_config);
+
+        // Only warms the shared nym-api client, the result is dropped: the start-up timer below would cancel its first request mid-walk.
+        if mode == RegistrationMode::Mixnet {
+            self.shutdown_token
+                .run_until_cancelled(
+                    self.custom_topology_provider
+                        .nym_api_client()
+                        .get_key_rotation_info(),
+                )
+                .await
+                .ok_or(tunnel::Error::Cancelled)?
+                .ok();
+        }
 
         let registration_client = Box::pin(rc_builder.build()).await?;
         let registration_result = Box::pin(registration_client.register()).await;
@@ -646,6 +671,10 @@ impl TunnelMonitor {
             tokio::sync::oneshot::channel::<MetadataEvent>();
         let (exit_metadata_tx, exit_metadata_rx) = tokio::sync::oneshot::channel::<MetadataEvent>();
 
+        #[cfg_attr(
+            not(any(target_os = "ios", target_os = "android")),
+            allow(unused_variables)
+        )]
         let (entry_metadata_addr_tx, entry_metadata_addr_rx) = tokio::sync::oneshot::channel();
         let (bridge_close_tx, mut bridge_close_rx) = mpsc::unbounded_channel();
 
@@ -685,9 +714,21 @@ impl TunnelMonitor {
                     .await?;
 
                 let bridge_close_tx = if self.tunnel_parameters.use_bridges {
-                    let (entry_bridge_addr, transport_fwd_handle) = self
-                        .start_bridges(&selected_gateways, bridge_close_tx)
-                        .await?;
+                    let (entry_bridge_addr, transport_fwd_handle) = bridge_redial::start_bridges(
+                        &selected_gateways,
+                        self.tunnel_parameters.bridge_fallback,
+                        self.tunnel_parameters
+                            .tunnel_settings
+                            .wireguard_tunnel_options
+                            .transport_preference,
+                        self.shutdown_token.child_token(),
+                        bridge_close_tx,
+                        #[cfg(target_os = "linux")]
+                        self.tunnel_parameters.tunnel_constants.fwmark,
+                        #[cfg(target_os = "android")]
+                        self.tun_provider.clone(),
+                    )
+                    .await?;
 
                     wg_tunnel_runtime.transport_fwd_handle = Some(transport_fwd_handle);
                     connection_data.entry_bridge_addr = Some(entry_bridge_addr);
@@ -704,31 +745,17 @@ impl TunnelMonitor {
                     connection_data,
                 );
 
-                let start_tunnel_result = match self
-                    .tunnel_parameters
-                    .tunnel_settings
-                    .wireguard_tunnel_options
-                    .multihop_mode
-                {
-                    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-                    WireguardMultihopMode::TunTun => {
-                        self.start_wireguard_tunnel(connected_tunnel).await?
-                    }
-                    WireguardMultihopMode::Netstack => {
-                        self.start_wireguard_netstack_tunnel(
-                            connected_tunnel,
-                            entry_metadata_addr_tx,
-                        )
-                        .await?
-                    }
-                };
-
-                let mixnet_client_token = wg_tunnel_runtime.mixnet_client_token();
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                let start_tunnel_result = self.start_wireguard_tunnel(connected_tunnel).await?;
+                #[cfg(any(target_os = "android", target_os = "ios"))]
+                let start_tunnel_result = self
+                    .start_wireguard_netstack_tunnel(connected_tunnel, entry_metadata_addr_tx)
+                    .await?;
 
                 (
                     start_tunnel_result,
                     Some(wg_tunnel_runtime),
-                    mixnet_client_token,
+                    None,
                     bridge_close_tx,
                 )
             }
@@ -832,6 +859,13 @@ impl TunnelMonitor {
             tunnel: tunnel_conn_data,
         });
 
+        let bridge_transport = match &connection_data.tunnel {
+            TunnelConnectionData::Wireguard(data) => {
+                data.entry_bridge_addr.as_ref().map(|addr| addr.transport)
+            }
+            TunnelConnectionData::Mixnet(_) => None,
+        };
+
         loop {
             tokio::select! {
                 event = tunnel_connection_monitor_rx.recv() => {
@@ -863,6 +897,7 @@ impl TunnelMonitor {
                                 self.send_event(TunnelMonitorEvent::ConnectionFailed {
                                     entry_gateway_id: selected_gateways.entry_gateway().identity(),
                                     exit_gateway_id: selected_gateways.exit_gateway().identity(),
+                                    bridge_transport,
                                 });
                                 break;
                             }
@@ -881,6 +916,7 @@ impl TunnelMonitor {
                         self.send_event(TunnelMonitorEvent::ConnectionFailed {
                             entry_gateway_id: selected_gateways.entry_gateway().identity(),
                             exit_gateway_id: selected_gateways.exit_gateway().identity(),
+                            bridge_transport: None,
                         });
                         break;
                     } else {
@@ -943,12 +979,6 @@ impl TunnelMonitor {
                 && let Err(err) = transport_fwd_handle.await
             {
                 tracing::error!("Failed to await transport forward handle: {}", err);
-            }
-
-            if let Some(authenticator_listener_handle) =
-                wg_tunnel_runtime.authenticator_listener_handle
-            {
-                authenticator_listener_handle.stop().await;
             }
         }
 
@@ -1183,68 +1213,37 @@ impl TunnelMonitor {
             }
         });
 
-        let (
-            entry_gateway_client,
-            exit_gateway_client,
-            entry_gateway_data,
-            exit_gateway_data,
-            authenticator_listener_handle,
-        ) = match registration_result {
-            WireguardRegistrationResult::Legacy(res) => (
-                Some(res.entry_gateway_client),
-                Some(res.exit_gateway_client),
-                res.entry_gateway_data,
-                res.exit_gateway_data,
-                Some(res.authenticator_listener_handle),
-            ),
-            WireguardRegistrationResult::LewesProtocol(res) => (
-                None,
-                None,
-                res.entry_gateway_data,
-                res.exit_gateway_data,
-                None,
-            ),
+        let (entry_gateway_data, exit_gateway_data) = match registration_result {
+            WireguardRegistrationResult::Legacy(res) => {
+                // Authenticator-based registration is no longer supported and should never be
+                // returned. The bandwidth monitor only talks to the metadata endpoint, so stop
+                // the mixnet client and carry on with the WireGuard configs.
+                tracing::error!(
+                    "Unexpected legacy (authenticator) WireGuard registration result, this should not happen"
+                );
+                res.authenticator_listener_handle.stop().await;
+                (res.entry_gateway_data, res.exit_gateway_data)
+            }
+            WireguardRegistrationResult::LewesProtocol(res) => {
+                (res.entry_gateway_data, res.exit_gateway_data)
+            }
         };
-
-        let gw_update_version = self
-            .tunnel_parameters
-            .nym_config
-            .network_rx
-            .borrow()
-            .gw_update_version();
 
         let bw = BandwidthMonitor::create(
             self.bandwidth_command_tx.clone(),
             self.skew_manager.clone(),
             selected_gateways,
-            entry_gateway_client,
-            exit_gateway_client,
             &entry_gateway_data,
             &exit_gateway_data,
             entry_signal_rx,
             exit_signal_rx,
-            gw_update_version,
             self.shutdown_token.clone(),
         );
-
-        let authenticator_listener_handle = match authenticator_listener_handle {
-            Some(handle) if bw.is_using_latest_client() => {
-                // We don't need the mixnet client anymore
-                tracing::info!(
-                    "Disconnecting mixnet client as we are using the latest bandwidth monitor"
-                );
-                handle.stop().await;
-                None
-            }
-            Some(handle) => Some(handle),
-            None => None,
-        };
         let bandwidth_monitor_handle = tokio::spawn(bw.run());
 
         let rt = WgTunnelRuntime {
             bandwidth_monitor_handle,
             transport_fwd_handle: None,
-            authenticator_listener_handle,
         };
 
         let connection_data = WgConnectionData {
@@ -1254,288 +1253,6 @@ impl TunnelMonitor {
         };
 
         Ok((connection_data, rt))
-    }
-
-    async fn start_bridges(
-        &self,
-        selected_gateways: &SelectedGateways,
-        bridge_close_tx: mpsc::UnboundedSender<()>,
-    ) -> Result<(BridgeAddress, JoinHandle<()>)> {
-        let (quic, fallback) = selected_gateways
-            .entry_gateway()
-            .bridge_candidates(self.tunnel_parameters.bridge_fallback);
-        let ipv4_only = |params: Vec<_>| -> Vec<_> {
-            params
-                .into_iter()
-                .map(transports::filter_bridge_params_ipv4_only)
-                .collect()
-        };
-        let (quic, fallback) = (ipv4_only(quic), ipv4_only(fallback));
-
-        // Attempt transport Connection. If successful a listening UDP connection is created
-        // and the bind address of that UDP listener is provided to the entry wireguard tunnel
-        // as the endpoint address.
-        tracing::info!("Establishing DVPN bridge tunnel");
-
-        #[cfg(target_os = "linux")]
-        let fwmark = self.tunnel_parameters.tunnel_constants.fwmark;
-        #[cfg(target_os = "android")]
-        let tun_provider = self.tun_provider.clone();
-        #[cfg(any(target_os = "linux", target_os = "android"))]
-        let on_bridge_socket_open = move |fd| {
-            #[cfg(target_os = "android")]
-            {
-                tracing::debug!("Bypass bridge socket");
-                tun_provider.bypass(fd);
-            }
-
-            #[cfg(target_os = "linux")]
-            {
-                tracing::debug!("Bypass bridge socket");
-                let borrowed_fd = unsafe { &BorrowedFd::borrow_raw(fd) };
-                if let Err(err) = Mark.set(borrowed_fd, &fwmark) {
-                    tracing::error!("Could not set fwmark for bridge socket fd: {err}");
-                }
-            }
-        };
-        // QUIC first: TLS and SSH run over TCP and are slower, so they are raced only once QUIC fails.
-        let quic_timeout = if fallback.is_empty() {
-            transports::BRIDGE_CONNECT_TIMEOUT
-        } else {
-            transports::QUIC_FALLBACK_TIMEOUT
-        };
-        let bridge_conn = match transports::BridgeConn::try_connect_parallel(
-            quic,
-            self.shutdown_token.child_token(),
-            #[cfg(any(target_os = "linux", target_os = "android"))]
-            &on_bridge_socket_open,
-            Some(quic_timeout),
-        )
-        .await
-        {
-            Ok(conn) => conn,
-            Err(err) if fallback.is_empty() => return Err(err.into()),
-            Err(err) => {
-                tracing::warn!("QUIC bridge failed, trying TLS and SSH: {err}");
-                transports::BridgeConn::try_connect_parallel(
-                    fallback,
-                    self.shutdown_token.child_token(),
-                    #[cfg(any(target_os = "linux", target_os = "android"))]
-                    &on_bridge_socket_open,
-                    Some(transports::BRIDGE_CONNECT_TIMEOUT),
-                )
-                .await?
-            }
-        };
-
-        tracing::info!(
-            "{} transport connected",
-            bridge_conn.params().transport_name()
-        );
-
-        let remote_addr = bridge_conn.endpoint();
-        let transport = match bridge_conn.params() {
-            transports::ClientConfig::QuicPlain(_) => BridgeTransport::Quic,
-            transports::ClientConfig::TlsPlain(_) => BridgeTransport::Tls,
-            transports::ClientConfig::SshPlain(_) => BridgeTransport::Ssh,
-        };
-        let (listen_addr, join_handle) = transports::UdpForwarder::launch_initiator(
-            bridge_conn,
-            None,
-            Some(bridge_close_tx),
-            self.shutdown_token.child_token(),
-            Some(transports::INITIAL_FWD_CONNECTION_TIMEOUT),
-        )
-        .await?;
-
-        tracing::info!("bridge udp forwarder open on {listen_addr}",);
-
-        let bridge_addr = BridgeAddress {
-            listen_addr,
-            remote_addr,
-            transport,
-        };
-
-        Ok((bridge_addr, join_handle))
-    }
-
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    async fn start_wireguard_netstack_tunnel(
-        &mut self,
-        connected_tunnel: ConnectedTunnel,
-        entry_metadata_tx: tokio::sync::oneshot::Sender<SocketAddr>,
-    ) -> Result<StartTunnelResult> {
-        let conn_data = connected_tunnel.connection_data();
-        let use_bridges = self.tunnel_parameters.use_bridges;
-
-        // Prepare network environment for the wireguard connection to the entry gateway
-        let exit_tun_mtu = connected_tunnel.exit_mtu();
-        let exit_tun = Self::create_wireguard_device(
-            conn_data.exit.private_ipv4,
-            self.enable_ipv6().then_some(conn_data.exit.private_ipv6),
-            Some(conn_data.entry.private_ipv4.into()),
-            exit_tun_mtu,
-        )?;
-        let exit_tun_name = exit_tun
-            .deref()
-            .tun_name()
-            .map_err(Error::GetTunDeviceName)?;
-        tracing::info!("Created exit tun device: {}", exit_tun_name);
-
-        #[cfg(not(target_os = "linux"))]
-        let entry_endpoint = conn_data.effective_remote_entry_endpoint();
-
-        let routing_config = RoutingConfig::WireguardNetstack {
-            exit_tun_name: exit_tun_name.clone(),
-            exit_tun_mtu,
-            #[cfg(not(target_os = "linux"))]
-            entry_gateway_address: entry_endpoint.ip(),
-        };
-
-        self.set_routes(routing_config, self.enable_ipv6()).await?;
-
-        let tunnel_conn_data = TunnelConnectionData::Wireguard(WireguardConnectionData {
-            entry_bridge_addr: conn_data.entry_bridge_addr.clone(),
-            entry: WireguardNode::from(&conn_data.entry),
-            exit: WireguardNode::from(&conn_data.exit),
-        });
-
-        let tunnel_options = TunnelOptions::Netstack(NetstackTunnelOptions {
-            metadata_proxy_tx: entry_metadata_tx,
-            exit_tun,
-            dns: self.get_dns_addresses(),
-        });
-
-        let tunnel_metadata = TunnelMetadata {
-            interface: exit_tun_name,
-            ips: vec![
-                IpAddr::V4(conn_data.exit.private_ipv4),
-                IpAddr::V6(conn_data.exit.private_ipv6),
-            ],
-            ipv4_gateway: Some(conn_data.entry.private_ipv4),
-            ipv6_gateway: Some(conn_data.entry.private_ipv6),
-        };
-
-        let tunnel_handle = connected_tunnel
-            .run(
-                tunnel_options,
-                self.tunnel_parameters.tunnel_constants,
-                !use_bridges,
-            )
-            .await?;
-        let tunnel_handle = AnyTunnelHandle::from(tunnel_handle);
-
-        Ok(StartTunnelResult {
-            tunnel_interface: TunnelInterface::One(tunnel_metadata),
-            tunnel_conn_data,
-            tunnel_handle,
-        })
-    }
-
-    #[cfg(windows)]
-    async fn start_wireguard_netstack_tunnel(
-        &mut self,
-        connected_tunnel: ConnectedTunnel,
-        entry_metadata_tx: tokio::sync::oneshot::Sender<SocketAddr>,
-    ) -> Result<StartTunnelResult> {
-        let conn_data = connected_tunnel.connection_data();
-        let use_bridges = self.tunnel_parameters.use_bridges;
-
-        // Prepare network environment for the wireguard connection to the entry gateway
-        let exit_mtu = connected_tunnel.exit_mtu();
-
-        let exit_adapter_config = WintunAdapterConfig {
-            interface_ipv4: conn_data.exit.private_ipv4,
-            interface_ipv6: self
-                .tunnel_parameters
-                .tunnel_settings
-                .enable_ipv6
-                .then_some(conn_data.exit.private_ipv6),
-            gateway_ipv4: Some(conn_data.entry.private_ipv4),
-            gateway_ipv6: self
-                .tunnel_parameters
-                .tunnel_settings
-                .enable_ipv6
-                .then_some(conn_data.entry.private_ipv6),
-        };
-        let mut tunnel_metadata = TunnelMetadata {
-            interface: "".to_owned(),
-            ips: vec![
-                IpAddr::V4(conn_data.exit.private_ipv4),
-                IpAddr::V6(conn_data.exit.private_ipv6),
-            ],
-            ipv4_gateway: Some(conn_data.entry.private_ipv4),
-            ipv6_gateway: Some(conn_data.entry.private_ipv6),
-        };
-
-        let tunnel_conn_data = TunnelConnectionData::Wireguard(WireguardConnectionData {
-            entry_bridge_addr: conn_data.entry_bridge_addr.clone(),
-            entry: WireguardNode::from(&conn_data.entry),
-            exit: WireguardNode::from(&conn_data.exit),
-        });
-
-        #[cfg(not(target_os = "linux"))]
-        let entry_endpoint = conn_data.effective_remote_entry_endpoint();
-
-        let tunnel_options = TunnelOptions::Netstack(NetstackTunnelOptions {
-            metadata_proxy_tx: entry_metadata_tx,
-            exit_tun_name: WG_EXIT_WINTUN_NAME.to_owned(),
-            exit_tun_guid: WG_EXIT_WINTUN_GUID.to_owned(),
-            wintun_tunnel_type: WINTUN_TUNNEL_TYPE.to_owned(),
-            dns: self.get_dns_addresses(),
-        });
-
-        let mut tunnel_handle = connected_tunnel
-            .run(
-                #[cfg(windows)]
-                self.route_handler.clone(),
-                tunnel_options,
-                self.tunnel_parameters.tunnel_constants,
-                !use_bridges,
-            )
-            .await?;
-
-        let wintun_exit_interface = tunnel_handle
-            .exit_wintun_interface()
-            .expect("failed to obtain wintun exit interface");
-
-        tracing::info!("Created wintun device: {}", wintun_exit_interface.name);
-
-        wintun::setup_wintun_adapter(wintun_exit_interface.windows_luid(), exit_adapter_config)?;
-        wintun::wait_for_interfaces(
-            wintun_exit_interface.windows_luid(),
-            true,
-            self.enable_ipv6(),
-        )
-        .await?;
-        wintun::initialize_interfaces(
-            wintun_exit_interface.windows_luid(),
-            Some(exit_mtu),
-            self.enable_ipv6().then_some(exit_mtu),
-        )?;
-        wintun::wait_for_addresses(wintun_exit_interface.windows_luid()).await?;
-
-        let routing_config = RoutingConfig::WireguardNetstack {
-            exit_tun_name: wintun_exit_interface.name.clone(),
-            exit_tun_mtu: exit_mtu,
-            #[cfg(not(target_os = "linux"))]
-            entry_gateway_address: entry_endpoint.ip(),
-        };
-
-        if let Err(err) = self.set_routes(routing_config, self.enable_ipv6()).await {
-            tunnel_handle.cancel();
-            _ = tunnel_handle.wait().await;
-            return Err(err);
-        }
-
-        // Update interface name in tunnel metadata
-        tunnel_metadata.interface = wintun_exit_interface.name.clone();
-
-        Ok(StartTunnelResult {
-            tunnel_interface: TunnelInterface::One(tunnel_metadata),
-            tunnel_handle: AnyTunnelHandle::from(tunnel_handle),
-            tunnel_conn_data,
-        })
     }
 
     #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -1726,44 +1443,18 @@ impl TunnelMonitor {
 
         let wintun_entry_interface = tunnel_handle
             .entry_wintun_interface()
-            .expect("failed to obtain wintun entry interface");
+            .expect("failed to obtain wintun entry interface")
+            .clone();
         let wintun_exit_interface = tunnel_handle
             .exit_wintun_interface()
-            .expect("failed to obtain wintun exit interface");
+            .expect("failed to obtain wintun exit interface")
+            .clone();
 
         tracing::info!(
             "Created entry wintun device: {}",
             wintun_entry_interface.name
         );
         tracing::info!("Created exit wintun device: {}", wintun_exit_interface.name);
-
-        wintun::setup_wintun_adapter(wintun_entry_interface.windows_luid(), entry_adapter_config)?;
-        wintun::setup_wintun_adapter(wintun_exit_interface.windows_luid(), exit_adapter_config)?;
-
-        wintun::wait_for_interfaces(
-            wintun_entry_interface.windows_luid(),
-            true,
-            self.enable_ipv6(),
-        )
-        .await?;
-        wintun::wait_for_interfaces(
-            wintun_exit_interface.windows_luid(),
-            true,
-            self.enable_ipv6(),
-        )
-        .await?;
-        wintun::initialize_interfaces(
-            wintun_entry_interface.windows_luid(),
-            Some(entry_tun_mtu),
-            self.enable_ipv6().then_some(entry_tun_mtu),
-        )?;
-        wintun::initialize_interfaces(
-            wintun_exit_interface.windows_luid(),
-            Some(exit_tun_mtu),
-            self.enable_ipv6().then_some(exit_tun_mtu),
-        )?;
-        wintun::wait_for_addresses(wintun_entry_interface.windows_luid()).await?;
-        wintun::wait_for_addresses(wintun_exit_interface.windows_luid()).await?;
 
         // Update interface names in tunnel metadata
         entry_tunnel_metadata.interface = wintun_entry_interface.name.clone();
@@ -1787,7 +1478,46 @@ impl TunnelMonitor {
             exit_gateway_address,
         };
 
-        if let Err(err) = self.set_routes(routing_config, self.enable_ipv6()).await {
+        let setup_result: Result<()> = async {
+            wintun::setup_wintun_adapter(
+                wintun_entry_interface.windows_luid(),
+                entry_adapter_config,
+            )?;
+            wintun::setup_wintun_adapter(
+                wintun_exit_interface.windows_luid(),
+                exit_adapter_config,
+            )?;
+
+            wintun::wait_for_interfaces(
+                wintun_entry_interface.windows_luid(),
+                true,
+                self.enable_ipv6(),
+            )
+            .await?;
+            wintun::wait_for_interfaces(
+                wintun_exit_interface.windows_luid(),
+                true,
+                self.enable_ipv6(),
+            )
+            .await?;
+            wintun::initialize_interfaces(
+                wintun_entry_interface.windows_luid(),
+                Some(entry_tun_mtu),
+                self.enable_ipv6().then_some(entry_tun_mtu),
+            )?;
+            wintun::initialize_interfaces(
+                wintun_exit_interface.windows_luid(),
+                Some(exit_tun_mtu),
+                self.enable_ipv6().then_some(exit_tun_mtu),
+            )?;
+            wintun::wait_for_addresses(wintun_entry_interface.windows_luid()).await?;
+            wintun::wait_for_addresses(wintun_exit_interface.windows_luid()).await?;
+
+            self.set_routes(routing_config, self.enable_ipv6()).await
+        }
+        .await;
+
+        if let Err(err) = setup_result {
             tunnel_handle.cancel();
             tunnel_handle.wait().await.ok();
             return Err(err);
@@ -1884,7 +1614,12 @@ impl TunnelMonitor {
 
     #[cfg(target_os = "android")]
     fn get_dns_addresses(&self) -> Vec<IpAddr> {
-        self.tunnel_parameters.tunnel_settings.android_tunnel_dns()
+        DnsOptionsResolver::new(
+            &self.tunnel_parameters.tunnel_settings.dns,
+            self.tunnel_parameters.tunnel_settings.enable_ipv6,
+            &self.tunnel_parameters.default_dns_servers,
+        )
+        .android_tunnel_dns()
     }
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -2154,15 +1889,4 @@ struct StartTunnelResult {
 struct WgTunnelRuntime {
     bandwidth_monitor_handle: JoinHandle<()>,
     transport_fwd_handle: Option<JoinHandle<()>>,
-    authenticator_listener_handle: Option<AuthClientMixnetListenerHandle>,
-}
-
-impl WgTunnelRuntime {
-    // Returns the mixnet cancellation token, to monitor mixnet client unexpected stop.
-    // Returns None if we already stopped it (in new Wireguard mode) and we don't need to monitor it.
-    fn mixnet_client_token(&self) -> Option<CancellationToken> {
-        self.authenticator_listener_handle
-            .as_ref()
-            .map(|handle| handle.mixnet_cancel_token())
-    }
 }

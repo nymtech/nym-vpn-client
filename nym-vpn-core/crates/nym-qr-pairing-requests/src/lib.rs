@@ -4,23 +4,48 @@
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
 
-pub(crate) const PAIRING_TOKEN: &str = "pairing_token";
-
 #[derive(Debug, Serialize, Deserialize)]
 pub struct PairAccountRequestBody {
     pub account_id: String,
     pub pubkey: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct TryToPairRequestBody {
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PairingCheckRequestBody {
+    pub account_id: String,
     pub pubkey: String,
-    pub pin_code: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PairingConfirmPinRequestBody {
+    pub account_id: String,
+    pub pubkey: String,
+    #[serde(with = "nym_serde_helpers::base64")]
+    pub enc_pin_code: Vec<u8>,
+    #[serde(with = "nym_serde_helpers::base64")]
+    pub nonce: Vec<u8>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TryToPairRequestBody {
+    pub own_pubkey: String,
+    pub remote_pubkey: String,
+    #[serde(with = "nym_serde_helpers::base64")]
+    pub encrypted_pin_code: Vec<u8>,
+    #[serde(with = "nym_serde_helpers::base64")]
+    pub nonce: Vec<u8>,
     pub token: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TryToGetSecretRequestBody {
+    pub remote_pubkey: String,
+    pub pairing_token: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Zeroize)]
 pub struct SharePairSecretBody {
+    pub own_pubkey: String,
     pub account_id: String,
     #[serde(with = "nym_serde_helpers::base64")]
     pub enc_mnemonic: Vec<u8>,
@@ -37,7 +62,10 @@ pub struct NymVpnPairingResponse {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct NymVpnPairingFinalisedResponse {
-    pub pin_code: String,
+    #[serde(with = "nym_serde_helpers::base64")]
+    pub encrypted_pin_code: Vec<u8>,
+    #[serde(with = "nym_serde_helpers::base64")]
+    pub nonce: Vec<u8>,
     pub remote_pub_key: String,
 }
 
@@ -49,17 +77,8 @@ pub struct NymVpnPairingCheckResponse {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
-pub struct NymVpnGetPairingSecretResponse {
-    pub inner: Option<SharePairSecretBody>,
-}
-
-#[derive(Clone, Default, Serialize, Deserialize, Debug, Eq, PartialEq)]
-pub struct PairingParams {
-    pub pairing_token: String,
-}
-
-impl PairingParams {
-    pub fn to_param(&self) -> Vec<(String, String)> {
-        vec![(PAIRING_TOKEN.to_string(), self.pairing_token.clone())]
-    }
+pub enum NymVpnGetPairingSecretResponse {
+    Nothing,
+    PinConfirmation(PairingConfirmPinRequestBody),
+    Secret(SharePairSecretBody),
 }

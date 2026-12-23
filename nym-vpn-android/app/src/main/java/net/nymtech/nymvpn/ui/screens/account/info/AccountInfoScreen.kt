@@ -1,10 +1,10 @@
 package net.nymtech.nymvpn.ui.screens.account.info
 
+import android.widget.Toast
 import android.content.ClipData
 import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,14 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.toClipEntry
@@ -47,7 +46,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,8 +57,6 @@ import net.nymtech.nymvpn.manager.billing.isPlayDistribution
 import net.nymtech.nymvpn.ui.AppUiState
 import net.nymtech.nymvpn.ui.AppViewModel
 import net.nymtech.nymvpn.ui.Route
-import net.nymtech.nymvpn.ui.common.buttons.OutlineStyledButton
-import net.nymtech.nymvpn.ui.common.buttons.TransparentButton
 import net.nymtech.nymvpn.ui.common.deviceauth.DeviceAuthAction
 import net.nymtech.nymvpn.ui.common.deviceauth.rememberDeviceAuth
 import net.nymtech.nymvpn.ui.common.deviceauth.rememberScreenLockGate
@@ -67,10 +64,13 @@ import net.nymtech.nymvpn.ui.common.navigation.LocalNavController
 import net.nymtech.nymvpn.ui.common.snackbar.SnackbarController
 import net.nymtech.nymvpn.ui.screens.account.info.components.AccountActionCard
 import net.nymtech.nymvpn.ui.screens.account.info.components.AccountInfoCard
+import net.nymtech.nymvpn.ui.screens.account.info.components.AccountButton
 import net.nymtech.nymvpn.ui.screens.account.info.components.BandwidthUiState
 import net.nymtech.nymvpn.ui.screens.account.info.modal.AutologinLoadingDialog
+import net.nymtech.nymvpn.ui.screens.account.info.modal.PairDeviceDialog
 import net.nymtech.nymvpn.ui.screens.account.info.modal.PinCodeDialog
 import net.nymtech.nymvpn.ui.screens.account.info.components.SubscriptionSection
+import net.nymtech.nymvpn.ui.screens.account.pairing.PairDeviceViewModel
 import net.nymtech.nymvpn.ui.screens.settings.components.ExpiryState
 import net.nymtech.nymvpn.ui.screens.settings.components.LogoutDialog
 import net.nymtech.nymvpn.ui.screens.settings.components.SubscriptionStatusText
@@ -84,11 +84,10 @@ import nym_vpn_lib_types.AccountControllerState
 import nym_vpn_lib_types.DeeplinkKind
 import net.nymtech.nymvpn.util.extensions.goFromRoot
 import net.nymtech.nymvpn.util.extensions.openWebUrl
-import net.nymtech.nymvpn.util.extensions.scaledHeight
 import net.nymtech.nymvpn.util.extensions.scaledWidth
 
 @Composable
-fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewModel: AccountInfoViewModel = hiltViewModel()) {
+fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewModel: AccountInfoViewModel = hiltViewModel(), pairDeviceViewModel: PairDeviceViewModel = hiltViewModel()) {
 	val navController = LocalNavController.current
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
@@ -97,6 +96,7 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 	var loggingOut by remember { mutableStateOf(false) }
 	var showLogoutDialog by remember { mutableStateOf(false) }
 	val supportURL = stringResource(R.string.contact_url)
+	val logoutFailedText = stringResource(R.string.log_out_failed)
 
 	val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -117,12 +117,19 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 		},
 		onConfirm = {
 			loggingOut = true
-			appViewModel.logout {
-				navController.navigate(Route.Main()) {
-					popUpTo(0) { inclusive = true }
-					launchSingleTop = true
-				}
-			}
+			appViewModel.logout(
+				onComplete = {
+					navController.navigate(Route.Main()) {
+						popUpTo(0) { inclusive = true }
+						launchSingleTop = true
+					}
+				},
+				onFailure = {
+					loggingOut = false
+					showLogoutDialog = false
+					Toast.makeText(context, logoutFailedText, Toast.LENGTH_SHORT).show()
+				},
+			)
 		},
 	)
 
@@ -141,6 +148,18 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 		AutologinState.Idle -> {}
 	}
 
+	val showPairDeviceDialog by pairDeviceViewModel.showDialog.collectAsStateWithLifecycle()
+	val pairingState by pairDeviceViewModel.state.collectAsStateWithLifecycle()
+
+	if (showPairDeviceDialog) {
+		PairDeviceDialog(
+			state = pairingState,
+			onNewCode = pairDeviceViewModel::newCode,
+			onCodesMatch = pairDeviceViewModel::confirm,
+			onDismiss = pairDeviceViewModel::dismiss,
+		)
+	}
+
 	val accountState = appUiState.managerState.accountState
 	val isAccountNotActive = accountState is AccountControllerState.Error &&
 		accountState.v1 is AccountControllerErrorStateReason.AccountStatusNotActive
@@ -148,8 +167,9 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 	val deviceAuth = rememberDeviceAuth { action, cryptoObject ->
 		when (action) {
 			DeviceAuthAction.MANAGE_SUBSCRIPTION -> appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_VIEW, cryptoObject)
-			DeviceAuthAction.RENEW_SUBSCRIPTION -> appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
+			DeviceAuthAction.GET_SUBSCRIPTION, DeviceAuthAction.RENEW_SUBSCRIPTION -> appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
 			DeviceAuthAction.LINK_SOCIAL -> uiState.accountLinkUrl?.let { context.openWebUrl(it) }
+			DeviceAuthAction.PAIR_DEVICE -> pairDeviceViewModel.start(cryptoObject)
 			DeviceAuthAction.REVEAL_PASSPHRASE, DeviceAuthAction.DELETE_ACCOUNT -> Unit
 		}
 	}
@@ -176,9 +196,17 @@ fun AccountInfoScreen(appViewModel: AppViewModel, appUiState: AppUiState, viewMo
 			}
 		},
 		onRenewClick = {
-			if (isPlayDistribution) navController.goFromRoot(Route.SelectPlan) else deviceAuth.request(DeviceAuthAction.RENEW_SUBSCRIPTION)
+			if (isPlayDistribution) {
+				navController.goFromRoot(Route.SelectPlan)
+			} else {
+				// Get only when there was never a plan; warning, pending and expired plans renew
+				val subscription = appUiState.subscription
+				val hasNoPlan = subscription == null || (subscription.expiryState == ExpiryState.EXPIRED && !subscription.hadSubscription)
+				deviceAuth.request(if (hasNoPlan) DeviceAuthAction.GET_SUBSCRIPTION else DeviceAuthAction.RENEW_SUBSCRIPTION)
+			}
 		},
 		onLinkAccountClick = { deviceAuth.request(DeviceAuthAction.LINK_SOCIAL) },
+		onPairDeviceClick = { deviceAuth.request(DeviceAuthAction.PAIR_DEVICE) },
 		onAccountIdClick = {
 			if (uiState.accountId.isNotEmpty()) {
 				scope.launch {
@@ -221,6 +249,7 @@ fun AccountInfoScreenContent(
 	onManageClick: () -> Unit,
 	onRenewClick: () -> Unit,
 	onLinkAccountClick: () -> Unit,
+	onPairDeviceClick: () -> Unit,
 	onAccountIdClick: () -> Unit,
 	onDeviceIdClick: () -> Unit,
 	onLogoutClick: () -> Unit,
@@ -311,41 +340,23 @@ fun AccountInfoScreenContent(
 		)
 		Spacer(Modifier.height(16.dp))
 		if (isMnemonicStored) {
-			OutlineStyledButton(
-				onClick = onLogoutClick,
-				content = {
-					Text(
-						stringResource(R.string.log_out),
-						style = MaterialTheme.typography.bodyLarge,
-						color = MaterialTheme.colorScheme.onPrimaryContainer,
-					)
-				},
-				borderColor = LocalNymColors.current.buttonErrorBorder,
-				modifier = Modifier.fillMaxWidth().height(48.dp.scaledHeight()),
-				shape = RoundedCornerShape(12.dp),
+			AccountButton(
+				text = stringResource(R.string.pair_device_button),
+				onClick = onPairDeviceClick,
 			)
-			Spacer(Modifier.height(8.dp))
-			TransparentButton(
+			Spacer(Modifier.height(16.dp))
+			AccountButton(
+				text = stringResource(R.string.log_out),
+				onClick = onLogoutClick,
+				textColor = LocalNymColors.current.buttonErrorText,
+			)
+			Spacer(Modifier.height(16.dp))
+			AccountButton(
+				text = stringResource(R.string.account_info_delete_button),
 				onClick = onDeleteAccountClick,
-				content = {
-					Row(
-						horizontalArrangement = Arrangement.spacedBy(8.dp),
-						verticalAlignment = Alignment.CenterVertically,
-					) {
-						Text(
-							stringResource(R.string.account_info_delete_button),
-							style = MaterialTheme.typography.bodyLarge,
-							color = LocalNymColors.current.buttonErrorText,
-						)
-						Icon(
-							imageVector = Icons.Outlined.Lock,
-							contentDescription = null,
-							tint = LocalNymColors.current.buttonErrorText,
-							modifier = Modifier.size(18.dp),
-						)
-					}
-				},
-				modifier = Modifier.fillMaxWidth().height(48.dp.scaledHeight()),
+				textColor = LocalNymColors.current.buttonErrorText,
+				containerColor = Color.Transparent,
+				trailingIcon = Icons.Outlined.Lock,
 			)
 		}
 	}
@@ -390,6 +401,7 @@ internal fun PreviewAccountInfoScreen() {
 				onManageClick = {},
 				onRenewClick = {},
 				onLinkAccountClick = {},
+				onPairDeviceClick = {},
 				onAccountIdClick = {},
 				onDeviceIdClick = {},
 				onLogoutClick = {},

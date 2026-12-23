@@ -3,6 +3,7 @@ import Foundation
 import Logging
 import ErrorHandler
 import NymVPNLib
+import NymVpnApiClientStore
 import Tunnels
 import PathManager
 import ConfigurationManager
@@ -16,6 +17,9 @@ extension CredentialsManager {
             accountControllerShutdown = nil
             Task { await shutdown() }
         }
+        if pairingController != nil {
+            Task { await closePairingController() }
+        }
     }
 
     func shutdownControllersAndWait() async {
@@ -23,10 +27,11 @@ extension CredentialsManager {
             accountControllerShutdown = nil
             await shutdown()
         }
+        await closePairingController()
     }
 
     var isTunnelActive: Bool {
-        AccountTunnelPrefetchGate.isTunnelActive(status: TunnelsManager.shared.activeTunnel?.status)
+        AccountTunnelPrefetchGate.isTunnelActive(status: TunnelManager.shared.tunnelStatus)
     }
 
     func withController<T>(_ body: (NymAccountController) async throws -> T) async throws -> T {
@@ -34,6 +39,10 @@ extension CredentialsManager {
             throw VPNErrorReason.accountStoreBusy
         }
         try Task.checkCancellation()
+
+        if let pairingController {
+            return try await body(pairingController)
+        }
 
         let env = try resolvedRegistrationEnvironment()
         let dataDir = try PathManager.dataFolderURL().path()

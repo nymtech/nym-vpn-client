@@ -3,14 +3,12 @@ import AppSettings
 import ConnectionManager
 import ConnectionTypes
 import Constants
-import FeatureFlagsManager
 import UIComponents
 import Theme
 
 public struct CensorshipView: View {
     @EnvironmentObject private var appSettings: AppSettings
     @EnvironmentObject private var connectionManager: ConnectionManager
-    @EnvironmentObject private var featureFlagsManager: FeatureFlagsManager
     @Binding private var path: NavigationPath
 
     public var body: some View {
@@ -22,6 +20,11 @@ public struct CensorshipView: View {
                 ScrollView {
                     subtitleSection()
                     quicSection()
+                    if appSettings.bridgeMode != .off {
+                        Spacer()
+                            .frame(height: 24)
+                        transportPreferenceSection()
+                    }
                     Spacer()
                         .frame(height: 24)
                     stealthApiSection()
@@ -73,49 +76,88 @@ private extension CensorshipView {
             viewModel: SettingsListItemViewModel(
                 accessory: .empty,
                 title: "censorship.quic.title".localizedString,
+                badge: "2hopMixnetTitle".localizedString,
                 position: .init(isFirst: true, isLast: true),
                 action: {}
             ),
             customContent: {
                 VStack(alignment: .leading, spacing: 12) {
+                    Text(markdown("censorship.quic.subtitle".localizedString))
+                        .nymTextStyle(.bodySmall)
+                        .foregroundStyle(Color.Nym.textSecondary)
                     BridgeModeSelector(selection: modeBinding)
-                    if let text = quicMultilineText() {
-                        Text(text)
-                            .nymTextStyle(.bodySmall)
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(markdown("censorship.bridge.\(appSettings.bridgeMode.rawValue)".localizedString))
                             .foregroundStyle(Color.Nym.textSecondary)
-                            .tint(Color.Nym.textSecondary)
+                        Text("censorship.bridge.reconnect".localizedString)
+                            .foregroundStyle(Color.Nym.warning)
+                        learnMoreLink(
+                            text: "censorship.quic.link".localizedString,
+                            url: Constants.antiCensorshipBridgesURL.rawValue
+                        )
                     }
+                    .nymTextStyle(.bodySmall)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, NymSpacing.large)
                 .padding(.bottom, 18)
             },
-            combineAccessibilityChildren: false
+            combineAccessibilityChildren: false,
+            compactTitle: true
         )
     }
 
-    func quicMultilineText() -> AttributedString? {
-        let first = "censorship.bridge.\(appSettings.bridgeMode.rawValue)".localizedString
-        var second = "censorship.bridge.reconnect".localizedString
-        if featureFlagsManager.isBridgeTransportsEnabled && appSettings.bridgeMode != .off {
-            second += "\n\n" + "censorship.quic.fallback".localizedString
-        }
-        let link = Constants.quicURL.rawValue
-        let linkText = "censorship.quic.link".localizedString
-        let markdown = """
-\(first)
-
-\(second)
-
-[\(linkText)](\(link))
-"""
-
+    func markdown(_ string: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        guard var text = try? AttributedString(markdown: markdown, options: options) else { return nil }
-        if let range = text.range(of: linkText) {
-            text[range].underlineStyle = .single
-            text[range].foregroundColor = Color.Nym.textPrimary
+        guard var text = try? AttributedString(markdown: string, options: options) else {
+            return AttributedString(string)
+        }
+        for run in text.runs where run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true {
+            text[run.range].font = Font.Nym.bodySmallBold
         }
         return text
+    }
+
+    func learnMoreLink(text: String, url: String) -> some View {
+        Text(markdown("[\(text)](\(url))"))
+            .underline()
+            .tint(Color.Nym.textPrimary)
+            .foregroundStyle(Color.Nym.textPrimary)
+    }
+
+    // MARK: - Transport preference -
+    func transportPreferenceSection() -> some View {
+        let selectionBinding = Binding<TransportPreferenceSetting>(
+            get: { appSettings.transportPreference },
+            set: { connectionManager.setTransportPreference($0) }
+        )
+
+        return SettingsListItemCustomContent(
+            viewModel: SettingsListItemViewModel(
+                accessory: .empty,
+                title: "censorship.transport.title".localizedString,
+                position: .init(isFirst: true, isLast: true),
+                action: {}
+            ),
+            customContent: {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("censorship.transport.subtitle".localizedString)
+                        .nymTextStyle(.bodySmall)
+                        .foregroundStyle(Color.Nym.textSecondary)
+                    TransportPreferenceSelector(selection: selectionBinding)
+                    if appSettings.bridgeMode == .auto, appSettings.transportPreference != .auto {
+                        Text("censorship.transport.autoModeDisclaimer".localizedString)
+                            .nymTextStyle(.bodySmall)
+                            .foregroundStyle(Color.Nym.warning)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, NymSpacing.large)
+                .padding(.bottom, 18)
+            },
+            combineAccessibilityChildren: false,
+            compactTitle: true
+        )
     }
 
     // MARK: - Stealth API -
@@ -140,7 +182,6 @@ private extension CensorshipView {
 
     func stealthApiMultilineText() -> AttributedString? {
         let first = "censorship.stealhapi.subtitle1".localizedString
-        // TODO: update link
         let link = Constants.stealhApiConnectURL.rawValue
         let linkText = "censorship.stealhapi.link".localizedString
         let markdown = """
@@ -168,6 +209,71 @@ private extension BridgeModeSetting {
             "censorship.bridge.auto.label".localizedString
         case .on:
             "general.on".localizedString
+        }
+    }
+}
+
+private extension TransportPreferenceSetting {
+    var title: String {
+        switch self {
+        case .auto:
+            "censorship.transport.auto".localizedString
+        case .quic:
+            "censorship.transport.quic".localizedString
+        case .tls:
+            "censorship.transport.tls".localizedString
+        case .ssh:
+            "censorship.transport.ssh".localizedString
+        }
+    }
+}
+
+private struct TransportPreferenceSelector: View {
+    @Binding var selection: TransportPreferenceSetting
+    @Namespace private var thumbNamespace
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(TransportPreferenceSetting.allCases, id: \.self) { transport in
+                let isSelected = transport == selection
+                Button {
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.78)) {
+                        selection = transport
+                    }
+                } label: {
+                    Text(transport.title)
+                        .nymTextStyle(.bodySmall)
+                        .foregroundStyle(isSelected ? Color.Nym.primaryText : Color.Nym.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background {
+                            if isSelected {
+                                thumb.matchedGeometryEffect(id: "thumb", in: thumbNamespace)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background { track }
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    @ViewBuilder private var thumb: some View {
+        if #available(iOS 26, macOS 26, *) {
+            Color.clear.glassEffect(.regular.tint(Color.Nym.primary).interactive(), in: Capsule())
+        } else {
+            Capsule().fill(Color.Nym.primary).shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+        }
+    }
+
+    @ViewBuilder private var track: some View {
+        if #available(iOS 26, macOS 26, *) {
+            Color.clear.glassEffect(.regular, in: Capsule())
+        } else {
+            Capsule().fill(Color.Nym.surfaceAlt)
         }
     }
 }

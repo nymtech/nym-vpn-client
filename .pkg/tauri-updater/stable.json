@@ -1,13 +1,13 @@
 {
-  "version": "2026.15.0",
+  "version": "2026.18.0",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTjN5M3FybWZ5VjlsbS9hRUt5NUNLUWowZDZzQ0oyLzNobVJES1lBdzQ1VFhkNzV0YmViVXNKTHI5elBnelhMSWVrZ1FuYzAweHB4VlFoZ3ovRGw0TmxSZEFqSE9qMVE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkzODkyODM3CWZpbGU6TnltVlBOXzIwMjYuMTUuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MjAyNi4xNS4wCkpXRjZ6N1ZQeXViSTMxd2dFVFZnZThWelhEZU1sdVFBKzZ5UjVjdDBGdUpQOEtIR2h6YUxFOS9rWXVDem9KSDMvQ1pPZ3ZqZTJGVG5uWGFnNU56ekRnPT0K",
-      "url": "https://github.com/nymtech/nym-vpn-client/releases/download/nym-vpn-v2026.15.0/NymVPN_2026.15.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTjN5M3FybWZ5Vjk1VkoySGVyVnMyT2orYzhFbXR0am01SVNIUDNOQ2ZRMFhBUDNlTjJ6b2p5Z3lpZnhLVE1QbWcvLzQxZmYyQkMvdlJaK2FKR25CRGwvTXdRWUtrTmc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDIwNjk2CWZpbGU6TnltVlBOXzIwMjYuMTguMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MjAyNi4xOC4wCmtYb1V2anFvbWtsRHRIdTdlUlJ2Mm9pbUpzTCt2bFZINnFTVVlMM1luM2ZLclhsYjg4VWZickNOTzFweEp3OWgzYnJjOHo0TGh2RFJSVTEzT0F1YUJRPT0K",
+      "url": "https://github.com/nymtech/nym-vpn-client/releases/download/nym-vpn-v2026.18.0/NymVPN_2026.18.0_x64-setup.exe"
     },
     "windows-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTjN5M3FybWZ5VjZmM3A1eDFNSU03bWFaakNQUGt4UG1ER0lFQUJKck9SSmV4QzhSU3BCMVhjNlZid0pQeGk4N1ZTRTVTc28rMTB2b05aWXp2d09FbFZnMzJIdEpqOWdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkzODkyODIwCWZpbGU6TnltVlBOXzIwMjYuMTUuMF9hcm02NC1zZXR1cC5leGUJdmVyc2lvbjoyMDI2LjE1LjAKN0tWTVNFZkc3emQ0MTk4UVNEbjVzUmVxMmFFWkRhVnM3aVBWcGhENUVoZUpmZlc3cFBRaEpablg0TU9KUEEvRlBtbVBMS2JNUlJ3TXgzKzZIZk5iQmc9PQo=",
-      "url": "https://github.com/nymtech/nym-vpn-client/releases/download/nym-vpn-v2026.15.0/NymVPN_2026.15.0_arm64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTjN5M3FybWZ5VjVNcFFSVW9BQzJrYkw4RVJhNHRHMXFxVHJyUlBpYnc1YlNCdnVyeW5SYWpadEorV001SlkvSXAyM0JUcGNVc3RuRVF5YjM4akd5WFNKVFAxY2FGcndjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDIwNjg3CWZpbGU6TnltVlBOXzIwMjYuMTguMF9hcm02NC1zZXR1cC5leGUJdmVyc2lvbjoyMDI2LjE4LjAKUXNKa0Q4ejhIQjRuZDFac2xHK2RGZXdaWndZN0VFWTFLRW1nVm1wU1lXM29jWFk0T2t5R2VHdUcrVXNEUXZ0cmxMOTJOY0dwSTI5VmFqTzhBalhPRFE9PQo=",
+      "url": "https://github.com/nymtech/nym-vpn-client/releases/download/nym-vpn-v2026.18.0/NymVPN_2026.18.0_arm64-setup.exe"
     }
   }
 }

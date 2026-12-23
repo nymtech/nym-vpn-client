@@ -80,7 +80,9 @@ impl fmt::Display for SystemMessages {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SystemMessage {
     pub name: String,
+    #[serde(rename = "displayFrom", default, with = "iso8601_or_empty")]
     pub display_from: Option<OffsetDateTime>,
+    #[serde(rename = "displayUntil", default, with = "iso8601_or_empty")]
     pub display_until: Option<OffsetDateTime>,
     pub message: String,
     pub properties: Option<Properties>,
@@ -185,6 +187,26 @@ impl From<SystemMessageResponse> for SystemMessage {
             display_until,
             message: response.message,
             properties,
+        }
+    }
+}
+
+/// ISO 8601 date that is `None` when null or an empty string.
+mod iso8601_or_empty {
+    use serde::{Deserialize, Deserializer, de::Error as _};
+    use time::{OffsetDateTime, format_description::well_known::Iso8601};
+
+    pub use time::serde::iso8601::option::serialize;
+
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<OffsetDateTime>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        match Option::<String>::deserialize(deserializer)?.as_deref() {
+            None | Some("") => Ok(None),
+            Some(date) => OffsetDateTime::parse(date, &Iso8601::DEFAULT)
+                .map(Some)
+                .map_err(D::Error::custom),
         }
     }
 }

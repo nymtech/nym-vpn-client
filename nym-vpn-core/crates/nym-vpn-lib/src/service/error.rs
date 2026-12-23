@@ -3,7 +3,7 @@
 
 use std::net::IpAddr;
 
-use nym_favorites::FavoritesError;
+use nym_gateway_selectors::GatewaySelectorsError;
 use nym_vpn_api_client::error::VpnApiClientError;
 use nym_vpn_lib_types::GatewayType;
 
@@ -17,6 +17,12 @@ pub enum SetCustomDnsError {
 
     #[error("Too many DNS servers ({count}), at most {max} are supported")]
     TooManyServers { count: usize, max: usize },
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SetTransportPreferenceError {
+    #[error("TLS/SSH bridge transports are disabled on this network")]
+    FallbackTransportsDisabled,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -128,7 +134,7 @@ pub enum ListGatewaysError {
     },
 
     #[error("failed to get recent gateways ({0})")]
-    GetRecentGateways(FavoritesError),
+    GetRecentGateways(GatewaySelectorsError),
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;

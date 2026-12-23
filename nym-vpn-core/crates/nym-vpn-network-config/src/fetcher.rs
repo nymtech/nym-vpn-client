@@ -7,7 +7,7 @@ use nym_http_api_client::Client as HttpApiClient;
 use nym_network_defaults::v2::NymNetworkDetails;
 use nym_sdk::UserAgent;
 use nym_validator_client::nym_api::NymApiClientExt;
-use nym_vpn_api_client::{VpnApiClient, api_urls_to_urls, fronted_http_client};
+use nym_vpn_api_client::{VpnApiClient, api_urls_to_urls, fronted_read_only_http_client};
 
 use crate::{Error, Result, discovery::Discovery, envs::RegisteredNetworks};
 
@@ -82,7 +82,7 @@ fn build_api_client(discovery: &Discovery, user_agent: Option<UserAgent>) -> Res
     let api_urls =
         api_urls_to_urls(&discovery.nym_api_urls()).map_err(Error::CreateVpnApiClient)?;
 
-    fronted_http_client::fronted_http_client(api_urls, user_agent, Some(NETWORK_TIMEOUT))
+    fronted_read_only_http_client(api_urls, user_agent, Some(NETWORK_TIMEOUT))
         .map_err(Error::CreateVpnApiClient)
 }
 

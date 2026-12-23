@@ -31,19 +31,20 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
         logger = Logger(label: "PacketTunnelProvider")
 
         super.init()
-
-        self.configureLogger()
     }
 
     override func startTunnel(options: [String: NSObject]? = nil) async throws {
         await tunnelActor.setTunnelProvider(self)
 
-        guard let tunnelProviderProtocol = protocolConfiguration as? NETunnelProviderProtocol,
-              let mixnetConfig = await tunnelProviderProtocol.asMixnetConfig()
-        else {
+        guard let mixnetConfig = try? MixnetConfigStorage.load() else {
             logger.error("Failed to obtain tunnel configuration")
             throw PacketTunnelProviderError.invalidSavedConfiguration
         }
+
+        // Configured here rather than in init() so Sentry follows the user's error-reporting
+        // opt-in, which only arrives with the tunnel configuration.
+        configureLogger(isErrorReportingEnabled: mixnetConfig.isErrorReportingEnabled)
+
         let vpnConfig = try mixnetConfig.asVpnConfig(tunProvider: self)
         try await setup(vpnConfig: vpnConfig)
 
@@ -55,14 +56,16 @@ final class PacketTunnelProvider: NEPacketTunnelProvider, @unchecked Sendable {
         try await tunnelActor.waitUntilStarted()
     }
 
+    override func wake() {
+        // Lets the core quietly redial the bridge transport instead of waiting to notice on its
+        // own next scheduled probe, which can be minutes away after a long device sleep.
+        notifyDeviceWoke()
+    }
+
     override func stopTunnel(with reason: NEProviderStopReason) async {
         logger.info("Stop tunnel... \(reason.rawValue)")
 
         await tunnelActor.cancelRelaxConsent()
-
-        if reason == .userInitiated {
-            await tunnelActor.clearError()
-        }
         await tunnelActor.shutdownVpnService()
         await tunnelActor.setTunnelProvider(nil)
     }
@@ -89,7 +92,6 @@ extension PacketTunnelProvider {
 
         await tunnelActor.reportNeedsRelaxedIndependence()
         try await tunnelActor.awaitRelaxConsent()
-        await tunnelActor.clearError()
     }
 
     func setup(vpnConfig: VpnConfig) async throws {
@@ -103,7 +105,9 @@ extension PacketTunnelProvider {
         await tunnelActor.setVpnService(vpnService)
     }
 
-    func configureLogger() {
+    /// `initLogger` is one-shot per process: if the extension is reused for another start,
+    /// the first call's settings stay in effect.
+    private func configureLogger(isErrorReportingEnabled: Bool) {
         let logFilePath = LogFileManager.logFileURL(logFileType: .library)?.path()
         // Extracted from ConfigurationManager.shared.debugLevel
         let isTestFlight = Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
@@ -112,7 +116,7 @@ extension PacketTunnelProvider {
         )?.bool(forKey: "isDebugLogsOn") ?? false
 
         let logLevel: LogLevel = (isTestFlight || isDebugLogsOn) ? .debug : .info
-        initLogger(logFilePath: logFilePath, logLevel: logLevel, sentryMonitoring: true)
+        initLogger(logFilePath: logFilePath, logLevel: logLevel, sentryMonitoring: isErrorReportingEnabled)
     }
 }
 

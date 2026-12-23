@@ -15,10 +15,12 @@ mod http_rpc;
 mod lazy_socks5;
 mod util;
 
+use crate::mixnet::VpnTopologyServiceHandle;
 use http_rpc::HttpRpc;
 use lazy_socks5::{LazySocks5, LazySocks5Config, LazySocks5Error, LazySocks5Handle};
 use nym_bandwidth_controller::requests::BandwidthControllerRequestSender;
 use nym_gateway_directory::GatewayCacheHandle;
+use nym_gateway_selectors::{GatewaySelectorsManager, exclusion::SharedExcludedGatewaySelectors};
 use nym_network_defaults::v2::NymNetworkDetails;
 use nym_vpn_lib_types::TunnelState;
 use std::{net::SocketAddr, path::PathBuf, time::Duration};
@@ -43,10 +45,14 @@ pub struct Socks5EnableConfig {
     pub request_timeout: Duration,
     pub idle_timeout: Duration,
     pub network_details: Option<NymNetworkDetails>,
+    /// Topology and nym-api client shared with the rest of the daemon.
+    pub topology_service: Option<VpnTopologyServiceHandle>,
     /// VPN exit gateway identity to exclude during random Network Requester selection (for privacy)
     pub vpn_exit_gateway_identity: Option<String>,
     /// Bandwidth controller handle, used as the mixnet client's ticket provider.
     pub bandwidth_command_tx: BandwidthControllerRequestSender,
+    /// Manager for user-excluded gateway selectors
+    pub excluded_gateway_selectors_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
 }
 
 /// SOCKS5 service errors
@@ -146,8 +152,10 @@ impl Socks5ServiceState {
             request_timeout,
             idle_timeout,
             network_details,
+            topology_service,
             vpn_exit_gateway_identity,
             bandwidth_command_tx,
+            excluded_gateway_selectors_manager,
         } = config;
 
         // Prevent concurrent enable calls
@@ -216,8 +224,10 @@ impl Socks5ServiceState {
             network_requester_rotation_interval,
             gateway_cache_handle,
             network_details,
+            topology_service,
             vpn_exit_gateway_identity,
             bandwidth_command_tx,
+            excluded_gateway_selectors_manager,
         };
         let (lazy_socks5, lazy_socks5_task) = LazySocks5::spawn(
             config,

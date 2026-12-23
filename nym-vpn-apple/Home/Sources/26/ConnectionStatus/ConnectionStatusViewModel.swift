@@ -4,6 +4,7 @@ import ConnectionManager
 import ConnectionTypes
 import ErrorReason
 import NetworkMonitor
+import NymVPNLib
 import Theme
 import TunnelStatus
 import UIComponents
@@ -19,16 +20,22 @@ import UIKit
 
     var hasFailure = false
     var isOnline = true
-    var lastConnectingStep: TunnelConnectingState?
+    var lastConnectingStep: EstablishConnectionState?
     var lastDisplayedStep: ArcProgressState.Step?
     var lastErrorMessage: String?
     var mode: ArcProgressMode = .fast
     var status: TunnelStatus = .unknown
     var connectedDate: Date?
+    var connectingRoute: ApiRoute?
+    var routeLanded = false
+    var landedOnConnected = false
     var showsIndependenceWarning = false
+    /// The exit gateway's public address.
+    var exitIp: String?
 
     @ObservationIgnored private var lastErrorSignature: ErrorSignature?
     @ObservationIgnored private var didFireForCurrentError = false
+    @ObservationIgnored private var lastRawRoute: ApiRoute?
     @ObservationIgnored private var resumeFromIndependenceConsent = false
 
     /// Invoked when the tunnel reports `.error`. Parent (AppFeatureViewModel)
@@ -40,6 +47,8 @@ import UIKit
 
     @ObservationIgnored private var cancellables = Set<AnyCancellable>()
     @ObservationIgnored private var queueTask: Task<Void, Never>?
+    @ObservationIgnored private var landedTask: Task<Void, Never>?
+    @ObservationIgnored private var failoverShown = false
 
     public init(
         connectionManager: ConnectionManager,
@@ -47,28 +56,36 @@ import UIKit
     ) {
         self.connectionManager = connectionManager
         self.networkMonitor = networkMonitor
-        self.isOnline = networkMonitor.isAvailable
+        self.isOnline = networkMonitor.isNetworkReachable
         seedFromCurrentValues()
         observe()
     }
 
     deinit {
         queueTask?.cancel()
+        landedTask?.cancel()
     }
 
+    /// The single mapping from tunnel status, network, connecting step and errors to what the marker shows.
     var arcProgressState: ArcProgressState {
-        if !isOnline {
+        // the network reading only applies with no session; a live tunnel keeps its own state
+        if !isOnline && (status == .disconnected || status == .unknown) {
             return .offline
         }
         switch status {
         case .connected:
             return .connected
+        case .offline(reconnect: false):
+            return .offline
+        case .offline(reconnect: true):
+            // the kill switch is always on in the Apple apps, so a session waiting for the network holds traffic
+            return .blocked
         case .error:
             if GatewayIndependenceArcPolicy.shouldUseAwaitingGatewayConsentArc(
                 status: status,
                 lastError: connectionManager.lastError
             ) {
-                return .awaitingGatewayConsent
+                return .awaitingGatewayConsent(Self.resumedDisplayedStep(current: lastDisplayedStep))
             }
             if GatewayIndependenceArcPolicy.shouldUseFailedArc(
                 status: status,
@@ -77,13 +94,81 @@ import UIKit
                 return .failed
             }
             return .step(lastDisplayedStep ?? .choosingBestServers)
-        case .connecting, .reasserting, .restarting, .offlineReconnect:
+        case .connecting:
             return .step(lastDisplayedStep ?? .initializingNym)
-        case .disconnecting:
-            return .canceling
-        case .disconnected, .offline, .unknown:
+        case .disconnecting(.reconnect):
+            return .reconnecting(lastDisplayedStep ?? .initializingNym)
+        case .disconnecting(.nothing), .disconnecting(.offline), .disconnecting(.error):
+            return .canceling(lastDisplayedStep)
+        case .disconnected, .unknown:
             return hasFailure ? .failed : .disconnected
         }
+    }
+
+    var connectingRouteKey: String? {
+        if status.isConnected {
+            return landedOnConnected ? "connectingRoute.landed" : nil
+        }
+        guard status.isConnecting else { return nil }
+        if let connectingRoute {
+            return connectingRoute.localizedStringKey
+        }
+        return routeLanded ? "connectingRoute.landed" : nil
+    }
+
+    private var isApiBoundStep: Bool {
+        switch lastConnectingStep {
+        case .connectingTunnel:
+            return false
+        case .registeringWithGateways:
+            return mode == .anonymous
+        default:
+            return true
+        }
+    }
+
+    func apply(route: ApiRoute?) {
+        // the extension repeats the latest route on every status update; only a change is an event
+        guard route != lastRawRoute else { return }
+        lastRawRoute = route
+        // only API-bound steps show a route: the final tunnel step never uses the API, and
+        // dVPN registration talks to the gateway only (Mixnet registration waits on the nym-api)
+        if status.isConnecting, route != nil, !isApiBoundStep {
+            return
+        }
+        if status.isConnecting, let route, let shown = connectingRoute, route.rank < shown.rank {
+            return
+        }
+        if status.isConnecting, route == .front || route == .relay {
+            failoverShown = true
+        }
+        if route == nil, connectingRoute != nil, status.isConnecting {
+            routeLanded = true
+        }
+        connectingRoute = route
+    }
+
+    /// The daemon clears the route after Connected when both land together, so a
+    /// failover route seen while Connecting counts as landed on the Connected edge.
+    func apply(status newStatus: TunnelStatus) {
+        if status.isConnecting, newStatus.isConnected {
+            landedOnConnected = failoverShown
+            if landedOnConnected {
+                landedTask = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(3))
+                    guard !Task.isCancelled else { return }
+                    self?.landedOnConnected = false
+                }
+            }
+        } else if !newStatus.isConnected {
+            landedTask?.cancel()
+            landedOnConnected = false
+        }
+        if !newStatus.isConnecting {
+            failoverShown = false
+        }
+        applyStatus(newStatus)
+        apply(route: newStatus.apiRoute)
     }
 
     public func setMode(_ mode: ArcProgressMode) {
@@ -91,6 +176,11 @@ import UIKit
     }
 
     public var isConnectingLike: Bool { status.isConnectingLike }
+
+    /// Shown only while connected.
+    var connectedExitIp: String? {
+        status.isConnected ? exitIp : nil
+    }
 }
 
 private extension ConnectionStatusViewModel {
@@ -98,10 +188,12 @@ private extension ConnectionStatusViewModel {
         status = connectionManager.currentTunnelStatus
         lastConnectingStep = connectionManager.tunnelConnectingState
         connectedDate = connectionManager.connectedDate
+        exitIp = connectionManager.connectionInfoData?.exitIp
         mode = resolvedArcMode(
             liveTunnelType: connectionManager.connectionInfoData?.tunnelType,
             connectionType: connectionManager.connectionType
         )
+        apply(route: status.apiRoute)
         let error = connectionManager.lastError
         hasFailure = GatewayIndependenceArcPolicy.shouldRecordConnectionFailure(error)
         lastErrorMessage = error.map { Self.userFacingMessage(from: $0) }
@@ -149,6 +241,7 @@ private extension ConnectionStatusViewModel {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] info in
                 guard let self else { return }
+                self.exitIp = info?.exitIp
                 self.mode = resolvedArcMode(
                     liveTunnelType: info?.tunnelType,
                     connectionType: self.connectionManager.connectionType
@@ -156,27 +249,27 @@ private extension ConnectionStatusViewModel {
             }
             .store(in: &cancellables)
 
-        networkMonitor.$isAvailable
+        networkMonitor.$isNetworkReachable
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] isAvailable in
-                self?.isOnline = isAvailable
+            .sink { [weak self] isNetworkReachable in
+                self?.isOnline = isNetworkReachable
             }
             .store(in: &cancellables)
     }
 
-    func apply(status newStatus: TunnelStatus) {
+    func applyStatus(_ newStatus: TunnelStatus) {
         let wasConnecting = status.isConnectingLike
-        let statusChanged = status != newStatus
+        let statusChanged = accessibilityAnnouncementKey(for: status) != accessibilityAnnouncementKey(for: newStatus)
 
-        if case .connecting = newStatus {
-            hasFailure = false
+        if !newStatus.isConnecting || !status.isConnecting {
+            connectingRoute = nil
+            lastRawRoute = nil
         }
-        if case .connected = newStatus {
-            hasFailure = false
-        }
-
         status = newStatus
+        if !newStatus.isConnecting {
+            routeLanded = false
+        }
 
         if statusChanged {
             announceStatusChange(newStatus)
@@ -184,6 +277,7 @@ private extension ConnectionStatusViewModel {
 
         switch newStatus {
         case .connected:
+            hasFailure = false
             lastDisplayedStep = .establishingConnection
             showsIndependenceWarning = false
             resumeFromIndependenceConsent = false
@@ -200,11 +294,11 @@ private extension ConnectionStatusViewModel {
             }
             fireConnectionFailedIfReady()
 
-        case .disconnecting:
+        case .disconnecting(.nothing), .disconnecting(.offline), .disconnecting(.error):
             hasFailure = false
             cancelQueue()
 
-        case .disconnected, .offline, .unknown:
+        case .disconnected, .offline(reconnect: false), .unknown:
             hasFailure = false
             lastErrorSignature = nil
             didFireForCurrentError = false
@@ -214,7 +308,8 @@ private extension ConnectionStatusViewModel {
             showsIndependenceWarning = false
             cancelQueue()
 
-        case .connecting, .reasserting, .restarting, .offlineReconnect:
+        case .connecting, .offline(reconnect: true), .disconnecting(.reconnect):
+            hasFailure = false
             if !wasConnecting {
                 if resumeFromIndependenceConsent {
                     lastDisplayedStep = Self.resumedDisplayedStep(current: lastDisplayedStep)
@@ -232,7 +327,7 @@ private extension ConnectionStatusViewModel {
         }
     }
 
-    func apply(connectingStep step: TunnelConnectingState?) {
+    func apply(connectingStep step: EstablishConnectionState?) {
         lastConnectingStep = step
         scheduleQueueIfNeeded()
     }
@@ -261,7 +356,7 @@ private extension ConnectionStatusViewModel {
     }
 
     func fireConnectionFailedIfReady() {
-        guard status == .error, !didFireForCurrentError, let lastErrorMessage else {
+        guard status.isError, !didFireForCurrentError, let lastErrorMessage else {
             return
         }
         didFireForCurrentError = true
@@ -318,13 +413,15 @@ private extension ConnectionStatusViewModel {
         switch status {
         case .connected:
             return "accessibility.tunnelStatus.connected"
-        case .connecting, .reasserting, .restarting:
+        case .connecting:
             return "accessibility.tunnelStatus.connecting"
-        case .disconnecting:
+        case .disconnecting(.reconnect):
+            return "accessibility.tunnelStatus.reconnecting"
+        case .disconnecting(.nothing), .disconnecting(.offline), .disconnecting(.error):
             return "accessibility.tunnelStatus.disconnecting"
         case .disconnected:
             return "accessibility.tunnelStatus.disconnected"
-        case .offline, .offlineReconnect:
+        case .offline:
             return "accessibility.tunnelStatus.offline"
         case .error:
             return "accessibility.tunnelStatus.error"
@@ -380,7 +477,7 @@ extension ConnectionStatusViewModel {
     /// pre-flight errors before any step).
     static func resumedDisplayedStep(
         current: ArcProgressState.Step?
-    ) -> ArcProgressState.Step? {
+    ) -> ArcProgressState.Step {
         current ?? .authenticatingAccount
     }
 }
@@ -418,11 +515,24 @@ private func ordinal(of step: ArcProgressState.Step?) -> Int {
     return index
 }
 
+private extension ApiRoute {
+    var rank: Int {
+        switch self {
+        case .direct:
+            return 0
+        case .front:
+            return 1
+        case .relay:
+            return 2
+        }
+    }
+}
+
 private extension TunnelStatus {
     /// `true` for any status the arc treats as "in progress".
     var isConnectingLike: Bool {
         switch self {
-        case .connecting, .reasserting, .restarting, .offlineReconnect:
+        case .connecting, .offline(reconnect: true), .disconnecting(.reconnect):
             return true
         default:
             return false
@@ -450,10 +560,10 @@ private func resolvedArcMode(
     }
 }
 
-/// Maps daemon-reported `TunnelConnectingState` to the visual step shown by
+/// Maps daemon-reported `EstablishConnectionState` to the visual step shown by
 /// `ArcProgressView`. Falls back to `.initializingNym` when the daemon hasn't
-/// reported a step yet (cold connect) or reports `.unrecognized`.
-private func arcStep(from step: TunnelConnectingState?) -> ArcProgressState.Step {
+/// reported a step yet (cold connect).
+private func arcStep(from step: EstablishConnectionState?) -> ArcProgressState.Step {
     switch step {
     case .resolvingApiAddresses:
         return .initializingNym
@@ -469,7 +579,7 @@ private func arcStep(from step: TunnelConnectingState?) -> ArcProgressState.Step
         return .registeringWithServers
     case .connectingTunnel:
         return .establishingConnection
-    case .unrecognized, .none:
+    case .none:
         return .initializingNym
     }
 }

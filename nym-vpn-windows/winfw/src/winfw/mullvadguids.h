@@ -68,10 +68,10 @@ public:
 	static const GUID &Filter_Baseline_PermitDhcpServer_Inbound_Request_Ipv4();
 	static const GUID &Filter_Baseline_PermitDhcpServer_Outbound_Response_Ipv4();
 
-    static const size_t Num_Baseline_PermitVpnRelay_Ipv4_Filters = 8;
+    static const size_t Num_Baseline_PermitVpnRelay_Ipv4_Filters = 16;
 	static const GUID Filter_Baseline_PermitVpnRelay_Ipv4[Num_Baseline_PermitVpnRelay_Ipv4_Filters];
 
-	static const size_t Num_Baseline_PermitVpnRelay_Ipv6_Filters = 8;
+	static const size_t Num_Baseline_PermitVpnRelay_Ipv6_Filters = 16;
     static const GUID Filter_Baseline_PermitVpnRelay_Ipv6[Num_Baseline_PermitVpnRelay_Ipv6_Filters];
 
     static const size_t Num_Baseline_PermitEndpoint_Ipv4_Filters = 48;

@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -36,12 +37,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -50,16 +53,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.nymtech.billing.model.ProductData
 import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.manager.billing.TrialEligibility
 import net.nymtech.nymvpn.manager.billing.isEligible
 import net.nymtech.nymvpn.manager.billing.isPlayDistribution
+import net.nymtech.nymvpn.ui.AppUiState
 import net.nymtech.nymvpn.ui.AppViewModel
 import net.nymtech.nymvpn.ui.Route
 import net.nymtech.nymvpn.ui.common.buttons.MainStyledButton
+import net.nymtech.nymvpn.ui.common.buttons.OutlineStyledButton
 import net.nymtech.nymvpn.ui.common.deviceauth.DeviceAuthAction
 import net.nymtech.nymvpn.ui.common.deviceauth.rememberDeviceAuth
 import net.nymtech.nymvpn.ui.common.navigation.LocalNavController
@@ -68,22 +73,34 @@ import net.nymtech.nymvpn.ui.screens.account.info.AutologinState
 import net.nymtech.nymvpn.ui.screens.account.info.modal.AutologinLoadingDialog
 import net.nymtech.nymvpn.ui.screens.account.info.modal.PinCodeDialog
 import net.nymtech.nymvpn.ui.screens.account.plan.components.SubscriptionBottomSheet
+import net.nymtech.nymvpn.ui.screens.scan.RedeemCodeSheet
 import net.nymtech.nymvpn.ui.theme.LocalNymColors
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
 import net.nymtech.nymvpn.util.StringValue
 import net.nymtech.nymvpn.util.extensions.scaledHeight
 import net.nymtech.nymvpn.util.extensions.scaledWidth
+import net.nymtech.qrscanner.isQrCameraAvailable
 import nym_vpn_lib_types.DeeplinkKind
 
 @Composable
-fun SelectPlanScreen(appViewModel: AppViewModel, viewModel: SelectPlanViewModel = hiltViewModel()) {
+fun SelectPlanScreen(appUiState: AppUiState, appViewModel: AppViewModel, viewModel: SelectPlanViewModel = hiltViewModel()) {
 	val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 	val autologinState by appViewModel.autologinState.collectAsStateWithLifecycle()
 	var showSheet by remember { mutableStateOf(false) }
 	val navController = LocalNavController.current
+	val context = LocalContext.current
+	val cameraAvailable = remember(context) { isQrCameraAvailable(context) }
+	var showRedeemCodeSheet by rememberSaveable { mutableStateOf(false) }
 	val deviceAuth = rememberDeviceAuth { action, cryptoObject ->
-		if (action == DeviceAuthAction.RENEW_SUBSCRIPTION) appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
+		if (action == DeviceAuthAction.GET_SUBSCRIPTION || action == DeviceAuthAction.RENEW_SUBSCRIPTION) {
+			appViewModel.fetchAutologin(DeeplinkKind.AUTOLOGIN_RENEW, cryptoObject)
+		}
+	}
+	val checkoutAuthAction = if (appUiState.subscription?.isExpiredPlan == true) {
+		DeviceAuthAction.RENEW_SUBSCRIPTION
+	} else {
+		DeviceAuthAction.GET_SUBSCRIPTION
 	}
 
 	when (val autologin = autologinState) {
@@ -123,7 +140,7 @@ fun SelectPlanScreen(appViewModel: AppViewModel, viewModel: SelectPlanViewModel 
 					showSheet = true
 				}
 				isPlayDistribution -> viewModel.connectBilling()
-				else -> deviceAuth.request(DeviceAuthAction.RENEW_SUBSCRIPTION)
+				else -> deviceAuth.request(checkoutAuthAction)
 			}
 		},
 		onDismissSheet = { showSheet = false },
@@ -131,7 +148,14 @@ fun SelectPlanScreen(appViewModel: AppViewModel, viewModel: SelectPlanViewModel 
 			showSheet = false
 			navController.navigate(Route.Payment(product.id, trialEligible = uiState.trialEligibility.isEligible))
 		},
+		onScanCodeClick = {
+			if (cameraAvailable) navController.navigate(Route.QrScan()) else showRedeemCodeSheet = true
+		},
 	)
+
+	if (showRedeemCodeSheet) {
+		RedeemCodeSheet(accountStored = true, onDismiss = { showRedeemCodeSheet = false })
+	}
 }
 
 @Composable
@@ -167,6 +191,7 @@ fun SelectPlanScreen(
 	onSelectPlanButtonClick: () -> Unit,
 	onDismissSheet: () -> Unit,
 	onSelectSubscription: (ProductData) -> Unit,
+	onScanCodeClick: () -> Unit = {},
 ) {
 	val padding = WindowInsets.systemBars.asPaddingValues()
 	Column(
@@ -220,6 +245,30 @@ fun SelectPlanScreen(
 						Text(
 							stringResource(R.string.select_plan_button),
 							style = MaterialTheme.typography.titleMedium,
+						)
+					}
+				},
+				modifier = Modifier
+					.fillMaxWidth()
+					.height(56.dp.scaledHeight()),
+				shape = RoundedCornerShape(12.dp),
+			)
+			OutlineStyledButton(
+				onClick = onScanCodeClick,
+				content = {
+					Row(
+						horizontalArrangement = Arrangement.spacedBy(8.dp),
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						Icon(
+							imageVector = Icons.Outlined.QrCodeScanner,
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.onPrimaryContainer,
+						)
+						Text(
+							stringResource(R.string.auth_welcome_scan_button),
+							style = MaterialTheme.typography.titleMedium,
+							color = MaterialTheme.colorScheme.onPrimaryContainer,
 						)
 					}
 				},

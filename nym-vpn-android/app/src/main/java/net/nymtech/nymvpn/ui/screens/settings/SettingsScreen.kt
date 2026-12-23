@@ -8,15 +8,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,52 +33,65 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import kotlinx.coroutines.flow.collectLatest
 import net.nymtech.nymvpn.BuildConfig
 import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.ui.AppUiState
 import net.nymtech.nymvpn.ui.AppViewModel
-import net.nymtech.nymvpn.ui.Route
 import net.nymtech.nymvpn.ui.AuthRoute
-import net.nymtech.nymvpn.ui.routeName
-import net.nymtech.nymvpn.ui.common.events.UiEvent
+import net.nymtech.nymvpn.ui.Route
 import net.nymtech.nymvpn.ui.common.deviceauth.rememberScreenLockGate
+import net.nymtech.nymvpn.ui.common.events.UiEvent
+import net.nymtech.nymvpn.ui.common.labels.GroupLabel
 import net.nymtech.nymvpn.ui.common.navigation.LocalNavController
 import net.nymtech.nymvpn.ui.common.snackbar.AlertController
-import net.nymtech.nymvpn.ui.screens.settings.components.AccountSection
-import net.nymtech.nymvpn.ui.screens.settings.components.AppVersionSection
-import net.nymtech.nymvpn.ui.screens.settings.components.AppearanceSection
+import net.nymtech.nymvpn.ui.common.textbox.CustomTextField
+import net.nymtech.nymvpn.ui.routeName
+import net.nymtech.nymvpn.ui.screens.scan.RedeemCodeSheet
 import net.nymtech.nymvpn.ui.screens.settings.components.ExpiryState
-import net.nymtech.nymvpn.ui.screens.settings.components.LegalSection
-import net.nymtech.nymvpn.ui.screens.settings.components.LoginSection
 import net.nymtech.nymvpn.ui.screens.settings.components.LogoutDialog
-import net.nymtech.nymvpn.ui.screens.settings.components.LogoutSection
-import net.nymtech.nymvpn.ui.screens.settings.components.LogsSection
-import net.nymtech.nymvpn.ui.screens.settings.components.QuitSection
+import net.nymtech.nymvpn.ui.screens.settings.components.SettingsEntryList
+import net.nymtech.nymvpn.ui.screens.settings.components.SettingsSection
 import net.nymtech.nymvpn.ui.screens.settings.components.SubscriptionUiState
-import net.nymtech.nymvpn.ui.screens.settings.components.SupportSection
-import net.nymtech.nymvpn.ui.screens.settings.components.VpnSettingsSection
+import net.nymtech.nymvpn.ui.screens.settings.components.accountEntries
+import net.nymtech.nymvpn.ui.screens.settings.components.appEntries
+import net.nymtech.nymvpn.ui.screens.settings.components.connectionEntries
+import net.nymtech.nymvpn.ui.screens.settings.components.filterSettingsEntries
+import net.nymtech.nymvpn.ui.screens.settings.components.footerEntries
+import net.nymtech.nymvpn.ui.screens.settings.components.helpDataEntries
+import net.nymtech.nymvpn.ui.screens.settings.components.protectionEntries
+import net.nymtech.nymvpn.ui.screens.settings.components.routingEntries
 import net.nymtech.nymvpn.ui.screens.settings.modal.PrivateDnsDialog
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
+import net.nymtech.nymvpn.ui.theme.iconSize
 import net.nymtech.nymvpn.util.extensions.goFromRoot
 import net.nymtech.nymvpn.util.extensions.isPrivateDnsEnabled
 import net.nymtech.nymvpn.util.extensions.launchBatteryOptSettingsScreen
 import net.nymtech.nymvpn.util.extensions.launchPrivateDnsSettings
 import net.nymtech.nymvpn.util.extensions.launchVpnSettings
-import androidx.compose.foundation.layout.navigationBarsPadding
 import net.nymtech.nymvpn.util.extensions.scaledWidth
+import net.nymtech.qrscanner.isQrCameraAvailable
 import kotlin.Boolean
 
 @Composable
-fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSettings: Boolean = false, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+	appUiState: AppUiState,
+	appViewModel: AppViewModel,
+	showVpnSettings: Boolean = false,
+	highlight: SettingsHighlight = SettingsHighlight.NONE,
+	viewModel: SettingsViewModel = hiltViewModel(),
+) {
 	val context = LocalContext.current
 	val navController = LocalNavController.current
 
 	var loggingOut by remember { mutableStateOf(false) }
 	var showLogoutDialog by remember { mutableStateOf(false) }
+	val logoutFailedText = stringResource(R.string.log_out_failed)
 	var showPrivateDnsDialog by remember { mutableStateOf(false) }
+	var showRedeemCodeSheet by rememberSaveable { mutableStateOf(false) }
+	val cameraAvailable = remember(context) { isQrCameraAvailable(context) }
 
 	val lanReconnectingText = stringResource(R.string.settings_event_lan_reconnecting)
 	LaunchedEffect(viewModel) {
@@ -97,12 +119,19 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 		onConfirm = {
 			loggingOut = true
 			AlertController.dismiss()
-			appViewModel.logout {
-				navController.navigate(Route.Main()) {
-					popUpTo(0) { inclusive = true }
-					launchSingleTop = true
-				}
-			}
+			appViewModel.logout(
+				onComplete = {
+					navController.navigate(Route.Main()) {
+						popUpTo(0) { inclusive = true }
+						launchSingleTop = true
+					}
+				},
+				onFailure = {
+					loggingOut = false
+					showLogoutDialog = false
+					Toast.makeText(context, logoutFailedText, Toast.LENGTH_SHORT).show()
+				},
+			)
 		},
 	)
 
@@ -114,6 +143,10 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 			context.launchPrivateDnsSettings()
 		},
 	)
+
+	if (showRedeemCodeSheet) {
+		RedeemCodeSheet(accountStored = appUiState.managerState.isMnemonicStored, onDismiss = { showRedeemCodeSheet = false })
+	}
 
 	val shortcutsLockGate = rememberScreenLockGate(
 		setupBody = R.string.screen_lock_setup_shortcuts_body,
@@ -137,6 +170,7 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 			appDeviceStartupEnabled = false,
 			appVersion = BuildConfig.VERSION_NAME,
 			subscription = appUiState.subscription,
+			highlight = highlight,
 		),
 		SettingsActions(
 			onGetStartedClick = {
@@ -147,6 +181,9 @@ fun SettingsScreen(appUiState: AppUiState, appViewModel: AppViewModel, showVpnSe
 			},
 			onPassphraseClick = {
 				navController.navigate(Route.Passphrase)
+			},
+			onRedeemCodeClick = {
+				if (cameraAvailable) navController.navigate(Route.QrScan()) else showRedeemCodeSheet = true
 			},
 			onSupportClick = {
 				navController.navigate(Route.Support)
@@ -231,28 +268,62 @@ fun SettingsScreen(values: SettingsValues, actions: SettingsActions) {
 				.fillMaxSize()
 				.padding(top = 24.dp)
 				.padding(horizontal = 16.dp.scaledWidth())
-				.navigationBarsPadding(),
+				.navigationBarsPadding()
+				.imePadding(),
 		) {
-			LoginSection(
+			var query by rememberSaveable { mutableStateOf("") }
+			val entries = accountEntries(
 				isMnemonicStored = values.isMnemonicStored,
-				onGetStartedClick = actions.onGetStartedClick,
-			)
-			AccountSection(
-				isMnemonicStored = values.isMnemonicStored,
-				onPassphraseClick = actions.onPassphraseClick,
-				onAccountClick = actions.onAccountClick,
 				subscription = values.subscription,
+				onGetStartedClick = actions.onGetStartedClick,
+				onAccountClick = actions.onAccountClick,
+				onPassphraseClick = actions.onPassphraseClick,
+				onRedeemCodeClick = actions.onRedeemCodeClick,
+			) + protectionEntries(values, actions) + connectionEntries(values, actions) + routingEntries(values, actions) + appEntries(values, actions) +
+				helpDataEntries(onSupportClick = actions.onSupportClick, onPrivacyClick = actions.onPrivacyClick, onLegalClick = actions.onLegalClick) +
+				footerEntries(
+					isMnemonicStored = values.isMnemonicStored,
+					appVersion = values.appVersion,
+					onLogoutClick = actions.onLogoutClick,
+					onQuitClick = actions.onQuitClick,
+					onAppVersionClick = actions.onAppVersionClick,
+				)
+			val sectionTitles = SettingsSection.entries.associateWith { section -> section.title?.let { stringResource(it) } }
+			CustomTextField(
+				value = query,
+				onValueChange = { query = it },
+				modifier = Modifier.fillMaxWidth(),
+				placeholder = {
+					Text(
+						stringResource(R.string.settings_search_placeholder),
+						color = MaterialTheme.colorScheme.onBackground,
+					)
+				},
+				singleLine = true,
+				leading = {
+					Icon(
+						Icons.Rounded.Search,
+						contentDescription = stringResource(R.string.search),
+						modifier = Modifier.size(iconSize),
+					)
+				},
+				label = {},
+				showClearIcon = true,
+				textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground),
+				containerColor = MaterialTheme.colorScheme.background,
 			)
-			SupportSection(actions.onSupportClick)
-			VpnSettingsSection(values, actions)
-			AppearanceSection(values, actions)
-			LogsSection(onPrivacyClick = actions.onPrivacyClick)
-			// ResetAppSection(actions.onResetClick)
-			LegalSection(actions.onLegalClick)
-			// SystemStatusSection(actions.onSystemStatusClick)
-			LogoutSection(isMnemonicStored = values.isMnemonicStored, actions.onLogoutClick)
-			QuitSection(actions.onQuitClick)
-			AppVersionSection(appVersion = values.appVersion, onAppVersionClick = actions.onAppVersionClick)
+			val visibleSections = filterSettingsEntries(entries, query) { sectionTitles.getValue(it) }
+			visibleSections.forEach { (section, sectionEntries) ->
+				sectionTitles.getValue(section)?.let { GroupLabel(it) }
+				SettingsEntryList(entries = sectionEntries, query = query)
+			}
+			if (visibleSections.isEmpty()) {
+				Text(
+					stringResource(R.string.no_results_found),
+					style = MaterialTheme.typography.bodyMedium,
+					color = MaterialTheme.colorScheme.onBackground,
+				)
+			}
 		}
 	}
 }

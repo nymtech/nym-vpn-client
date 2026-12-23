@@ -4,6 +4,8 @@ import { StateAction } from '../store/slices/createMainSlice';
 import {
   AccountLinks,
   BridgeMode,
+  BridgeTransport,
+  ConnectingRoute,
   ConnectingState,
   DiagnosticsSuggestedReason,
   FeatureFlags,
@@ -57,6 +59,7 @@ export type InitState = {
   geoExclusion: GeoExclusionSettings;
   gatewaySelectionAlgorithmConfig: GatewaySelectionAlgorithmConfig;
   frontingMode: FrontingMode;
+  transportPreference: BridgeTransport | null;
   gatewayIndependenceNotifications: boolean;
 };
 
@@ -65,7 +68,15 @@ export type AppState = {
   initialized: boolean;
   state: TunnelState;
   tunnel?: Tunnel | null;
-  connectingState?: ConnectingState | null;
+  // `routeLanded`: a failover route (main, front or relay) ended while connecting
+  connectingState?:
+    | (ConnectingState & {
+        route?: ConnectingRoute | null;
+        routeLanded?: boolean;
+        // when the landed line started, so leaving and returning to Home does not restart its window
+        routeLandedAt?: number;
+      })
+    | null;
   tunnelError?: TunnelError | null;
   accountState?: AccountState | null;
   accountMode?: TAccountMode | null;
@@ -124,6 +135,7 @@ export type AppState = {
   geoExclusion: GeoExclusionSettings;
   gatewaySelectionAlgorithmConfig: GatewaySelectionAlgorithmConfig;
   frontingMode: FrontingMode;
+  transportPreference: BridgeTransport | null;
   // gateway-independence reminder toggle ("Server family reminders"); daemon-backed
   gatewayIndependenceNotifications: boolean;
 };

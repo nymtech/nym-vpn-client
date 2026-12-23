@@ -68,9 +68,6 @@ import ConnectionTypes
     @AppStorage(AppSettingKey.countryStore.rawValue)
     public var countryStore: String?
 
-    @AppStorage(AppSettingKey.gatewayStore.rawValue)
-    public var gatewayStore: String?
-
     @AppStorage(AppSettingKey.currentEnv.rawValue, store: UserDefaults(suiteName: Constants.groupID.rawValue))
     public var currentEnv: String = "mainnet"
 
@@ -102,7 +99,7 @@ import ConnectionTypes
         didSet { serverFamilyRemindersEnabledPublisher = serverFamilyRemindersEnabled }
     }
 
-    // iOS passes this into the tunnel config at connect. macOS pushes it to nym-vpnd. Same default.
+    // iOS passes this into the tunnel config at connect. macOS reads it from nym-vpnd. Same default.
     @AppStorage(AppSettingKey.statistics.rawValue)
     public var isStatisticsEnabled = false
 
@@ -123,6 +120,11 @@ import ConnectionTypes
         didSet { isStealthApiEnabledPublisher = isStealthApiEnabled }
     }
 
+    @AppStorage(AppSettingKey.transportPreference.rawValue)
+    public var transportPreference: TransportPreferenceSetting = .auto {
+        didSet { transportPreferencePublisher = transportPreference }
+    }
+
     @AppStorage(AppSettingKey.customDnsIsEnabled.rawValue)
     public var isCustomDnsEnabled = false {
         didSet { isCustomDnsEnabledPublisher = isCustomDnsEnabled }
@@ -136,7 +138,9 @@ import ConnectionTypes
     }
 
     @AppStorage(AppSettingKey.customDns.rawValue)
-    public var customDns: [String] = []
+    public var customDns: [String] = [] {
+        didSet { customDnsPublisher = customDns }
+    }
 
     @AppStorage(AppSettingKey.isDebugLogsOn.rawValue, store: UserDefaults(suiteName: Constants.groupID.rawValue))
     public var isDebugLogsOn = false
@@ -187,6 +191,7 @@ import ConnectionTypes
     @Published public var isCredentialImportedPublisher: Bool
     @Published public var bridgeModePublisher: BridgeModeSetting
     @Published public var isStealthApiEnabledPublisher: Bool
+    @Published public var transportPreferencePublisher: TransportPreferenceSetting
     @Published public var isCustomDnsEnabledPublisher: Bool
     @Published public var customDnsPublisher: [String]
     @Published public var isIPv6TrafficEnabledPublisher: Bool
@@ -202,6 +207,7 @@ import ConnectionTypes
         self.isCredentialImportedPublisher = false
         self.bridgeModePublisher = .off
         self.isStealthApiEnabledPublisher = false
+        self.transportPreferencePublisher = .auto
         self.isCustomDnsEnabledPublisher = false
         self.customDnsPublisher = []
         self.isIPv6TrafficEnabledPublisher = true
@@ -222,6 +228,7 @@ import ConnectionTypes
         self.isCredentialImportedPublisher = self.isCredentialImported
         self.bridgeModePublisher = self.bridgeMode
         self.isStealthApiEnabledPublisher = self.isStealthApiEnabled
+        self.transportPreferencePublisher = self.transportPreference
         self.isCustomDnsEnabledPublisher = self.isCustomDnsEnabled
         self.customDnsPublisher = self.customDns
         self.isIPv6TrafficEnabledPublisher = self.isIPv6TrafficEnabled
@@ -230,6 +237,9 @@ import ConnectionTypes
         self.isAdBlockerEnabledPublisher = self.isAdBlockerEnabled
         self.isPassphraseStoredPublisher = self.isPassphraseStored
         self.serverFamilyRemindersEnabledPublisher = self.serverFamilyRemindersEnabled
+
+        // Gateway lists used to be persisted here; drop the stale copy.
+        UserDefaults.standard.removeObject(forKey: AppSettingKey.gatewayStore.rawValue)
     }
 
     public func resetUserDefaults() {
@@ -273,6 +283,7 @@ public enum AppSettingKey: String {
     case quic
     case bridgeMode
     case stealthApi
+    case transportPreference
     case lanBypass
     case passphraseStored
     case connectionConfig

@@ -10,6 +10,9 @@ import net.nymtech.vpn.model.config.ConfigResult
 import net.nymtech.vpn.model.config.CoreVpnConfig
 import net.nymtech.vpn.model.connect.ConnectInitRequest
 import net.nymtech.vpn.model.connect.ConnectResult
+import net.nymtech.vpn.model.account.CreateAccountResult
+import net.nymtech.vpn.model.freepass.FreepassResult
+import net.nymtech.vpn.model.pairing.PairingCommandResult
 import nym_vpn_lib_types.AccountControllerState
 import nym_vpn_lib_types.AppCompatibility
 import nym_vpn_lib_types.AutologinResponse
@@ -17,6 +20,9 @@ import nym_vpn_lib_types.FeatureFlags
 import nym_vpn_lib_types.GatewayType
 import nym_vpn_lib_types.GetDeeplinkParams
 import nym_vpn_lib_types.ParsedAccountLinks
+import nym_vpn_lib_types.QrPairingConfirmation
+import nym_vpn_lib_types.QrUrl
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.SystemMessage
 import nym_vpn_lib_types.TentativeGateways
@@ -32,6 +38,9 @@ interface VpnServiceApi {
 	suspend fun init(request: ConnectInitRequest): ConnectResult
 
 	fun getState(): Tunnel.State
+
+	/** Always-on with "Block connections without VPN"; null below API 29. */
+	fun systemBlocksWithoutVpn(): Boolean? = null
 
 	suspend fun getConfig(): CoreVpnConfig
 
@@ -51,7 +60,7 @@ interface VpnServiceApi {
 
 	suspend fun getStoredMnemonic(): String
 
-	suspend fun createAccount()
+	suspend fun createAccount(freepass: String? = null): CreateAccountResult
 
 	suspend fun registerAccount(token: String?): String
 	suspend fun refreshAccount()
@@ -62,6 +71,11 @@ interface VpnServiceApi {
 	suspend fun getGateways(type: GatewayType): List<NymGateway>
 
 	suspend fun getRecentGateways(tunnelType: TunnelType): RecentGateways?
+
+	// Gateways, countries and regions the core never selects. Null when the core is not running.
+	suspend fun getExcludedGatewaySelectors(): List<GatewaySelector>?
+	suspend fun addExcludedGatewaySelector(selector: GatewaySelector)
+	suspend fun removeExcludedGatewaySelector(selector: GatewaySelector)
 
 	suspend fun getAppCompatibility(): AppCompatibility?
 	suspend fun getDeviceIdentity(): String?
@@ -78,4 +92,12 @@ interface VpnServiceApi {
 	suspend fun runDiagnostic(): String?
 	suspend fun getTentativeGateways(): TentativeGateways?
 	suspend fun setGatewayIndependenceEnabled(enabled: Boolean)
+
+	// QR pairing: progress arrives as VpnServiceEvent.Pairing.
+	suspend fun startPairing(): PairingCommandResult<QrUrl>
+	suspend fun scannedPairingKey(publicKey: String): PairingCommandResult<QrPairingConfirmation>
+	suspend fun verifiedPairingPin(sessionId: UInt): PairingCommandResult<Unit>
+	suspend fun cancelPairing(): PairingCommandResult<Unit>
+
+	suspend fun redeemFreepass(code: String): FreepassResult
 }

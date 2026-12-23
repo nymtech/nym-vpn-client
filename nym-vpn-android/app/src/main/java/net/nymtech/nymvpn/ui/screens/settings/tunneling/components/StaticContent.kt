@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.ui.common.textbox.CustomTextField
+import net.nymtech.nymvpn.ui.screens.settings.geoexclusion.components.WarningCard
 import net.nymtech.nymvpn.ui.screens.settings.tunneling.AppFilter
 import net.nymtech.nymvpn.ui.screens.settings.tunneling.SplitTunnelingUiState
 import net.nymtech.nymvpn.ui.theme.iconSize
@@ -34,12 +35,7 @@ import net.nymtech.nymvpn.util.extensions.scaledWidth
 
 @Composable
 fun StaticContent(uiState: SplitTunnelingUiState, onQueryChange: (String) -> Unit, onSelectAllDirectAppsClick: () -> Unit, onSelectAllVpnPassThroughClick: () -> Unit) {
-	Text(
-		text = stringResource(R.string.split_tunneling_info_msg),
-		style = MaterialTheme.typography.bodyMedium,
-		color = MaterialTheme.colorScheme.onPrimaryContainer,
-		modifier = Modifier.padding(top = 8.dp.scaledHeight()),
-	)
+	WarningCard(stringResource(R.string.split_tunneling_exclude_warning))
 
 	CustomTextField(
 		value = uiState.query,

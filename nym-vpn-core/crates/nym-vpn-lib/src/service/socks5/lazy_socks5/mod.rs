@@ -7,8 +7,10 @@ mod backend;
 mod connection;
 
 use super::util::ConnectionGuard;
+use crate::mixnet::VpnTopologyServiceHandle;
 use nym_bandwidth_controller::requests::BandwidthControllerRequestSender;
 use nym_gateway_directory::GatewayCacheHandle;
+use nym_gateway_selectors::{GatewaySelectorsManager, exclusion::SharedExcludedGatewaySelectors};
 use nym_network_defaults::v2::NymNetworkDetails;
 use nym_sdk::mixnet::Socks5MixnetClient;
 use nym_vpn_lib_types::{TunnelConnectionData, TunnelState, TunnelType};
@@ -54,10 +56,14 @@ pub struct LazySocks5Config {
     pub gateway_cache_handle: Option<GatewayCacheHandle>,
     /// Network details for the mixnet client (mainnet/testnet/sandbox)
     pub network_details: Option<NymNetworkDetails>,
+    /// Topology and nym-api client shared with the rest of the daemon.
+    pub topology_service: Option<VpnTopologyServiceHandle>,
     /// VPN exit gateway identity to exclude during random Network Requester selection (for privacy)
     pub vpn_exit_gateway_identity: Option<String>,
     /// Bandwidth controller handle, used as the mixnet client's ticket provider.
     pub bandwidth_command_tx: BandwidthControllerRequestSender,
+    /// Manager for user-excluded gateway selectors
+    pub excluded_gateway_selectors_manager: GatewaySelectorsManager<SharedExcludedGatewaySelectors>,
 }
 
 /// Errors from the LazySocks5
@@ -404,7 +410,8 @@ mod tests {
     use std::time::Duration;
 
     /// Helper to create a minimal test configuration
-    pub fn create_test_config() -> LazySocks5Config {
+    pub async fn create_test_config() -> LazySocks5Config {
+        let dir = tempfile::tempdir().unwrap();
         LazySocks5Config {
             mixnet_data_path: std::env::temp_dir().join("test_mixnet"),
             listen_address: "127.0.0.1:1080".parse().unwrap(),
@@ -415,23 +422,26 @@ mod tests {
             network_requester_rotation_interval: None,
             gateway_cache_handle: None,
             network_details: None,
+            topology_service: None,
             vpn_exit_gateway_identity: None,
             bandwidth_command_tx: BandwidthControllerRequestSender::new(
                 tokio::sync::mpsc::unbounded_channel().0,
             ),
+            excluded_gateway_selectors_manager: GatewaySelectorsManager::new_excluded(dir.path())
+                .await,
         }
     }
 
     #[tokio::test]
     async fn test_fixed_network_requester_address() {
-        let config = create_test_config();
+        let config = create_test_config().await;
         assert!(config.network_requester_address.is_some());
         assert_eq!(config.network_requester_address.unwrap(), "test.nr@example");
     }
 
     #[tokio::test]
     async fn test_random_network_requester_config() {
-        let mut config = create_test_config();
+        let mut config = create_test_config().await;
         config.network_requester_address = None; // Random selection
 
         assert!(
@@ -442,7 +452,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_rotation_disabled_when_interval_none() {
-        let config = create_test_config();
+        let config = create_test_config().await;
         assert!(
             config.network_requester_rotation_interval.is_none(),
             "Rotation should be disabled by default"
@@ -451,7 +461,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_rotation_enabled_with_interval() {
-        let mut config = create_test_config();
+        let mut config = create_test_config().await;
         let rotation_interval = Duration::from_secs(25 * 60);
         config.network_requester_rotation_interval = Some(rotation_interval);
 
@@ -464,7 +474,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_rotation_skipped_with_active_connections() {
-        let config = create_test_config();
+        let config = create_test_config().await;
         let (_tunnel_state_tx, tunnel_state) = watch::channel(TunnelState::Disconnected);
         let cancel_token = CancellationToken::new();
 
@@ -492,13 +502,13 @@ mod tests {
         // This test verifies that different Network Requesters can be used
         // without requiring firewall changes (they're all reached through entry gateway)
 
-        let mut config1 = create_test_config();
+        let mut config1 = create_test_config().await;
         config1.network_requester_address = Some("nr1.address@gateway1".to_string());
 
-        let mut config2 = create_test_config();
+        let mut config2 = create_test_config().await;
         config2.network_requester_address = Some("nr2.address@gateway2".to_string());
 
-        let mut config3 = create_test_config();
+        let mut config3 = create_test_config().await;
         config3.network_requester_address = Some("nr3.address@gateway3".to_string());
 
         // All configs should be valid and use different NRs
@@ -514,7 +524,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_mixnet_client_initially_none() {
-        let config = create_test_config();
+        let config = create_test_config().await;
         let (_tunnel_state_tx, tunnel_state) = watch::channel(TunnelState::Disconnected);
         let cancel_token = CancellationToken::new();
 
@@ -529,7 +539,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_active_connections_starts_at_zero() {
-        let config = create_test_config();
+        let config = create_test_config().await;
         let (_tunnel_state_tx, tunnel_state) = watch::channel(TunnelState::Disconnected);
         let cancel_token = CancellationToken::new();
 
@@ -541,7 +551,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_is_mixnet_running_initially_false() {
-        let config = create_test_config();
+        let config = create_test_config().await;
         let (_tunnel_state_tx, tunnel_state) = watch::channel(TunnelState::Disconnected);
         let cancel_token = CancellationToken::new();
 
@@ -554,7 +564,7 @@ mod tests {
     #[tokio::test]
     async fn test_concurrent_connection_safety() {
         // Test that rotation check is thread-safe with concurrent connection updates
-        let config = create_test_config();
+        let config = create_test_config().await;
         let (_tunnel_state_tx, tunnel_state) = watch::channel(TunnelState::Disconnected);
         let cancel_token = CancellationToken::new();
 

@@ -24,6 +24,7 @@ uniffi = { workspace = true, features = ["tokio"] }
 nym-gateway-directory.workspace = true
 nym-http-api-client.workspace = true
 nym-offline-monitor.workspace = true
+nym-vpn-api-client.workspace = true
 nym-vpn-lib-types = { workspace = true, features = [
     "uniffi-bindings",
     "nym-type-conversions",
@@ -32,7 +33,7 @@ nym-vpn-lib-types = { workspace = true, features = [
 nym-vpn-network-config.workspace = true
 nym-vpn-store.workspace = true
 nym-common.workspace = true
-nym-favorites.workspace = true
+nym-gateway-selectors.workspace = true
 
 # Dependencies specific to macOS rpc client usage
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -47,6 +48,7 @@ itertools.workspace = true
 sentry = { workspace = true, features = [
     "backtrace",
     "contexts",
+    "debug-images",
     "panic",
     "reqwest",
     "rustls",
@@ -59,9 +61,9 @@ nym-bandwidth-controller = { workspace = true }
 nym-sdk.workspace = true
 nym-diagnostic.workspace = true
 nym-vpn-lib.workspace = true
+nym-vpn-account.workspace = true
 nym-vpn-account-controller.workspace = true
 nym-vpn-store.workspace = true
-nym-vpn-api-client.workspace = true
 nym-platform-metadata = { workspace = true, features = ["user-agent-macro"] }
 
 
@@ -76,18 +78,11 @@ tracing-android.workspace = true
 nym-firewall-config.workspace = true
 nym-network-defaults.workspace = true
 webpki-roots.workspace = true
-rustls = { workspace = true, features = [
-    "ring",
-    "std",
-] }
+rustls = { workspace = true, features = ["aws-lc-rs", "std"] }
 inventory.workspace = true
 
 [build-dependencies]
-vergen-gitcl = { workspace = true, features = [
-    "build",
-    "cargo",
-    "rustc",
-] }
+vergen-gitcl = { workspace = true, features = ["build", "cargo", "rustc"] }
 
 [package.metadata.cargo-machete]
 ignored = ["vergen"]

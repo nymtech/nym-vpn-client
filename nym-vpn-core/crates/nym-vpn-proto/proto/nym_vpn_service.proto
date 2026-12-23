@@ -320,7 +320,6 @@ message VpnServiceConfig {
   bool enable_ad_blocking = 27;
   bool enable_conflict_detection = 33;
   bool residential_exit = 15;
-  bool netstack = 13;
   reserved 17; // formerly enable_custom_dns, now CustomDnsSettings.enabled
   CustomDnsSettings custom_dns = 16;
   optional uint32 min_gateway_vpn_performance = 10;
@@ -332,6 +331,9 @@ message VpnServiceConfig {
   FrontingModes fronting_mode = 31;
   GatewayIndependence gateway_independence = 32;
   BridgeModes bridge_mode = 34;
+  optional BridgeTransport transport_preference = 35;
+  bool auto_connect = 36;
+  DefaultDnsSettings default_dns = 37;
 }
 
 message NetworkStatsConfig {
@@ -467,6 +469,18 @@ message Performance {
   Score mixnet_score = 5;
   Score load = 3;
   float uptime_percentage_last_24_hours = 4;
+}
+
+message GatewaySelectorArgs {
+  oneof gateway_selector {
+    GatewayId gateway = 1;
+    Country country = 2;
+    Region region = 3;
+  }
+}
+
+message ExcludedGatewaySelectors {
+  repeated GatewaySelectorArgs excluded = 1;
 }
 
 message ProfileOptions {
@@ -669,7 +683,21 @@ message TunnelEvent {
     DiagnosticsSuggestedEvent diagnostics_suggested_event = 5;
     ConflictDetectedEvent conflict_detected_event = 6;
     PairingCheckResult pairing_check_result = 7;
+    ApiRoutesEvent api_routes_event = 8;
   }
+}
+
+// Kind of API route each shared http client uses, DIRECT without a failover. It is sent whenever one
+// changes, whatever TunnelState is. The clients fail over on their own, equal values mean they are in
+// sync. Does not change TunnelState.
+message ApiRoutesEvent {
+  enum Route {
+    DIRECT = 0;
+    FRONT = 1;
+    RELAY = 2;
+  }
+  Route vpn_api = 1;
+  Route nym_api = 2;
 }
 
 // Advisory hint that running the diagnostic tool might help. Does not change TunnelState.
@@ -777,7 +805,7 @@ message GetLogPathResponse {
   optional LogPath log_path = 1;
 }
 
-message AccountCommandError {
+message AccountControllerError {
   oneof error_detail {
     string internal = 1;
     string storage_error = 2;
@@ -802,6 +830,11 @@ message AccountCommandError {
     bool pairing_session_id_mismatch = 21;
     bool no_pairing_shared_secret = 22;
     string pairing_deriving_shared_secret = 23;
+    bool rate_limited = 24;
+    bool freepass_invalid = 25;
+    bool freepass_already_redeemed = 26;
+    bool recurring_subscription_active = 27;
+    AccountControllerState.Error error_state = 29;
   }
 }
 
@@ -814,6 +847,7 @@ message VpnApiError {
     string timeout = 1;
     StatusError status_code = 2;
     VpnApiErrorResponse response = 3;
+    string other = 4;
   }
   message StatusError {
     uint32 code = 1;
@@ -911,7 +945,12 @@ message RefreshAccountStateRequest {
 }
 
 message AccountCommandResponse {
-  optional AccountCommandError error = 1;
+  optional AccountControllerError error = 1;
+}
+
+message CreateAccountRequest {
+  // Redeemed first; the account is stored only if that succeeds
+  optional string freepass = 1;
 }
 
 message BalanceList {
@@ -920,7 +959,7 @@ message BalanceList {
 
 message AccountBalanceResponse {
   oneof account_balance {
-    AccountCommandError error = 1;
+    AccountControllerError error = 1;
     BalanceList balance = 2;
   }
 }
@@ -1164,6 +1203,10 @@ message BridgeModeRequest {
   BridgeModes mode = 1;
 }
 
+message TransportPreferenceRequest {
+  optional BridgeTransport transport = 1;
+}
+
 message PrivyDerivationMessage {
   string message = 1;
 }
@@ -1219,9 +1262,8 @@ message QrUrlResponse {
 }
 
 message QrPairingConfirmationResponse {
-  string pin_code = 1;
   // Identifies the started pairing process in its PairingCheckResult events
-  uint32 session_id = 2;
+  uint32 session_id = 1;
 }
 
 message GetDeeplinkParams {
@@ -1266,6 +1308,10 @@ message DnsServerList {
 message CustomDnsSettings {
   repeated DnsServer dns_servers = 1;
   bool enabled = 2;
+}
+
+message DefaultDnsSettings {
+  bool enable_quad9 = 1;
 }
 
 enum PlainDnsProtocol {
@@ -1331,10 +1377,11 @@ service NymVpnService {
   rpc SetBridgeMode(BridgeModeRequest) returns (google.protobuf.Empty) {}
   rpc SetEnableAdBlocking(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetEnableConflictDetection(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
-  rpc SetNetstack(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetAllowLan(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetResidentialExit(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
+  rpc SetAutoConnect(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetEnableCustomDns(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
+  rpc SetEnableQuad9(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetCustomDns(DnsServerList) returns (google.protobuf.Empty) {}
   rpc SetMixnetTrafficConfig(MixnetTrafficConfig) returns (google.protobuf.Empty) {}
   rpc SetGeoExclusionEnabled(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
@@ -1344,6 +1391,7 @@ service NymVpnService {
   rpc SetEnableGatewayIndependence(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetGatewayIndependenceNotifications(google.protobuf.BoolValue) returns (google.protobuf.Empty) {}
   rpc SetFrontingMode(FrontingModeRequest) returns (google.protobuf.Empty) {}
+  rpc SetTransportPreference(TransportPreferenceRequest) returns (google.protobuf.Empty) {}
 
   // Set the network. This requires a restart to take effect
   rpc SetNetwork(google.protobuf.StringValue) returns (google.protobuf.Empty) {}
@@ -1459,6 +1507,12 @@ service NymVpnService {
   // Login using a deeplink callback URL
   rpc DeeplinkStoreAccount(google.protobuf.StringValue) returns (AccountCommandResponse) {}
 
+  // Create and store a new account with a generated recovery phrase
+  rpc CreateAccount(CreateAccountRequest) returns (AccountCommandResponse) {}
+
+  // Redeem a free pass for the stored account
+  rpc RedeemFreepass(google.protobuf.StringValue) returns (AccountCommandResponse) {}
+
   // Pair a device with this account using a QR encoded URL
   rpc StartPairing(google.protobuf.Empty) returns (QrUrlResponse) {}
 
@@ -1549,4 +1603,8 @@ service NymVpnService {
 
   // Set a pre-configured batch of settings following a certain profile
   rpc SetProfile(ProfileOptions) returns (google.protobuf.Empty) {}
+
+  rpc AddExcludedGatewaySelector(GatewaySelectorArgs) returns (google.protobuf.Empty) {}
+  rpc RemoveExcludedGatewaySelector(GatewaySelectorArgs) returns (google.protobuf.Empty) {}
+  rpc GetExcludedGatewaySelectors(google.protobuf.Empty) returns (ExcludedGatewaySelectors) {}
 }

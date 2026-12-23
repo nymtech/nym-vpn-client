@@ -35,6 +35,7 @@ impl OfflineState {
         selected_gateways: Option<SelectedGateways>,
         shared_state: &mut SharedState,
     ) -> (Box<dyn TunnelStateHandler>, PrivateTunnelState) {
+        shared_state.bridge_failover.clear();
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         let firewall_policy_params = BlockedPolicyParameters {
             enable_ipv6: shared_state.tunnel_settings.enable_ipv6,
@@ -181,6 +182,10 @@ impl TunnelStateHandler for OfflineState {
                         }
 
                         shared_state.set_tunnel_settings(tunnel_settings, false).await;
+
+                        if diff.default_dns_changed() {
+                            shared_state.update_default_dns_servers(None);
+                        }
 
                         #[cfg(any(target_os = "macos", target_os = "windows"))]
                         if diff.split_tunnel_changed() || diff.geo_exclusion_enabled_changed() {

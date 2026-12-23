@@ -27,9 +27,10 @@ members = [
     "crates/nym-socks5-proxy-ipc",
     "crates/nym-statistics",
     "crates/nym-statistics-api-client",
-    "crates/nym-favorites",
+    "crates/nym-gateway-selectors",
     "crates/nym-file-updater",
     "crates/nym-qr-pairing-requests",
+    "crates/nym-vpn-account",
     "crates/nym-vpn-account-controller",
     "crates/nym-vpn-api-client",
     "crates/nym-vpn-credential-fetcher",
@@ -48,6 +49,7 @@ members = [
     "crates/test/test-manager",
     "crates/test/test-rpc",
     "crates/test/test-runner",
+    "crates/nym-secure-enclave",
 ]
 
 default-members = [
@@ -62,13 +64,13 @@ default-members = [
 ]
 
 [workspace.package]
-version = "2026.16.0-beta.1"
+version = "2027.1.0-beta.1"
 authors = ["Nym Technologies SA"]
 repository = "https://github.com/nymtech/nym-vpn-client"
 homepage = "https://nymvpn.com/"
 edition = "2024"
 license = "GPL-3.0-only"
-rust-version = "1.97"
+rust-version = "1.99"
 
 [profile.release]
 lto = true
@@ -82,6 +84,14 @@ debug = false
 
 [profile.fdroid]
 inherits = "release"
+debug = false
+
+# Used to extract UniFFI metadata since uniffi-bindgen cannot read static libs larger than 4 GiB.
+# See https://github.com/mozilla/uniffi-rs/issues/3093
+[profile.uniffi-metadata]
+inherits = "release"
+lto = false
+opt-level = 0
 debug = false
 
 # debug symbols are extracted and stripped by gradle
@@ -101,7 +111,7 @@ async-compression = "0.4.52"
 async-stream = "0.3.6"
 async-tempfile = "0.8"
 async-trait = "0.1.92"
-backon = "1.6"
+base64 = "0.22.1"
 base64-url = "3.0.5"
 bincode = "=1.3.3"
 bip39 = { version = "3.0.0", features = ["zeroize"] }
@@ -134,9 +144,9 @@ glob = "0.3"
 iprange = "0.6.7"
 ipnet = "2.12.2"
 hex = "0.4"
-hickory-proto = "0.26.3"
-hickory-resolver = "0.26.3"
-hickory-server = "0.26.3"
+hickory-proto = "0.26.4"
+hickory-resolver = "0.26.4"
+hickory-server = "0.26.4"
 http-body-util = "0.1.5"
 hyper-rustls = { version = "0.27.10" }
 hkdf = "0.13"
@@ -160,6 +170,7 @@ nix = "0.31.3"
 objc2 = "0.6.5"
 objc2-core-foundation = { version = "0.3.2", default-features = false }
 objc2-foundation = { version = "0.3.2", default-features = false }
+objc2-local-authentication = { version = "0.3.2", default-features = false }
 objc2-security = { version = "0.3.2", default-features = false }
 once_cell = "1.21"
 opentelemetry = "0.32.0"
@@ -256,7 +267,7 @@ nym-diagnostic = { path = "crates/nym-diagnostic" }
 nym-dbus = { path = "crates/nym-dbus" }
 nym-conflict = { path = "crates/nym-conflict" }
 nym-dns = { path = "crates/nym-dns" }
-nym-favorites = { path = "crates/nym-favorites" }
+nym-gateway-selectors = { path = "crates/nym-gateway-selectors" }
 nym-firewall = { path = "crates/nym-firewall" }
 nym-firewall-config = { path = "crates/nym-firewall-config" }
 nym-gateway-directory = { path = "crates/nym-gateway-directory" }
@@ -271,8 +282,10 @@ nym-offline-monitor = { path = "crates/nym-offline-monitor" }
 nym-platform-metadata = { path = "crates/nym-platform-metadata" }
 nym-qr-pairing-requests = { path = "crates/nym-qr-pairing-requests" }
 nym-routing = { path = "crates/nym-routing" }
+nym-secure-enclave = { path = "crates/nym-secure-enclave" }
 nym-statistics = { path = "crates/nym-statistics" }
 nym-statistics-api-client = { path = "crates/nym-statistics-api-client" }
+nym-vpn-account = { path = "crates/nym-vpn-account" }
 nym-vpn-account-controller = { path = "crates/nym-vpn-account-controller" }
 nym-vpn-api-client = { path = "crates/nym-vpn-api-client" }
 nym-vpn-credential-fetcher = { path = "crates/nym-vpn-credential-fetcher" }
@@ -287,50 +300,47 @@ nym-windows = { path = "crates/nym-windows" }
 test-rpc = { path = "crates/test/test-rpc" }
 
 # For normal development
-nym-authenticator-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-# nym-authenticator-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-# nym-api-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-bandwidth-controller = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-bandwidth-fetcher = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-bin-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-client-core = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-compact-ecash = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-config = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-contracts-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-credential-proxy-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi", default-features = false }
-# nym-credential-storage = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-credentials = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-credentials-interface = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-crypto = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-ecash-time = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-gateway-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-http-api-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-# nym-http-api-client-macro = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-lp = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-lp-data = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-network-defaults = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-ip-packet-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-ip-packet-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-pemstore = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-registration-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-registration-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-sdk = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-serde-helpers = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-statistics-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-topology = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-upgrade-mode-check = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-validator-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-wireguard-private-metadata-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-wireguard-private-metadata-shared = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
-nym-wireguard-types = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.21-hanoi" }
+# nym-api-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-bandwidth-controller = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-bandwidth-fetcher = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-bin-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-client-core = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-compact-ecash = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-config = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-contracts-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-credential-proxy-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto", default-features = false }
+# nym-credential-storage = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-credentials = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-credentials-interface = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-crypto = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-ecash-time = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-gateway-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-http-api-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+# nym-http-api-client-macro = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-lp = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-lp-data = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-network-defaults = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-ip-packet-requests = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-ip-packet-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-pemstore = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-registration-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-registration-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-sdk = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-serde-helpers = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-sqlcipher = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-statistics-common = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-topology = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-upgrade-mode-check = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-validator-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-wireguard-private-metadata-client = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-wireguard-private-metadata-shared = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
+nym-wireguard-types = { git = "https://github.com/nymtech/nym", branch = "vpn/release/2026.24-kyoto" }
 
-nym-bridges = { git = "https://github.com/nymtech/nym-bridges", rev = "f808132033cd5c6e93b45441bec35d98474d6720" }
-nym-bridges-types = { git = "https://github.com/nymtech/nym-bridges", rev = "f808132033cd5c6e93b45441bec35d98474d6720" }
+nym-bridges = { git = "https://github.com/nymtech/nym-bridges", rev = "b6c34b84b2d8e95864c21ab03ace554b5e675e72" }
+nym-bridges-types = { git = "https://github.com/nymtech/nym-bridges", rev = "b6c34b84b2d8e95864c21ab03ace554b5e675e72" }
 
 # For local development
 # [patch."https://github.com/nymtech/nym"]
-#nym-authenticator-client = { path = "../../nym/nym-authenticator-client" }
-#nym-authenticator-requests = { path = "../../nym/common/authenticator-requests" }
 #nym-api-requests = { path = "../../nym/nym-api/nym-api-requests" }
 #nym-bandwidth-controller = { path = "../../nym/common/bandwidth-controller" }
 #nym-bandwidth-fetcher = { path = "../../nym/common/bandwidth-fetcher" }
@@ -358,6 +368,7 @@ nym-bridges-types = { git = "https://github.com/nymtech/nym-bridges", rev = "f80
 #nym-registration-common = { path = "../../nym/common/registration" }
 #nym-sdk = { path = "../../nym/sdk/rust/nym-sdk" }
 #nym-statistics-common = { path = "../../nym/common/statistics" }
+#nym-sqlcipher = { path = "../../nym/common/sqlcipher" }
 #nym-topology = { path = "../../nym/common/topology" }
 #nym-upgrade-mode-check = { path = "../../nym/common/upgrade-mode-check" }
 #nym-validator-client = { path = "../../nym/common/client-libs/validator-client" }

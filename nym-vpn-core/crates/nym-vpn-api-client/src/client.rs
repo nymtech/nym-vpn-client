@@ -1,40 +1,44 @@
 // Copyright 2024 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
-use backon::Retryable;
 use futures::TryFutureExt;
 use nym_credential_proxy_requests::api::v1::ticketbook::models::{
     AggregatedCoinIndicesSignaturesResponse, AggregatedExpirationDateSignaturesResponse,
     MasterVerificationKeyResponse, PartialVerificationKeysResponse,
 };
 use nym_http_api_client::{
-    ApiClient, Client, HttpClientError, NO_PARAMS, Params, PathSegments, Url, UserAgent,
+    ApiClient, ApiClientCore, Client, HttpClientError, MANAGED_MARKER_HEADER, NO_PARAMS, Params,
+    PathSegments, RetryStrategy, Url, UserAgent,
     reqwest::{
-        RequestBuilder,
+        RequestBuilder, Response,
         header::{DATE, HeaderMap},
     },
 };
 use nym_qr_pairing_requests::{
     NymVpnGetPairingSecretResponse, NymVpnPairingCheckResponse, NymVpnPairingResponse,
-    PairAccountRequestBody, PairingParams, SharePairSecretBody, TryToPairRequestBody,
+    PairAccountRequestBody, PairingCheckRequestBody, PairingConfirmPinRequestBody,
+    SharePairSecretBody, TryToGetSecretRequestBody, TryToPairRequestBody,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use time::{
     Date, OffsetDateTime,
     format_description::{BorrowedFormatItem, well_known::Rfc2822},
 };
+use tokio::sync::Mutex;
 
 use crate::{
     api_urls_to_urls,
     error::{Result, VpnApiClientError},
     fronted_http_client,
+    jwt::Jwt,
     request::{
         AccountKind, AppleIntroOfferEligibilityRequestBody, ApplyFreepassRequestBody,
         CreateAndroidAccountRequestBody, CreateAppleAccountRequestBody, CreateSubscriptionKind,
-        CreateSubscriptionRequestBody, LinkAccountRequestBody, RegisterDeviceRequestBody,
-        RequestZkNymRequestBody, UpdateDeviceRequestBody, UpdateDeviceRequestStatus,
+        CreateSubscriptionRequestBody, LinkAccountRequestBody, RedeemFreepassRequestBody,
+        RegisterDeviceRequestBody, RequestZkNymRequestBody, UpdateDeviceRequestBody,
+        UpdateDeviceRequestStatus,
     },
     response::{
         AppleIntroOfferEligibilityResponse, NymDirectoryGatewayCountriesResponse,
@@ -48,7 +52,8 @@ use crate::{
     routes,
     skew_manager::{RemoteTimeProvider, SkewManager},
     types::{
-        Device, DeviceStatus, GatewayMinPerformance, GatewayType, Platform, VpnAccount, VpnApiTime,
+        AccountSigner, Device, DeviceStatus, GatewayMinPerformance, GatewayType, Platform,
+        VpnApiTime,
     },
 };
 
@@ -103,8 +108,7 @@ impl VpnApiClient {
     }
 
     pub fn new(urls: Vec<Url>, user_agent: Option<UserAgent>) -> Result<Self> {
-        let inner =
-            fronted_http_client(urls.clone(), user_agent.clone(), Some(NYM_VPN_API_TIMEOUT))?;
+        let inner = vpn_api_http_client(urls.clone(), user_agent.clone())?;
 
         let skew_manager = SkewManager::new(VpnApiRemoteTimeProvider::new(inner.clone()));
 
@@ -121,15 +125,12 @@ impl VpnApiClient {
     ) -> Result<Self> {
         let api_urls = network.nym_vpn_api_urls();
         if api_urls.is_empty() {
-            return Err(VpnApiClientError::CreateVpnApiClient(Box::new(
-                HttpClientError::NoUrlsProvided,
-            )));
+            return Err(HttpClientError::NoUrlsProvided.into());
         }
 
         let urls = api_urls_to_urls(&api_urls)?;
 
-        let inner =
-            fronted_http_client(urls.clone(), user_agent.clone(), Some(NYM_VPN_API_TIMEOUT))?;
+        let inner = vpn_api_http_client(urls.clone(), user_agent.clone())?;
 
         let skew_manager = SkewManager::new(VpnApiRemoteTimeProvider::new(inner.clone()));
 
@@ -139,9 +140,6 @@ impl VpnApiClient {
         })
     }
 
-    /// Replaces this client's skew manager with an externally-shared one (e.g. built via
-    /// [`Self::health_endpoint_time_provider`]), so both observe and update the same cache
-    /// instead of the client tracking its own, unshared skew state.
     pub fn with_skew_manager(mut self, skew_manager: SkewManager) -> Self {
         self.skew_manager = skew_manager;
         self
@@ -197,6 +195,45 @@ impl VpnApiClient {
         }
     }
 
+    // A read may use every address of the list, a write is sent once.
+    fn all_endpoints(&self) -> Client {
+        self.inner
+            .clone()
+            .with_retry_strategy(RetryStrategy::AllEndpoints)
+    }
+
+    async fn send(&self, request: RequestBuilder) -> Result<Response, HttpClientError> {
+        // never resent: a failure before any answer only moves the next request to the next address
+        let (client, request) = request.build_split();
+        let mut request = request?;
+        request.headers_mut().remove(MANAGED_MARKER_HEADER);
+        Ok(client.execute(request).await.inspect_err(|err| {
+            if err.is_timeout() || err.is_connect() {
+                tracing::warn!(
+                    skip_sentry = true,
+                    "api address failed before an answer: {err:?}"
+                );
+                self.inner.maybe_rotate_hosts(err.url().map(Url::from));
+            }
+        })?)
+    }
+
+    // an address that stops sending the body moves the next request on, like one that fails to answer
+    async fn parse_response<T: DeserializeOwned>(
+        &self,
+        response: Response,
+    ) -> Result<T, HttpClientError> {
+        nym_http_api_client::parse_response(response, false)
+            .await
+            .inspect_err(|err| {
+                if let HttpClientError::ResponseReadFailure { url, .. } = err
+                    && err.is_timeout()
+                {
+                    self.inner.maybe_rotate_hosts(Some(Url::from(&**url)));
+                }
+            })
+    }
+
     async fn get_query<T>(
         &self,
         path: PathSegments<'_>,
@@ -210,8 +247,8 @@ impl VpnApiClient {
             .inner
             .create_get_request(path, NO_PARAMS)?
             .with_authorization(authorization, remote_time);
-        let response = request.send().await?;
-        nym_http_api_client::parse_response(response, false).await
+        let response = self.send(request).await?;
+        self.parse_response(response).await
     }
 
     async fn get_authorized<T>(
@@ -236,34 +273,7 @@ impl VpnApiClient {
         K: AsRef<str> + Sync,
         V: AsRef<str> + Sync,
     {
-        let get = || self.inner.get_json(path, params);
-        get.retry(backon::ConstantBuilder::default())
-            .notify(|err: &HttpClientError, dur: Duration| {
-                tracing::warn!("Failed to get JSON: {}", err);
-                tracing::warn!("retrying after {:?}", dur);
-            })
-            .await
-    }
-
-    async fn post_json_with_retry<B, T, K, V>(
-        &self,
-        path: PathSegments<'_>,
-        params: Params<'_, K, V>,
-        json_body: &B,
-    ) -> Result<T, HttpClientError>
-    where
-        for<'a> T: Deserialize<'a>,
-        B: Serialize + ?Sized + Sync,
-        K: AsRef<str> + Sync,
-        V: AsRef<str> + Sync,
-    {
-        let post = || self.inner.post_json(path, params, json_body);
-        post.retry(backon::ConstantBuilder::default())
-            .notify(|err: &HttpClientError, dur: Duration| {
-                tracing::warn!("Failed to post JSON: {}", err);
-                tracing::warn!("retrying after {:?}", dur);
-            })
-            .await
+        self.all_endpoints().get_json(path, params).await
     }
 
     async fn post_query<T, B>(
@@ -282,8 +292,8 @@ impl VpnApiClient {
             .create_post_request(path, NO_PARAMS, json_body)?
             .with_authorization(authorization, remote_time);
 
-        let response = request.send().await?;
-        nym_http_api_client::parse_response(response, false).await
+        let response = self.send(request).await?;
+        self.parse_response(response).await
     }
 
     async fn post_authorized<T, B>(
@@ -315,8 +325,8 @@ impl VpnApiClient {
             .inner
             .create_delete_request(path, NO_PARAMS)?
             .with_authorization(authorization, remote_time);
-        let response = request.send().await?;
-        nym_http_api_client::parse_response(response, false).await
+        let response = self.send(request).await?;
+        self.parse_response(response).await
     }
 
     async fn delete_authorized<T>(
@@ -348,8 +358,8 @@ impl VpnApiClient {
             .inner
             .create_patch_request(path, NO_PARAMS, json_body)?
             .with_authorization(authorization, remote_time);
-        let response = request.send().await?;
-        nym_http_api_client::parse_response(response, false).await
+        let response = self.send(request).await?;
+        self.parse_response(response).await
     }
 
     async fn patch_authorized<T, B>(
@@ -417,24 +427,25 @@ impl VpnApiClient {
 
     // ACCOUNT
 
-    pub async fn get_account(&self, account: &VpnAccount) -> Result<NymVpnAccountResponse> {
+    pub async fn get_account(&self, account: &dyn AccountSigner) -> Result<NymVpnAccountResponse> {
         self.get_authorized(
             &[routes::PUBLIC, routes::V1, routes::ACCOUNT, &account.id()],
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetAccount)
+        .map_err(VpnApiClientError::from)
     }
 
-    pub async fn delete_account(&self, account: &VpnAccount) -> Result<NymVpnAccountResponse> {
+    pub async fn delete_account(
+        &self,
+        account: &dyn AccountSigner,
+    ) -> Result<NymVpnAccountResponse> {
         self.delete_authorized(
             &[routes::PUBLIC, routes::V1, routes::ACCOUNT, &account.id()],
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::DeleteAccount)
+        .map_err(VpnApiClientError::from)
     }
 
     async fn post_account<B>(
@@ -445,14 +456,14 @@ impl VpnApiClient {
     where
         B: Serialize + ?Sized + Sync,
     {
-        self.post_json_with_retry(
-            &[routes::PUBLIC, routes::V1, routes::ACCOUNT, platform_path],
-            NO_PARAMS,
-            &body,
-        )
-        .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::PostAccount)
+        self.inner
+            .post_json(
+                &[routes::PUBLIC, routes::V1, routes::ACCOUNT, platform_path],
+                NO_PARAMS,
+                &body,
+            )
+            .await
+            .map_err(VpnApiClientError::from)
     }
 
     async fn register_apple_account<B>(&self, body: &B) -> Result<NymVpnRegisterAccountResponse>
@@ -471,17 +482,13 @@ impl VpnApiClient {
 
     pub async fn register_account(
         &self,
-        account: &VpnAccount,
+        account: &dyn AccountSigner,
+        kind: AccountKind,
         platform: Platform,
     ) -> Result<NymVpnRegisterAccountResponse> {
-        let account_addr = account.id().to_string();
-        let kind = if account.mode().is_privy() {
-            AccountKind::PrivySecp256k1
-        } else {
-            AccountKind::UserGeneratedSecp256k1
-        };
-        let pub_key = account.pub_key().to_string();
-        let signature_base64 = account.signature_base64().to_string();
+        let account_addr = account.id();
+        let pub_key = account.pub_key().to_owned();
+        let signature_base64 = account_id_signature(account)?;
         match platform {
             Platform::Apple => {
                 self.register_apple_account(&CreateAppleAccountRequestBody {
@@ -508,12 +515,11 @@ impl VpnApiClient {
     pub async fn get_health(&self) -> Result<NymVpnHealthResponse> {
         self.get_json_with_retry(&[routes::PUBLIC, routes::V1, routes::HEALTH], NO_PARAMS)
             .await
-            .map_err(Box::new)
-            .map_err(VpnApiClientError::GetHealth)
+            .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_wellknown_envs(&self) -> Result<crate::response::RegisteredNetworksResponse> {
-        self.inner
+        self.all_endpoints()
             .get_json(
                 &[
                     routes::PUBLIC,
@@ -524,15 +530,14 @@ impl VpnApiClient {
                 NO_PARAMS,
             )
             .await
-            .map_err(Box::new)
-            .map_err(VpnApiClientError::GetWellknownEnvs)
+            .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_wellknown_discovery(
         &self,
         network: &str,
     ) -> Result<crate::response::NymWellknownDiscoveryItemResponse> {
-        self.inner
+        self.all_endpoints()
             .get_json(
                 &[
                     routes::PUBLIC,
@@ -544,13 +549,12 @@ impl VpnApiClient {
                 NO_PARAMS,
             )
             .await
-            .map_err(Box::new)
-            .map_err(VpnApiClientError::GetWellknownDiscovery)
+            .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_account_summary(
         &self,
-        account: &VpnAccount,
+        account: &dyn AccountSigner,
     ) -> Result<NymVpnAccountSummaryResponse> {
         self.get_authorized(
             &[
@@ -563,13 +567,12 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetAccountSummary)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_account_summary_with_device(
         &self,
-        account: &VpnAccount,
+        account_id: &str,
         device: &Device,
     ) -> Result<NymVpnAccountSummaryWithDeviceResponse> {
         self.get_authorized(
@@ -577,22 +580,21 @@ impl VpnApiClient {
                 routes::PUBLIC,
                 routes::V1,
                 routes::ACCOUNT,
-                &account.id(),
+                account_id,
                 routes::DEVICE,
                 &device.identity_key().to_string(),
                 routes::SUMMARY,
             ],
-            Authorization::default().account(account).device(device),
+            Authorization::default().device(device),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetAccountSummaryWithDevice)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn link_account(
         &self,
-        account: &VpnAccount,
-        linked_account: &VpnAccount,
+        account: &dyn AccountSigner,
+        linked_account: &dyn AccountSigner,
         label: &str,
     ) -> Result<StatusOk> {
         let pubkey = linked_account.pub_key().to_string();
@@ -603,9 +605,9 @@ impl VpnApiClient {
             linked_account.pub_key()
         );
         let signature = linked_account
-            .sign(&signature_json)
-            .map_err(Box::new)
-            .map_err(VpnApiClientError::AccountError)?;
+            .sign_raw(signature_json.as_bytes())
+            .map(hex::encode)
+            .map_err(VpnApiClientError::AccountSigning)?;
 
         let request = LinkAccountRequestBody {
             pubkey,
@@ -627,13 +629,12 @@ impl VpnApiClient {
         )
         .await
         .inspect_err(|e| tracing::error!("Failed to link account: {e:?}"))
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::LinkPrivyAccount)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn pair_account(
         &self,
-        account: &VpnAccount,
+        account: &dyn AccountSigner,
         qr_pub_key: &str,
     ) -> Result<NymVpnPairingResponse> {
         let request = PairAccountRequestBody {
@@ -648,50 +649,109 @@ impl VpnApiClient {
                 routes::ACCOUNT,
                 &account.id(),
                 routes::PAIRING,
+                routes::START,
             ],
             &request,
             Authorization::default().account(account),
         )
         .await
         .inspect_err(|e| tracing::error!("Failed to pair account: {e:?}"))
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::PairAccount)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn check_pairing_account(
         &self,
-        account: &VpnAccount,
+        account: &dyn AccountSigner,
         qr_pub_key: &str,
     ) -> Result<NymVpnPairingCheckResponse> {
-        self.get_authorized(
+        let request = PairingCheckRequestBody {
+            account_id: account.id(),
+            pubkey: qr_pub_key.to_string(),
+        };
+
+        self.post_authorized(
             &[
                 routes::PUBLIC,
                 routes::V1,
                 routes::ACCOUNT,
                 &account.id(),
                 routes::PAIRING,
-                qr_pub_key,
                 routes::CHECK,
             ],
+            &request,
             Authorization::default().account(account),
         )
         .await
         .inspect_err(|e| tracing::error!("Failed to check pairing account status: {e:?}"))
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::CheckPairingAccount)
+        .map_err(VpnApiClientError::from)
+    }
+
+    pub async fn confirm_pin(
+        &self,
+        account: &dyn AccountSigner,
+        qr_pub_key: &str,
+        enc_pin_code: Vec<u8>,
+        nonce: Vec<u8>,
+    ) -> Result<StatusOk> {
+        let request = PairingConfirmPinRequestBody {
+            account_id: account.id(),
+            pubkey: qr_pub_key.to_string(),
+            enc_pin_code,
+            nonce,
+        };
+
+        self.post_authorized(
+            &[
+                routes::PUBLIC,
+                routes::V1,
+                routes::ACCOUNT,
+                &account.id(),
+                routes::PAIRING,
+                routes::CONFIRM_PIN,
+            ],
+            &request,
+            Authorization::default().account(account),
+        )
+        .await
+        .inspect_err(|e| tracing::error!("Failed to confirm pairing account PIN: {e:?}"))
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn try_to_pair_to_account(
         &self,
         remote_qr_pub_key: &str,
         local_qr_pub_key: &str,
-        pin_code: &str,
+        encrypted_pin_code: &[u8],
+        nonce: &[u8],
         token: &str,
     ) -> Result<NymVpnPairingResponse> {
         let request = TryToPairRequestBody {
-            pubkey: local_qr_pub_key.to_string(),
-            pin_code: pin_code.to_string(),
+            remote_pubkey: remote_qr_pub_key.to_string(),
+            own_pubkey: local_qr_pub_key.to_string(),
+            encrypted_pin_code: encrypted_pin_code.to_vec(),
+            nonce: nonce.to_vec(),
             token: token.to_string(),
+        };
+
+        self.inner
+            .post_json(
+                &[routes::PUBLIC, routes::V1, routes::PAIRING, routes::PAIR],
+                NO_PARAMS,
+                &request,
+            )
+            .await
+            .inspect_err(|e| tracing::error!("Failed trying to pair to account: {e:?}"))
+            .map_err(VpnApiClientError::from)
+    }
+
+    pub async fn try_to_get_secret_account(
+        &self,
+        remote_qr_pub_key: &str,
+        pairing_token: &str,
+    ) -> Result<NymVpnGetPairingSecretResponse> {
+        let request = TryToGetSecretRequestBody {
+            remote_pubkey: remote_qr_pub_key.to_string(),
+            pairing_token: pairing_token.to_string(),
         };
 
         self.inner
@@ -700,47 +760,25 @@ impl VpnApiClient {
                     routes::PUBLIC,
                     routes::V1,
                     routes::PAIRING,
-                    remote_qr_pub_key,
-                    routes::PAIR,
+                    routes::GET_SECRET,
                 ],
                 NO_PARAMS,
                 &request,
             )
             .await
-            .inspect_err(|e| tracing::error!("Failed trying to pair to account: {e:?}"))
-            .map_err(Box::new)
-            .map_err(VpnApiClientError::TryToPairToAccount)
-    }
-
-    pub async fn try_to_get_secret_account(
-        &self,
-        remote_qr_pub_key: &str,
-        pairing_params: &PairingParams,
-    ) -> Result<NymVpnGetPairingSecretResponse> {
-        self.get_json_with_retry(
-            &[
-                routes::PUBLIC,
-                routes::V1,
-                routes::PAIRING,
-                remote_qr_pub_key,
-                routes::GET_SECRET,
-            ],
-            &pairing_params.to_param(),
-        )
-        .await
-        .inspect_err(|e| tracing::error!("Failed to get pairing account secret: {e:?}"))
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetPairingSecretAccount)
+            .inspect_err(|e| tracing::error!("Failed to get pairing account secret: {e:?}"))
+            .map_err(VpnApiClientError::from)
     }
 
     pub async fn share_secret_account(
         &self,
-        account: &VpnAccount,
-        remote_qr_pub_key: &str,
+        account: &dyn AccountSigner,
+        own_pubkey: &str,
         enc_mnemonic: Vec<u8>,
         nonce: Vec<u8>,
     ) -> Result<StatusOk> {
         let request = SharePairSecretBody {
+            own_pubkey: own_pubkey.to_string(),
             enc_mnemonic,
             nonce,
             account_id: account.id(),
@@ -753,7 +791,6 @@ impl VpnApiClient {
                 routes::ACCOUNT,
                 &account.id(),
                 routes::PAIRING,
-                remote_qr_pub_key,
                 routes::SHARE_SECRET,
             ],
             &request,
@@ -761,13 +798,12 @@ impl VpnApiClient {
         )
         .await
         .inspect_err(|e| tracing::error!("Failed to share secret account: {e:?}"))
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::SharePairingSecretAccount)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_canonical_account_identity(
         &self,
-        account: &VpnAccount,
+        account: &dyn AccountSigner,
     ) -> Result<NymVpnCanonicalAccountIdentityResponse> {
         self.get_authorized(
             &[
@@ -781,13 +817,12 @@ impl VpnApiClient {
         )
         .await
         .inspect_err(|e| tracing::error!("Failed to get canonical account identity: {e:?}"))
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetCanonicalAccountIdentity)
+        .map_err(VpnApiClientError::from)
     }
 
     // DEVICES
 
-    pub async fn get_devices(&self, account: &VpnAccount) -> Result<NymVpnDevicesResponse> {
+    pub async fn get_devices(&self, account: &dyn AccountSigner) -> Result<NymVpnDevicesResponse> {
         self.get_authorized(
             &[
                 routes::PUBLIC,
@@ -799,13 +834,12 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetDevices)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn register_device(
         &self,
-        account: &VpnAccount,
+        account: &dyn AccountSigner,
         device: &Device,
     ) -> Result<NymVpnDevice> {
         let body = RegisterDeviceRequestBody {
@@ -822,14 +856,16 @@ impl VpnApiClient {
                 routes::DEVICE,
             ],
             &body,
-            Authorization::default().account(account).device(device),
+            Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::RegisterDevice)
+        .map_err(VpnApiClientError::from)
     }
 
-    pub async fn get_active_devices(&self, account: &VpnAccount) -> Result<NymVpnDevicesResponse> {
+    pub async fn get_active_devices(
+        &self,
+        account: &dyn AccountSigner,
+    ) -> Result<NymVpnDevicesResponse> {
         self.get_authorized(
             &[
                 routes::PUBLIC,
@@ -842,13 +878,12 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetActiveDevices)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_device_by_id(
         &self,
-        account: &VpnAccount,
+        account_id: &str,
         device: &Device,
     ) -> Result<NymVpnDevice> {
         self.get_authorized(
@@ -856,20 +891,19 @@ impl VpnApiClient {
                 routes::PUBLIC,
                 routes::V1,
                 routes::ACCOUNT,
-                &account.id(),
+                account_id,
                 routes::DEVICE,
                 &device.identity_key().to_string(),
             ],
-            Authorization::default().account(account),
+            Authorization::default().device(device),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetDeviceById)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn update_device(
         &self,
-        account: &VpnAccount,
+        account_id: &str,
         device: &Device,
         status: DeviceStatus,
     ) -> Result<NymVpnDevice> {
@@ -882,23 +916,22 @@ impl VpnApiClient {
                 routes::PUBLIC,
                 routes::V1,
                 routes::ACCOUNT,
-                &account.id(),
+                account_id,
                 routes::DEVICE,
                 &device.identity_key().to_string(),
             ],
             &body,
-            Authorization::default().account(account).device(device),
+            Authorization::default().device(device),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::UpdateDevice)
+        .map_err(VpnApiClientError::from)
     }
 
     // ZK-NYM
 
     pub async fn delete_device(
         &self,
-        account: &VpnAccount,
+        account: &dyn AccountSigner,
         device_identity_key: &str,
     ) -> Result<serde_json::Value> {
         // Device removal is a PATCH to `delete_me`, not an HTTP DELETE
@@ -918,13 +951,12 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::DeleteDevice)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_device_zk_nyms(
         &self,
-        account: &VpnAccount,
+        account_id: &str,
         device: &Device,
     ) -> Result<NymVpnZkNymResponse> {
         self.get_authorized(
@@ -932,21 +964,20 @@ impl VpnApiClient {
                 routes::PUBLIC,
                 routes::V1,
                 routes::ACCOUNT,
-                &account.id(),
+                account_id,
                 routes::DEVICE,
                 &device.identity_key().to_string(),
                 routes::ZKNYM,
             ],
-            Authorization::default().account(account).device(device),
+            Authorization::default().device(device),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetDeviceZkNyms)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn request_zk_nym(
         &self,
-        account: &VpnAccount,
+        account_id: &str,
         device: &Device,
         withdrawal_request: String,
         ecash_pubkey: String,
@@ -968,22 +999,21 @@ impl VpnApiClient {
                 routes::PUBLIC,
                 routes::V1,
                 routes::ACCOUNT,
-                &account.id(),
+                account_id,
                 routes::DEVICE,
                 &device.identity_key().to_string(),
                 routes::ZKNYM,
             ],
             &body,
-            Authorization::default().account(account).device(device),
+            Authorization::default().device(device),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::RequestZkNym)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_zk_nyms_available_for_download(
         &self,
-        account: &VpnAccount,
+        account_id: &str,
         device: &Device,
     ) -> Result<NymVpnZkNymResponse> {
         self.get_authorized(
@@ -991,22 +1021,21 @@ impl VpnApiClient {
                 routes::PUBLIC,
                 routes::V1,
                 routes::ACCOUNT,
-                &account.id(),
+                account_id,
                 routes::DEVICE,
                 &device.identity_key().to_string(),
                 routes::ZKNYM,
                 routes::AVAILABLE,
             ],
-            Authorization::default().account(account).device(device),
+            Authorization::default().device(device),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetDeviceZkNyms)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_zk_nym_by_id(
         &self,
-        account: &VpnAccount,
+        account_id: &str,
         device: &Device,
         id: &str,
     ) -> Result<NymVpnZkNym> {
@@ -1015,22 +1044,21 @@ impl VpnApiClient {
                 routes::PUBLIC,
                 routes::V1,
                 routes::ACCOUNT,
-                &account.id(),
+                account_id,
                 routes::DEVICE,
                 &device.identity_key().to_string(),
                 routes::ZKNYM,
                 id,
             ],
-            Authorization::default().account(account).device(device),
+            Authorization::default().device(device),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetZkNymById)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn confirm_zk_nym_download_by_id(
         &self,
-        account: &VpnAccount,
+        account_id: &str,
         device: &Device,
         id: &str,
     ) -> Result<StatusOk> {
@@ -1039,24 +1067,23 @@ impl VpnApiClient {
                 routes::PUBLIC,
                 routes::V1,
                 routes::ACCOUNT,
-                &account.id(),
+                account_id,
                 routes::DEVICE,
                 &device.identity_key().to_string(),
                 routes::ZKNYM,
                 id,
             ],
-            Authorization::default().account(account).device(device),
+            Authorization::default().device(device),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::ConfirmZkNymDownloadById)
+        .map_err(VpnApiClientError::from)
     }
 
     // FREEPASS
 
     pub async fn get_free_passes(
         &self,
-        account: &VpnAccount,
+        account: &dyn AccountSigner,
     ) -> Result<NymVpnSubscriptionsResponse> {
         self.get_authorized(
             &[
@@ -1069,13 +1096,12 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetFreePasses)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn apply_freepass(
         &self,
-        account: &VpnAccount,
+        account: &dyn AccountSigner,
         code: String,
     ) -> Result<NymVpnSubscription> {
         let body = ApplyFreepassRequestBody { code };
@@ -1092,15 +1118,37 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::ApplyFreepass)
+        .map_err(VpnApiClientError::from)
+    }
+
+    /// Creates the account on the API and applies the free pass to it in one request.
+    pub async fn redeem_freepass(
+        &self,
+        account: &dyn AccountSigner,
+        code: String,
+    ) -> Result<NymVpnAccountResponse> {
+        let body = RedeemFreepassRequestBody {
+            redemption_code: code,
+            account_addr: account.id(),
+            pub_key: account.pub_key().to_owned(),
+            signature_base64: account_id_signature(account)?,
+        };
+
+        self.inner
+            .post_json(
+                &[routes::PUBLIC, routes::V1, routes::FREEPASS, routes::REDEEM],
+                NO_PARAMS,
+                &body,
+            )
+            .await
+            .map_err(VpnApiClientError::from)
     }
 
     // SUBSCRIPTIONS
 
     pub async fn get_subscriptions(
         &self,
-        account: &VpnAccount,
+        account: &dyn AccountSigner,
     ) -> Result<NymVpnSubscriptionsResponse> {
         self.get_authorized(
             &[
@@ -1113,11 +1161,13 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetSubscriptions)
+        .map_err(VpnApiClientError::from)
     }
 
-    pub async fn create_subscription(&self, account: &VpnAccount) -> Result<NymVpnSubscription> {
+    pub async fn create_subscription(
+        &self,
+        account: &dyn AccountSigner,
+    ) -> Result<NymVpnSubscription> {
         let body = CreateSubscriptionRequestBody {
             valid_from_utc: "todo".to_string(),
             subscription_kind: CreateSubscriptionKind::OneMonth,
@@ -1135,13 +1185,12 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::CreateSubscription)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_active_subscriptions(
         &self,
-        account: &VpnAccount,
+        account: &dyn AccountSigner,
     ) -> Result<NymVpnSubscriptionResponse> {
         self.get_authorized(
             &[
@@ -1155,8 +1204,7 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetActiveSubscriptions)
+        .map_err(VpnApiClientError::from)
     }
 
     /// Asks the API for the account's Apple introductory-offer eligibility. `compact_jws` is a
@@ -1164,7 +1212,7 @@ impl VpnApiClient {
     /// never signs a granting one.
     pub async fn check_apple_intro_offer_eligibility(
         &self,
-        account: &VpnAccount,
+        account: &dyn AccountSigner,
         product_id: String,
         transaction_id: String,
     ) -> Result<AppleIntroOfferEligibilityResponse> {
@@ -1187,11 +1235,10 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::CheckAppleIntroOfferEligibility)
+        .map_err(VpnApiClientError::from)
     }
 
-    pub async fn get_usage(&self, account: &VpnAccount) -> Result<NymVpnUsagesResponse> {
+    pub async fn get_usage(&self, account: &dyn AccountSigner) -> Result<NymVpnUsagesResponse> {
         self.get_authorized(
             &[
                 routes::PUBLIC,
@@ -1203,8 +1250,7 @@ impl VpnApiClient {
             Authorization::default().account(account),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetUsage)
+        .map_err(VpnApiClientError::from)
     }
 
     // GATEWAYS
@@ -1223,8 +1269,7 @@ impl VpnApiClient {
             &min_performance.unwrap_or_default().to_param(),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetGateways)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_gateways_by_type(
@@ -1267,8 +1312,7 @@ impl VpnApiClient {
             &params,
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetVpnGateways)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_vpn_gateway_countries(
@@ -1288,8 +1332,7 @@ impl VpnApiClient {
             &params,
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetVpnGatewayCountries)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_gateway_countries(
@@ -1307,8 +1350,7 @@ impl VpnApiClient {
             &min_performance.unwrap_or_default().to_param(),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetGatewayCountries)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_entry_gateways(
@@ -1326,8 +1368,7 @@ impl VpnApiClient {
             &min_performance.unwrap_or_default().to_param(),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetEntryGateways)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_entry_gateway_countries(
@@ -1346,8 +1387,7 @@ impl VpnApiClient {
             &min_performance.unwrap_or_default().to_param(),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetEntryGatewayCountries)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_exit_gateways(
@@ -1365,8 +1405,7 @@ impl VpnApiClient {
             &min_performance.unwrap_or_default().to_param(),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetExitGateways)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_exit_gateway_countries(
@@ -1385,8 +1424,7 @@ impl VpnApiClient {
             &min_performance.unwrap_or_default().to_param(),
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetExitGatewayCountries)
+        .map_err(VpnApiClientError::from)
     }
 
     // DIRECTORY ZK-NYM
@@ -1407,8 +1445,7 @@ impl VpnApiClient {
             &[(routes::EPOCH_ID, epoch_id.to_string())],
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetDirectoryZkNymsTicketbookPartialVerificationKeys)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_directory_zk_nyms_ticketbook_master_verification_key(
@@ -1427,8 +1464,7 @@ impl VpnApiClient {
             &[(routes::EPOCH_ID, epoch_id.to_string())],
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetDirectoryZkNymsTicketbookMasterVerificationKey)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_directory_zk_nyms_ticketbook_aggregated_coin_indices_signatures(
@@ -1447,8 +1483,7 @@ impl VpnApiClient {
             &[(routes::EPOCH_ID, epoch_id.to_string())],
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetDirectoryZkNymsTicketbookAggregatedCoinIndicesSignatures)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_directory_zk_nyms_ticketbook_aggregated_expiration_date_signatures(
@@ -1474,13 +1509,12 @@ impl VpnApiClient {
             ],
         )
         .await
-        .map_err(Box::new)
-        .map_err(VpnApiClientError::GetDirectoryZkNymsTicketbookAggregatedExpirationDateSignatures)
+        .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_wellknown_current_env(&self) -> Result<NymWellknownDiscoveryItem> {
         tracing::debug!("Fetching nym vpn network details");
-        self.inner
+        self.all_endpoints()
             .get_json(
                 &[
                     routes::PUBLIC,
@@ -1491,21 +1525,61 @@ impl VpnApiClient {
                 NO_PARAMS,
             )
             .await
-            .map_err(Box::new)
-            .map_err(VpnApiClientError::GetVpnNetworkDetails)
+            .map_err(VpnApiClientError::from)
     }
 
     pub async fn get_geo_ip(&self) -> Result<NymUserGeoIpLocationResponse> {
         tracing::debug!("Fetching user geolocation for determining gateway proximity");
-        self.inner
+        self.all_endpoints()
             .get_json(
                 &[routes::PUBLIC, routes::V1, routes::GEO, routes::IP],
                 NO_PARAMS,
             )
             .await
-            .map_err(Box::new)
-            .map_err(VpnApiClientError::GetGeoIp)
+            .map_err(VpnApiClientError::from)
     }
+}
+
+#[derive(Clone, Debug)]
+pub struct VpnApiClientProvider {
+    inner: Arc<Mutex<VpnApiClient>>,
+}
+
+impl VpnApiClientProvider {
+    pub fn new(client: VpnApiClient) -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(client)),
+        }
+    }
+
+    pub async fn get_client(&self) -> VpnApiClient {
+        self.inner.lock().await.clone()
+    }
+
+    #[cfg(feature = "network-defaults")]
+    pub async fn update_network(
+        &self,
+        network: &nym_network_defaults::v2::NymNetworkDetails,
+        user_agent: &UserAgent,
+    ) -> Result<()> {
+        let client = VpnApiClient::from_network(network, Some(user_agent.clone())).await?;
+        let mut current = self.inner.lock().await;
+        // Same addresses: keep the client, so what it learned about dead ones is not lost.
+        if client.inner.base_urls() != current.inner.base_urls() {
+            // The shared skew manager keeps its cached skew but asks the new client for the time.
+            let skew_manager = current.skew_manager.clone();
+            skew_manager
+                .set_remote_time_provider(VpnApiRemoteTimeProvider::new(client.inner.clone()))
+                .await;
+            *current = client.with_skew_manager(skew_manager);
+        }
+        Ok(())
+    }
+}
+
+// Reads opt in to every address per request with `all_endpoints`, a write is sent once.
+fn vpn_api_http_client(urls: Vec<Url>, user_agent: Option<UserAgent>) -> Result<Client> {
+    fronted_http_client(urls, user_agent, Some(NYM_VPN_API_TIMEOUT))
 }
 
 fn jwt_error(error: &str) -> bool {
@@ -1538,23 +1612,31 @@ impl RemoteTimeProvider for VpnApiRemoteTimeProvider {
     async fn request_remote_time(&self) -> Result<OffsetDateTime> {
         let res: NymVpnHealthResponse = self
             .inner
+            .clone()
+            .with_retry_strategy(RetryStrategy::AllEndpoints)
             .get_json(&[routes::PUBLIC, routes::V1, routes::HEALTH], NO_PARAMS)
-            .await
-            .map_err(Box::new)
-            .map_err(VpnApiClientError::GetHealth)?;
+            .await?;
 
         Ok(res.timestamp_utc)
     }
 }
 
+/// Base64-encoded signature on the account identifier, proving ownership of the account key.
+fn account_id_signature(account: &dyn AccountSigner) -> Result<String> {
+    account
+        .sign_raw(account.id().as_bytes())
+        .map(|signature| base64_url::encode(&signature))
+        .map_err(VpnApiClientError::AccountSigning)
+}
+
 #[derive(Clone, Copy, Default)]
 struct Authorization<'a> {
-    account: Option<&'a VpnAccount>,
+    account: Option<&'a dyn AccountSigner>,
     device: Option<&'a Device>,
 }
 
 impl<'a> Authorization<'a> {
-    fn account(mut self, account: &'a VpnAccount) -> Self {
+    fn account(mut self, account: &'a dyn AccountSigner) -> Self {
         self.account = Some(account);
         self
     }
@@ -1572,7 +1654,14 @@ trait AuthorizationExt {
 impl AuthorizationExt for RequestBuilder {
     fn with_authorization(mut self, auth: Authorization, remote_time: Option<VpnApiTime>) -> Self {
         if let Some(account) = auth.account {
-            self = self.bearer_auth(account.jwt(remote_time).to_string());
+            let jwt = match remote_time {
+                Some(remote_time) => Jwt::new_secp256k1_synced(account, remote_time),
+                None => Jwt::new_secp256k1(account),
+            };
+            match jwt {
+                Ok(jwt) => self = self.bearer_auth(jwt.to_string()),
+                Err(err) => tracing::error!("Failed to create account JWT: {err}"),
+            }
         }
 
         if let Some(device) = auth.device {

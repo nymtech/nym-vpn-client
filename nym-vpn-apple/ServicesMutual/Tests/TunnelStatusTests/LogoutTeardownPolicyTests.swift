@@ -4,22 +4,18 @@ import TunnelStatus
 struct LogoutTeardownPolicyTests {
     @Test func disconnectedSkipsDisconnectWait() {
         #expect(!LogoutTeardownPolicy.needsDisconnectWait(for: .disconnected))
-        #expect(!LogoutTeardownPolicy.shouldInitiateDisconnect(for: .disconnected))
     }
 
     @Test func disconnectingWaitsWithoutSecondDisconnect() {
-        #expect(LogoutTeardownPolicy.needsDisconnectWait(for: .disconnecting))
-        #expect(!LogoutTeardownPolicy.shouldInitiateDisconnect(for: .disconnecting))
+        #expect(LogoutTeardownPolicy.needsDisconnectWait(for: .disconnecting(.nothing)))
     }
 
     @Test func connectedInitiatesDisconnectAndWaits() {
-        #expect(LogoutTeardownPolicy.needsDisconnectWait(for: .connected))
-        #expect(LogoutTeardownPolicy.shouldInitiateDisconnect(for: .connected))
+        #expect(LogoutTeardownPolicy.needsDisconnectWait(for: .connected(nil)))
     }
 
     @Test func offlineInitiatesDisconnectAndWaits() {
-        #expect(LogoutTeardownPolicy.needsDisconnectWait(for: .offline))
-        #expect(LogoutTeardownPolicy.shouldInitiateDisconnect(for: .offline))
+        #expect(LogoutTeardownPolicy.needsDisconnectWait(for: .offline(reconnect: false)))
     }
 
     @Test func disconnectWaitCapMatchesRustDisconnectBudget() {

@@ -75,6 +75,7 @@ let package = Package(
         .target(
             name: "ConfigurationManager",
             dependencies: [
+                .target(name: "NymVpnApiClientStore", condition: .when(platforms: [.iOS])),
                 "AppSettings",
                 .product(name: "AppVersionProvider", package: "ServicesMutual"),
                 .product(name: "ConnectionTypes", package: "ServicesMutual"),
@@ -94,11 +95,13 @@ let package = Package(
                 "CredentialsManager",
                 "PathManager",
                 .product(name: "ConnectionTypes", package: "ServicesMutual"),
+                .product(name: "ErrorReason", package: "ServicesMutual"),
                 .product(name: "NymLogger", package: "ServicesMutual"),
                 .product(name: "TunnelStatus", package: "ServicesMutual"),
+                .product(name: "NymVPNLib", package: "NymVPNLib", condition: .when(platforms: [.iOS, .macOS])),
                 "GatewayManager",
                 "NotificationMessages",
-                "Tunnels",
+                .target(name: "Tunnels", condition: .when(platforms: [.iOS])),
                 "TunnelMixnet"
             ],
             path: "Sources/Services/ConnectionManager",
@@ -114,6 +117,7 @@ let package = Package(
         .target(
             name: "CredentialsManager",
             dependencies: [
+                .target(name: "NymVpnApiClientStore", condition: .when(platforms: [.iOS])),
                 "AccountPrefetchGates",
                 "AppSettings",
                 .product(name: "AppVersionProvider", package: "ServicesMutual"),
@@ -125,7 +129,7 @@ let package = Package(
                 .product(name: "DarwinNotificationCenter", package: "ServicesMutual"),
                 "PathManager",
                 .target(name: "PurchasesManager", condition: .when(platforms: [.iOS])),
-                "Tunnels",
+                .target(name: "Tunnels", condition: .when(platforms: [.iOS])),
                 .product(name: "ErrorHandler", package: "ServicesIOS", condition: .when(platforms: [.iOS])),
                 .product(name: "NymVPNLib", package: "NymVPNLib", condition: .when(platforms: [.iOS])),
                 .product(name: "GRPCManager", package: "ServicesMacOS", condition: .when(platforms: [.macOS])),
@@ -166,9 +170,17 @@ let package = Package(
             swiftSettings: santaSwiftSettings
         ),
         .target(
+            name: "NymVpnApiClientStore",
+            dependencies: [
+                .product(name: "AppVersionProvider", package: "ServicesMutual"),
+                .product(name: "NymVPNLib", package: "NymVPNLib", condition: .when(platforms: [.iOS]))
+            ],
+            path: "Sources/Services/NymVpnApiClientStore"
+        ),
+        .target(
             name: "GatewayManager",
             dependencies: [
-                "AppSettings",
+                .target(name: "NymVpnApiClientStore", condition: .when(platforms: [.iOS])),
                 .product(name: "Constants", package: "ServicesMutual"),
                 "ConfigurationManager",
                 .product(name: "AppVersionProvider", package: "ServicesMutual"),
@@ -181,9 +193,10 @@ let package = Package(
             path: "Sources/Services/GatewayManager",
             swiftSettings: santaSwiftSettings,
             linkerSettings: [
-                // NymVPNLibUniffi static lib references SystemConfiguration/Network symbols
+                // NymVPNLibUniffi static lib references SystemConfiguration/Network/LocalAuthentication symbols
                 .linkedFramework("SystemConfiguration", .when(platforms: [.macOS])),
-                .linkedFramework("Network", .when(platforms: [.macOS]))
+                .linkedFramework("Network", .when(platforms: [.macOS])),
+                .linkedFramework("LocalAuthentication", .when(platforms: [.macOS]))
             ]
         ),
         .target(
@@ -268,6 +281,7 @@ let package = Package(
                 .product(name: "ErrorReason", package: "ServicesMutual"),
                 .product(name: "ErrorHandler", package: "ServicesIOS", condition: .when(platforms: [.iOS])),
                 .product(name: "NymVPNLib", package: "NymVPNLib", condition: .when(platforms: [.iOS])),
+                "TunnelMixnet",
                 .product(name: "TunnelStatus", package: "ServicesMutual")
             ],
             path: "Sources/Services/Tunnels"
@@ -278,13 +292,11 @@ let package = Package(
                 "AppSettings",
                 .product(name: "AppVersionProvider", package: "ServicesMutual"),
                 "ConfigurationManager",
-                "CredentialsManager",
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "NymVPNLib", package: "NymVPNLib", condition: .when(platforms: [.iOS])),
                 .product(name: "ConnectionTypes", package: "ServicesMutual"),
                 .product(name: "NymLogger", package: "ServicesMutual"),
-                "PathManager",
-                "Tunnels"
+                "PathManager"
             ],
             path: "Sources/Services/TunnelMixnet"
         ),
@@ -300,7 +312,7 @@ let package = Package(
                 "AppSettings",
                 "CredentialsManager",
                 "SnackbarManager",
-                .product(name: "ErrorHandler", package: "ServicesIOS"),
+                .product(name: "ErrorHandler", package: "ServicesIOS", condition: .when(platforms: [.iOS])),
                 .product(name: "NymVPNLib", package: "NymVPNLib"),
                 .product(name: "Theme", package: "Theme"),
                 .product(name: "TunnelStatus", package: "ServicesMutual")

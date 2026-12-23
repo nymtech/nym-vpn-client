@@ -3,8 +3,6 @@
 
 use std::{cmp::max, net::IpAddr, time::Duration};
 
-use nym_authenticator_client::AuthenticatorClient;
-
 use nym_bandwidth_controller::{
     DEFAULT_TICKETS_TO_SPEND, requests::BandwidthControllerRequestSender,
 };
@@ -25,6 +23,7 @@ use crate::tunnel_state_machine::tunnel::{
 };
 use nym_common::trace_err_chain;
 use nym_wg_metadata_client::{MetadataClient, TunUpReceiver, error::MetadataClientError};
+use nym_wireguard_private_metadata_shared::AvailableBandwidth;
 use nym_wireguard_types::DEFAULT_PEER_TIMEOUT_CHECK;
 use url::Url;
 
@@ -71,14 +70,6 @@ pub enum SpecificGatewayError {
     },
 
     #[error("failed to top-up wireguard bandwidth with the gateway: {gateway_id}")]
-    DeprecatedTopUpWireguard {
-        gateway_id: String,
-        ticketbook_type: TicketType,
-        #[source]
-        source: Box<nym_authenticator_client::AuthenticationClientError>,
-    },
-
-    #[error("failed to top-up wireguard bandwidth with the gateway: {gateway_id}")]
     TopUpWireguard {
         gateway_id: String,
         ticketbook_type: TicketType,
@@ -93,23 +84,10 @@ pub enum SpecificGatewayError {
     },
 
     #[error("failed to query bandwidth from gateway: {gateway_id}")]
-    DeprecatedQueryBandwidth {
-        gateway_id: String,
-        #[source]
-        source: Box<nym_authenticator_client::AuthenticationClientError>,
-    },
-
-    #[error("failed to query bandwidth from gateway: {gateway_id}")]
     QueryBandwidth {
         gateway_id: String,
         #[source]
         source: Box<MetadataClientError>,
-    },
-
-    #[error("failed to request upgrade mode state recheck with the gateway: {gateway_id}")]
-    DeprecatedUpgradeModeRecheck {
-        gateway_id: String,
-        source: Box<nym_authenticator_client::AuthenticationClientError>,
     },
 
     #[error("failed to request upgrade mode state recheck with the gateway: {gateway_id}")]
@@ -118,40 +96,11 @@ pub enum SpecificGatewayError {
         #[source]
         source: Box<MetadataClientError>,
     },
-
-    #[error("timed-out while communicating with gateway: {gateway_id}")]
-    GatewayTimeout { gateway_id: String },
-
-    #[error("internal error: {reason}")]
-    Internal { reason: String },
 }
 
 impl SpecificGatewayError {
     pub fn is_no_retry(&self) -> bool {
-        matches!(
-            self,
-            SpecificGatewayError::DeprecatedTopUpWireguard { .. }
-                | SpecificGatewayError::TopUpWireguard { .. }
-        )
-    }
-
-    pub fn from_deprecated_topup_wireguard(
-        gateway_id: String,
-        ticketbook_type: TicketType,
-        source: nym_authenticator_client::AuthenticationClientError,
-    ) -> Self {
-        if matches!(
-            source,
-            nym_authenticator_client::AuthenticationClientError::TimeoutWaitingForConnectResponse
-        ) {
-            return SpecificGatewayError::GatewayTimeout { gateway_id };
-        }
-
-        SpecificGatewayError::DeprecatedTopUpWireguard {
-            gateway_id,
-            ticketbook_type,
-            source: Box::new(source),
-        }
+        matches!(self, SpecificGatewayError::TopUpWireguard { .. })
     }
 
     pub fn from_topup_wireguard(
@@ -166,42 +115,8 @@ impl SpecificGatewayError {
         }
     }
 
-    pub fn from_deprecated_query_bandwidth(
-        gateway_id: String,
-        source: nym_authenticator_client::AuthenticationClientError,
-    ) -> Self {
-        if matches!(
-            source,
-            nym_authenticator_client::AuthenticationClientError::TimeoutWaitingForConnectResponse
-        ) {
-            return SpecificGatewayError::GatewayTimeout { gateway_id };
-        }
-
-        SpecificGatewayError::DeprecatedQueryBandwidth {
-            gateway_id,
-            source: Box::new(source),
-        }
-    }
-
     pub fn from_query_bandwidth(gateway_id: String, source: MetadataClientError) -> Self {
         SpecificGatewayError::QueryBandwidth {
-            gateway_id,
-            source: Box::new(source),
-        }
-    }
-
-    pub fn from_deprecated_upgrade_mode_recheck_bandwidth(
-        gateway_id: String,
-        source: nym_authenticator_client::AuthenticationClientError,
-    ) -> Self {
-        if matches!(
-            source,
-            nym_authenticator_client::AuthenticationClientError::TimeoutWaitingForConnectResponse
-        ) {
-            return SpecificGatewayError::GatewayTimeout { gateway_id };
-        }
-
-        SpecificGatewayError::DeprecatedUpgradeModeRecheck {
             gateway_id,
             source: Box::new(source),
         }
@@ -244,213 +159,6 @@ pub enum CredentialNyxdClientError {
 
     #[error("Failed to connect using nyxd client")]
     FailedToConnectUsingNyxdClient(nym_validator_client::nyxd::error::NyxdError),
-}
-
-#[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct AvailableBandwidth {
-    pub(crate) bandwidth_bytes: i64,
-    pub(crate) upgrade_mode: Option<bool>,
-}
-
-pub(crate) enum TemporaryBandwidthClient {
-    Deprecated(Box<AuthenticatorClient>),
-    Latest(Box<MetadataClient>),
-}
-
-impl TemporaryBandwidthClient {
-    pub(crate) fn new(
-        gateway: &Gateway,
-        authenticator_client: Option<AuthenticatorClient>,
-        metadata_client: MetadataClient,
-        gateway_metadata_update_version: Option<semver::Version>,
-    ) -> Self {
-        if let Some(auth_client) = authenticator_client {
-            if let Some(gateway_version) = gateway.version.as_ref()
-                && let Ok(gateway_version) = semver::Version::parse(gateway_version)
-                && let Some(update_version) = gateway_metadata_update_version
-                && gateway_version >= update_version
-                && gateway
-                    .last_probe
-                    .as_ref()
-                    .and_then(|p| p.outcome.wg.as_ref())
-                    .map(|r| r.can_query_metadata_v4)
-                    .unwrap_or(false)
-            {
-                tracing::debug!(
-                    "Using latest metadata client for {}'s bandwidth monitor",
-                    gateway.identity()
-                );
-                TemporaryBandwidthClient::Latest(Box::new(metadata_client))
-            } else {
-                tracing::debug!(
-                    "Using deprecated mixnet client for {}'s bandwidth monitor",
-                    gateway.identity()
-                );
-                TemporaryBandwidthClient::Deprecated(Box::new(auth_client))
-            }
-        } else {
-            tracing::debug!(
-                "No authenticator client provided, using latest metadata client for {}'s bandwidth monitor",
-                gateway.identity()
-            );
-            TemporaryBandwidthClient::Latest(Box::new(metadata_client))
-        }
-    }
-
-    pub(crate) async fn query_bandwidth(
-        &mut self,
-    ) -> Result<AvailableBandwidth, SpecificGatewayError> {
-        match self {
-            TemporaryBandwidthClient::Deprecated(authenticator_client) => {
-                let response = authenticator_client.query_bandwidth().await.map_err(|e| {
-                    SpecificGatewayError::from_deprecated_query_bandwidth(
-                        self.gateway_id().to_string(),
-                        e,
-                    )
-                })?;
-                let Some(bandwidth_bytes) = response.available_bandwidth_bytes else {
-                    return Err(SpecificGatewayError::Internal {
-                        reason: "No such peer on the gateway".to_string(),
-                    });
-                };
-                Ok(AvailableBandwidth {
-                    bandwidth_bytes,
-                    upgrade_mode: response.current_upgrade_mode_status.into(),
-                })
-            }
-            TemporaryBandwidthClient::Latest(metadata_client) => {
-                let response = metadata_client.query_bandwidth().await.map_err(|e| {
-                    SpecificGatewayError::from_query_bandwidth(self.gateway_id().to_string(), e)
-                })?;
-                Ok(AvailableBandwidth {
-                    bandwidth_bytes: response.bandwidth_bytes,
-                    upgrade_mode: response.upgrade_mode,
-                })
-            }
-        }
-    }
-
-    pub(crate) async fn query_bandwidth_with_retries(
-        &mut self,
-        retries: usize,
-    ) -> Result<AvailableBandwidth, SpecificGatewayError> {
-        let mut res = Ok(AvailableBandwidth::default());
-        for attempt in 0..retries + 1 {
-            tracing::debug!(
-                "Attempt #{} to query bandwidth of gateway {}...",
-                attempt + 1,
-                self.gateway_id().to_string()
-            );
-            res = self.query_bandwidth().await;
-            let Err(err) = &res else {
-                // Success
-                break;
-            };
-            let SpecificGatewayError::GatewayTimeout { .. } = &err else {
-                // Error wasn't a timeout
-                break;
-            };
-        }
-        res
-    }
-
-    pub(crate) fn gateway_id(&self) -> nym_gateway_directory::NodeIdentity {
-        match self {
-            TemporaryBandwidthClient::Deprecated(authenticator_client) => {
-                authenticator_client.auth_recipient.gateway()
-            }
-            TemporaryBandwidthClient::Latest(metadata_client) => metadata_client.gateway_id(),
-        }
-    }
-
-    pub(crate) async fn lazy_init(&mut self) {
-        match self {
-            TemporaryBandwidthClient::Deprecated(_) => {}
-            TemporaryBandwidthClient::Latest(metadata_client) => {
-                metadata_client.lazy_init().await;
-            }
-        }
-    }
-
-    pub(crate) async fn interface_name(&mut self) -> Option<String> {
-        match self {
-            TemporaryBandwidthClient::Deprecated(_) => None,
-            TemporaryBandwidthClient::Latest(metadata_client) => {
-                metadata_client.interface_name().await
-            }
-        }
-    }
-
-    pub(crate) async fn topup_bandwidth(
-        &mut self,
-        credential: nym_credentials_interface::CredentialSpendingData,
-        ticketbook_type: TicketType,
-    ) -> Result<AvailableBandwidth, SpecificGatewayError> {
-        match self {
-            TemporaryBandwidthClient::Deprecated(authenticator_client) => {
-                let response = authenticator_client.top_up(credential).await.map_err(|e| {
-                    SpecificGatewayError::from_deprecated_topup_wireguard(
-                        self.gateway_id().to_string(),
-                        ticketbook_type,
-                        e,
-                    )
-                })?;
-                Ok(AvailableBandwidth {
-                    bandwidth_bytes: response.remaining_bandwidth_bytes,
-                    upgrade_mode: response.current_upgrade_mode_status.into(),
-                })
-            }
-            TemporaryBandwidthClient::Latest(metadata_client) => {
-                let response = metadata_client
-                    .topup_bandwidth(credential)
-                    .await
-                    .map_err(|e| {
-                        SpecificGatewayError::from_topup_wireguard(
-                            self.gateway_id().to_string(),
-                            ticketbook_type,
-                            e,
-                        )
-                    })?;
-                Ok(AvailableBandwidth {
-                    bandwidth_bytes: response.bandwidth_bytes,
-                    upgrade_mode: response.upgrade_mode,
-                })
-            }
-        }
-    }
-
-    pub(crate) async fn request_upgrade_mode_recheck(
-        &mut self,
-        // this argument will change in the future once we have different kinds of emergency credentials
-        upgrade_mode_jwt: String,
-    ) -> Result<bool, SpecificGatewayError> {
-        match self {
-            TemporaryBandwidthClient::Deprecated(authenticator_client) => {
-                let upgrade_mode_enabled = authenticator_client
-                    .check_upgrade_mode(upgrade_mode_jwt)
-                    .await
-                    .map_err(|err| {
-                        SpecificGatewayError::from_deprecated_upgrade_mode_recheck_bandwidth(
-                            self.gateway_id().to_string(),
-                            err,
-                        )
-                    })?;
-                Ok(upgrade_mode_enabled)
-            }
-            TemporaryBandwidthClient::Latest(metadata_client) => {
-                let upgrade_mode_enabled = metadata_client
-                    .check_upgrade_mode(upgrade_mode_jwt)
-                    .await
-                    .map_err(|err| {
-                        SpecificGatewayError::from_upgrade_mode_recheck_bandwidth(
-                            self.gateway_id().to_string(),
-                            err,
-                        )
-                    })?;
-                Ok(upgrade_mode_enabled)
-            }
-        }
-    }
 }
 
 struct InterfaceStats {
@@ -592,8 +300,8 @@ fn consumption_for(
 pub(crate) struct BandwidthMonitor {
     bc_command_tx: BandwidthControllerRequestSender,
     skew_manager: SkewManager,
-    wg_entry_gateway_client: TemporaryBandwidthClient,
-    wg_exit_gateway_client: TemporaryBandwidthClient,
+    wg_entry_gateway_client: MetadataClient,
+    wg_exit_gateway_client: MetadataClient,
     timeout_check_interval: IntervalStream,
     entry_previous_error_query: bool,
     exit_previous_error_query: bool,
@@ -607,8 +315,8 @@ impl BandwidthMonitor {
     pub fn new(
         bc_command_tx: BandwidthControllerRequestSender,
         skew_manager: SkewManager,
-        wg_entry_gateway_client: TemporaryBandwidthClient,
-        wg_exit_gateway_client: TemporaryBandwidthClient,
+        wg_entry_gateway_client: MetadataClient,
+        wg_exit_gateway_client: MetadataClient,
         shutdown_token: CancellationToken,
     ) -> Self {
         let timeout_check_interval =
@@ -632,27 +340,19 @@ impl BandwidthMonitor {
         bind_ip: IpAddr,
         signal_channel: TunUpReceiver,
         gateway: &Gateway,
-        authenticator_client: Option<AuthenticatorClient>,
-        gateway_metadata_update_version: Option<semver::Version>,
-    ) -> TemporaryBandwidthClient {
+    ) -> MetadataClient {
         // this shouldn't fail, verified by unit test as well
         let gateway_private_url = Url::parse(&format!(
             "http://{WG_TUN_DEVICE_IP_ADDRESS_V4}:{WG_METADATA_PORT}"
         ))
         .expect("invalid gateway private URL");
-        let metadata_client = MetadataClient::new(
+        MetadataClient::new(
             gateway_private_url,
             gateway.identity(),
             bind_ip,
             signal_channel,
             DEFAULT_CLIENT_RETRIES,
             DEFAULT_CLIENT_TIMEOUT,
-        );
-        TemporaryBandwidthClient::new(
-            gateway,
-            authenticator_client,
-            metadata_client,
-            gateway_metadata_update_version,
         )
     }
 
@@ -670,16 +370,6 @@ impl BandwidthMonitor {
         } else {
             TicketType::V1WireguardExit
         }
-    }
-
-    pub(crate) fn is_using_latest_client(&self) -> bool {
-        matches!(
-            self.wg_entry_gateway_client,
-            TemporaryBandwidthClient::Latest(_)
-        ) && matches!(
-            self.wg_exit_gateway_client,
-            TemporaryBandwidthClient::Latest(_)
-        )
     }
 
     async fn got_upgrade_mode_attestation(&self) -> bool {
@@ -701,28 +391,21 @@ impl BandwidthMonitor {
         bc_command_tx: BandwidthControllerRequestSender,
         skew_manager: SkewManager,
         selected_gateways: &SelectedGateways,
-        entry_auth_client: Option<AuthenticatorClient>,
-        exit_auth_client: Option<AuthenticatorClient>,
         entry_wireguard_config: &WireguardConfiguration,
         exit_wireguard_config: &WireguardConfiguration,
         entry_signal_channel: TunUpReceiver,
         exit_signal_channel: TunUpReceiver,
-        gateway_metadata_update_version: Option<semver::Version>,
         cancel_token: CancellationToken,
     ) -> BandwidthMonitor {
         let wg_entry_client = Self::construct_bandwidth_client(
             entry_wireguard_config.private_ipv4.into(),
             entry_signal_channel,
             selected_gateways.entry_gateway(),
-            entry_auth_client,
-            gateway_metadata_update_version.clone(),
         );
         let wg_exit_client = Self::construct_bandwidth_client(
             exit_wireguard_config.private_ipv4.into(),
             exit_signal_channel,
             selected_gateways.exit_gateway(),
-            exit_auth_client,
-            gateway_metadata_update_version,
         );
 
         Self::new(
@@ -768,10 +451,13 @@ impl BandwidthMonitor {
                 gateway_id: bw_client.gateway_id().to_string(),
             })?
             .data;
-        let remaining_bandwidth = bw_client
-            .topup_bandwidth(credential, ticketbook_type)
-            .await?;
-        Ok(remaining_bandwidth)
+        bw_client.topup_bandwidth(credential).await.map_err(|e| {
+            SpecificGatewayError::from_topup_wireguard(
+                bw_client.gateway_id().to_string(),
+                ticketbook_type,
+                e,
+            )
+        })
     }
 
     pub(crate) async fn request_upgrade_mode_recheck(
@@ -799,8 +485,14 @@ impl BandwidthMonitor {
         };
 
         let upgrade_mode_enabled = bw_client
-            .request_upgrade_mode_recheck(upgrade_mode_jwt)
-            .await?;
+            .check_upgrade_mode(upgrade_mode_jwt)
+            .await
+            .map_err(|e| {
+                SpecificGatewayError::from_upgrade_mode_recheck_bandwidth(
+                    bw_client.gateway_id().to_string(),
+                    e,
+                )
+            })?;
         Ok(upgrade_mode_enabled)
     }
 
@@ -954,9 +646,12 @@ impl BandwidthMonitor {
         let shutdown_token = self.shutdown_token.clone();
         let query_res = match shutdown_token
             .run_until_cancelled(async {
-                bw_client
-                    .query_bandwidth_with_retries(DEFAULT_CLIENT_RETRIES)
-                    .await
+                bw_client.query_bandwidth().await.map_err(|e| {
+                    SpecificGatewayError::from_query_bandwidth(
+                        bw_client.gateway_id().to_string(),
+                        e,
+                    )
+                })
             })
             .await
         {

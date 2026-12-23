@@ -52,12 +52,6 @@ on:
         required: true
       CROWDIN_PERSONAL_TOKEN:
         required: true
-      APPLE_SENTRY_CLI_AUTH_TOKEN:
-        required: true
-      APPLE_SENTRY_CLI_ORG:
-        required: true
-      APPLE_SENTRY_CLI_PROJECT:
-        required: true
 
 env:
   HOMEBREW_NO_ANALYTICS: 1
@@ -65,6 +59,7 @@ env:
   UPLOAD_DIR_IOS: ios_artifacts
   RAW_RELEASE_TYPE: ${{ (github.event_name == 'pull_request' && 'pr') || inputs.release_type || 'pr' }}
   IPA_DIR: ${{ github.workspace }}/nym-vpn-apple/build/ios/ipa
+  DEBUG_SYMBOLS_DIR: apple_debug_symbols_ios
 
 jobs:
   build-nym-vpn-app-ios:
@@ -133,11 +128,11 @@ jobs:
         run: echo "RELEASE_TYPE=${{ env.RELEASE_TYPE }}"
 
       - name: Install rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: rustfmt, clippy
-          targets: aarch64-apple-ios aarch64-apple-ios-sim
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim
 
       - name: Install cargo-license
         if: ${{ env.RELEASE_TYPE == 'qa' || env.RELEASE_TYPE == 'ship' }}
@@ -161,7 +156,7 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GOLANG_VERSION }}
           cache-dependency-path: wireguard/libwg/go.sum
@@ -177,7 +172,11 @@ jobs:
           brew install crowdin
           brew install xmlstarlet
           brew install brotli
-          brew install getsentry/tools/sentry-cli
+          # Drop the old getsentry tap install (renamed to v4 `sentry`); best effort, the cask replaces it.
+          brew uninstall --formula getsentry/tools/sentry-cli || true
+          brew uninstall --formula getsentry/tools/sentry || true
+          brew untap getsentry/tools || true
+          brew install --cask sentry-cli
           brew install fastlane
 
       - name: Set locale (for Fastlane)
@@ -236,12 +235,6 @@ jobs:
         with:
           version: ${{ inputs.version }}
           target: core
-
-      - name: Update prebundled servers
-        if: ${{ env.RELEASE_TYPE == 'qa' || env.RELEASE_TYPE == 'ship' }}
-        working-directory: nym-vpn-apple/scripts
-        run: |
-          sh UpdatePrebundledServers.sh
 
       - name: Enable QA mode
         if: env.RELEASE_TYPE == 'qa'
@@ -413,13 +406,9 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Upload iOS dSYMs to Sentry (nightly)
-        if: ${{ env.RELEASE_TYPE == 'qa' }}
+      - name: Collect debug symbols
+        if: ${{ env.RELEASE_TYPE == 'qa' || env.RELEASE_TYPE == 'ship' }}
         working-directory: nym-vpn-apple
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.APPLE_SENTRY_CLI_AUTH_TOKEN }}
-          SENTRY_ORG: ${{ secrets.APPLE_SENTRY_CLI_ORG }}
-          SENTRY_PROJECT: ${{ secrets.APPLE_SENTRY_CLI_PROJECT }}
         run: |
           set -euo pipefail
 
@@ -435,22 +424,26 @@ jobs:
           fi
 
           DSYMS_DIR="$IOS_XCARCHIVE/dSYMs"
-          if [[ ! -d "$DSYMS_DIR" ]]; then
-            echo "No debug symbols dir found at $DSYMS_DIR, skip publishing to Sentry"
-            exit 0
+          if ! find "$DSYMS_DIR" -maxdepth 1 -name "*.dSYM" -print -quit 2>/dev/null | grep -q .; then
+            echo "::error::No .dSYM bundles found in $DSYMS_DIR"
+            exit 1
           fi
 
-          if ! find "$DSYMS_DIR" -name "*.dSYM" -print -quit | grep -q .; then
-            echo "No .dSYM bundles found in $DSYMS_DIR, skip publishing to Sentry"
-            exit 0
-          fi
+          DEBUG_SYMBOLS_DIR="${{ github.workspace }}/${{ env.DEBUG_SYMBOLS_DIR }}"
+          mkdir -p "$DEBUG_SYMBOLS_DIR"
+          cp -R "$DSYMS_DIR"/*.dSYM "$DEBUG_SYMBOLS_DIR/"
 
-          echo "📤 Uploading iOS debug files from: $DSYMS_DIR"
-          sentry-cli debug-files upload  \
-            --auth-token "$SENTRY_AUTH_TOKEN" \
-            --org "$SENTRY_ORG" \
-            --project "$SENTRY_PROJECT" \
-            --include-sources "$DSYMS_DIR"
+          # Sources are bundled here because they're only available on this machine.
+          sentry-cli debug-files bundle-sources -o "$DEBUG_SYMBOLS_DIR" "$DSYMS_DIR"/*.dSYM/Contents/Resources/DWARF/*
+
+      - name: Upload debug symbols
+        if: ${{ env.RELEASE_TYPE == 'qa' || env.RELEASE_TYPE == 'ship' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.DEBUG_SYMBOLS_DIR }}
+          path: ${{ env.DEBUG_SYMBOLS_DIR }}
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Cleanup Keychain
         if: always()
@@ -463,11 +456,11 @@ jobs:
           fi
 
           echo "🧹 Removing downloaded certificates..."
-          if [ -d "$CERTIFICATES_DIR" ]; then
+          if [ -d "${CERTIFICATES_DIR:-}" ]; then
             rm -rf "$CERTIFICATES_DIR"/*
           fi
 
           echo "🧹 Removing downloaded provisioning profiles..."
-          if [ -d "$PROVISIONING_PROFILES_DIR" ]; then
+          if [ -d "${PROVISIONING_PROFILES_DIR:-}" ]; then
             rm -rf "$PROVISIONING_PROFILES_DIR"/*
           fi

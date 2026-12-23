@@ -1,7 +1,7 @@
 name: update-builtins
 
 # Refreshes the builtin snapshots embedded in the binary at build time (builtin gateway list,
-# ad-blocking lists, geo-exclusion routing data) by re-running each feature's
+# ad-blocking lists, geo-exclusion routing data, default discovery) by re-running each feature's
 # `download_sources.py` in its own `builtin/` directory, then opens a single PR with whatever
 # changed. Intended to be run as one of the steps when cutting a release, either manually or
 # chained from another workflow via `workflow_call`.
@@ -41,6 +41,7 @@ env:
   GATEWAY_LIST_DIR: nym-vpn-core/crates/nym-gateway-directory/builtin
   GEO_EXCLUSION_DIR: nym-vpn-core/crates/nym-socks5-proxy/builtin
   AD_BLOCKING_DIR: nym-vpn-core/crates/nym-vpn-lib/src/adblocker/builtin
+  DISCOVERY_DIR: nym-vpn-core/crates/nym-vpn-network-config/default
 
 permissions:
   contents: write
@@ -94,15 +95,19 @@ jobs:
         working-directory: ${{ env.AD_BLOCKING_DIR }}
         run: python3 download_sources.py
 
+      # Default discovery: built-in discovery of each network, from the nym-vpn-api.
+      - name: Update default discovery
+        run: nym-vpn-core/scripts/update-default-discovery.sh
+
       - name: Show diff
         run: |
-          git status --porcelain -- "$GATEWAY_LIST_DIR" "$GEO_EXCLUSION_DIR" "$AD_BLOCKING_DIR"
-          git diff --stat -- "$GATEWAY_LIST_DIR" "$GEO_EXCLUSION_DIR" "$AD_BLOCKING_DIR"
+          git status --porcelain -- "$GATEWAY_LIST_DIR" "$GEO_EXCLUSION_DIR" "$AD_BLOCKING_DIR" "$DISCOVERY_DIR"
+          git diff --stat -- "$GATEWAY_LIST_DIR" "$GEO_EXCLUSION_DIR" "$AD_BLOCKING_DIR" "$DISCOVERY_DIR"
 
       - name: Check for changes
         id: changes
         run: |
-          git add -- "$GATEWAY_LIST_DIR" "$GEO_EXCLUSION_DIR" "$AD_BLOCKING_DIR"
+          git add -- "$GATEWAY_LIST_DIR" "$GEO_EXCLUSION_DIR" "$AD_BLOCKING_DIR" "$DISCOVERY_DIR"
           if git diff --cached --quiet; then
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
           else
@@ -140,6 +145,7 @@ jobs:
           - **gateway list** (\`$GATEWAY_LIST_DIR\`): builtin mainnet gateway fallback, from the nym-vpn-api directory endpoints
           - **geo-exclusion routing data** (\`$GEO_EXCLUSION_DIR\`): per-country IP/domain routing lists for the socks5 proxy
           - **ad-blocking lists** (\`$AD_BLOCKING_DIR\`): builtin blocklists
+          - **default discovery** (\`$DISCOVERY_DIR\`): built-in discovery of each network, from the nym-vpn-api
 
           Only the files that actually changed are included in this diff.")
           echo "pr_url=$PR_URL" >> "$GITHUB_OUTPUT"

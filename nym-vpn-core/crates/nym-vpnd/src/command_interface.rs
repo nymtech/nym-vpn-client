@@ -17,8 +17,9 @@ use tonic::{Request, Response, Status, transport::Server};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::SplitApp;
 use nym_vpn_lib_types::{
-    AccountCommandError, DnsServer, EnableSocks5Request, EntryPoint, ExitPoint, GetDeeplinkParams,
-    ListGatewaysOptions, LookupGatewayFilters, ProfileOptions, TargetState, TunnelEvent,
+    AccountControllerError, DnsServer, EnableSocks5Request, EntryPoint, ExitPoint, GatewaySelector,
+    GetDeeplinkParams, ListGatewaysOptions, LookupGatewayFilters, ProfileOptions, TargetState,
+    TunnelEvent,
 };
 
 use nym_vpn_proto::proto::{
@@ -27,7 +28,9 @@ use nym_vpn_proto::proto::{
 };
 
 use nym_authorization_service::Client;
-use nym_vpn_lib::service::{ClientRequest, SetNetworkError, Socks5Error, VpnServiceCommand};
+use nym_vpn_lib::service::{
+    ClientRequest, SetNetworkError, SetTransportPreferenceError, Socks5Error, VpnServiceCommand,
+};
 
 pub type Result<T> = std::result::Result<T, tonic::Status>;
 
@@ -228,13 +231,28 @@ impl NymVpnService for CommandInterface {
         Ok(tonic::Response::new(()))
     }
 
-    async fn set_netstack(&self, request: tonic::Request<bool>) -> Result<tonic::Response<()>> {
-        let netstack = request.into_inner();
+    async fn set_transport_preference(
+        &self,
+        request: tonic::Request<proto::TransportPreferenceRequest>,
+    ) -> Result<tonic::Response<()>> {
+        let transport_preference = request
+            .into_inner()
+            .transport
+            .map(proto::BridgeTransport::try_from)
+            .transpose()
+            .map_err(|e| tonic::Status::invalid_argument(format!("Invalid transport: {e}")))?
+            .map(Into::into);
 
-        let _ = self
-            .send_and_wait(VpnServiceCommand::SetNetstack, netstack)
-            .await
-            .map_err(|e| tonic::Status::internal(format!("Failed to set netstack config: {e}")))?;
+        self.send_and_wait(
+            VpnServiceCommand::SetTransportPreference,
+            transport_preference,
+        )
+        .await?
+        .map_err(|e| match e {
+            SetTransportPreferenceError::FallbackTransportsDisabled => {
+                tonic::Status::failed_precondition(e.to_string())
+            }
+        })?;
 
         Ok(tonic::Response::new(()))
     }
@@ -266,6 +284,16 @@ impl NymVpnService for CommandInterface {
         Ok(tonic::Response::new(()))
     }
 
+    async fn set_auto_connect(&self, request: tonic::Request<bool>) -> Result<tonic::Response<()>> {
+        let auto_connect = request.into_inner();
+
+        self.send_and_wait(VpnServiceCommand::SetAutoConnect, auto_connect)
+            .await
+            .map_err(|e| tonic::Status::internal(format!("Failed to set auto-connect: {e}")))?;
+
+        Ok(tonic::Response::new(()))
+    }
+
     async fn set_enable_custom_dns(
         &self,
         request: tonic::Request<bool>,
@@ -278,6 +306,16 @@ impl NymVpnService for CommandInterface {
             .map_err(|e| {
                 tonic::Status::internal(format!("Failed to set enable custom DNS: {e}"))
             })?;
+
+        Ok(tonic::Response::new(()))
+    }
+
+    async fn set_enable_quad9(&self, request: tonic::Request<bool>) -> Result<tonic::Response<()>> {
+        let enable_quad9 = request.into_inner();
+
+        self.send_and_wait(VpnServiceCommand::SetEnableQuad9, enable_quad9)
+            .await
+            .map_err(|e| tonic::Status::internal(format!("Failed to set enable Quad9: {e}")))?;
 
         Ok(tonic::Response::new(()))
     }
@@ -986,6 +1024,35 @@ impl NymVpnService for CommandInterface {
         account_command_response(result)
     }
 
+    async fn create_account(
+        &self,
+        request: tonic::Request<proto::CreateAccountRequest>,
+    ) -> Result<tonic::Response<proto::AccountCommandResponse>> {
+        let freepass = request.get_ref().freepass.clone();
+
+        let result = self
+            .send_and_wait(
+                VpnServiceCommand::CreateAccount,
+                client_request(&request, freepass),
+            )
+            .await?;
+
+        account_command_response(result)
+    }
+
+    async fn redeem_freepass(
+        &self,
+        request: tonic::Request<String>,
+    ) -> Result<tonic::Response<proto::AccountCommandResponse>> {
+        let code = request.into_inner();
+
+        let result = self
+            .send_and_wait(VpnServiceCommand::RedeemFreepass, code)
+            .await?;
+
+        account_command_response(result)
+    }
+
     async fn start_pairing(
         &self,
         request: tonic::Request<()>,
@@ -1489,6 +1556,49 @@ impl NymVpnService for CommandInterface {
 
         Ok(tonic::Response::new(()))
     }
+
+    async fn add_excluded_gateway_selector(
+        &self,
+        request: tonic::Request<proto::GatewaySelectorArgs>,
+    ) -> Result<tonic::Response<()>> {
+        let selector = GatewaySelector::try_from(request.into_inner())
+            .map_err(|e| tonic::Status::invalid_argument(format!("Invalid selector: {e}")))?;
+
+        self.send_and_wait(VpnServiceCommand::AddExcludedGatewaySelector, selector)
+            .await?
+            .map_err(|e| {
+                tonic::Status::internal(format!("Failed to add excluded selector: {e}"))
+            })?;
+
+        Ok(tonic::Response::new(()))
+    }
+
+    async fn remove_excluded_gateway_selector(
+        &self,
+        request: tonic::Request<proto::GatewaySelectorArgs>,
+    ) -> Result<tonic::Response<()>> {
+        let selector = GatewaySelector::try_from(request.into_inner())
+            .map_err(|e| tonic::Status::invalid_argument(format!("Invalid selector: {e}")))?;
+
+        self.send_and_wait(VpnServiceCommand::RemoveExcludedGatewaySelector, selector)
+            .await?
+            .map_err(|e| {
+                tonic::Status::internal(format!("Failed to remove excluded selector: {e}"))
+            })?;
+
+        Ok(tonic::Response::new(()))
+    }
+
+    async fn get_excluded_gateway_selectors(
+        &self,
+        _request: tonic::Request<()>,
+    ) -> Result<tonic::Response<proto::ExcludedGatewaySelectors>> {
+        let excluded_gateway_selectors = self
+            .send_and_wait(VpnServiceCommand::GetExcludedGatewaySelectors, ())
+            .await?;
+
+        Ok(tonic::Response::new(excluded_gateway_selectors.into()))
+    }
 }
 
 pub async fn start_command_interface(
@@ -1588,23 +1698,23 @@ fn unknown_client() -> Status {
 /// Missing user presence is reported as an `Unauthenticated` status, so clients can prompt the
 /// user and retry regardless of the response type.
 fn user_presence_required() -> Status {
-    Status::unauthenticated(AccountCommandError::UserPresenceRequired.to_string())
+    Status::unauthenticated(AccountControllerError::UserPresenceRequired.to_string())
 }
 
 fn account_command_response(
-    result: std::result::Result<(), AccountCommandError>,
+    result: std::result::Result<(), AccountControllerError>,
 ) -> Result<Response<proto::AccountCommandResponse>> {
     match result {
-        Err(AccountCommandError::UserPresenceRequired) => Err(user_presence_required()),
+        Err(AccountControllerError::UserPresenceRequired) => Err(user_presence_required()),
         result => Ok(Response::new(proto::AccountCommandResponse {
-            error: result.err().map(proto::AccountCommandError::from),
+            error: result.err().map(proto::AccountControllerError::from),
         })),
     }
 }
 
-fn account_command_status(context: &str, err: AccountCommandError) -> Status {
+fn account_command_status(context: &str, err: AccountControllerError) -> Status {
     match err {
-        AccountCommandError::UserPresenceRequired => user_presence_required(),
+        AccountControllerError::UserPresenceRequired => user_presence_required(),
         err => Status::internal(format!("{context}: {err}")),
     }
 }

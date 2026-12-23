@@ -16,6 +16,8 @@ import net.nymtech.nymvpn.ui.theme.Theme
 import net.nymtech.vpn.backend.Tunnel
 import net.nymtech.vpn.model.NymGateway
 import net.nymtech.vpn.model.RecentGateways
+import net.nymtech.vpn.model.account.CreateAccountResult
+import net.nymtech.vpn.model.freepass.FreepassResult
 import nym_vpn_lib_types.AccountControllerErrorStateReason
 import nym_vpn_lib_types.AccountControllerState
 import nym_vpn_lib_types.AutologinResponse
@@ -25,6 +27,7 @@ import nym_vpn_lib_types.FeatureFlags
 import nym_vpn_lib_types.GatewayType
 import nym_vpn_lib_types.MixnetTrafficConfig
 import nym_vpn_lib_types.ParsedAccountLinks
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.SystemMessage
 import nym_vpn_lib_types.TentativeGateways
@@ -162,7 +165,11 @@ private class FakeBackendManager(initialAccountState: AccountControllerState = A
 	override suspend fun getGateways(gatewayType: GatewayType): List<NymGateway> = emptyList()
 
 	override suspend fun getRecentGateways(tunnelType: TunnelType): RecentGateways? = null
-	override suspend fun createAccount() = unsupported()
+	override suspend fun getExcludedGatewaySelectors(): List<GatewaySelector>? = null
+	override suspend fun addExcludedGatewaySelector(selector: GatewaySelector) = unsupported()
+	override suspend fun removeExcludedGatewaySelector(selector: GatewaySelector) = unsupported()
+	override suspend fun createAccount(freepass: String?): CreateAccountResult = unsupported()
+	override suspend fun redeemFreepass(code: String): FreepassResult = unsupported()
 	override suspend fun registerAccount(purchaseToken: String?): String = unsupported()
 	override suspend fun getMnemonic(): List<String> = emptyList()
 	override suspend fun getAccountState(): AccountControllerState = managerState.value.accountState
@@ -174,6 +181,7 @@ private class FakeBackendManager(initialAccountState: AccountControllerState = A
 	override suspend fun getDeeplink(kind: DeeplinkKind): String? = null
 	override suspend fun getAutologinDeeplink(kind: DeeplinkKind): AutologinResponse? = null
 	override suspend fun storeDeeplinkAccount(url: String) = unsupported()
+	override suspend fun refreshStoredAccount() = unsupported()
 	override suspend fun getAccountMode(): StoredAccountMode? = null
 	override suspend fun getAccountSummary(): VpnAccountSummary? = null
 	override suspend fun isTrialEligible(): Boolean = false
@@ -219,7 +227,7 @@ private class FakeSettingsRepository(private val technicalOptCompleted: Boolean 
 	override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
 	override val settingsFlow: Flow<Settings> = MutableStateFlow(Settings())
 	override suspend fun getMixnetTrafficConfig(): MixnetTrafficConfig = unsupported()
-	override suspend fun setMixnetTrafficConfig(config: MixnetTrafficConfig) = Unit
+	override suspend fun setMixnetTrafficConfig(config: MixnetTrafficConfig) = true
 	override suspend fun getPanelCollapsed(): Boolean = false
 	override suspend fun setPanelCollapsed(collapsed: Boolean) = Unit
 	override suspend fun getDismissedUpdateFloor(): String? = null

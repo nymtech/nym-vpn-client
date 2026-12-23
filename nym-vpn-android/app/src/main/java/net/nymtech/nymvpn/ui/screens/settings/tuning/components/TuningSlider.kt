@@ -9,8 +9,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -28,14 +30,17 @@ fun TuningSlider(
 	interactionSource: MutableInteractionSource,
 	modifier: Modifier = Modifier,
 	steps: Int = 0,
+	enabled: Boolean = true,
 ) {
+	val state = remember(steps, valueRange) { SliderState(value = value, steps = steps, trackRange = valueRange) }
+	state.value = value
+
 	Slider(
-		value = value,
+		state = state,
 		onValueChange = onValueChange,
-		valueRange = valueRange,
-		steps = steps,
 		interactionSource = interactionSource,
 		modifier = modifier.fillMaxWidth(),
+		enabled = enabled,
 		thumb = {
 			SliderDefaults.Thumb(
 				interactionSource = interactionSource,
@@ -62,7 +67,7 @@ fun TuningSlider(
  * A [TuningSlider] that snaps to one of [items], reporting the selected item rather than a raw Float.
  */
 @Composable
-fun <T> DiscreteTuningSlider(items: List<T>, selected: T, onSelectedChange: (T) -> Unit, interactionSource: MutableInteractionSource, modifier: Modifier = Modifier) {
+fun <T> DiscreteTuningSlider(items: List<T>, selected: T, onSelectedChange: (T) -> Unit, interactionSource: MutableInteractionSource, modifier: Modifier = Modifier, enabled: Boolean = true) {
 	val selectedIndex = items.indexOf(selected).coerceAtLeast(0)
 	TuningSlider(
 		value = selectedIndex.toFloat(),
@@ -71,8 +76,12 @@ fun <T> DiscreteTuningSlider(items: List<T>, selected: T, onSelectedChange: (T) 
 		steps = items.size - 2,
 		interactionSource = interactionSource,
 		modifier = modifier,
+		enabled = enabled,
 	)
 }
+
+/** Dims a tuning slider and its labels while its toggle is off. */
+fun sliderAlpha(enabled: Boolean): Float = if (enabled) 1f else 0.5f
 
 /** The start / end labels shown above a tuning slider (default "Faster" / "+ Anonymity"). */
 @Composable

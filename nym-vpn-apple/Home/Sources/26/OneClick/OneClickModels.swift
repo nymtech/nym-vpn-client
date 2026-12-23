@@ -11,26 +11,14 @@ public enum OneClickConnectState: Equatable {
     case connected
     case disconnecting
     case noInternet
+    /// Offline mid-session with the kill switch holding traffic: the only way out is Disconnect.
+    case blocked
     case noSubscription
 }
 
 public enum OneClickDisplayMode: String, Codable, Equatable, Sendable, CaseIterable {
     case powerUser
     case nerd
-
-    var caretSlot: OneClickCaretSlot {
-        switch self {
-        case .powerUser:
-            .exitInfoStack
-        case .nerd:
-            .exitLabel
-        }
-    }
-}
-
-enum OneClickCaretSlot: Equatable {
-    case exitInfoStack
-    case exitLabel
 }
 
 public enum OneClickSpeedMode: String, Codable, Equatable, Sendable, CaseIterable {

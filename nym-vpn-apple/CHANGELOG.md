@@ -7,6 +7,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The home-screen server box now folds and unfolds with a handle, as on Android, and the server info button sits level with the server name (https://github.com/nymtech/nym-vpn-client/pull/7572)
+- Gateway lists are no longer stored on device or shipped with the app; they are now fetched from the Nym gateway cache on iOS and from the daemon on macOS, fixing a macOS error when the saved list exceeded the system storage limit (https://github.com/nymtech/nym-vpn-client/pull/7547)
+
+
+## [2026.18.0] - 2026-12-16
+
+### Added
+
+- iOS, macOS: Home screen: exit IP while connected, and pills for settings that are off their default (https://github.com/nymtech/nym-vpn-client/pull/7476)
+- [iOS, macOS] Connect automatically after redeeming a free pass, and on iOS after signing in with a QR code. A checkbox, on by default, turns it off (https://github.com/nymtech/nym-vpn-client/pull/7480)
+- [iOS, macOS] Search in Settings. It also finds settings inside subpages, for example "dark" finds Appearance (https://github.com/nymtech/nym-vpn-client/pull/7477)
+
+### Changed
+
+- iOS, macOS: Home screen: new connection marker animation (https://github.com/nymtech/nym-vpn-client/pull/7476)
+- iOS, macOS: Settings: Mixnet tuning moves above Kill switch in Protection (https://github.com/nymtech/nym-vpn-client/pull/7476)
+- iOS, macOS: Home screen: the server card no longer shows which bridge is in use; the Bridge pill shows the bridge setting instead (https://github.com/nymtech/nym-vpn-client/pull/7476)
+- Mixnet tuning: the continuous traffic slider now runs from Less data (0.7 Mbps) to + Anonymity (2 Mbps) (https://github.com/nymtech/nym-vpn-client/pull/7238)
+- Mixnet tuning: the screen now matches Android and desktop (https://github.com/nymtech/nym-vpn-client/pull/7238)
+- [iOS, macOS] Smoother connection state transitions (https://github.com/nymtech/nym-vpn-client/pull/7440)
+
+### Removed
+
+- [iOS] Remove LAN bypass. It's always on and based on our tests cannot be disabled without larger changes to the project. (https://github.com/nymtech/nym-vpn-client/pull/7440)
+
+### Fixed
+
+- Mixnet tuning: warnings no longer show the ⚠️ icon twice (https://github.com/nymtech/nym-vpn-client/pull/7238)
+- macOS: The data-sharing toggles show the VPN service's own settings, and the choices made during onboarding are sent to it (https://github.com/nymtech/nym-vpn-client/pull/7278)
+- Settings: toggling Block ads and trackers no longer crashes the app (https://github.com/nymtech/nym-vpn-client/pull/7484)
+
+## [2026.17.0] - 2026-12-03
+
+### Added
+
+- iOS: Sign in by scanning a QR code from a signed-in device (https://github.com/nymtech/nym-vpn-client/pull/7122)
+- iOS: Redeem a free pass by scanning or typing a code, from Welcome, the plan screen or Settings (https://github.com/nymtech/nym-vpn-client/pull/7122)
+- iOS: Reusable QR scanner in UIComponents for on-device scanning (https://github.com/nymtech/nym-vpn-client/pull/7122)
+- macOS: Redeem a free pass from Settings, whether signed in or out (https://github.com/nymtech/nym-vpn-client/pull/7178)
+- macOS: Pair a device from Account & Devices by showing a QR code and confirming the PIN (https://github.com/nymtech/nym-vpn-client/pull/7178)
+- Anti-censorship: pin the bridge transport to QUIC, TLS or SSH, or let NymVPN pick automatically (https://github.com/nymtech/nym-vpn-client/pull/7132)
+
+### Changed
+
+- Home screen shows the new connection marker: step-by-step connecting rings, a mode face for dVPN and Mixnet, and a blocked state when the kill switch holds traffic offline (https://github.com/nymtech/nym-vpn-client/pull/7093)
+- Settings are now grouped into labeled sections. Settings search stays hidden until it also finds settings on subpages ([#7171](https://github.com/nymtech/nym-vpn-client/pull/7171), [#7306](https://github.com/nymtech/nym-vpn-client/pull/7306))
+- iOS: Debug logging is now "Your troubleshooting detail" in Data, privacy & logs, with an info sheet explaining what it does (https://github.com/nymtech/nym-vpn-client/pull/7138)
+- iOS, macOS: Free pass errors come from the core instead of matching API responses in the app (https://github.com/nymtech/nym-vpn-client/pull/7197)
+- macOS: Split tunneling shows one warning above the app list instead of several notes (https://github.com/nymtech/nym-vpn-client/pull/7228)
+
+### Fixed
+
+- Home screen: the selected connection mode now has an outline in the brand colour, so it is clear which one is on, also in dark mode (https://github.com/nymtech/nym-vpn-client/pull/7191)
+- iOS: The VPN connection's error reporting follows the "Your app errors & crashes" setting (https://github.com/nymtech/nym-vpn-client/pull/7138)
+
+
+## [2026.16.0] - 2026-11-18
+
+### Added
+
+- macOS: Split tunneling settings explain that excluded apps' DNS lookups still go through NymVPN (https://github.com/nymtech/nym-vpn-client/pull/7104)
+
 ### Fixed
 
 - iOS: when the Apple ID's subscription belongs to another NymVPN account, the plan screen now explains it and opens Apple's subscription settings instead of letting a second account pay into that subscription (https://github.com/nymtech/nym-vpn-client/pull/6915)

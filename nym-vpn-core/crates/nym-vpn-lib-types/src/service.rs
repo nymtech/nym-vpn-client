@@ -18,7 +18,7 @@ use time::OffsetDateTime;
 use ts_rs::TS;
 
 use crate::{
-    EntryPoint, ExitPoint, GatewayIndependence, GatewaySelectionAlgorithmConfig,
+    BridgeTransport, EntryPoint, ExitPoint, GatewayIndependence, GatewaySelectionAlgorithmConfig,
     NetworkStatisticsConfig, NymNetworkDetails, NymVpnNetwork,
 };
 
@@ -46,16 +46,19 @@ pub struct VpnServiceConfig {
     pub enable_ad_blocking: bool,
     pub enable_conflict_detection: bool,
     pub fronting_mode: FrontingMode,
-    pub netstack: bool,
+    /// Pin bridge connections to one transport; `None` keeps today's QUIC-first-then-fallback.
+    pub transport_preference: Option<BridgeTransport>,
     pub min_gateway_vpn_performance: Option<u8>,
     pub residential_exit: bool,
     pub custom_dns: CustomDnsSettings,
+    pub default_dns: DefaultDnsSettings,
     pub mixnet_traffic: MixnetTrafficConfig,
     pub network_stats: NetworkStatisticsConfig,
     pub split_tunnel: SplitTunnelSettings,
     pub geo_exclusion: GeoExclusionSettings,
     pub gateway_selection_algorithm_config: GatewaySelectionAlgorithmConfig,
     pub gateway_independence: GatewayIndependence,
+    pub auto_connect: bool,
 }
 
 impl fmt::Display for VpnServiceConfig {
@@ -72,8 +75,8 @@ impl fmt::Display for VpnServiceConfig {
         )?;
         writeln!(
             f,
-            "enable_ad_blocking: {}, enable_conflict_detection: {}, netstack: {}",
-            self.enable_ad_blocking, self.enable_conflict_detection, self.netstack
+            "enable_ad_blocking: {}, enable_conflict_detection: {}",
+            self.enable_ad_blocking, self.enable_conflict_detection
         )?;
 
         writeln!(
@@ -87,6 +90,11 @@ impl fmt::Display for VpnServiceConfig {
             "custom_dns: enabled: {}, servers: {:?}",
             self.custom_dns.enabled, self.custom_dns.dns_servers
         )?;
+        writeln!(
+            f,
+            "default_dns: enable_quad9: {}",
+            self.default_dns.enable_quad9
+        )?;
         writeln!(f, "mixnet traffic config: {}", self.mixnet_traffic)?;
         writeln!(f, "networks stats config: {}", self.network_stats)?;
         writeln!(f, "split tunnel settings: {}", self.split_tunnel)?;
@@ -97,6 +105,7 @@ impl fmt::Display for VpnServiceConfig {
             self.gateway_selection_algorithm_config
         )?;
         writeln!(f, "gateway independence: {}", self.gateway_independence)?;
+        writeln!(f, "auto_connect: {}", self.auto_connect)?;
 
         Ok(())
     }
@@ -119,16 +128,18 @@ impl Default for VpnServiceConfig {
             enable_ad_blocking: false,
             enable_conflict_detection: true,
             fronting_mode: FrontingMode::default(),
-            netstack: false,
+            transport_preference: None,
             min_gateway_vpn_performance: None,
             residential_exit: false,
             custom_dns: CustomDnsSettings::default(),
+            default_dns: DefaultDnsSettings::default(),
             network_stats: Default::default(),
             mixnet_traffic: MixnetTrafficConfig::default(),
             split_tunnel: SplitTunnelSettings::default(),
             geo_exclusion: GeoExclusionSettings::default(),
             gateway_selection_algorithm_config: Default::default(),
             gateway_independence: Default::default(),
+            auto_connect: false,
         }
     }
 }
@@ -599,6 +610,28 @@ pub struct CustomDnsSettings {
     pub dns_servers: Vec<DnsServer>,
 }
 
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+#[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Record))]
+#[cfg_attr(
+    feature = "typescript-bindings",
+    derive(TS),
+    ts(export),
+    ts(export_to = "bindings.ts")
+)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "typescript-bindings", serde(rename_all = "camelCase"))]
+pub struct DefaultDnsSettings {
+    /// Allow Quad9 among the default DNS servers. Quad9 is still excluded when the user or the
+    /// exit gateway is in France.
+    pub enable_quad9: bool,
+}
+
+impl Default for DefaultDnsSettings {
+    fn default() -> Self {
+        Self { enable_quad9: true }
+    }
+}
+
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 #[cfg_attr(feature = "uniffi-bindings", derive(uniffi::Enum))]
 #[cfg_attr(
@@ -678,6 +711,16 @@ impl DnsServer {
         }
     }
 
+    pub fn set_address(&mut self, new_address: IpAddr) {
+        match self {
+            Self::Plain { address, .. }
+            | Self::Tls { address, .. }
+            | Self::Https { address, .. }
+            | Self::Quic { address, .. }
+            | Self::Http3 { address, .. } => *address = new_address,
+        }
+    }
+
     /// Returns server name in the given DNS configuration if present, otherwise `None`
     pub fn server_name(&self) -> Option<&String> {
         match self {
@@ -694,26 +737,22 @@ impl DnsServer {
         self.server_name().is_some_and(|v| v.is_empty())
     }
 
-    /// Replaces port 0 with `None` so that the default port is used
-    pub fn normalize_port(&mut self) {
-        let port = match self {
-            Self::Plain { port, .. }
-            | Self::Tls { port, .. }
-            | Self::Https { port, .. }
-            | Self::Quic { port, .. }
-            | Self::Http3 { port, .. } => port,
+    /// Replaces port 0 with `None` so that the default port is used, and prepends `/` to the query path if it's missing
+    pub fn normalize(&mut self) {
+        let (port, query_path) = match self {
+            Self::Plain { port, .. } | Self::Tls { port, .. } | Self::Quic { port, .. } => {
+                (port, None)
+            }
+            Self::Https {
+                port, query_path, ..
+            }
+            | Self::Http3 {
+                port, query_path, ..
+            } => (port, query_path.as_mut()),
         };
         if *port == Some(0) {
             *port = None;
         }
-    }
-
-    /// Prepends `/` to the query path if it's missing
-    pub fn normalize_query_path(&mut self) {
-        let query_path = match self {
-            Self::Https { query_path, .. } | Self::Http3 { query_path, .. } => query_path.as_mut(),
-            Self::Plain { .. } | Self::Tls { .. } | Self::Quic { .. } => None,
-        };
         if let Some(path) = query_path
             && !path.starts_with('/')
         {
@@ -907,7 +946,7 @@ mod tests {
 
         for (input, expected) in [(None, None), (Some(0), None), (Some(5353), Some(5353))] {
             for (mut server, expected) in make_all(input).into_iter().zip(make_all(expected)) {
-                server.normalize_port();
+                server.normalize();
                 assert_eq!(server, expected);
             }
         }
@@ -923,7 +962,7 @@ mod tests {
                 (Some("/dns-query"), Some("/dns-query")),
             ] {
                 let mut server = make(input);
-                server.normalize_query_path();
+                server.normalize();
                 assert_eq!(server, make(expected));
             }
         }

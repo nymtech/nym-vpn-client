@@ -8,6 +8,22 @@ use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::auth_result::{AuthenticaticationQuery, AuthenticaticationResult};
 
+/// Inner error of the `PermissionDenied` I/O error returned when the daemon could not reach a
+/// polkit authentication agent to prompt the user.
+#[cfg(target_os = "linux")]
+#[derive(Debug)]
+pub struct NoAuthenticationAgent;
+
+#[cfg(target_os = "linux")]
+impl std::fmt::Display for NoAuthenticationAgent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("no polkit authentication agent available")
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl std::error::Error for NoAuthenticationAgent {}
+
 /// Connect timeout used when the pipe reports that it's busy.
 #[cfg(windows)]
 const PIPE_AVAILABILITY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
@@ -19,7 +35,17 @@ async fn accepted<T: AsyncWrite + AsyncRead + Unpin>(mut conn: T) -> Result<Toki
     let auth_res = AuthenticaticationResult::recv(&mut conn).await;
     match auth_res {
         AuthenticaticationResult::Accepted => Ok(TokioIo::new(conn)),
+        #[cfg(not(target_os = "linux"))]
+        AuthenticaticationResult::Denied | AuthenticaticationResult::NoAuthenticationAgent => {
+            Err(std::io::ErrorKind::PermissionDenied.into())
+        }
+        #[cfg(target_os = "linux")]
         AuthenticaticationResult::Denied => Err(std::io::ErrorKind::PermissionDenied.into()),
+        #[cfg(target_os = "linux")]
+        AuthenticaticationResult::NoAuthenticationAgent => Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            NoAuthenticationAgent,
+        )),
         AuthenticaticationResult::Closed => Err(std::io::ErrorKind::ConnectionRefused.into()),
     }
 }

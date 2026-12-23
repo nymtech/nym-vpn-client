@@ -56,6 +56,10 @@ on:
         description: "Reuse build artifacts from this workflow run ID instead of building (for testing)"
         type: string
         default: ""
+      skip_release_checks:
+        description: "Ship even if PRs into the release branch are still open (emergency only)"
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       gh_release:
@@ -151,7 +155,7 @@ jobs:
         uses: xom9ikk/dotenv@d0a56edc74279820eabbe34477511327e710d0de # v2.4.0
 
       - name: Install rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ env.RUST_VERSION }}
 
@@ -287,9 +291,13 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   check-release-exists:
-    name: Check release exists
+    name: Check release can ship
     runs-on: arc-linux-latest
     needs: [resolve]
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
     steps:
       - name: Check if release exists
         id: check_release
@@ -305,6 +313,25 @@ jobs:
 
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent ; then
             echo "::error:: Tag $TAG already exists. Aborting"
+            exit 1
+          fi
+
+      # Store notes and Android translations reach the release branch through PRs that a person merges
+      # (release-store-notes and crowdin-android-download open them at the cut). A stable release fails
+      # while any PR into the release branch is still open. Betas aren't checked.
+      - name: Check no PRs into the release branch are open
+        if: needs.resolve.outputs.channel == 'ship' && !inputs.skip_release_checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          open=$(gh pr list -R "$GITHUB_REPOSITORY" --base "$BRANCH" --state open --limit 100 \
+            --json number,title,url --jq '.[] | "#\(.number) \(.title) \(.url)"')
+          if [ -n "$open" ]; then
+            echo "::error:: Merge or close the open PRs into $BRANCH before a stable release:"
+            while read -r pr; do echo "::error:: $pr"; done <<< "$open"
+            echo "::error:: To ship anyway, start the run with skip_release_checks."
             exit 1
           fi
 
@@ -455,6 +482,15 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  upload-debug-symbols:
+    needs: [resolve, build]
+    uses: ./.github/workflows/upload-debug-symbols.yml
+    with:
+      publish_s3: ${{ needs.resolve.outputs.publish_s3 == 'true' }}
+      github_branch: ${{ github.ref_name }}
+      build_timestamp: ${{ needs.resolve.outputs.build_timestamp }}
+    secrets: inherit
+
   release:
     needs: [resolve, build-outputs]
     if: |
@@ -498,6 +534,9 @@ jobs:
       ios_ipa_name: ${{ needs.build-outputs.outputs.ios_ipa_name }}
       publish_to_public_testflight: true
       play_artifact_name: ${{ needs.build-outputs.outputs.play_artifact_name }}
+      # final releases only: betas must not touch the App Store version
+      publish_app_store_release_notes: ${{ needs.resolve.outputs.ios == 'true' && needs.resolve.outputs.channel == 'ship' }}
+      release_version: ${{ needs.resolve.outputs.version }}
       github_branch: ${{ github.ref_name }}
       github_sha: ${{ github.sha }}
     secrets: inherit

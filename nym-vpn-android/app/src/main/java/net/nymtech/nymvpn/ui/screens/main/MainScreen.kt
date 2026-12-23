@@ -3,13 +3,14 @@ package net.nymtech.nymvpn.ui.screens.main
 import android.Manifest
 import android.app.Activity.RESULT_OK
 import android.content.Intent
-import android.net.VpnService
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -29,13 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.nymtech.nymvpn.R
 import net.nymtech.nymvpn.manager.billing.PLAY_STORE_LISTING_URL
@@ -57,6 +60,9 @@ import net.nymtech.nymvpn.ui.model.ConnectionState
 import net.nymtech.nymvpn.ui.AuthRoute
 import net.nymtech.nymvpn.ui.screens.main.bottomsheet.MainBottomSheetContent
 import net.nymtech.nymvpn.ui.screens.main.components.ConnectionStatus
+import net.nymtech.nymvpn.ui.screens.main.components.routeToShow
+import net.nymtech.nymvpn.ui.screens.main.components.ExitIpPill
+import net.nymtech.nymvpn.ui.screens.main.components.exitIp
 import net.nymtech.nymvpn.ui.screens.main.panel.ConnectAction
 import net.nymtech.nymvpn.ui.screens.main.panel.ConnectMode
 import net.nymtech.nymvpn.ui.screens.main.panel.ConnectPanel
@@ -64,24 +70,27 @@ import net.nymtech.nymvpn.ui.screens.main.panel.ConnectPanelState
 import net.nymtech.nymvpn.ui.screens.main.panel.NodeSelectionType
 import net.nymtech.nymvpn.ui.screens.main.panel.PanelState
 import net.nymtech.nymvpn.ui.screens.main.panel.ServerNode
+import net.nymtech.nymvpn.ui.screens.main.pills.HomePill
+import net.nymtech.nymvpn.ui.screens.main.pills.HomePillRow
 import net.nymtech.nymvpn.ui.screens.permission.Permission
+import net.nymtech.nymvpn.ui.screens.settings.SettingsHighlight
 import net.nymtech.nymvpn.ui.screens.settings.components.ExpiryState
 import net.nymtech.nymvpn.ui.theme.NymVPNTheme
 import net.nymtech.nymvpn.ui.theme.Theme
 import net.nymtech.nymvpn.util.extensions.convertSecondsToTimeString
 import net.nymtech.nymvpn.util.extensions.goFromRoot
+import net.nymtech.nymvpn.util.extensions.isCurrentRoute
 import net.nymtech.nymvpn.util.extensions.launchScreenLockSetup
 import net.nymtech.nymvpn.util.extensions.openWebUrl
+import net.nymtech.nymvpn.util.extensions.prepareVpn
 import net.nymtech.nymvpn.util.extensions.scoreFor
 import net.nymtech.nymvpn.util.extensions.toConnectMode
 import net.nymtech.vpn.backend.Tunnel
 import nym_vpn_lib_types.AccountControllerErrorStateReason
 import nym_vpn_lib_types.AccountControllerState
-import nym_vpn_lib_types.BridgeMode
 import nym_vpn_lib_types.DeeplinkKind
 import nym_vpn_lib_types.EntryPoint
 import nym_vpn_lib_types.ExitPoint
-import nym_vpn_lib_types.TunnelConnectionData
 
 @Composable
 fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Boolean, authRoute: AuthRoute? = null, loginProcessing: Boolean = false, viewModel: MainViewModel = hiltViewModel()) {
@@ -93,6 +102,11 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 	val connectionSeconds by viewModel.connectionSeconds.collectAsStateWithLifecycle()
 	val connectionTime = remember(connectionSeconds) { connectionSeconds?.convertSecondsToTimeString() }
 	val autologinState by appViewModel.autologinState.collectAsStateWithLifecycle()
+	val lockdown by viewModel.lockdown.collectAsStateWithLifecycle()
+	LifecycleResumeEffect(Unit) {
+		viewModel.refreshLockdown()
+		onPauseOrDispose { }
+	}
 	val expiryBannerDismissed by viewModel.expiryBannerDismissed.collectAsStateWithLifecycle()
 
 	val deviceAuthViewModel: DeviceAuthViewModel = hiltViewModel()
@@ -154,9 +168,15 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 
 	// ── Action handlers ──────────────────────────────────────────────────────
 
+	val vpnLockdownTitle = stringResource(R.string.vpn_blocked_by_system_lockdown)
 	fun onConnectPressed() {
-		val intent = VpnService.prepare(context)
-		if (intent != null) vpnActivityResultState.launch(intent) else viewModel.onConnect()
+		context.prepareVpn()
+			.onSuccess { intent ->
+				if (intent != null) vpnActivityResultState.launch(intent) else viewModel.onConnect()
+			}
+			.onFailure {
+				AlertController.show(AlertMessage(type = AlertType.Warning, title = vpnLockdownTitle, duration = 7_000L))
+			}
 	}
 
 	fun checkBatteryOptimization() {
@@ -242,7 +262,7 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 
 	LaunchedEffect(loginProcessing) {
 		if (loginProcessing) {
-			bottomSheetContent = MainBottomSheetContent.LoginProcessing
+			bottomSheetContent = MainBottomSheetContent.LoginProcessing(autoConnect = autoStart)
 		}
 	}
 
@@ -261,7 +281,8 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 		}
 	}
 
-	if (autoStart && !didAutoStart && uiState.connectionState is ConnectionState.Disconnected) {
+	// With login processing, it connects once processing succeeds.
+	if (autoStart && !loginProcessing && !didAutoStart && uiState.connectionState is ConnectionState.Disconnected) {
 		LaunchedEffect(Unit) {
 			didAutoStart = true
 			onConnectPressed()
@@ -297,6 +318,16 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 		connectionTime = connectionTime,
 		initialPanelState = if (appUiState.settings.panelCollapsed) PanelState.COLLAPSED else PanelState.FULL,
 		contentPadding = padding,
+		lockdown = lockdown,
+		pills = uiState.pills,
+		onPillClick = { pill ->
+			// new Settings entry, not a restored one, so back shows the highlight
+			if (navController.currentBackStackEntry.isCurrentRoute(Route.Main::class)) {
+				val (highlight, page) = pill.settingsPage()
+				navController.navigate(Route.Settings(showVpnSettings = false, highlight = highlight))
+				navController.navigate(page)
+			}
+		},
 		onAction = { action ->
 			when (action) {
 				ConnectAction.CONNECT -> onConnectPressed()
@@ -395,12 +426,20 @@ fun MainScreen(appViewModel: AppViewModel, appUiState: AppUiState, autoStart: Bo
 		},
 		onAuthSuccess = { bottomSheetContent = MainBottomSheetContent.Hidden },
 		onLoginProcessingStart = {
-			bottomSheetContent = MainBottomSheetContent.LoginProcessing
+			bottomSheetContent = MainBottomSheetContent.LoginProcessing()
 		},
 		authSheetMinHeightPx = authSheetHeightPx,
 		onAuthSheetHeightChange = { height -> authSheetHeightPx = height },
 		appUiState = appUiState,
 	)
+}
+
+private fun HomePill.settingsPage(): Pair<SettingsHighlight, Route> = when (this) {
+	is HomePill.Bridge -> SettingsHighlight.CENSORSHIP to Route.Censorship
+	HomePill.Tuning -> SettingsHighlight.MIXNET_TUNING to Route.MixnetTuning
+	is HomePill.SplitTunnel -> SettingsHighlight.SPLIT_TUNNELING to Route.SplitTunneling
+	is HomePill.Excluded -> SettingsHighlight.GEO_EXCLUSION to Route.GeoExclusion
+	HomePill.Dns -> SettingsHighlight.DNS to Route.Dns
 }
 
 private fun nodeSelectionType(isAuto: Boolean, isRandom: Boolean, currentProfile: Profile?): NodeSelectionType = when {
@@ -430,20 +469,15 @@ private fun MainScreenContent(
 	modifier: Modifier = Modifier,
 	contentPadding: PaddingValues = PaddingValues(),
 	previewAlertMessage: AlertMessage? = null,
+	lockdown: Boolean = false,
+	pills: List<HomePill> = emptyList(),
+	onPillClick: (HomePill) -> Unit = {},
 ) {
 	val context = LocalContext.current
 	val connectMode = appUiState.vpnConfig.mode.toConnectMode()
-	val wireguardTunnel = (appUiState.managerState.connectionData?.tunnel as? TunnelConnectionData.Wireguard)
-		.takeIf { connectionState == ConnectionState.Connected }
-	val bridgeTransport = wireguardTunnel?.v1?.entryBridgeAddr?.transport
-	val bridgeText = when {
-		bridgeTransport != null -> stringResource(R.string.connection_status_bridge, bridgeTransport.name)
-		wireguardTunnel != null && appUiState.settings.bridgeMode == BridgeMode.AUTO ->
-			stringResource(R.string.connection_status_direct)
-		else -> null
-	}
+	val connectedTunnel = appUiState.managerState.connectionData?.tunnel.takeIf { connectionState == ConnectionState.Connected }
+
 	val panelState = ConnectPanelState(
-		bridgeText = bridgeText,
 		connectionState = connectionState,
 		accountState = appUiState.managerState.accountState,
 		isMnemonicStored = appUiState.managerState.isMnemonicStored,
@@ -477,25 +511,49 @@ private fun MainScreenContent(
 		hasSubscriptionHistory = appUiState.hasSubscriptionHistory,
 	)
 
+	// the route line takes the pills' place while it shows
+	val showsRoute = routeToShow(connectionState, appUiState.managerState.routeStatus) != null
+	val pillsAlpha by animateFloatAsState(if (showsRoute) 0f else 1f, label = "pillsAlpha")
+
 	Box(
 		modifier = modifier
 			.fillMaxSize()
 			.padding(bottom = contentPadding.calculateBottomPadding()),
 	) {
-		Box(
+		Column(
+			horizontalAlignment = Alignment.CenterHorizontally,
 			modifier = Modifier
 				.fillMaxWidth()
-				.fillMaxHeight(0.40f)
 				.align(Alignment.TopCenter),
-			contentAlignment = Alignment.BottomCenter,
 		) {
-			ConnectionStatus(
-				connectionState = connectionState,
-				vpnMode = appUiState.vpnConfig.mode,
-				establishConnectionState = appUiState.managerState.establishConnectionState,
-				connectionTime = connectionTime,
+			Box(
+				modifier = Modifier
+					.fillMaxWidth()
+					.fillMaxHeight(0.40f),
+				contentAlignment = Alignment.BottomCenter,
+			) {
+				ConnectionStatus(
+					connectionState = connectionState,
+					lockdown = lockdown,
+					vpnMode = appUiState.vpnConfig.mode,
+					connectionTime = connectionTime,
+					routeStatus = appUiState.managerState.routeStatus,
+				)
+			}
+			HomePillRow(
+				pills = pills,
+				onPillClick = { if (!showsRoute) onPillClick(it) },
+				modifier = Modifier.padding(top = 14.dp, start = 16.dp, end = 16.dp).graphicsLayer { alpha = pillsAlpha },
 			)
 		}
+
+		// overlay, so the rings don't move when it appears
+		ExitIpPill(
+			exitIp = connectedTunnel?.exitIp(),
+			modifier = Modifier
+				.align(Alignment.TopCenter)
+				.padding(top = 12.dp, start = 16.dp, end = 16.dp),
+		)
 
 		Surface(
 			color = MaterialTheme.colorScheme.background,

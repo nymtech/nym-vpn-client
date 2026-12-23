@@ -1,7 +1,10 @@
 package net.nymtech.nymvpn.ui
 
+import android.graphics.Color.TRANSPARENT
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -11,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.nymtech.nymvpn.R
+import net.nymtech.nymvpn.data.GatewayRepository
 import net.nymtech.nymvpn.data.SettingsRepository
 import net.nymtech.nymvpn.data.config.VpnConfigRepository
 import net.nymtech.nymvpn.di.qualifiers.ApplicationScope
@@ -34,6 +38,8 @@ class ShortcutActivity : FragmentActivity() {
 
 	@Inject lateinit var vpnConfigRepository: VpnConfigRepository
 
+	@Inject lateinit var gatewayRepository: GatewayRepository
+
 	@Inject @ApplicationScope
 	lateinit var applicationScope: CoroutineScope
 
@@ -42,6 +48,10 @@ class ShortcutActivity : FragmentActivity() {
 	@Inject lateinit var deviceAuthManager: DeviceAuthManager
 
 	override fun onCreate(savedInstanceState: Bundle?) {
+		enableEdgeToEdge(
+			statusBarStyle = SystemBarStyle.auto(TRANSPARENT, TRANSPARENT),
+			navigationBarStyle = SystemBarStyle.auto(TRANSPARENT, TRANSPARENT),
+		)
 		super.onCreate(savedInstanceState)
 
 		if (savedInstanceState != null) {
@@ -114,18 +124,21 @@ class ShortcutActivity : FragmentActivity() {
 
 	private suspend fun performAction(action: ShortcutAction) {
 		when (action) {
-			ShortcutAction.START_MIXNET -> {
-				vpnConfigRepository.apply(CoreVpnConfigUpdate.SetMode(Tunnel.Mode.FIVE_HOP_MIXNET))
-				backendManager.startTunnel()
-			}
+			ShortcutAction.START_MIXNET -> startIn(Tunnel.Mode.FIVE_HOP_MIXNET)
 
-			ShortcutAction.START_WG -> {
-				vpnConfigRepository.apply(CoreVpnConfigUpdate.SetMode(Tunnel.Mode.TWO_HOP_MIXNET))
-				backendManager.startTunnel()
-			}
+			ShortcutAction.START_WG -> startIn(Tunnel.Mode.TWO_HOP_MIXNET)
 
 			ShortcutAction.STOP -> backendManager.stopTunnel()
 		}
+	}
+
+	private suspend fun startIn(mode: Tunnel.Mode) {
+		if (gatewayRepository.gatewayFlow.value.isPinnedNodeUnavailable(vpnConfigRepository.getConfig(), mode)) {
+			Timber.w("ShortcutActivity: pinned node not available in $mode")
+			return
+		}
+		vpnConfigRepository.apply(CoreVpnConfigUpdate.SetMode(mode))
+		backendManager.startTunnel()
 	}
 
 	private fun shortcutSubtitle(action: ShortcutAction): String = when (action) {

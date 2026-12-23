@@ -1,7 +1,8 @@
 {
   "ad-block": {
     "title": "Block ads",
-    "desc": "Blocking ads and tracker",
+    "desc-on": "Blocking ads and trackers",
+    "desc-off": "Ads and trackers allowed",
     "errors": {
       "failed": "Failed to enable ad blocking"
     }
@@ -31,7 +32,7 @@
     "title": "Notifications",
     "server-family-reminders": {
       "title": "Server family reminders",
-      "description": "Keeps reminding you of shared family"
+      "description": "Warn me when the selected entry and exit servers belong to the same operator family."
     },
     "desktop-notifications": {
       "title": "Desktop notifications"
@@ -44,7 +45,7 @@
     },
     "title": "Support & feedback",
     "faq": "Check the FAQ",
-    "contact": "Contact us",
+    "contact": "Contact support",
     "telegram": "Chat on Telegram",
     "github": "Open a GitHub issue",
     "matrix": "Join us on Matrix",
@@ -91,15 +92,12 @@
     "emptyData": "No license data available"
   },
   "logs": {
-    "title": "Logs (stored locally)",
+    "title": "View & share logs",
+    "desc": "Diagnostic logs stored locally only",
     "app": "App logs",
     "daemon": "Daemon logs",
-    "debug-logging": {
-      "title": "Enable debug logging"
-    },
     "actions": {
       "delete": {
-        "action-button": "Delete",
         "title": "Delete NymVPN logs?",
         "description": "Deleting logs improves privacy but prevents Support from diagnosing your connection issues.",
         "confirmButtonText": "Delete logs",
@@ -108,12 +106,9 @@
         "success": "Logs deleted successfully"
       },
       "export": {
-        "action-button": "Export as ZIP",
-        "title": "Export NymVPN logs?",
+        "action-button": "Share logs",
         "description": "Shared log files can be viewed by recipients and anyone they share them with.",
-        "confirmButtonText": "Export anyway",
-        "cancelButtonText": "Cancel",
-        "error": "Failed to export logs"
+        "error": "Failed to share logs"
       }
     }
   },
@@ -127,13 +122,14 @@
     "slider": {
       "faster": "Faster",
       "anonymity": "+ Anonymity",
-      "slower": "Slower"
+      "less-data": "Less data"
     },
     "performance": {
       "title": "Expected performance of current settings:",
       "speed": {
         "title": "Packet rate",
-        "value": "Up to {{value}}"
+        "value": "Up to {{value}}",
+        "unlimited": "Up to internet speed"
       },
       "privacy": {
         "title": "Latency",
@@ -177,43 +173,59 @@
   },
   "anti-censorship": {
     "title": "Anti-censorship",
-    "intro": "Enable these features if you're experiencing connection issues or NymVPN is blocked in your location.",
+    "intro": "Improve your connection on restrictive networks and against VPN blocking.",
     "bridge-mode": {
-      "label": "Enhanced connection",
-      "warning": "Changes will apply after reconnect",
-      "content": "Improves connections on restricted networks by wrapping WireGuard in QUIC (HTTP/3).",
-      "content-transports": "Improves connections on restricted networks by wrapping WireGuard in a bridge. When a bridge is used, it tries QUIC first. If QUIC is blocked, it falls back to TLS or SSH, which can be slower.",
+      "label": "Disguise your traffic",
+      "dvpn": "dVPN",
+      "description": "Bridges help you slip past networks that detect and block VPN traffic. <strong>dVPN</strong> mode uses AmneziaWG by default to make <strong>WireGuard</strong> harder to detect.",
+      "warning": "Changes require reconnection.",
       "options": {
         "off": {
           "label": "Off",
-          "desc": "Connect directly without a bridge."
+          "desc": "Connect directly, without a bridge. Fastest, but easiest to block."
         },
         "auto": {
           "label": "Auto",
-          "desc": "Connect directly first, and use a bridge if that fails."
+          "desc": "Tries <strong>WireGuard</strong> first, then switches to a bridge if it fails."
         },
         "on": {
           "label": "On",
-          "desc": "Always use a bridge. Only servers that offer one can be chosen as the entry server."
+          "desc": "Always use a bridge. Only servers that offer one can be your entry server."
         }
       },
       "link": "Learn more",
-      "error": "Failed to change the enhanced connection setting",
-      "snackbar": "Reconnecting to apply the enhanced connection setting."
+      "error": "Failed to change the bridge setting",
+      "snackbar": "Reconnecting to apply the bridge setting."
+    },
+    "transport-preference": {
+      "label": "Bridge transport",
+      "description": "Choose which transport your bridge connection uses. Auto tries QUIC first and falls back to TLS or SSH if it fails.",
+      "options": {
+        "auto": {
+          "label": "Auto"
+        },
+        "quic": {
+          "label": "QUIC"
+        },
+        "tls": {
+          "label": "TLS"
+        },
+        "ssh": {
+          "label": "SSH"
+        }
+      },
+      "error": "Failed to change the bridge transport setting",
+      "snackbar": "Reconnecting to apply the bridge transport setting.",
+      "auto-mode-disclaimer": "Auto only uses a bridge if the direct connection fails, so your pin has no effect unless that happens."
     },
     "stealth-api": {
-      "label": "Stealth API connect",
-      "content": "Protects against VPN blocking by using cover domains. Toggle on to use always, or off to use when normal connections fail.",
+      "label": "Disguise your Nym connection",
+      "content": "Stay connected even if Nym's servers are blocked where you are.",
       "link": "Learn more",
-      "error": "Failed to enable Stealth API connect"
-    },
-    "amneziawg": {
-      "label": "Minimal obfuscation (AmneziaWG)",
-      "content": "Disguises WireGuard traffic with decoy packets to prevent VPN blocking.",
-      "link": "Learn more"
+      "error": "Failed to change the Nym connection setting"
     }
   },
-  "display-theme": "Display mode",
+  "display-theme": "Display theme",
   "language-system": "System language",
   "quit": "Quit NymVPN",
   "info": {
@@ -222,8 +234,8 @@
     "network-name": "Network"
   },
   "autostart": {
-    "title": "Launch on device startup",
-    "desc": "Start app when device boots"
+    "title": "Launch at startup",
+    "desc": "Start the app when your device boots"
   },
   "killswitch": {
     "title": "Kill switch",
@@ -257,13 +269,17 @@
     "reset-to-default": "Reset to default",
     "intro": "Routes app and wallet traffic through the Nym mixnet for enhanced privacy via a SOCKS5 proxy for apps and HTTP RPC proxy for wallets.",
     "error-gateway-not-supported": "Server does not support SOCKS5",
-    "error-unknown": "Failed to toggle SOCKS5 proxy",
+    "error-unknown": "Failed to change the proxy setting",
     "snackbar-enabled": "Proxy successfully enabled",
     "snackbar-disabled": "Proxy successfully disabled"
   },
   "privacy": {
     "title": "Data, privacy & logs",
-    "monitoring-restart-note": "Changes will apply after app and daemon restart."
+    "monitoring-restart-note": "Changes will apply after app and daemon restart.",
+    "troubleshooting": {
+      "title": "Your debug logs",
+      "desc": "Helps us fix connection problems"
+    }
   },
   "account": {
     "planValidUntil": "Plan valid until {{date}}",
@@ -273,7 +289,11 @@
     "account-id-description": "Safe to share. Use this to <support>connect with Nym Support</support>.",
     "device-id": "Device ID",
     "logout": "Log out",
-    "title": "Account",
+    "logout-confirm": {
+      "title": "Log out of this device?",
+      "desc": "This disconnects the VPN and removes your account from this device. Without your passphrase, you can't log back in."
+    },
+    "your-account": "Your account",
     "account-linked": "Backup login method linked via Privy.",
     "account-not-linked": "<button>Add a social login</button> method to your account.",
     "get-started": "Get started",
@@ -287,16 +307,18 @@
   },
   "diagnostic": {
     "title": "Diagnostic tool",
-    "run": "Run Diagnostic",
+    "run": "Run diagnostics",
+    "rerun": "Re-run diagnostics",
+    "running": "Running diagnostics",
     "share": "Share report",
-    "report-title": "Diagnostic report"
+    "report-title": "Diagnostic report",
+    "failed": "Failed to run diagnostics. Please try again."
   },
   "split-tunneling": {
     "title": "Split tunneling",
     "enable": "Enable split tunneling",
-    "description-windows": "Choose apps to exclude from NymVPN tunnel.",
-    "description-linux": "⚡ Launch any app from here to be excluded from the NymVPN funnel and connect directly to the internet!",
-    "exclude-warning": "⚠️  Excluding an app will leave it unprotected.",
+    "exclude-warning-windows": "⚠️ Excluded apps aren't protected by NymVPN, but their DNS lookups still go through it unless the app uses its own.",
+    "exclude-warning-linux": "⚠️ Apps launched from here aren't protected by NymVPN, but their DNS lookups still go through it unless the app uses its own.",
     "apps": "Apps",
     "add-custom-app": "Exclude custom app",
     "custom-app-added": "Added {{name}}",
@@ -340,8 +362,9 @@
   },
   "geo-exclusion": {
     "title": "Geo-exclusion",
+    "menu-desc": "Specific IP ranges connect directly",
     "beta": "Beta",
-    "enable": "Enable Geo-exclusion",
+    "enable": "Enable geo-exclusion",
     "description": "Routes traffic for selected regions outside the VPN tunnel, so domestic apps work at full speed. Everything else stays protected.",
     "beta-note": "Beta version: China and Russia only for now. More regions coming.",
     "warning": "Traffic to excluded regions bypasses the VPN.",
@@ -401,5 +424,17 @@
       "failed-to-set-port": "Couldn't update the SOCKS5 port. Please try again.",
       "failed-to-set-region": "Couldn't update the excluded region. Please try again."
     }
+  },
+  "sections": {
+    "account": "Account",
+    "protection": "Protection",
+    "connection": "Connection",
+    "routing": "Routing",
+    "app": "App",
+    "help-data": "Help and data"
+  },
+  "search": {
+    "placeholder": "Search settings",
+    "includes": "Includes {{keyword}}"
   }
 }
