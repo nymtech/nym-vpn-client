@@ -12,6 +12,7 @@ on:
       - "nym-vpn-core/Cargo.toml"
       - "nym-vpn-core/Cargo.lock"
       - "nym-vpn-core/*.mk"
+      - "nym-vpn-core/scripts/reproducible-openssl-configure.sh"
       - "wireguard/**"
       - "nym-vpn-android/**"
       - ".env"

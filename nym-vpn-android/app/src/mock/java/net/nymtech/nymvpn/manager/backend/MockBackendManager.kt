@@ -30,6 +30,7 @@ import nym_vpn_lib_types.NymVpnSubscriptionStatus
 import nym_vpn_lib_types.ParsedAccountLinks
 import nym_vpn_lib_types.NoHandle
 import nym_vpn_lib_types.Score
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.Subscription
 import nym_vpn_lib_types.SystemMessage
@@ -283,6 +284,19 @@ class MockBackendManager @Inject constructor(@ApplicationScope private val appli
 	// No mock connection history — return an empty (not null) recents list.
 	override suspend fun getRecentGateways(tunnelType: TunnelType): RecentGateways? = RecentGateways(entry = emptyList(), exit = emptyList())
 
+	// Exclusions only live in memory, and do not affect the mock connection.
+	private val excludedGatewaySelectors = MutableStateFlow<List<GatewaySelector>>(emptyList())
+
+	override suspend fun getExcludedGatewaySelectors(): List<GatewaySelector>? = excludedGatewaySelectors.value
+
+	override suspend fun addExcludedGatewaySelector(selector: GatewaySelector) {
+		excludedGatewaySelectors.update { if (selector in it) it else it + selector }
+	}
+
+	override suspend fun removeExcludedGatewaySelector(selector: GatewaySelector) {
+		excludedGatewaySelectors.update { it - selector }
+	}
+
 	override suspend fun setGatewayIndependenceEnabled(enabled: Boolean) {
 		isGatewayIndependenceEnabled = enabled
 	}
@@ -298,6 +312,8 @@ class MockBackendManager @Inject constructor(@ApplicationScope private val appli
 	override suspend fun registerAccount(purchaseToken: String?): String = "mock-registration-id"
 
 	override suspend fun refreshAccount() {}
+
+	override suspend fun registerDevice() {}
 
 	override suspend fun getMnemonic(): List<String> = listOf("mock", "seed", "phrase", "for", "ui", "testing", "only", "not", "real", "words", "at", "all")
 

@@ -7,7 +7,7 @@ import net.nymtech.vpn.util.Base58
 import nym_vpn_lib_types.EntryPoint
 import nym_vpn_lib_types.ErrorStateReason
 import nym_vpn_lib_types.ExitPoint
-import nym_vpn_lib_types.FavoriteSelector
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.TunnelEvent
 import nym_vpn_lib_types.TunnelState
 import java.util.IllformedLocaleException
@@ -61,10 +61,10 @@ fun String.asExitPoint(): ExitPoint = when {
 	else -> ExitPoint.Region(this)
 }
 
-fun String.asFavoriteSelector(): FavoriteSelector = when {
-	length == 2 -> FavoriteSelector.Country(this.uppercase())
-	Base58.isValidBase58(this, 32) -> FavoriteSelector.Gateway(this)
-	else -> FavoriteSelector.Region(this)
+fun String.asGatewaySelector(): GatewaySelector = when {
+	length == 2 -> GatewaySelector.Country(this.uppercase())
+	Base58.isValidBase58(this, 32) -> GatewaySelector.Gateway(this)
+	else -> GatewaySelector.Region(this)
 }
 
 fun countryLocale(twoLetterIsoCountryCode: String): Locale? = try {
@@ -97,6 +97,7 @@ private val ERROR_STATE_REASON_STRING_RES: Map<ErrorStateReason, Int> = mapOf(
 	ErrorStateReason.InactiveSubscription to R.string.error_reason_inactive_subscription,
 	ErrorStateReason.MaxDevicesReached to R.string.error_reason_max_devices_reached,
 	ErrorStateReason.DeviceLoggedOut to R.string.error_reason_device_logged_out,
+	ErrorStateReason.DeviceNotRegistered to R.string.error_reason_device_not_registered,
 	ErrorStateReason.CredentialFetchingFailed to R.string.error_reason_credential_fetching_failed,
 	ErrorStateReason.NoCredentialAvailable to R.string.error_reason_no_credential_available,
 	ErrorStateReason.NeedsDeviceLocation to R.string.error_reason_needs_device_location,

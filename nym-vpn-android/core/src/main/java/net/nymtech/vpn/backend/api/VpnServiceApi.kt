@@ -22,6 +22,7 @@ import nym_vpn_lib_types.GetDeeplinkParams
 import nym_vpn_lib_types.ParsedAccountLinks
 import nym_vpn_lib_types.QrPairingConfirmation
 import nym_vpn_lib_types.QrUrl
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.SystemMessage
 import nym_vpn_lib_types.TentativeGateways
@@ -59,6 +60,20 @@ interface VpnServiceApi {
 
 	suspend fun getStoredMnemonic(): String
 
+	/** Suspends until the core is initialized and accepts commands. */
+	suspend fun awaitCoreInitialized()
+
+	/**
+	 * Asks the user to authenticate, so that operations using the stored mnemonic can proceed
+	 * until [lockKeychain] is called. [reason] is shown in the prompt.
+	 *
+	 * @throws nym_secure_enclave.SecureEnclaveException when the user could not be authenticated.
+	 */
+	suspend fun unlockKeychain(reason: String)
+
+	/** Revokes the authentication obtained with [unlockKeychain]. */
+	suspend fun lockKeychain()
+
 	suspend fun createAccount(freepass: String? = null): CreateAccountResult
 
 	suspend fun registerAccount(token: String?): String
@@ -70,6 +85,11 @@ interface VpnServiceApi {
 	suspend fun getGateways(type: GatewayType): List<NymGateway>
 
 	suspend fun getRecentGateways(tunnelType: TunnelType): RecentGateways?
+
+	// Gateways, countries and regions the core never selects. Null when the core is not running.
+	suspend fun getExcludedGatewaySelectors(): List<GatewaySelector>?
+	suspend fun addExcludedGatewaySelector(selector: GatewaySelector)
+	suspend fun removeExcludedGatewaySelector(selector: GatewaySelector)
 
 	suspend fun getAppCompatibility(): AppCompatibility?
 	suspend fun getDeviceIdentity(): String?

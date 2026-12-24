@@ -3,7 +3,7 @@
 
 use std::net::IpAddr;
 
-use nym_favorites::FavoritesError;
+use nym_gateway_selectors::GatewaySelectorsError;
 use nym_vpn_api_client::error::VpnApiClientError;
 use nym_vpn_lib_types::GatewayType;
 
@@ -57,6 +57,12 @@ pub enum Error {
 
     #[error("failed to setup bandwidth controller storage paths")]
     BandwidthControllerStorage(#[source] Box<nym_sdk::Error>),
+
+    #[error("failed to create secure enclave")]
+    CreateSecureEnclave(#[source] nym_secure_enclave::SecureEnclaveError),
+
+    #[error("failed to load master key")]
+    LoadMasterKey(#[source] nym_vpn_store::master_key::MasterKeyStorageError),
 
     #[error("failed to create gateway client")]
     CreateGatewayClient(#[source] crate::gateway_directory::Error),
@@ -134,7 +140,7 @@ pub enum ListGatewaysError {
     },
 
     #[error("failed to get recent gateways ({0})")]
-    GetRecentGateways(FavoritesError),
+    GetRecentGateways(GatewaySelectorsError),
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;

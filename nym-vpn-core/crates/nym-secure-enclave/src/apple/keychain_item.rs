@@ -3,25 +3,19 @@
 
 use std::ptr::NonNull;
 
-use objc2_core_foundation::{
-    CFBoolean, CFData, CFDictionary, CFError, CFRetained, CFString, CFType, kCFAllocatorNull,
-};
-use objc2_local_authentication::LAContext;
+use objc2_core_foundation::{CFData, CFError, CFRetained, CFString, kCFAllocatorNull};
 use objc2_security::{
-    SecAccessControl, SecAccessControlCreateFlags, SecItemAdd, SecItemCopyMatching, SecItemDelete,
-    SecItemUpdate, errSecDuplicateItem, errSecInteractionNotAllowed, errSecItemNotFound,
-    errSecSuccess, kSecAttrAccessControl, kSecAttrAccessGroup, kSecAttrAccessible,
+    SecAccessControl, SecAccessControlCreateFlags, errSecInteractionNotAllowed, errSecItemNotFound,
     kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-    kSecAttrAccount, kSecAttrService, kSecClass, kSecClassGenericPassword, kSecMatchLimit,
-    kSecMatchLimitOne, kSecReturnAttributes, kSecReturnData, kSecUseAuthenticationContext,
-    kSecUseDataProtectionKeychain, kSecValueData,
+    kSecClassGenericPassword, kSecMatchLimitOne,
 };
 use zeroize::Zeroizing;
 
 use super::{
     LocalAuthentication,
+    keychain_attributes::{KeychainAttribute, KeychainAttributes},
     local_authentication::non_interactive_context,
-    security::{OsStatus, SecError, as_cf_type, dict},
+    security::{OsStatus, SecError},
 };
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -49,7 +43,7 @@ pub enum KeychainError {
 pub type KeychainResult<T, E = KeychainError> = std::result::Result<T, E>;
 
 impl KeychainError {
-    fn security(ctx: &'static str, err: SecError) -> Self {
+    pub fn security(ctx: &'static str, err: SecError) -> Self {
         Self::Security {
             ctx,
             status: err.os_status(),
@@ -71,14 +65,15 @@ pub enum KeychainAccess {
     UserPresence,
 }
 
-/// Generic password item in the data protection keychain. It is never synced or migrated to other devices.
+/// Generic password item in the data protection keychain or in the default file-based keychain.
 #[derive(Clone)]
 pub struct KeychainItem {
     service: CFRetained<CFString>,
     account: CFRetained<CFString>,
     access_group: Option<CFRetained<CFString>>,
-    access: KeychainAccess,
-    auth: LocalAuthentication,
+    access: Option<KeychainAccess>,
+    auth: Option<LocalAuthentication>,
+    is_data_protection: bool,
 }
 
 // SAFETY: the CoreFoundation strings are immutable.
@@ -86,12 +81,42 @@ unsafe impl Send for KeychainItem {}
 unsafe impl Sync for KeychainItem {}
 
 impl KeychainItem {
+    /// Creates the item identified by keychain `service` and `account`. Without `access_group`,
+    /// the item goes to the default access group of the process.
+    ///
+    /// Processes sharing the item, such as an app and its network extension, must use the same
+    /// `access_group`.
+    ///
+    /// Items requiring [`KeychainAccess::UserPresence`] are accessed with the authentication
+    /// obtained by [`LocalAuthentication::authorize`] on `auth`. Without `auth` they are locked.
+    ///
+    /// With `is_data_protection` the item is in the data protection keychain, which is the only
+    /// one on iOS and is not available to launch daemons on macOS. Otherwise it is in the default
+    /// file-based keychain, which does not support `access_group`, `access` and `auth`.
+    pub fn new(
+        service: &str,
+        account: &str,
+        access_group: Option<&str>,
+        access: Option<KeychainAccess>,
+        auth: Option<LocalAuthentication>,
+        is_data_protection: bool,
+    ) -> Self {
+        KeychainItem {
+            service: CFString::from_str(service),
+            account: CFString::from_str(account),
+            access_group: access_group.map(CFString::from_str),
+            access,
+            auth,
+            is_data_protection,
+        }
+    }
+
     /// Returns `None` when the item does not exist.
     ///
     /// Fails with [`KeychainError::Locked`] instead of prompting the user when the item requires
     /// [`KeychainAccess::UserPresence`] and is not unlocked.
     pub async fn get_value(&self) -> KeychainResult<Option<Zeroizing<Vec<u8>>>> {
-        self.with_context(|item, context| item.get_value_with_context(context))
+        self.run(|item, query| item.get_value_with_query(query))
             .await
     }
 
@@ -101,171 +126,142 @@ impl KeychainItem {
     /// [`KeychainAccess::UserPresence`] that is not unlocked.
     pub async fn set_value(&self, value: &[u8]) -> KeychainResult<()> {
         let value = Zeroizing::new(value.to_vec());
-        self.with_context(move |item, context| item.set_value_with_context(&value, context))
+        self.run(move |item, query| item.set_value_with_query(&value, query))
             .await
     }
 
     /// Stores `value` unless the item exists. Returns whether it was added.
     pub fn add(&self, value: &[u8]) -> KeychainResult<bool> {
-        let access = self.access.attribute()?;
+        let access = self.access.map(KeychainAccess::attribute).transpose()?;
         let value = cf_data_no_copy(value)?;
-        self.add_item(&[(unsafe { kSecValueData }, &*value), access.pair()])
+        self.attributes()
+            .merge(&values(&value, access.as_ref()))
+            .add()
     }
 
     /// Whether the item exists, without reading its value or requiring user presence.
     pub fn exists(&self) -> KeychainResult<bool> {
-        let context = non_interactive_context();
-        let query = unsafe {
-            self.query(&[
-                (kSecReturnAttributes, CFBoolean::new(true)),
-                (kSecMatchLimit, kSecMatchLimitOne),
-                (kSecUseAuthenticationContext, as_cf_type(&context)),
-            ])
-        };
-
-        let mut result: *const CFType = std::ptr::null();
-        let status = unsafe { SecItemCopyMatching(query.as_opaque(), &mut result) };
-        if let Some(result) = NonNull::new(result.cast_mut()) {
-            drop(unsafe { CFRetained::from_raw(result) });
-        }
-        if status == errSecItemNotFound {
-            Ok(false)
-        } else {
-            check_status(status, "find").map(|()| true)
-        }
+        self.run_without_interaction(|_, query| {
+            let query = unsafe {
+                query
+                    .with(KeychainAttribute::ReturnAttributes(true))
+                    .with(KeychainAttribute::MatchLimit(kSecMatchLimitOne))
+            };
+            Ok(query.find()?.is_some())
+        })
     }
 
     /// Deletes the item. Succeeds when it does not exist.
     pub fn delete(&self) -> KeychainResult<()> {
-        let query = self.query(&[]);
-        let status = unsafe { SecItemDelete(query.as_opaque()) };
-        if status == errSecItemNotFound {
-            Ok(())
-        } else {
-            check_status(status, "delete")
-        }
+        self.attributes().delete().map(|_| ())
     }
 
-    /// Creates the item identified by keychain `service` and `account`. Without `access_group`,
-    /// the item goes to the default access group of the process.
-    pub(crate) fn new(
-        service: &str,
-        account: &str,
-        access_group: Option<&str>,
-        access: KeychainAccess,
-        auth: LocalAuthentication,
-    ) -> Self {
-        KeychainItem {
-            service: CFString::from_str(service),
-            account: CFString::from_str(account),
-            access_group: access_group.map(CFString::from_str),
-            access,
-            auth,
-        }
-    }
-
-    /// Runs `f` with the context satisfying the access control of the item. Items requiring user
-    /// presence are accessed on the worker thread with the shared authentication.
-    async fn with_context<T, F>(&self, f: F) -> KeychainResult<T>
+    /// Runs `f` with the query finding the item. Items requiring user presence are accessed on the
+    /// worker thread with the shared authentication.
+    async fn run<T, F>(&self, f: F) -> KeychainResult<T>
     where
-        F: FnOnce(&Self, &LAContext) -> KeychainResult<T> + Send + 'static,
+        F: FnOnce(&Self, KeychainAttributes) -> KeychainResult<T> + Send + 'static,
         T: Send + 'static,
     {
-        match self.access {
-            KeychainAccess::AfterFirstUnlockThisDeviceOnly => f(self, &non_interactive_context()),
-            KeychainAccess::UserPresence => {
-                let item = self.clone();
-                let result = self
-                    .auth
-                    .run(move |auth| f(&item, &auth.context))
-                    .await
-                    .map_err(|_| KeychainError::WorkerPanic)?;
+        if self.access != Some(KeychainAccess::UserPresence) {
+            return self.run_without_interaction(f);
+        }
 
-                match result {
-                    Err(KeychainError::Security {
-                        status: Some(status),
-                        ..
-                    }) if status == errSecInteractionNotAllowed => Err(KeychainError::Locked),
-                    result => result,
-                }
+        let result = match &self.auth {
+            Some(auth) => {
+                let item = self.clone();
+                auth.run(move |auth| {
+                    f(
+                        &item,
+                        item.attributes()
+                            .with(KeychainAttribute::UseAuthenticationContext(&auth.context)),
+                    )
+                })
+                .await
+                .map_err(|_| KeychainError::WorkerPanic)?
             }
+            None => self.run_without_interaction(f),
+        };
+
+        match result {
+            Err(KeychainError::Security {
+                status: Some(status),
+                ..
+            }) if status == errSecInteractionNotAllowed => Err(KeychainError::Locked),
+            result => result,
         }
     }
 
-    fn get_value_with_context(
+    /// Runs `f` with the query finding the item, which fails instead of prompting the user when
+    /// the item requires user presence.
+    fn run_without_interaction<T>(&self, f: impl FnOnce(&Self, KeychainAttributes) -> T) -> T {
+        if self.is_data_protection {
+            let context = non_interactive_context();
+            f(
+                self,
+                self.attributes()
+                    .with(KeychainAttribute::UseAuthenticationContext(&context)),
+            )
+        } else {
+            f(self, self.attributes())
+        }
+    }
+
+    fn get_value_with_query(
         &self,
-        context: &LAContext,
+        query: KeychainAttributes,
     ) -> KeychainResult<Option<Zeroizing<Vec<u8>>>> {
         let query = unsafe {
-            self.query(&[
-                (kSecReturnData, CFBoolean::new(true)),
-                (kSecMatchLimit, kSecMatchLimitOne),
-                (kSecUseAuthenticationContext, as_cf_type(context)),
-            ])
+            query
+                .with(KeychainAttribute::ReturnData(true))
+                .with(KeychainAttribute::MatchLimit(kSecMatchLimitOne))
+        };
+        let Some(result) = query.find()? else {
+            return Ok(None);
         };
 
-        let mut result: *const CFType = std::ptr::null();
-        let status = unsafe { SecItemCopyMatching(query.as_opaque(), &mut result) };
-        if status == errSecItemNotFound {
-            return Ok(None);
-        }
-        check_status(status, "load")?;
-
-        let result = NonNull::new(result.cast_mut()).ok_or(KeychainError::UnexpectedItemData)?;
         // The returned CFData is immutable and cannot be zeroized.
-        let data = unsafe { CFRetained::from_raw(result) }
+        let data = result
             .downcast::<CFData>()
             .map_err(|_| KeychainError::UnexpectedItemData)?;
 
         Ok(Some(Zeroizing::new(data.to_vec())))
     }
 
-    fn set_value_with_context(&self, value: &[u8], context: &LAContext) -> KeychainResult<()> {
-        let access = self.access.attribute()?;
+    fn set_value_with_query(&self, value: &[u8], query: KeychainAttributes) -> KeychainResult<()> {
+        let access = self.access.map(KeychainAccess::attribute).transpose()?;
         let value = cf_data_no_copy(value)?;
-        let attributes = dict(&[(unsafe { kSecValueData }, &*value), access.pair()]);
-        let query = unsafe { self.query(&[(kSecUseAuthenticationContext, as_cf_type(context))]) };
+        let values = values(&value, access.as_ref());
 
-        let status = unsafe { SecItemUpdate(query.as_opaque(), attributes.as_opaque()) };
-        if status != errSecItemNotFound {
-            return check_status(status, "update");
-        }
-
-        match self.add_item(&[(unsafe { kSecValueData }, &*value), access.pair()])? {
-            true => Ok(()),
-            // Added by another process since the update above.
-            false => {
-                let status = unsafe { SecItemUpdate(query.as_opaque(), attributes.as_opaque()) };
-                check_status(status, "update")
-            }
-        }
-    }
-
-    fn add_item(&self, attributes: &[(&CFString, &CFType)]) -> KeychainResult<bool> {
-        let item = self.query(attributes);
-        let status = unsafe { SecItemAdd(item.as_opaque(), std::ptr::null_mut()) };
-        if status == errSecDuplicateItem {
-            Ok(false)
+        // The last update handles the item added by another process since the first one.
+        if query.update(&values)?
+            || self.attributes().merge(&values).add()?
+            || query.update(&values)?
+        {
+            Ok(())
         } else {
-            check_status(status, "add").map(|()| true)
+            Err(KeychainError::security(
+                "update",
+                SecError::Os(errSecItemNotFound),
+            ))
         }
     }
 
-    /// Query identifying the item, extended with `extra` pairs.
-    fn query(&self, extra: &[(&CFString, &CFType)]) -> CFRetained<CFDictionary<CFString, CFType>> {
-        let mut pairs: Vec<(&CFString, &CFType)> = unsafe {
-            vec![
-                (kSecClass, kSecClassGenericPassword),
-                (kSecAttrService, &self.service),
-                (kSecAttrAccount, &self.account),
-                (kSecUseDataProtectionKeychain, CFBoolean::new(true)),
-            ]
+    /// Attributes identifying the item.
+    fn attributes(&self) -> KeychainAttributes<'_> {
+        let attributes = unsafe {
+            KeychainAttributes::default()
+                .with(KeychainAttribute::Class(kSecClassGenericPassword))
+                .with(KeychainAttribute::Service(&self.service))
+                .with(KeychainAttribute::Account(&self.account))
+                .with(KeychainAttribute::UseDataProtectionKeychain(
+                    self.is_data_protection,
+                ))
         };
-        if let Some(access_group) = &self.access_group {
-            pairs.push((unsafe { kSecAttrAccessGroup }, access_group));
+        match &self.access_group {
+            Some(access_group) => attributes.with(KeychainAttribute::AccessGroup(access_group)),
+            None => attributes,
         }
-        pairs.extend_from_slice(extra);
-        dict(&pairs)
     }
 }
 
@@ -297,16 +293,25 @@ impl KeychainAccess {
 }
 
 enum AccessAttribute {
-    Accessible(&'static CFType),
+    Accessible(&'static CFString),
     AccessControl(CFRetained<SecAccessControl>),
 }
 
 impl AccessAttribute {
-    fn pair(&self) -> (&'static CFString, &CFType) {
+    fn attribute(&self) -> KeychainAttribute<'_> {
         match self {
-            Self::Accessible(accessible) => (unsafe { kSecAttrAccessible }, accessible),
-            Self::AccessControl(acl) => (unsafe { kSecAttrAccessControl }, acl),
+            Self::Accessible(accessible) => KeychainAttribute::Accessible(accessible),
+            Self::AccessControl(acl) => KeychainAttribute::AccessControl(acl),
         }
+    }
+}
+
+/// Attributes holding the value of the item and the access to it.
+fn values<'a>(value: &'a CFData, access: Option<&'a AccessAttribute>) -> KeychainAttributes<'a> {
+    let values = KeychainAttributes::default().with(KeychainAttribute::ValueData(value));
+    match access.map(AccessAttribute::attribute) {
+        Some(access) => values.with(access),
+        None => values,
     }
 }
 
@@ -315,27 +320,20 @@ fn cf_data_no_copy(value: &[u8]) -> KeychainResult<CFRetained<CFData>> {
         .ok_or(KeychainError::UnexpectedItemData)
 }
 
-fn check_status(status: OsStatus, ctx: &'static str) -> KeychainResult<()> {
-    if status == errSecSuccess {
-        Ok(())
-    } else {
-        Err(KeychainError::security(ctx, SecError::Os(status)))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Keychain;
 
-    // The data protection keychain requires a signed binary with keychain entitlements.
     #[tokio::test]
-    #[ignore = "requires keychain entitlements"]
+    #[ignore = "writes to the default keychain"]
     async fn sets_adds_and_deletes() {
-        let item = Keychain::new(LocalAuthentication::default(), None).item(
+        let item = KeychainItem::new(
             "net.nymtech.vpn.tests.keychain-item",
             "test",
-            KeychainAccess::AfterFirstUnlockThisDeviceOnly,
+            None,
+            None,
+            None,
+            false,
         );
 
         item.delete().unwrap();

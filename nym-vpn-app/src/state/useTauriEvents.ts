@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import {
   AccountLinks,
-  BackendError,
   ConflictDetected,
   ConnectingRoute,
   DiagnosticsSuggestedReason,
@@ -104,7 +103,7 @@ export function useTauriEvents(
         console.log('tunnel error', event.payload.error);
         dispatch({
           type: 'set-error',
-          error: event.payload.error as BackendError,
+          error: event.payload.error,
         });
       }
     });

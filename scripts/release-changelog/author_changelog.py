@@ -422,7 +422,8 @@ def gh_write(path, payload, method="POST"):
 def gh_list(path):
     """GET a paginated list endpoint as a Python list (one compact JSON value per element)."""
     out = subprocess.check_output(["gh", "api", "--paginate", path, "--jq", ".[] | @json"]).decode()
-    return [json.loads(line) for line in out.splitlines() if line.strip()]
+    # split on "\n" only: splitlines() also breaks at U+2028 and other separators that @json leaves unescaped
+    return [json.loads(line) for line in out.split("\n") if line.strip()]
 
 
 def pr_file_patches(number):
@@ -435,7 +436,7 @@ def stub_line(patch):
     """New-file line number of the dev's `_pending changelog_` stub within this file's diff,
     preferring an added (+) line; None if the stub isn't in the diff (nothing to anchor to)."""
     new_ln, added_hit, ctx_hit = 0, None, None
-    for ln in (patch or "").splitlines():
+    for ln in (patch or "").split("\n"):  # not splitlines(): see gh_list
         h = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)", ln)
         if h:
             new_ln = int(h.group(1))

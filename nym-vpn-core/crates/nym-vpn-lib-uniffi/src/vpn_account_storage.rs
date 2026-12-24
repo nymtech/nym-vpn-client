@@ -5,25 +5,28 @@ use std::{path::PathBuf, sync::Arc};
 
 use nym_common::{ErrorExt, trace_err_chain};
 use nym_sdk::mixnet::StoragePaths;
+use nym_vpn_account::{VpnAccount, derive_ecash_keypair, generate_mnemonic};
 use nym_vpn_account_controller::{CreateDeeplinkParams, Deeplink};
 use nym_vpn_api_client::{
     response::NymVpnRegisterAccountResponse,
-    types::{Device, DeviceStatus, Platform, VpnAccount, VpnAccountMode},
+    types::{Device, DeviceStatus, Platform, VpnAccountMode},
 };
-use nym_vpn_lib::storage::VpnClientOnDiskStorage;
+use nym_vpn_lib::storage::{StorageConfig, VpnClientOnDiskStorage};
 use nym_vpn_lib_types::{
     AutologinResponse, DeeplinkClient, DeeplinkKind, GetDeeplinkParams, ParsedAccountLinks,
     RegisterAccountResponse, StorableAccount, StoreAccountRequest, StoredAccountMode,
     VpnAccountSummary, VpnApiError,
 };
 use nym_vpn_store::{
-    account::AccountInformationStorage,
+    account::{AccountInformationStorage, StoredAccountIdentity, StoredAccountInformation},
     account_summary::AccountSummaryStorage,
     keys::{device::DeviceKeyStore, wireguard::DB_NAME},
+    mnemonic::{MnemonicStorage, StoredMnemonic},
 };
 
 use crate::{
-    NymEnvironment, VpnError, deeplink::NymDeeplinkMnemonic, vpn_api_client::NymVpnApiClient,
+    NymEnvironment, VpnError, deeplink::NymDeeplinkMnemonic,
+    local_authentication::shared_local_authentication, vpn_api_client::NymVpnApiClient,
 };
 
 /// Raw API that directly accesses storage without going through the account controller.
@@ -45,19 +48,30 @@ pub struct NymVpnAccountStorage {
 #[uniffi::export(async_runtime = "tokio")]
 impl NymVpnAccountStorage {
     #[uniffi::constructor]
-    pub fn new(
+    pub async fn new(
         data_dir: PathBuf,
         environment: Arc<NymEnvironment>,
         vpn_api_client: Arc<NymVpnApiClient>,
-    ) -> Self {
+    ) -> Result<Self, VpnError> {
         // todo: ensure account controller is not running?
-        let storage_path = data_dir.join(environment.network_name());
-        Self {
-            storage: VpnClientOnDiskStorage::new(&storage_path),
+        let network_name = environment.network_name();
+        let storage_path = data_dir.join(&network_name);
+        let storage_config = StorageConfig::builder()
+            .base_data_directory(&storage_path)
+            .network_name(&network_name)
+            .local_auth(Some(shared_local_authentication()))
+            .build();
+        let storage = VpnClientOnDiskStorage::new(storage_config)
+            .await
+            .map_err(|err| VpnError::Storage {
+                details: err.to_string(),
+            })?;
+        Ok(Self {
+            storage,
             storage_path,
             environment,
             vpn_api_client,
-        }
+        })
     }
 
     /// Store the account mnemonic
@@ -75,8 +89,8 @@ impl NymVpnAccountStorage {
             }
         })?;
 
-        self.storage.store_account(storable_account).await?;
-        self.storage.init_keys(None).await?;
+        self.init_account(storable_account).await?;
+        self.register_device_on_login(&account).await;
         Ok(())
     }
 
@@ -97,8 +111,10 @@ impl NymVpnAccountStorage {
             DeeplinkKind::Privy | DeeplinkKind::CreateAccount => {
                 tracing::info!("Storing Privy account");
 
-                self.storage.store_account(account).await?;
-                self.storage.init_keys(None).await?;
+                let vpn_account =
+                    VpnAccount::try_from(account.clone()).map_err(VpnError::internal)?;
+                self.init_account(account).await?;
+                self.register_device_on_login(&vpn_account).await;
                 Ok(())
             }
             DeeplinkKind::PrivyLink => {
@@ -110,7 +126,6 @@ impl NymVpnAccountStorage {
                 let vpn_api_client = self.vpn_api_client.provider.get_client().await;
 
                 let current_account = self
-                    .storage
                     .load_account()
                     .await?
                     .map(VpnAccount::try_from)
@@ -198,17 +213,15 @@ impl NymVpnAccountStorage {
     /// Generate the account mnemonic locally and store it.
     /// This is a version that can be called when the account controller is not running.
     pub async fn create_account(&self) -> Result<(), VpnError> {
-        let (_, mnemonic) = VpnAccount::generate_new().map_err(VpnError::internal)?;
+        let mnemonic = generate_mnemonic().map_err(VpnError::internal)?;
         let account = StorableAccount::new(mnemonic, StoredAccountMode::Api);
-        self.storage.store_account(account).await?;
-        self.storage.init_keys(None).await?;
-        Ok(())
+        self.init_account(account).await
     }
 
     /// Check if the account mnemonic is stored
     /// This is a version that can be called when the account controller is not running.
     pub async fn is_account_mnemonic_stored(&self) -> Result<bool, VpnError> {
-        Ok(self.storage.is_account_stored().await?)
+        Ok(self.storage.is_mnemonic_stored().await?)
     }
 
     /// Returns account links for the logged in account or error if not logged in
@@ -221,7 +234,7 @@ impl NymVpnAccountStorage {
     pub async fn get_stored_mnemonic(&self) -> Result<String, VpnError> {
         Ok(self
             .storage
-            .load_account()
+            .load_mnemonic()
             .await?
             .ok_or(VpnError::NoAccountStored)?
             .mnemonic
@@ -232,7 +245,7 @@ impl NymVpnAccountStorage {
     /// This is a version that can be called when the account controller is not running.
     pub async fn forget_account(&self) -> Result<(), VpnError> {
         tracing::info!(
-            "REMOVING ALL ACCOUNT AND DEVICE DATA IN: {}",
+            "Removing all account and device data in: {}",
             self.storage_path.display()
         );
 
@@ -244,6 +257,7 @@ impl NymVpnAccountStorage {
 
         // First remove the files we own directly
         self.remove_account_mnemonic().await?;
+        self.remove_account_information().await?;
         self.remove_device_identity().await?;
         self.remove_credential_storage().await?;
 
@@ -301,34 +315,16 @@ impl NymVpnAccountStorage {
     /// Get the account identity
     /// This is a version that can be called when the account controller is not running.
     pub async fn get_account_identity(&self) -> Result<String, VpnError> {
-        let account = self
-            .storage
-            .load_account()
-            .await
-            .map_err(|err| VpnError::Storage {
-                details: err.to_string(),
-            })?
-            .ok_or(VpnError::NoAccountStored)?;
-        VpnAccount::try_from(account)
-            .map_err(VpnError::internal)
-            .map(|account| account.id().to_string())
+        Ok(self.load_account_identity().await?.id)
     }
 
     pub async fn get_canonical_account_identity(&self) -> Result<String, VpnError> {
-        let account = self
-            .storage
-            .load_account()
-            .await
-            .map_err(|err| VpnError::Storage {
-                details: err.to_string(),
-            })?
-            .ok_or(VpnError::NoAccountStored)?;
+        let account_identity = self.load_account_identity().await?;
 
-        let vpn_account = VpnAccount::try_from(account).map_err(VpnError::internal)?;
-
-        match vpn_account.mode() {
-            VpnAccountMode::Api | VpnAccountMode::Decentralised => Ok(vpn_account.id().to_string()),
-            VpnAccountMode::Privy => {
+        match account_identity.mode {
+            StoredAccountMode::Api | StoredAccountMode::Decentralised => Ok(account_identity.id),
+            StoredAccountMode::Privy => {
+                let vpn_account = self.load_vpn_account().await?;
                 let vpn_api_client = self.vpn_api_client.provider.get_client().await;
                 let response = vpn_api_client
                     .get_canonical_account_identity(&vpn_account)
@@ -342,22 +338,14 @@ impl NymVpnAccountStorage {
     /// Get a summary of account usage, syncing from the VPN API first. falling back to cache otherwise
     pub async fn get_account_summary(&self) -> Result<Option<VpnAccountSummary>, VpnError> {
         // Check if we have an account
-        let Some(account) = self
-            .storage
-            .load_account()
-            .await
-            .map_err(|err| VpnError::Storage {
-                details: err.to_string(),
-            })?
-        else {
+        let Some(account_information) = self.storage.load_account().await? else {
             return Ok(None);
         };
 
-        let vpn_account = VpnAccount::try_from(account).map_err(VpnError::internal)?;
         let device = self.load_device().await?;
 
         match self
-            .get_account_summary_from_network(&vpn_account, &device)
+            .get_account_summary_from_network(&account_information.account_identity, &device)
             .await
         {
             Ok(account_summary) => {
@@ -367,51 +355,29 @@ impl NymVpnAccountStorage {
             }
             Err(e) => {
                 tracing::warn!("Account summary network sync failed, trying cache: {e:?}");
-                // Trying cache
-                match self
+                // If we have an account but no cached summary, its absence is indeed an error
+                let cached_summary = self
                     .storage
                     .load_summary()
                     .await
-                    .map_err(|err| VpnError::Storage {
-                        details: err.to_string(),
-                    })? {
-                    Some(summary) => Ok(Some(summary)),
-                    None => {
-                        // If we are here, it means we have an account, but we couldn't get a summary, so an absence is indeed an error
-                        Err(e)
-                    }
-                }
+                    .inspect_err(|err| tracing::warn!("Failed to load account summary: {err}"))
+                    .ok()
+                    .flatten();
+                cached_summary.map(Some).ok_or(e)
             }
         }
     }
 
     /// Get the type of account the user is logged in with
-    pub async fn get_account_mode(&self) -> Result<nym_vpn_lib_types::StoredAccountMode, VpnError> {
-        let account = self
-            .storage
-            .load_account()
-            .await
-            .map_err(|err| VpnError::Storage {
-                details: err.to_string(),
-            })?
-            .ok_or(VpnError::NoAccountStored)?;
-
-        Ok(account.mode)
+    pub async fn get_account_mode(&self) -> Result<StoredAccountMode, VpnError> {
+        Ok(self.load_account_identity().await?.mode)
     }
 
     /// Load the account mnemonic stored locally and register it.
     /// This is a version that can be called when the account controller is not running.
     pub async fn register_account(&self) -> Result<RegisterAccountResponse, VpnError> {
         let platform = Platform::Apple;
-        let account = self
-            .storage
-            .load_account()
-            .await
-            .map_err(|err| VpnError::Storage {
-                details: err.to_string(),
-            })?
-            .ok_or(VpnError::NoAccountStored)?;
-        let account = VpnAccount::try_from(account).map_err(VpnError::internal)?;
+        let account = self.load_vpn_account().await?;
         let account_token = self
             .register_account_by_account(&account, platform)
             .await?
@@ -433,31 +399,117 @@ impl NymVpnAccountStorage {
 }
 
 impl NymVpnAccountStorage {
+    /// Stores the mnemonic and the account information derived from it, creating device keys if missing.
+    async fn init_account(&self, account: StorableAccount) -> Result<(), VpnError> {
+        let account_identity = StoredAccountIdentity::new(account.mnemonic.clone(), account.mode)
+            .map_err(|err| VpnError::InvalidMnemonic {
+            details: err.to_string(),
+        })?;
+        let ecash_keypair =
+            derive_ecash_keypair(account.mnemonic.clone()).map_err(VpnError::internal)?;
+
+        self.storage.init_keys(None).await?;
+        self.storage.remove_summary().await?;
+        self.storage
+            .store_mnemonic(StoredMnemonic {
+                mnemonic: account.mnemonic,
+            })
+            .await?;
+        let result = self
+            .storage
+            .store_account(StoredAccountInformation {
+                account_identity,
+                ecash_keypair,
+            })
+            .await;
+
+        // A leftover mnemonic would make every following log-in fail.
+        if result.is_err()
+            && let Err(err) = self.remove_account_mnemonic().await
+        {
+            tracing::error!("Failed to remove mnemonic: {err}");
+        }
+        Ok(result?)
+    }
+
+    /// Registers the device right after log-in, while the account is still in memory.
+    ///
+    /// Failures are only logged, so that log-in succeeds regardless.
+    async fn register_device_on_login(&self, vpn_account: &VpnAccount) {
+        if vpn_account.mode().is_decentralised() {
+            return;
+        }
+
+        tracing::info!("Registering device with the account");
+        if let Err(err) = self.register_device(vpn_account).await {
+            trace_err_chain!(err, "failed to register device during log-in");
+        }
+    }
+
+    async fn register_device(&self, vpn_account: &VpnAccount) -> Result<(), VpnError> {
+        let device = self.load_device().await?;
+        let vpn_api_client = self.vpn_api_client.provider.get_client().await;
+        vpn_api_client
+            .register_device(vpn_account, &device)
+            .await
+            .map(|_| ())
+            .map_err(|err| VpnError::from(VpnApiError::from(&err)))
+    }
+
+    /// Loads the account identity, which does not require step-up authentication.
+    async fn load_account_identity(&self) -> Result<StoredAccountIdentity, VpnError> {
+        self.storage
+            .load_account()
+            .await?
+            .map(|account_information| account_information.account_identity)
+            .ok_or(VpnError::NoAccountStored)
+    }
+
+    /// Loads the stored account, which requires step-up authentication.
+    async fn load_account(&self) -> Result<Option<StorableAccount>, VpnError> {
+        let Some(account_information) = self.storage.load_account().await? else {
+            return Ok(None);
+        };
+        Ok(self.storage.load_mnemonic().await?.map(|stored| {
+            StorableAccount::new(stored.mnemonic, account_information.account_identity.mode)
+        }))
+    }
+
+    /// Materializes the stored account as [`VpnAccount`], which requires step-up authentication.
+    async fn load_vpn_account(&self) -> Result<VpnAccount, VpnError> {
+        let account = self
+            .load_account()
+            .await?
+            .ok_or(VpnError::NoAccountStored)?;
+        VpnAccount::try_from(account).map_err(VpnError::internal)
+    }
+
     async fn get_account_summary_from_network(
         &self,
-        account: &VpnAccount,
+        account_identity: &StoredAccountIdentity,
         device: &Device,
     ) -> Result<VpnAccountSummary, VpnError> {
         tracing::info!(
             "Fetching account summary from VPN API for account {}",
-            account.id()
+            account_identity.id
         );
 
         let vpn_api_client = self.vpn_api_client.provider.get_client().await;
 
         let api_summary = vpn_api_client
-            .get_account_summary_with_device(account, device)
+            .get_account_summary_with_device(&account_identity.id, device)
             .await
             .map_err(|err| VpnError::InternalError {
                 details: format!("Failed to get account summary: {err}"),
             })?;
 
-        let summary =
-            VpnAccountSummary::from_parts(&api_summary, account.mode()).map_err(|err| {
-                VpnError::InternalError {
-                    details: format!("Failed to parse account summary: {err}"),
-                }
-            })?;
+        let summary = VpnAccountSummary::from_parts(
+            &api_summary,
+            VpnAccountMode::from(account_identity.mode),
+        )
+        .map_err(|err| VpnError::InternalError {
+            details: format!("Failed to parse account summary: {err}"),
+        })?;
 
         Ok(summary)
     }
@@ -469,7 +521,7 @@ impl NymVpnAccountStorage {
     ) -> Result<NymVpnRegisterAccountResponse, VpnError> {
         let vpn_api_client = self.vpn_api_client.provider.get_client().await;
         vpn_api_client
-            .register_account(account, platform)
+            .register_account(account, account.kind(), platform)
             .await
             .map_err(|err| VpnError::FailedAccountRegistration {
                 details: err.display_chain(),
@@ -490,18 +542,10 @@ impl NymVpnAccountStorage {
 
     async fn unregister_device(&self) -> Result<(), VpnError> {
         let device = self.load_device().await?;
-        let account = self
-            .storage
-            .load_account()
-            .await
-            .map_err(|err| VpnError::Storage {
-                details: err.to_string(),
-            })?
-            .ok_or(VpnError::NoAccountStored)?;
-        let account = VpnAccount::try_from(account).map_err(VpnError::internal)?;
+        let account_identity = self.load_account_identity().await?;
         let vpn_api_client = self.vpn_api_client.provider.get_client().await;
         vpn_api_client
-            .update_device(&account, &device, DeviceStatus::DeleteMe)
+            .update_device(&account_identity.id, &device, DeviceStatus::DeleteMe)
             .await
             .map(|_| ())
             .map_err(|err| VpnError::UnregisterDevice {
@@ -509,12 +553,13 @@ impl NymVpnAccountStorage {
             })
     }
 
-    async fn remove_account_mnemonic(&self) -> Result<bool, VpnError> {
-        self.storage
-            .remove_account()
-            .await
-            .map(|_| true)
-            .map_err(Into::into)
+    async fn remove_account_mnemonic(&self) -> Result<(), VpnError> {
+        Ok(self.storage.remove_mnemonic().await?)
+    }
+
+    async fn remove_account_information(&self) -> Result<(), VpnError> {
+        self.storage.remove_account().await?;
+        Ok(self.storage.remove_summary().await?)
     }
 
     async fn remove_credential_storage(&self) -> Result<(), VpnError> {

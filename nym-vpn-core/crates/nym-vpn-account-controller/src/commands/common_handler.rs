@@ -1,20 +1,17 @@
 // Copyright 2025 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
+use crate::{Error, Result};
 use nym_offline_monitor::ConnectivityMonitor;
-use nym_vpn_api_client::{
-    response::{NymVpnDevice, NymVpnUsage},
-    types::VpnAccountMode,
-};
+use nym_vpn_api_client::response::{NymVpnDevice, NymVpnUsage};
 use nym_vpn_lib_types::{
     AutologinResponse, DeeplinkKind, StorableAccount, StoredAccountMode, VpnAccountSummary,
 };
 
 use crate::{
-    Error, SharedAccountState,
-    commands::{ReturnSender, dispatch::CommonCommand},
+    SharedAccountState,
+    commands::dispatch::CommonCommand,
     deeplink::{CreateDeeplinkParams, DeeplinkMnemonic},
-    storage::AccountStorageOp,
 };
 
 pub(crate) async fn handle_common_command<C: ConnectivityMonitor>(
@@ -76,42 +73,39 @@ pub(crate) async fn handle_common_command<C: ConnectivityMonitor>(
     };
 }
 
-// This goes into storage each time, to trigger platform's unlocking mechanism if secure storage is used
 pub(crate) async fn handle_get_stored_account<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<Option<StorableAccount>, Error> {
-    let (tx, rx) = ReturnSender::new();
-    shared_state
-        .storage_op_sender
-        .send(AccountStorageOp::GetStoredAccount(tx))
-        .map_err(Error::internal)?;
-    rx.await
-        .map_err(Error::internal)? // Channel error
-        .map_err(Error::storage) // Storage error
+) -> Result<Option<StorableAccount>> {
+    shared_state.load_stored_account().await
 }
 
 pub(crate) fn handle_get_account_identity<C: ConnectivityMonitor>(
-    shared_state: &mut SharedAccountState<C>,
-) -> Result<Option<String>, Error> {
+    shared_state: &SharedAccountState<C>,
+) -> Result<Option<String>> {
     Ok(shared_state
-        .vpn_api_account
-        .as_deref()
-        .map(|account| account.id()))
+        .account
+        .as_ref()
+        .map(|state| state.account_identity.id.clone()))
 }
 
 pub(crate) async fn handle_get_canonical_account_identity<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<Option<String>, Error> {
-    let Some(account) = shared_state.vpn_api_account.as_deref() else {
+) -> Result<Option<String>> {
+    let Some(account) = shared_state
+        .account
+        .as_ref()
+        .map(|state| &state.account_identity)
+    else {
         return Err(Error::NoAccountStored);
     };
 
-    match account.mode() {
-        VpnAccountMode::Api | VpnAccountMode::Decentralised => Ok(Some(account.id().to_string())),
-        VpnAccountMode::Privy => {
+    match account.mode {
+        StoredAccountMode::Api | StoredAccountMode::Decentralised => Ok(Some(account.id.clone())),
+        StoredAccountMode::Privy => {
+            let vpn_account = shared_state.load_vpn_api_account().await?;
             let response = shared_state
                 .vpn_api_client
-                .get_canonical_account_identity(account)
+                .get_canonical_account_identity(&vpn_account)
                 .await?;
 
             Ok(Some(response.canonical_account_addr))
@@ -121,22 +115,18 @@ pub(crate) async fn handle_get_canonical_account_identity<C: ConnectivityMonitor
 
 pub(crate) fn handle_get_account_mode<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<Option<StoredAccountMode>, Error> {
+) -> Result<Option<StoredAccountMode>> {
     Ok(shared_state
-        .vpn_api_account
-        .as_deref()
-        .map(|account| account.mode().into()))
+        .account
+        .as_ref()
+        .map(|state| state.account_identity.mode))
 }
 
 async fn handle_get_usage<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<Vec<NymVpnUsage>, Error> {
-    let account = shared_state
-        .vpn_api_account
-        .as_deref()
-        .ok_or(Error::NoAccountStored)?;
-
-    let usage = shared_state.vpn_api_client.get_usage(account).await?;
+) -> Result<Vec<NymVpnUsage>> {
+    let vpn_account = shared_state.load_vpn_api_account().await?;
+    let usage = shared_state.vpn_api_client.get_usage(&vpn_account).await?;
 
     tracing::debug!("Usage: {:#?}", usage);
     Ok(usage.items)
@@ -144,7 +134,7 @@ async fn handle_get_usage<C: ConnectivityMonitor>(
 
 pub(crate) fn handle_get_device_identity<C: ConnectivityMonitor>(
     shared_state: &SharedAccountState<C>,
-) -> Result<Option<String>, Error> {
+) -> Result<Option<String>> {
     let device = shared_state
         .device
         .as_ref()
@@ -156,15 +146,15 @@ pub(crate) fn handle_get_device_identity<C: ConnectivityMonitor>(
 
 async fn handle_get_devices<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<Vec<NymVpnDevice>, Error> {
+) -> Result<Vec<NymVpnDevice>> {
     tracing::debug!("Getting devices from API");
 
-    let account = shared_state
-        .vpn_api_account
-        .as_deref()
-        .ok_or(Error::NoAccountStored)?;
+    let vpn_account = shared_state.load_vpn_api_account().await?;
 
-    let devices = shared_state.vpn_api_client.get_devices(account).await?;
+    let devices = shared_state
+        .vpn_api_client
+        .get_devices(&vpn_account)
+        .await?;
 
     tracing::debug!("The account has the following devices associated to it:");
     // TODO: pagination
@@ -176,17 +166,14 @@ async fn handle_get_devices<C: ConnectivityMonitor>(
 
 async fn handle_get_active_devices<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<Vec<NymVpnDevice>, Error> {
+) -> Result<Vec<NymVpnDevice>> {
     tracing::debug!("Getting active devices from API");
 
-    let account = shared_state
-        .vpn_api_account
-        .as_deref()
-        .ok_or(Error::NoAccountStored)?;
+    let vpn_account = shared_state.load_vpn_api_account().await?;
 
     let devices = shared_state
         .vpn_api_client
-        .get_active_devices(account)
+        .get_active_devices(&vpn_account)
         .await?;
 
     tracing::debug!("The account has the following active devices associated to it:");
@@ -199,21 +186,18 @@ async fn handle_get_active_devices<C: ConnectivityMonitor>(
 
 pub(crate) async fn handle_get_account_summary<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<Option<VpnAccountSummary>, Error> {
-    Ok(shared_state.vpn_account_summary.clone())
+) -> Result<Option<VpnAccountSummary>> {
+    Ok(shared_state.summary.clone())
 }
 
 async fn handle_is_trial_eligible<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
-) -> Result<bool, Error> {
-    let account = shared_state
-        .vpn_api_account
-        .as_deref()
-        .ok_or(Error::NoAccountStored)?;
+) -> Result<bool> {
+    let vpn_account = shared_state.load_vpn_api_account().await?;
 
     let eligible = shared_state
         .vpn_api_client
-        .get_active_subscriptions(account)
+        .get_active_subscriptions(&vpn_account)
         .await
         .map(|response| {
             tracing::debug!("Trial eligibility (raw: {:?})", response.trial_eligible);
@@ -237,15 +221,12 @@ async fn handle_is_trial_eligible<C: ConnectivityMonitor>(
 async fn handle_apply_freepass<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     code: String,
-) -> Result<(), Error> {
-    let account = shared_state
-        .vpn_api_account
-        .as_deref()
-        .ok_or(Error::NoAccountStored)?;
+) -> Result<()> {
+    let vpn_account = shared_state.load_vpn_api_account().await?;
 
     match shared_state
         .vpn_api_client
-        .apply_freepass(account, code.clone())
+        .apply_freepass(&vpn_account, code.clone())
         .await
     {
         Ok(_) => Ok(()),
@@ -253,7 +234,7 @@ async fn handle_apply_freepass<C: ConnectivityMonitor>(
         Err(err) if err.is_account_not_found() => {
             shared_state
                 .vpn_api_client
-                .redeem_freepass(account, code)
+                .redeem_freepass(&vpn_account, code)
                 .await?;
             Ok(())
         }
@@ -267,15 +248,12 @@ async fn handle_check_apple_intro_offer_eligibility<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     product_id: String,
     transaction_id: String,
-) -> Result<Option<String>, Error> {
-    let account = shared_state
-        .vpn_api_account
-        .as_deref()
-        .ok_or(Error::NoAccountStored)?;
+) -> Result<Option<String>> {
+    let vpn_account = shared_state.load_vpn_api_account().await?;
 
     let compact_jws = shared_state
         .vpn_api_client
-        .check_apple_intro_offer_eligibility(account, product_id, transaction_id)
+        .check_apple_intro_offer_eligibility(&vpn_account, product_id, transaction_id)
         .await
         .map(|response| response.compact_jws)
         .or_else(|err| {
@@ -303,13 +281,13 @@ async fn handle_check_apple_intro_offer_eligibility<C: ConnectivityMonitor>(
 pub(crate) async fn handle_get_deeplink<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     params: CreateDeeplinkParams,
-) -> Result<String, Error> {
+) -> Result<String> {
     // For `DeeplinkKind::PrivyLink`, the user must be logged-in via an API account
     if params.kind == DeeplinkKind::PrivyLink
         && shared_state
-            .vpn_api_account
-            .as_deref()
-            .map(|vpn_account| !vpn_account.mode().is_api())
+            .account
+            .as_ref()
+            .map(|state| state.account_identity.mode != StoredAccountMode::Api)
             .unwrap_or(true)
     {
         return Err(Error::DeeplinkError(
@@ -335,12 +313,12 @@ pub(crate) async fn handle_get_deeplink<C: ConnectivityMonitor>(
 pub(crate) async fn handle_get_autologin_deeplink<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     params: CreateDeeplinkParams,
-) -> Result<AutologinResponse, Error> {
-    let account = shared_state
-        .vpn_api_account
-        .as_deref()
-        .ok_or(Error::NoAccountStored)?;
-    let mnemonic = account.get_mnemonic();
+) -> Result<AutologinResponse> {
+    let mnemonic = shared_state
+        .load_stored_account()
+        .await?
+        .ok_or(Error::NoAccountStored)?
+        .mnemonic;
 
     let deeplink = shared_state
         .deeplinks
@@ -359,7 +337,7 @@ pub(crate) async fn handle_get_autologin_deeplink<C: ConnectivityMonitor>(
 pub(crate) async fn handle_derive_deeplink_mnemonic<C: ConnectivityMonitor>(
     shared_state: &mut SharedAccountState<C>,
     deeplink_callback_url: String,
-) -> Result<DeeplinkMnemonic, Error> {
+) -> Result<DeeplinkMnemonic> {
     // Derive the mnemonic from the provided deeplink URL
     let deeplink_mnemonic = shared_state
         .deeplinks

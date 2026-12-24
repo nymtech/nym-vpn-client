@@ -98,6 +98,9 @@ pub enum Error {
     #[error("shared secret could not be derived for pairing process")]
     PairingDerivingSharedSecret(#[source] BoxError),
 
+    #[error("failed to create ecash keypair")]
+    CreateEcashKeyPair(#[source] BoxError),
+
     #[error("deeplink error")]
     DeeplinkError(#[source] BoxError),
 }
@@ -154,6 +157,7 @@ impl From<Error> for AccountControllerError {
             Error::PairingDerivingSharedSecret(e) => {
                 Self::PairingDerivingSharedSecret(display_chain(&*e))
             }
+            Error::CreateEcashKeyPair(e) => Self::CreateEcashKeyPair(display_chain(&*e)),
             Error::DeeplinkError(e) => Self::DeeplinkError(display_chain(&*e)),
         }
     }

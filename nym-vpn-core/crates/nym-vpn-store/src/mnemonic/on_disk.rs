@@ -128,24 +128,9 @@ impl OnDiskMnemonicStorage {
                 .map_err(|err| temp_io_error("sync file", err))?;
         }
 
-        // Hard link publishes atomically without replacing an existing mnemonic, unlike rename.
-        let result = tokio::fs::hard_link(&temp_path, &self.path)
+        tokio::fs::rename(&temp_path, &self.path)
             .await
-            .map_err(|err| {
-                if err.kind() == IoErrorKind::AlreadyExists {
-                    OnDiskMnemonicStorageError::MnemonicAlreadyStored {
-                        path: self.path.clone(),
-                    }
-                } else {
-                    self.io_error("link file", err)
-                }
-            });
-
-        if let Err(err) = tokio::fs::remove_file(&temp_path).await {
-            tracing::warn!("Failed to remove {}: {err}", temp_path.display());
-        }
-
-        result
+            .map_err(|err| temp_io_error("rename file", err))
     }
 
     fn io_error(&self, ctx: &'static str, source: std::io::Error) -> OnDiskMnemonicStorageError {

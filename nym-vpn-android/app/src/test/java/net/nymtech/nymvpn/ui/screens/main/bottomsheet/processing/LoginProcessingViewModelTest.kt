@@ -27,6 +27,7 @@ import nym_vpn_lib_types.FeatureFlags
 import nym_vpn_lib_types.GatewayType
 import nym_vpn_lib_types.MixnetTrafficConfig
 import nym_vpn_lib_types.ParsedAccountLinks
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.SystemMessage
 import nym_vpn_lib_types.TentativeGateways
@@ -151,6 +152,7 @@ private class FakeBackendManager(initialAccountState: AccountControllerState = A
 	}
 
 	override suspend fun refreshAccount() = Unit
+	override suspend fun registerDevice() = Unit
 
 	override suspend fun stopTunnel() = unsupported()
 	override suspend fun startTunnel(relaxGatewayIndependence: Boolean) = unsupported()
@@ -164,6 +166,9 @@ private class FakeBackendManager(initialAccountState: AccountControllerState = A
 	override suspend fun getGateways(gatewayType: GatewayType): List<NymGateway> = emptyList()
 
 	override suspend fun getRecentGateways(tunnelType: TunnelType): RecentGateways? = null
+	override suspend fun getExcludedGatewaySelectors(): List<GatewaySelector>? = null
+	override suspend fun addExcludedGatewaySelector(selector: GatewaySelector) = unsupported()
+	override suspend fun removeExcludedGatewaySelector(selector: GatewaySelector) = unsupported()
 	override suspend fun createAccount(freepass: String?): CreateAccountResult = unsupported()
 	override suspend fun redeemFreepass(code: String): FreepassResult = unsupported()
 	override suspend fun registerAccount(purchaseToken: String?): String = unsupported()

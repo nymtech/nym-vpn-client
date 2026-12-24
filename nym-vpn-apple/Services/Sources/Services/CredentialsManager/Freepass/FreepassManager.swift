@@ -69,7 +69,7 @@ private extension FreepassManager {
         }
     }
 
-    func call(_ body: (AccountClient) async throws -> Void) async -> FreepassResult {
+    func call(_ body: @escaping @MainActor (AccountClient) async throws -> Void) async -> FreepassResult {
         do {
 #if os(iOS)
             try await credentialsManager.withController(body)

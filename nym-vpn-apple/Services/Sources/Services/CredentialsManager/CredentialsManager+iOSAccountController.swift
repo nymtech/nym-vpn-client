@@ -12,56 +12,78 @@ import AppVersionProvider
 @_exported import AccountPrefetchGates
 
 extension CredentialsManager {
-    public func shutdownControllers() {
-        if let shutdown = accountControllerShutdown {
-            accountControllerShutdown = nil
-            Task { await shutdown() }
-        }
-        if pairingController != nil {
-            Task { await closePairingController() }
-        }
+    public func shutdownAccountController() {
+        accountControllerTask?.cancel()
     }
 
-    func shutdownControllersAndWait() async {
-        if let shutdown = accountControllerShutdown {
-            accountControllerShutdown = nil
-            await shutdown()
-        }
-        await closePairingController()
+    public func shutdownAccountControllerAndWait() async {
+        accountControllerTask?.cancel()
+        await accountControllerTask?.value
     }
 
     var isTunnelActive: Bool {
         AccountTunnelPrefetchGate.isTunnelActive(status: TunnelManager.shared.tunnelStatus)
     }
 
-    func withController<T>(_ body: (NymAccountController) async throws -> T) async throws -> T {
-        guard !isTunnelActive else {
-            throw VPNErrorReason.accountStoreBusy
+    /// Runs `body` with a new account controller once the previous one is shut down.
+    func withController<T: Sendable>(
+        _ body: @escaping @MainActor (NymAccountController) async throws -> T
+    ) async throws -> T {
+        let previousTask = accountControllerTask
+        let task = Task {
+            await previousTask?.value
+            try Task.checkCancellation()
+
+            guard !isTunnelActive else {
+                throw VPNErrorReason.accountStoreBusy
+            }
+
+            let env = try resolvedRegistrationEnvironment()
+            let dataDir = try PathManager.dataFolderURL().path()
+            let offlineMonitor = await NymOfflineMonitor()
+
+            let controller = try await NymAccountController(
+                dataDir: dataDir,
+                userAgent: .appUserAgent,
+                networkEnv: env,
+                offlineMonitor: offlineMonitor,
+                eventListener: accountControllerEventListener
+            )
+            let result: Result<T, Error>
+            do {
+                result = .success(try await body(controller))
+            } catch {
+                result = .failure(error)
+            }
+            await controller.shutdownAndWait()
+            return try result.get()
         }
+        accountControllerTask = Task {
+            await withTaskCancellationHandler {
+                _ = await task.result
+            } onCancel: {
+                previousTask?.cancel()
+                task.cancel()
+            }
+        }
+
+        return try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
+    /// UniFFI can't cancel a Rust call, so this leaves it behind for the controller shutdown to end.
+    private func stopWaitingOnCancel(_ call: @escaping @Sendable () async throws -> Void) async throws {
+        let (finished, finish) = AsyncStream<Void>.makeStream()
+        let task = Task {
+            defer { finish.finish() }
+            try await call()
+        }
+        for await _ in finished {}
         try Task.checkCancellation()
-
-        if let pairingController {
-            return try await body(pairingController)
-        }
-
-        let env = try resolvedRegistrationEnvironment()
-        let dataDir = try PathManager.dataFolderURL().path()
-        let offlineMonitor = await NymOfflineMonitor()
-
-        let controller = try await NymAccountController(
-            dataDir: dataDir,
-            userAgent: .appUserAgent,
-            networkEnv: env,
-            offlineMonitor: offlineMonitor,
-            eventListener: accountControllerEventListener
-        )
-        accountControllerShutdown = { await controller.shutdownAndWait() }
-        defer {
-            accountControllerShutdown = nil
-            Task { await controller.shutdownAndWait() }
-        }
-
-        return try await body(controller)
+        try await task.value
     }
 
     func prepareRegisteredAccount(environment env: NymEnvironment) async throws {
@@ -78,7 +100,7 @@ extension CredentialsManager {
                 logger: logger
             ) {
                 try await withController { controller in
-                    try await waitForOnboardingAccountPrepared(
+                    try await self.waitForOnboardingAccountPrepared(
                         controller: controller,
                         timeout: 120,
                         onAccountPhaseChange: onAccountPhaseChange
@@ -179,6 +201,8 @@ extension CredentialsManager {
             return .bandwidthExceeded(context: context)
         case .maxDeviceReached:
             return .maxDeviceReached
+        case .deviceNotRegistered:
+            return .deviceNotRegistered
         }
     }
 
@@ -191,8 +215,10 @@ extension CredentialsManager {
                 logger: logger
             ) {
                 try await withController { controller in
-                    try await controller.waitForAccountReadyToConnect(timeout: timeout)
-                    try await controller.waitForTicketbooks(timeout: timeout)
+                    try await self.stopWaitingOnCancel {
+                        try await controller.waitForAccountReadyToConnect(timeout: timeout)
+                        try await controller.waitForTicketbooks(timeout: timeout)
+                    }
                     return ZkNymPrefetchResult.fetchedTickets
                 }
             }
@@ -265,7 +291,7 @@ extension CredentialsManager {
                     guard let summary = try await controller.getAccountSummary() else {
                         continue
                     }
-                    applyVpnAccountSummary(summary)
+                    self.applyVpnAccountSummary(summary)
                     if untilActive {
                         if summary.isSubscriptionActive() {
                             return

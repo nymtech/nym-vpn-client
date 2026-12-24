@@ -10,12 +10,16 @@ import net.nymtech.nymvpn.manager.deviceauth.DeviceAuthManager
 import net.nymtech.nymvpn.manager.deviceauth.NymDeviceAuthManager
 import net.nymtech.nymvpn.manager.environment.EnvironmentManager
 import net.nymtech.nymvpn.manager.environment.NymEnvironmentManager
+import net.nymtech.nymvpn.manager.excludedgatewayselector.ExcludedGatewaySelectorManager
+import net.nymtech.nymvpn.manager.excludedgatewayselector.NymExcludedGatewaySelectorManager
 import net.nymtech.nymvpn.manager.favorites.FavoritesManager
 import net.nymtech.nymvpn.manager.favorites.NymFavoritesManager
 import net.nymtech.nymvpn.manager.freepass.FreepassManager
 import net.nymtech.nymvpn.manager.freepass.NymFreepassManager
 import net.nymtech.nymvpn.manager.pairing.NymPairingManager
 import net.nymtech.nymvpn.manager.pairing.PairingManager
+import net.nymtech.nymvpn.manager.secureenclave.KeystoreSecureEnclaveProvider
+import nym_secure_enclave.AndroidSecureEnclaveProvider
 import javax.inject.Singleton
 
 // BackendManager is bound per flavor in BackendModule.
@@ -37,7 +41,15 @@ abstract class ManagerModule {
 
 	@Binds
 	@Singleton
+	abstract fun bindNymExcludedGatewaySelectorManager(excludedManager: NymExcludedGatewaySelectorManager): ExcludedGatewaySelectorManager
+
+	@Binds
+	@Singleton
 	abstract fun bindDeviceAuthManager(impl: NymDeviceAuthManager): DeviceAuthManager
+
+	@Binds
+	@Singleton
+	abstract fun bindSecureEnclaveProvider(impl: KeystoreSecureEnclaveProvider): AndroidSecureEnclaveProvider
 
 	@Binds
 	@Singleton

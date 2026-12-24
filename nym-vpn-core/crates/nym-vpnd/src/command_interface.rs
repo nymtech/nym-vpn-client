@@ -17,7 +17,7 @@ use tonic::{Request, Response, Status, transport::Server};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::SplitApp;
 use nym_vpn_lib_types::{
-    AccountControllerError, DnsServer, EnableSocks5Request, EntryPoint, ExitPoint,
+    AccountControllerError, DnsServer, EnableSocks5Request, EntryPoint, ExitPoint, GatewaySelector,
     GetDeeplinkParams, ListGatewaysOptions, LookupGatewayFilters, ProfileOptions, TargetState,
     TunnelEvent,
 };
@@ -857,6 +857,21 @@ impl NymVpnService for CommandInterface {
         Ok(tonic::Response::new(()))
     }
 
+    async fn register_device(
+        &self,
+        _request: tonic::Request<()>,
+    ) -> Result<tonic::Response<proto::AccountCommandResponse>> {
+        let result = self
+            .send_and_wait(VpnServiceCommand::RegisterDevice, ())
+            .await?;
+
+        let response = proto::AccountCommandResponse {
+            error: result.err().map(proto::AccountControllerError::from),
+        };
+
+        Ok(tonic::Response::new(response))
+    }
+
     async fn get_device_identity(
         &self,
         _request: tonic::Request<()>,
@@ -1555,6 +1570,49 @@ impl NymVpnService for CommandInterface {
             .map_err(|e| tonic::Status::internal(format!("Failed to set profile: {e}")))?;
 
         Ok(tonic::Response::new(()))
+    }
+
+    async fn add_excluded_gateway_selector(
+        &self,
+        request: tonic::Request<proto::GatewaySelectorArgs>,
+    ) -> Result<tonic::Response<()>> {
+        let selector = GatewaySelector::try_from(request.into_inner())
+            .map_err(|e| tonic::Status::invalid_argument(format!("Invalid selector: {e}")))?;
+
+        self.send_and_wait(VpnServiceCommand::AddExcludedGatewaySelector, selector)
+            .await?
+            .map_err(|e| {
+                tonic::Status::internal(format!("Failed to add excluded selector: {e}"))
+            })?;
+
+        Ok(tonic::Response::new(()))
+    }
+
+    async fn remove_excluded_gateway_selector(
+        &self,
+        request: tonic::Request<proto::GatewaySelectorArgs>,
+    ) -> Result<tonic::Response<()>> {
+        let selector = GatewaySelector::try_from(request.into_inner())
+            .map_err(|e| tonic::Status::invalid_argument(format!("Invalid selector: {e}")))?;
+
+        self.send_and_wait(VpnServiceCommand::RemoveExcludedGatewaySelector, selector)
+            .await?
+            .map_err(|e| {
+                tonic::Status::internal(format!("Failed to remove excluded selector: {e}"))
+            })?;
+
+        Ok(tonic::Response::new(()))
+    }
+
+    async fn get_excluded_gateway_selectors(
+        &self,
+        _request: tonic::Request<()>,
+    ) -> Result<tonic::Response<proto::ExcludedGatewaySelectors>> {
+        let excluded_gateway_selectors = self
+            .send_and_wait(VpnServiceCommand::GetExcludedGatewaySelectors, ())
+            .await?;
+
+        Ok(tonic::Response::new(excluded_gateway_selectors.into()))
     }
 }
 

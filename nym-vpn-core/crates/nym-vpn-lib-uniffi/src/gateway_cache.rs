@@ -3,7 +3,7 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use nym_favorites::RecentGatewayCache;
+use nym_gateway_selectors::RecentGatewayCache;
 use tokio::{sync::Mutex, task::JoinHandle};
 use tokio_util::sync::{CancellationToken, DropGuard};
 

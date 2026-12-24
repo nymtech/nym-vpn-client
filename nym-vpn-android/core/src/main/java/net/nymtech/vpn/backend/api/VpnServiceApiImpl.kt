@@ -30,6 +30,7 @@ import nym_vpn_lib_types.ParsedAccountLinks
 import nym_vpn_lib_types.QrPairingConfirmation
 import nym_vpn_lib_types.QrUrl
 import nym_vpn_lib_types.RegisterAccountRequest
+import nym_vpn_lib_types.GatewaySelector
 import nym_vpn_lib_types.StoreAccountRequest
 import nym_vpn_lib_types.StoredAccountMode
 import nym_vpn_lib_types.SystemMessage
@@ -83,6 +84,18 @@ internal class VpnServiceApiImpl(private val core: VpnCoreController, override v
 
 	override suspend fun getStoredMnemonic(): String = core.requireCoreSender { it.getStoredMnemonic() }
 
+	override suspend fun awaitCoreInitialized() {
+		core.awaitInitialized()
+	}
+
+	override suspend fun unlockKeychain(reason: String) {
+		core.requireCoreSender { it.unlockKeychain(reason) }
+	}
+
+	override suspend fun lockKeychain() {
+		core.requireCoreSender { it.lockKeychain() }
+	}
+
 	override suspend fun createAccount(freepass: String?): CreateAccountResult {
 		Timber.tag(TAG).d("createAccount requested")
 		return core.withCoreSenderResult(FreepassError, { CreateAccountResult.Failed(CreateAccountError.from(it)) }) {
@@ -118,6 +131,16 @@ internal class VpnServiceApiImpl(private val core: VpnCoreController, override v
 			entry = recent.entry.map(NymGateway.Companion::from),
 			exit = recent.exit.map(NymGateway.Companion::from),
 		)
+	}
+
+	override suspend fun getExcludedGatewaySelectors(): List<GatewaySelector>? = core.tryWithCoreSender { it.getExcludedGatewaySelectors().excluded }
+
+	override suspend fun addExcludedGatewaySelector(selector: GatewaySelector) {
+		core.requireCoreSender { it.addExcludedGatewaySelector(selector) }
+	}
+
+	override suspend fun removeExcludedGatewaySelector(selector: GatewaySelector) {
+		core.requireCoreSender { it.removeExcludedGatewaySelector(selector) }
 	}
 
 	override suspend fun getAppCompatibility(): AppCompatibility? = core.tryWithCoreSender { it.getAppCompatibility() }

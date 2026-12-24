@@ -52,7 +52,7 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for OfflineState {
                         return_sender.send(handler::handle_create_account(shared_state, None).await)
                     },
                     AccountCommand::StoreAccount(return_sender, account) => {
-                        return_sender.send(handler::handle_store_account(shared_state, account).await)
+                        return_sender.send(handler::handle_store_account(shared_state, account).await.map(|_| ()))
                     },
                     AccountCommand::RegisterAccount(return_sender, _, _) => return_no_connectivity(return_sender),
                     AccountCommand::RedeemFreepass(return_sender, _, _) => return_no_connectivity(return_sender),
@@ -75,6 +75,7 @@ impl<C: ConnectivityMonitor> AccountControllerStateHandler<C> for OfflineState {
                     // Same comment as above
                     AccountCommand::ResetDeviceIdentity(return_sender, _) => return_no_connectivity(return_sender),
 
+                    AccountCommand::RegisterDevice(return_sender) => return_no_connectivity(return_sender),
                     AccountCommand::RefreshAccountState(return_sender, _) => return_no_connectivity(return_sender),
 
                     AccountCommand::VpnApiFirewallDown(return_sender) =>  {

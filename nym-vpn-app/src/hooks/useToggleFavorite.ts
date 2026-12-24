@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useTranslation } from 'react-i18next';
-import { Favorite, NodeHop } from '../types';
+import { GatewaySelector, NodeHop } from '../types';
 import { useFavoritesStore } from '../store/favoritesState';
 import useToast from './useToast';
 
@@ -12,7 +12,7 @@ function useToggleFavorite(hop: NodeHop) {
   const { t } = useTranslation('node-location');
 
   return useCallback(
-    async (favorite: Favorite, isFavorite: boolean) => {
+    async (favorite: GatewaySelector, isFavorite: boolean) => {
       if (isFavorite) {
         removeFavorite(hop, favorite);
       } else {

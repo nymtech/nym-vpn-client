@@ -152,12 +152,10 @@ export type ErrorKey =
   | 'get-mixnet-exit-countries-query'
   | 'get-wg-countries-query';
 
-export type Favorite =
-  | { country: { code: string } }
-  | { gateway: { id: string } }
-  | { region: string };
-
-export type Favorites = { entry: Array<Favorite>; exit: Array<Favorite> };
+export type Favorites = {
+  entry: Array<GatewaySelector>;
+  exit: Array<GatewaySelector>;
+};
 
 export type FeatureFlags = {
   quic: boolean;
@@ -187,6 +185,14 @@ export type Gateway = {
 };
 
 export type GatewaySelectionAlgorithmConfig = { enableGeoLocation: boolean };
+
+/**
+ * A gateway, a country or a region, as used by favorites and exclusions.
+ */
+export type GatewaySelector =
+  | { country: { code: string } }
+  | { gateway: { id: string } }
+  | { region: string };
 
 export type GatewayType = 'mx-entry' | 'mx-exit' | 'wg';
 
@@ -359,7 +365,7 @@ export type SystemMessage = {
   message: string;
   display_from: bigint | null;
   display_until: bigint | null;
-  properties: { [key in string]?: string } | null;
+  properties: { [key in string]: string } | null;
 };
 
 export type TAccountMode = 'privy' | 'decentralised' | 'api';
@@ -425,7 +431,7 @@ export type TBackendError = {
   /**
    * Extra data to be passed along to help specialize the problem
    */
-  data: { [key in string]?: string } | null;
+  data: { [key in string]: string } | null;
 };
 
 export type TCompleteDnsReport = {
@@ -570,9 +576,11 @@ export type TunnelError =
   | 'bandwidth-exceeded'
   | 'inactive-subscription'
   | 'device-logged-out'
+  | 'device-not-registered'
   | 'ipv6-unavailable'
   | 'tun-device'
   | 'tunnel-provider'
+  | 'set-local-dns-resolver-config'
   | 'inactive-account'
   | 'credential-wasted-on-entry-gateway'
   | 'credential-wasted-on-exit-gateway'

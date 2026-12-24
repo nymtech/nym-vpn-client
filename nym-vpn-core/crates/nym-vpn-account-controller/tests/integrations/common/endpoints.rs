@@ -1,6 +1,8 @@
 // Copyright 2025 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
+use std::time::Duration;
+
 use nym_vpn_api_client::response::{
     NymErrorResponse, NymVpnAccountSummaryWithDeviceResponse, NymVpnDevice, NymVpnHealthResponse,
 };
@@ -42,7 +44,12 @@ pub fn account_summary_with_device_200(response: NymVpnAccountSummaryWithDeviceR
         .and(path_regex(format!(
             "^/public/v1/account/{ACCOUNT_REGEX}/device/{DEVICE_REGEX}/summary$"
         )))
-        .respond_with(ResponseTemplate::new(200).set_body_json(response))
+        .respond_with(
+            // Tests can miss the syncing state when the response is instant
+            ResponseTemplate::new(200)
+                .set_body_json(response)
+                .set_delay(Duration::from_millis(100)),
+        )
 }
 
 pub fn account_summary_with_device_403(error_response: NymErrorResponse) -> Mock {
@@ -67,6 +74,30 @@ pub fn register_account_200(response: NymVpnDevice) -> Mock {
             "^/public/v1/account/{ACCOUNT_REGEX}/device$"
         )))
         .respond_with(ResponseTemplate::new(200).set_body_json(response))
+}
+
+pub fn register_device_403(error_response: NymErrorResponse) -> Mock {
+    Mock::given(method("POST"))
+        .and(path_regex(format!(
+            "^/public/v1/account/{ACCOUNT_REGEX}/device$"
+        )))
+        .respond_with(ResponseTemplate::new(403).set_body_json(error_response))
+}
+
+pub fn get_device_200(response: NymVpnDevice) -> Mock {
+    Mock::given(method("GET"))
+        .and(path_regex(format!(
+            "^/public/v1/account/{ACCOUNT_REGEX}/device/{DEVICE_REGEX}$"
+        )))
+        .respond_with(ResponseTemplate::new(200).set_body_json(response))
+}
+
+pub fn get_device_403(error_response: NymErrorResponse) -> Mock {
+    Mock::given(method("GET"))
+        .and(path_regex(format!(
+            "^/public/v1/account/{ACCOUNT_REGEX}/device/{DEVICE_REGEX}$"
+        )))
+        .respond_with(ResponseTemplate::new(403).set_body_json(error_response))
 }
 
 // ZK-Nyms endpoints. They need a MockCredentialProxy

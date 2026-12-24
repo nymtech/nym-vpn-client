@@ -28,7 +28,7 @@ enum-iterator.workspace = true
 hickory-resolver = { workspace = true, features = ["https-aws-lc-rs"] }
 
 nym-diagnostic.workspace = true
-nym-favorites.workspace = true
+nym-gateway-selectors.workspace = true
 nym-vpn-proto = { workspace = true, features = ["conversions", "rpc_client"] }
 nym-vpn-lib-types = { workspace = true, features = ["clap", "serde"] }
 
@@ -45,9 +45,21 @@ recommends = "nym-vpnd"
 # [source, dest, mode] arrays, not inline tables: Dependabot's TOML writer breaks on tables mixed with "$auto"
 assets = [
     "$auto",
-    ["target/release/completions/nym-vpnc.bash", "usr/share/bash-completion/completions/nym-vpnc", "644"],
-    ["target/release/completions/_nym-vpnc", "usr/share/zsh/vendor-completions/_nym-vpnc", "644"],
-    ["target/release/completions/nym-vpnc.fish", "usr/share/fish/vendor_completions.d/nym-vpnc.fish", "644"],
+    [
+        "target/release/completions/nym-vpnc.bash",
+        "usr/share/bash-completion/completions/nym-vpnc",
+        "644",
+    ],
+    [
+        "target/release/completions/_nym-vpnc",
+        "usr/share/zsh/vendor-completions/_nym-vpnc",
+        "644",
+    ],
+    [
+        "target/release/completions/nym-vpnc.fish",
+        "usr/share/fish/vendor_completions.d/nym-vpnc.fish",
+        "644",
+    ],
 ]
 revision = ""
 maintainer-scripts = "debian"

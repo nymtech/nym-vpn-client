@@ -92,6 +92,9 @@ impl From<lib::AccountControllerError> for BackendError {
             lib::AccountControllerError::RecurringSubscriptionActive => {
                 BackendError::internal("recurring subscription active", None)
             }
+            lib::AccountControllerError::CreateEcashKeyPair(e) => {
+                BackendError::internal_with_detail("failed to create ecash keypair", e)
+            }
             lib::AccountControllerError::ErrorState(reason) => reason.into(),
         }
     }
@@ -137,6 +140,9 @@ impl From<lib::AccountControllerErrorStateReason> for BackendError {
             }
             lib::AccountControllerErrorStateReason::MaxDeviceReached => {
                 BackendError::new("AC max devices reached", ErrorKey::MaxDeviceReached)
+            }
+            lib::AccountControllerErrorStateReason::DeviceNotRegistered => {
+                BackendError::internal("AC device not registered", None)
             }
         }
     }

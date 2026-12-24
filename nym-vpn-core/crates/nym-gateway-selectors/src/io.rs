@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde::{Serialize, de::DeserializeOwned};
 
-use crate::FavoritesError;
+use crate::GatewaySelectorsError;
 
 pub(crate) async fn parse_from_file<T>(file_path: &PathBuf) -> Option<T>
 where
@@ -24,7 +24,10 @@ where
         .ok()
 }
 
-pub(crate) async fn save_to_file<T>(value: &T, file_path: &PathBuf) -> Result<(), FavoritesError>
+pub(crate) async fn save_to_file<T>(
+    value: &T,
+    file_path: &PathBuf,
+) -> Result<(), GatewaySelectorsError>
 where
     T: std::fmt::Debug + ?Sized + Serialize,
 {

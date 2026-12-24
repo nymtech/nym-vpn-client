@@ -19,6 +19,7 @@ class PairingQrValidator @Inject constructor(private val pairingManager: Pairing
 				PairingError.ALREADY_SIGNED_IN -> QrScanValidation.Invalid(R.string.pairing_error_already_signed_in)
 				PairingError.OFFLINE -> QrScanValidation.Invalid(R.string.pairing_error_offline, RETRY_AFTER)
 				PairingError.SERVER -> QrScanValidation.Invalid(R.string.pairing_error_scan_server, RETRY_AFTER)
+				PairingError.NOT_AUTHENTICATED -> QrScanValidation.Invalid(R.string.device_auth_error)
 				PairingError.NOT_SIGNED_IN,
 				PairingError.SESSION_ENDED,
 				PairingError.UNKNOWN,

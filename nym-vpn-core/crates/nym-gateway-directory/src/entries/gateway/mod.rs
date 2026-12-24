@@ -169,6 +169,10 @@ impl Gateway {
         self.identity
     }
 
+    pub fn is_identity(&self, id: NodeIdentity) -> bool {
+        self.identity == id
+    }
+
     pub fn two_letter_iso_country_code(&self) -> Option<&str> {
         self.location
             .as_ref()
@@ -301,8 +305,11 @@ impl Gateway {
         match filter {
             GatewayFilter::MinScore(score) => self.meets_score(gw_type, *score),
             GatewayFilter::MinSocks5Score(score) => self.meets_socks5_score(*score),
+            GatewayFilter::NotGateway(id) => !self.is_identity(*id),
             GatewayFilter::Country(code) => self.is_in_country(code),
+            GatewayFilter::NotCountry(code) => !self.is_in_country(code),
             GatewayFilter::Region(region) => self.is_in_region(region),
+            GatewayFilter::NotRegion(region) => !self.is_in_region(region),
             GatewayFilter::Residential => self.is_residential_asn(),
             GatewayFilter::QuicEnabled => self.is_quic_enabled(),
             GatewayFilter::TlsEnabled => {
@@ -1313,8 +1320,11 @@ impl From<GatewayType> for nym_vpn_api_client::types::GatewayType {
 pub enum GatewayFilter {
     MinScore(ScoreValue),                // Mixnet or Wg score
     MinSocks5Score(ScoreValue),          // SOCKS5 score
-    Country(String),                     // Two-letter ISO country code
-    Region(String),                      // Region name
+    NotGateway(NodeIdentity),            // Gateway identity string not to select
+    Country(String),                     // Two-letter ISO country code to select from
+    NotCountry(String),                  // Two-letter ISO country code to not select from
+    Region(String),                      // Region name to select from
+    NotRegion(String),                   // Region name to not select from
     Residential,                         // Has a residential ASN
     QuicEnabled,                         // Has QUIC enabled
     TlsEnabled,                          // Has a TLS bridge
@@ -1332,6 +1342,7 @@ impl GatewayFilters {
         GatewayFilters(filters.into_iter().cloned().collect())
     }
 
+    #[must_use]
     pub fn with<'a>(&self, other: impl IntoIterator<Item = &'a GatewayFilter>) -> Self {
         let mut new_self = self.clone();
         for filter in other.into_iter() {

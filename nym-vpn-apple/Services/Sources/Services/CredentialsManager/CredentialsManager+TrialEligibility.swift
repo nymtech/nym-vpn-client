@@ -32,7 +32,7 @@ extension CredentialsManager: NymTrialEligibilityProviding {
     }
 
     public func withIntroOfferEligibilityLookups<T: Sendable>(
-        _ body: @Sendable (IntroOfferEligibilityLookups) async -> T
+        _ body: @escaping @Sendable (IntroOfferEligibilityLookups) async -> T
     ) async throws -> T {
         // One controller for both calls, so the second does not wait on the first one's shutdown.
         try await withController { controller in
