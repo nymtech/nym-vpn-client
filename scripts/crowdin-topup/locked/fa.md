@@ -1,0 +1,31 @@
+## Locked renderings (fa)
+- bridge → **بریج / بریج‌ها** (translator, 2026-12-24; never پل)
+- Disguise your traffic → **پنهان‌سازی ترافیک** (quoted «پنهان‌سازی ترافیک»)
+- Disguise your Nym connection → **پنهان‌سازی اتصال Nym**
+- Anti-censorship (settings) → **ضد سانسور** (تنظیمات ضد سانسور; approved)
+- Enhanced connection → **اتصال بهبودیافته**
+- Geo-exclusion → **استثنای جغرافیایی**
+- Auto / On / Off → **«خودکار» / «روشن» / «خاموش»** (DeepL left English Auto/On/Off)
+- entry server → **سرور ورودی** (approved)
+- Scan QR code → **اسکن کد QR**
+- credentials → **گواهی‌های اتصالِ ناشناس**
+- free pass → **پاس رایگان** (flagged)
+- passphrase → **عبارت عبور** (approved; DeepL had «کلمه عبور» = password in one string)
+- Progress steps → «در حال …»: راه‌اندازی برنامه شما · تولید کلیدهای رمزنگاری · ایجاد هویت ناشناس شما · رمزگذاری… · ایمن‌سازی… · درخواست zk-nyms
+- NYM → New York artifact: grepped; none.
+
+## Locked renderings (fa)
+- pin (transport) → **انتخاب دستی** (verb: … را دستی انتخاب کنید)
+- bridge transport → **پروتکل انتقالی بریج**; transport → **پروتکل انتقالی** (translator, 2026-12-24); Android "protocol" → **پروتکل**
+- QUIC / TLS / SSH → unchanged; option descriptions → "همیشه از QUIC استفاده می‌کند." (matches 11-16 "همیشه از بریج استفاده می‌کند.")
+- Your troubleshooting detail → **جزئیات تشخیصی شما**
+- Your app errors & crashes (quoted) → **«خطاها و خرابی‌های برنامه شما»**
+- Auto → **«خودکار»**; bridge → **بریج**; redeem → **فعال‌سازی**; Geo-exclusion → **استثنای جغرافیایی** (11-16)
+- credentials → **گواهی‌های اتصالِ ناشناس** (KB model, 11-16)
+- zk-nyms → **zk-nyms** (Latin)
+- Kill switch → **کلید قطع اضطراری** (live; DeepL's کِل سوییچ rejected)
+- Direct → **مستقیم**; Excluded → **مستثنا**; DNS lookups → **درخواست‌های DNS**
+- QR code → **کد QR**; flashlight → **چراغ‌قوه**; iOS Settings → **تنظیمات** (unquoted, as in the corpus)
+- pairing → **جفت‌سازی**
+- Settings sections: محافظت · اتصال · مسیریابی · راهنما و داده‌ها · حساب شما
+- Progress steps → در حال راه‌اندازی NymVPN · در حال راه‌اندازی حساب شما · در حال دانلود zk-nyms · در حال ثبت‌نام ناشناس در سرورها · در حال برقراری اتصال به سرور · در حال آماده‌سازی گواهی‌های اتصالِ ناشناس

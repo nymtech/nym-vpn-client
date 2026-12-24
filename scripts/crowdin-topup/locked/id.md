@@ -1,0 +1,12 @@
+## Locked renderings (id)
+- pin (transport) → **tetapkan** (protokol yang Anda tetapkan)
+- Bridge transport → **Protokol transport bridge**; transport → **protokol transport**; Android "protocol" → **protokol**
+- bridge → **bridge** (Latin, live); QUIC / TLS / SSH → unchanged; Auto → **Auto**
+- Kill switch → **Tombol pemutus darurat** (live, ours)
+- credentials → **kredensial akses**
+- zk-nyms → **zk-nyms**
+- Progress steps → Menginisialisasi NymVPN · Menyiapkan akun Anda · Mengunduh zk-nyms · Mendaftar secara anonim di server · Membangun koneksi server · Menyiapkan kredensial akses
+- Always-on VPN → **“VPN selalu aktif”**; Block connections without VPN → **“Blokir koneksi tanpa VPN”**; Private DNS → **DNS Pribadi** (all verify)
+- Geo-exclusion → **Pengecualian geografis**; Direct → **langsung**; Excluded apps → **Aplikasi yang dikecualikan**; DNS lookups → **pencarian DNS**
+- Android settings headers → Perlindungan · Koneksi · Perutean · Bantuan dan data · Akun Anda · Cari pengaturan (placeholder)
+- Already live, not in this batch (human): Your troubleshooting detail → **Detail pemecahan masalah Anda**

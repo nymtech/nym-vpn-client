@@ -1,0 +1,178 @@
+{
+ "597558": {
+  "src": "Post-quantum",
+  "existing": "پساکوانتومی",
+  "author": 17100364,
+  "provider": null,
+  "tid": 1725820,
+  "identifier": "onboarding26.censorship.postQuantumBold",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "597556": {
+  "src": " security",
+  "existing": " امنیت",
+  "author": 17100364,
+  "provider": null,
+  "tid": 1725818,
+  "identifier": "onboarding26.censorship.postQuantum",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "597584": {
+  "src": "5-hop ",
+  "existing": "۵-پرشی ",
+  "author": 17100364,
+  "provider": null,
+  "tid": 1725838,
+  "identifier": "onboarding26.mixnet.hops",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "597588": {
+  "src": " with ",
+  "existing": " با ",
+  "author": 17100364,
+  "provider": null,
+  "tid": 1725842,
+  "identifier": "onboarding26.mixnet.noise",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "540839": {
+  "src": "Balanced",
+  "existing": "متعادل",
+  "author": 17100364,
+  "provider": null,
+  "tid": 2288150,
+  "identifier": "mixnetTuning.balanced",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "587976": {
+  "src": "Packet rate",
+  "existing": "نرخ بسته",
+  "author": 17100364,
+  "provider": null,
+  "tid": 1725640,
+  "identifier": "mixnetTuning.packetRate",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "587992": {
+  "src": "Safe to share. Use this to ",
+  "existing": "ایمن برای اشتراک‌گذاری. از این برای ",
+  "author": 17100364,
+  "provider": null,
+  "tid": 1725644,
+  "identifier": "settings.account.accountId",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "587994": {
+  "src": "connect Nym support.",
+  "existing": "ارتباط با پشتیبانی Nym استفاده کنید.",
+  "author": 17044604,
+  "provider": null,
+  "tid": 2427714,
+  "identifier": "settings.account.accountId.supportLink",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "587996": {
+  "src": "Your usage quota resets daily, so you shouldn’t stay unprotected long.",
+  "existing": "سهمیهٔ مصرف شما هر روز بازنشانی می‌شود، بنابراین مدت زیادی بدون محافظت نخواهید ماند.",
+  "author": 17044604,
+  "provider": null,
+  "tid": 2427716,
+  "identifier": "settings.account.allowanceReached.subtitle",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "588000": {
+  "src": "Counts credential requests today, not VPN data downloaded.",
+  "existing": "تعداد درخواست‌های اعتبارنامه در امروز را می‌شمارد، نه حجم داده‌های دانلودشده از VPN.",
+  "author": 17044604,
+  "provider": null,
+  "tid": 2427718,
+  "identifier": "settings.account.dailyAllowanceHelper",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "588006": {
+  "src": "Refresh account",
+  "existing": "تازه‌سازی حساب",
+  "author": 17044604,
+  "provider": null,
+  "tid": 2427972,
+  "identifier": "settings.account.refresh",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "588008": {
+  "src": "Couldn’t refresh account. Try again.",
+  "existing": "تازه‌سازی حساب ممکن نشد. دوباره تلاش کنید.",
+  "author": 17044604,
+  "provider": null,
+  "tid": 2427974,
+  "identifier": "settings.account.refreshFailed",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "588016": {
+  "src": "Failed to run diagnostics. Please try again.",
+  "existing": "اجرای عیب‌یابی ناموفق بود. لطفاً دوباره تلاش کنید.",
+  "author": 17044604,
+  "provider": null,
+  "tid": 2427720,
+  "identifier": "settings.diagnosticTool.failed",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "588054": {
+  "src": "Setting up your anonymous account",
+  "existing": "راه‌اندازی حساب ناشناس شما",
+  "author": 17100364,
+  "provider": null,
+  "tid": 1725660,
+  "identifier": "processingAccount.login.settingUp",
+  "file": 12721,
+  "icu": false,
+  "context": ""
+ },
+ "588056": {
+  "src": "Enable debug logging",
+  "existing": "فعال‌سازی ثبت گزارش اشکال‌زدایی",
+  "author": 17044604,
+  "provider": null,
+  "tid": 2427614,
+  "identifier": "logs.debug-logging.title",
+  "file": 3858,
+  "icu": false,
+  "context": "logs -> debug-logging -> title"
+ },
+ "588192": {
+  "src": "New beta feature: MIXNET TUNING allows for customizing traffic patterns over the mixnet to increase anonymity or performance.",
+  "existing": "ویژگی بتای جدید: تنظیم میکس‌نت امکان سفارشی‌سازی الگوهای ترافیک در میکس‌نت را برای افزایش ناشناس‌بودن یا عملکرد فراهم می‌کند.",
+  "author": 17044604,
+  "provider": null,
+  "tid": 2427734,
+  "identifier": null,
+  "file": 34780,
+  "icu": false,
+  "context": ""
+ }
+}

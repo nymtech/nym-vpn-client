@@ -1,0 +1,32 @@
+## Locked renderings (ja)
+- **bridge** → ブリッジ (DeepL left "Bridges" in English in 4 strings)
+- **Disguise your traffic** → 「トラフィックを偽装」
+- **Disguise your Nym connection** → Nym接続を偽装
+- **Anti-censorship (settings)** → 「検閲対策」設定; anti-censorship bridges → 検閲回避ブリッジ
+- **Enhanced connection** → 「接続強化」
+- **Auto / On / Off** → 自動 / オン / オフ
+- **Scan QR code** → QRコードをスキャン
+- **entry server / exit server** → エントリーサーバー / 出口サーバー
+- **credentials** → クレデンシャル
+- **free pass / free pass code** → フリーパス / フリーパスのコード
+- **passphrase** → パスフレーズ
+- **subscription / plan / account** → サブスクリプション / プラン / アカウント (rejected DeepL 定期購読)
+- **sign in / log in** → ログイン
+- **pair / pairing** → ペアリング
+- **Mixnet** → Mixnet (Latin; never ミックスネット)
+- **phone** → 端末; **key** → キー (暗号鍵 only in "cryptographic keys")
+- **Progress steps** → "〜しています"
+- Register: です/ます; buttons and toggles in noun/dictionary form; quotes 「」
+
+## Locked renderings (ja)
+- **pin (transport)**: 固定する (noun: 固定したプロトコル). Never PIN.
+- **bridge transport / transport / protocol (Android)**: トランスポートプロトコル (2026-12-24; never ブリッジプロトコル). Android "protocol": プロトコル. Error and snackbar: トランスポートプロトコルの設定.
+- **Your troubleshooting detail**: 詳細な診断情報.
+- **Your app errors & crashes**: 「アプリのエラー & クラッシュ」 (live).
+- **credentials**: クレデンシャル (11-16). **bridge**: ブリッジ. **Auto**: 「自動」. **On/Off**: オン/オフ.
+- **Kill switch**: キルスイッチ. **Geo-exclusion**: 地域除外. **Direct (Android split tunnel)**: 「Direct」 (live, untranslated).
+- **Android labels**: 「常時接続VPN」 · 「VPN なしの接続をブロック」 · 「プライベート DNS」 (verify all three). **iOS Settings**: 「設定」.
+- **QR code**: QRコード · **camera**: カメラ · **flashlight**: フラッシュライト · **pairing code**: ペアリングコード · **other device**: もう一方のデバイス · **DNS lookups**: DNSクエリ.
+- **Progress steps**: 〜しています.
+- **Android section headers**: 保護 · 接続 · ルーティング · ヘルプとデータ · アカウント · 設定を検索.
+- **TestFlight**: Latin.

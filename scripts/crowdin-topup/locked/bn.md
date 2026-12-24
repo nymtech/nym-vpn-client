@@ -1,0 +1,34 @@
+## Locked renderings (bn)
+- **bridge** → ব্রিজ; "anti-censorship bridges" → সেন্সরশিপ-বিরোধী ব্রিজ (rejected DeepL সেতু (bridge))
+- **Disguise your traffic** → “আপনার ট্র্যাফিক আড়াল করুন”
+- **Disguise your Nym connection** → আপনার Nym সংযোগ আড়াল করুন
+- **Anti-censorship (settings)** → সেন্সরশিপ-বিরোধী সেটিংস
+- **Enhanced connection** → “উন্নত সংযোগ”
+- **Auto / On / Off** → অটো / চালু / বন্ধ
+- **Geo-exclusion** → জিও-এক্সক্লুশন
+- **Scan QR code** → QR কোড স্ক্যান করুন
+- **entry server / exit server** → এন্ট্রি সার্ভার / এক্সিট সার্ভার (approved; rejected প্রস্থান)
+- **credentials** → ক্রেডেনশিয়াল
+- **free pass / free pass code** → ফ্রি পাস / ফ্রি পাস কোড
+- **passphrase** → পাসফ্রেজ
+- **anonymous** → বেনামী (approved; rejected DeepL অজ্ঞাত/অজ্ঞাতপরিচয়)
+- **sign in / log in** → সাইন ইন / লগ ইন (both approved, kept as in source)
+- **pair / pairing** → পেয়ার / পেয়ারিং (rejected DeepL জোড়া বাঁধা)
+- **Mixnet** → মিক্সনেট; **zk-nyms**, **dVPN** stay Latin (DeepL had zk-নিমস, ডিভিপিএন)
+- **Progress steps** → "…করা হচ্ছে"
+- Quotes “…”
+
+## Locked renderings (bn)
+- pin (transport) → **ম্যানুয়ালি বেছে নেওয়া** (noun: ম্যানুয়াল বাছাই)
+- bridge transport → **ব্রিজ ট্রান্সপোর্ট**; transport → **ট্রান্সপোর্ট**; Android "protocol" → **প্রটোকল**
+- QUIC / TLS / SSH → unchanged; option descriptions → "সবসময় QUIC ব্যবহার করুন।" (matches 11-16 "সবসময় ব্রিজ ব্যবহার করুন।")
+- Your troubleshooting detail → **আপনার ডায়াগনস্টিক তথ্য**
+- Your app errors & crashes (quoted) → **“আপনার অ্যাপের এরর & ক্র্যাশ”**
+- Auto → **অটো**; bridge → **ব্রিজ**; Geo-exclusion → **জিও-এক্সক্লুশন**; anonymous → **বেনামী/বেনামে** (11-16)
+- credentials → **ক্রেডেনশিয়াল** (11-16; DeepL প্রমাণপত্র rejected)
+- zk-nyms → **zk-nyms** (Latin)
+- Kill switch → **কিল সুইচ** (live)
+- Direct → **সরাসরি**; Excluded → **বাদ দেওয়া**; DNS lookups → **DNS লুকআপ**
+- QR code → **QR কোড**; iOS Settings → **সেটিংস**; pairing → **পেয়ারিং**; redeem → **রিডিম**
+- Settings sections: সুরক্ষা · সংযোগ · রাউটিং · সহায়তা ও ডেটা · আপনার অ্যাকাউন্ট
+- Progress steps → NymVPN চালু করা হচ্ছে · আপনার অ্যাকাউন্ট সেট আপ করা হচ্ছে · zk-nyms ডাউনলোড করা হচ্ছে · বেনামে সার্ভারগুলোর সাথে নিবন্ধন করা হচ্ছে · সার্ভারের সাথে সংযোগ স্থাপন করা হচ্ছে · ক্রেডেনশিয়াল প্রস্তুত করা হচ্ছে

@@ -1,0 +1,41 @@
+{
+ "lang": "fa",
+ "categories": [
+  "one",
+  "other"
+ ],
+ "strings": {
+  "761678": {
+   "identifier": "home_pill_apps",
+   "src": {
+    "one": "%d app",
+    "other": "%d apps"
+   },
+   "existing": {}
+  },
+  "761680": {
+   "identifier": "home_pill_regions",
+   "src": {
+    "one": "%d region",
+    "other": "%d regions"
+   },
+   "existing": {}
+  },
+  "761734": {
+   "identifier": "homePill.apps|==|plural",
+   "src": {
+    "one": "%lld app",
+    "other": "%lld apps"
+   },
+   "existing": {}
+  },
+  "761748": {
+   "identifier": "homePill.regions|==|plural",
+   "src": {
+    "one": "%lld region",
+    "other": "%lld regions"
+   },
+   "existing": {}
+  }
+ }
+}
