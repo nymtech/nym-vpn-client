@@ -15,7 +15,7 @@
 
 ## Locked renderings (fr)
 - **pin (transport)**: fixer (noun: « le protocole que vous avez fixé »). Never « code PIN ».
-- **bridge transport / transport (bridge sense) / protocol (Android)**: protocole du pont / protocole. Errors: « paramètre de protocole du pont ». bridge connection: « connexion par pont ».
+- **bridge transport / transport (bridge sense) / protocol (Android)**: protocole de transport (2026-12-24; never « protocole du pont »). Android "protocol": protocole. Errors: « paramètre de protocole de transport ». bridge connection: « connexion par pont ».
 - **Your troubleshooting detail**: « Vos informations de diagnostic » (pronoun « elles »).
 - **bridge**: pont (11-16). **Auto**: « Auto ». **credentials**: attestations d'accès. **Geo-exclusion**: géo-exclusion. **pair**: associer / code d'association.
 - **Your app errors & crashes**: « Erreurs & plantages de votre application » (live).
