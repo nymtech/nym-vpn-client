@@ -99,12 +99,15 @@ class SettingsSearchTest {
 		assertTrue(filter("zzz").isEmpty())
 	}
 
-	// Subpage keywords (#7186): only controls the subpage always shows
+	// Subpage keywords (#7186): only controls the subpage always shows, plus the bridge transports
 
 	// The keyword ids come from SearchKeywords, but their English text is copied from values/strings.xml:
 	// update this map when one of those labels is renamed, or these tests check the old wording.
 	private val englishLabels = mapOf(
 		R.string.censorship_quic_title to "Disguise your traffic",
+		R.string.censorship_transport_quic_title to "QUIC",
+		R.string.censorship_transport_tls_title to "TLS",
+		R.string.censorship_transport_ssh_title to "SSH",
 		R.string.mixnet_tuning_traffic_off_title to "Background cover traffic rate",
 		R.string.mixnet_tuning_delays_title to "Packet mixing",
 		R.string.optin_monitoring_title to "Your app errors & crashes",
@@ -186,14 +189,29 @@ class SettingsSearchTest {
 	}
 
 	@Test
-	fun `Anti-censorship keeps only the always-shown Disguise your traffic, Geo-exclusion has no keywords`() {
-		assertEquals(listOf(R.string.censorship_quic_title), SearchKeywords.antiCensorship)
+	fun `Anti-censorship keeps Disguise your traffic and the bridge transports, Geo-exclusion has no keywords`() {
+		assertEquals(
+			listOf(
+				R.string.censorship_quic_title,
+				R.string.censorship_transport_quic_title,
+				R.string.censorship_transport_tls_title,
+				R.string.censorship_transport_ssh_title,
+			),
+			SearchKeywords.antiCensorship,
+		)
 		assertTrue(geoExclusion.keywords.isEmpty())
 	}
 
 	@Test
-	fun `tls and socks find no keyword`() {
-		assertTrue(keywordFilter("tls").isEmpty())
+	fun `quic, tls and ssh find Anti-censorship and name the transport`() {
+		listOf("quic" to "QUIC", "tls" to "TLS", "ssh" to "SSH").forEach { (query, transport) ->
+			assertEquals(listOf("Anti-censorship"), keywordFilter(query))
+			assertEquals(transport, matchedKeyword(antiCensorship, query))
+		}
+	}
+
+	@Test
+	fun `socks finds no keyword`() {
 		assertTrue(keywordFilter("socks").isEmpty())
 	}
 

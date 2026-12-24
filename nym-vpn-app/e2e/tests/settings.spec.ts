@@ -84,15 +84,23 @@ test.describe('Settings', () => {
   });
 
   test('search skips settings a subpage shows only under a condition', async () => {
-    await settingsPage.search('tls');
-    await expect(settingsPage.row('Anti-censorship')).toBeHidden();
-
     await settingsPage.search('socks');
     await expect(settingsPage.row('Geo-exclusion')).toBeHidden();
 
     await settingsPage.search('disguise');
     await expect(settingsPage.row('Anti-censorship')).toBeHidden();
   });
+
+  // the bridge transports name the feature, so they find the page where bridges
+  // are turned on even while the transport picker is hidden
+  for (const transport of ['QUIC', 'TLS', 'SSH']) {
+    test(`search for ${transport} finds Anti-censorship`, async () => {
+      await settingsPage.search(transport.toLowerCase());
+      await expect(settingsPage.row('Anti-censorship')).toContainText(
+        `Includes ${transport}`,
+      );
+    });
+  }
 
   test('a keyword matches only at a word start', async () => {
     await settingsPage.search('acket');
