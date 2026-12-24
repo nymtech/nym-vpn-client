@@ -11,6 +11,7 @@ import {
   GatewayType,
   GatewaysByCountry,
   NetworkCompat,
+  PairingCode,
   RecentGateways,
   TAccountMode,
   TAccountState,
@@ -20,7 +21,11 @@ import {
   VpnMode,
   VpndStatus,
 } from '../types';
-import { AccountStateEvent, TunnelStateEvent } from '../constants';
+import {
+  AccountStateEvent,
+  DevicePairingEvent,
+  TunnelStateEvent,
+} from '../constants';
 
 // mocked data
 import wgGwJson from './mocked/wg-gw.json';
@@ -51,7 +56,8 @@ let tunnelState: TTunnelState = 'disconnected';
 // const tunnelState: TTunnelState = { error: { key: 'internal', data: 'Oupsy something went wrong' } };
 let isLoggedIn = true;
 let accountState: TAccountState = isLoggedIn ? 'ready' : 'logged-out';
-let accountMode: TAccountMode = 'decentralised';
+let accountMode: TAccountMode = 'api';
+let pairingSessionId = 0;
 let autostart = true;
 // note: compat check is skipped if DEV_MODE=true
 const networkCompat: NetworkCompat = {
@@ -275,7 +281,7 @@ export function mockTauriIPC() {
         }
         isLoggedIn = true;
         accountState = 'ready';
-        accountMode = 'decentralised';
+        accountMode = 'api';
         await emit(AccountStateEvent, accountState);
         return new Promise<number | null>((resolve) => resolve(null));
       }
@@ -285,6 +291,38 @@ export function mockTauriIPC() {
         accountState = 'logged-out';
         await emit(AccountStateEvent, accountState);
         return new Promise<void>((resolve) => resolve());
+      }
+
+      if (cmd === 'start_pairing') {
+        const sessionId = ++pairingSessionId;
+        // the other device scans the code
+        setTimeout(
+          () =>
+            void emit(DevicePairingEvent, {
+              sessionId,
+              result: { 'pin-code': '042917' },
+            }),
+          3000,
+        );
+        return new Promise<PairingCode>((resolve) =>
+          resolve({
+            url: 'https://nym.com/qr-pairing?pubkey=4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi',
+            sessionId,
+            ttlSeconds: 180,
+          }),
+        );
+      }
+
+      if (cmd === 'confirm_pairing_pin') {
+        return new Promise<void>((resolve) => setTimeout(resolve, 500));
+      }
+
+      if (cmd === 'cancel_pairing') {
+        await emit(DevicePairingEvent, {
+          sessionId: pairingSessionId,
+          result: 'cancelled',
+        });
+        return;
       }
 
       if (cmd === 'system_messages') {

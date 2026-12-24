@@ -5,6 +5,7 @@ export { default as ButtonText } from './ButtonText';
 export { default as Dialog } from './Dialog';
 export { default as DraggableList } from './DraggableList';
 export { default as MsIcon } from './MsIcon';
+export { default as PinCodeDigits } from './PinCodeDigits';
 export { default as ProfileIcon } from './ProfileIcon';
 export { default as DaemonDot } from './DaemonDot';
 export { default as RadioGroup } from './RadioGroup';

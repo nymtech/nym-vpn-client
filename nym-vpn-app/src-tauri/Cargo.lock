@@ -6286,6 +6286,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nym-authorization-service"
+version = "2027.1.0-beta.1"
+dependencies = [
+ "libc",
+ "objc2-core-foundation",
+ "objc2-security",
+ "thiserror 2.0.20",
+ "tracing",
+]
+
+[[package]]
 name = "nym-bandwidth-controller"
 version = "3.0.1"
 source = "git+https://github.com/nymtech/nym?branch=vpn%2Frelease%2F2026.24-kyoto#ee8d1e0207ee09e1206612e275d01d389f4828bc"
@@ -8055,6 +8066,7 @@ dependencies = [
  "itertools 0.15.0",
  "ksni",
  "notify",
+ "nym-authorization-service",
  "nym-gateway-selectors",
  "nym-platform-metadata",
  "nym-vpn-lib-types",

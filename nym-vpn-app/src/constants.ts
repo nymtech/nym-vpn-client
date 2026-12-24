@@ -11,6 +11,7 @@ export const UpdatePendingEvent = 'update-pending';
 export const DiagnosticsSuggestedEvent = 'diagnostics-suggested';
 export const ConflictDetectedEvent = 'conflict-detected';
 export const ConnectingRouteEvent = 'connecting-route';
+export const DevicePairingEvent = 'device-pairing';
 // ⚠ keep this value in sync with the one declared in `index.html`
 export const DefaultRootFontSize = 14; // in px
 

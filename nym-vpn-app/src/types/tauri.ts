@@ -303,6 +303,30 @@ export type OsInfo = {
   gpu: GpuType | null;
 };
 
+/**
+ * Code to show as a QR code for another device to scan
+ */
+export type PairingCode = {
+  url: string;
+  /**
+   * Identifies the pairing in its events
+   */
+  sessionId: number;
+  /**
+   * How long the code can be used for
+   */
+  ttlSeconds: number;
+};
+
+export type PairingEvent = { sessionId: number; result: PairingResult };
+
+export type PairingResult =
+  | 'cancelled'
+  | 'timed-out'
+  | 'error'
+  | { 'pin-code': string }
+  | 'stored-mnemonic';
+
 export type Performance = {
   score: Score;
   load: Score;

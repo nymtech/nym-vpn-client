@@ -7,6 +7,8 @@ pub struct QrUrl {
     pub url: String,
     /// Identifies the started pairing process in its `TunnelEvent::Pairing` events
     pub session_id: u32,
+    /// How long the code can be used for, counted from the start of the pairing process
+    pub ttl_seconds: u64,
 }
 
 #[derive(Debug)]

@@ -11,6 +11,7 @@ pub mod feature_flags;
 pub mod gateway;
 mod network;
 mod node;
+pub mod pairing;
 pub mod socks5;
 pub mod system_message;
 pub mod tentative_gateways;

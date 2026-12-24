@@ -17,6 +17,8 @@ class SettingsPage {
   readonly accountId: Locator;
   readonly deviceId: Locator;
   readonly getStartedButton: Locator;
+  readonly pairDeviceButton: Locator;
+  readonly pairingQrCode: Locator;
   readonly bridgeModeGroup: Locator;
   readonly stealthApiToggle: Locator;
   readonly viewDefaultDnsButton: Locator;
@@ -61,6 +63,10 @@ class SettingsPage {
     this.accountId = page.getByText('Account ID', { exact: true });
     this.deviceId = page.getByText('Device ID', { exact: true });
     this.getStartedButton = page.getByRole('button', { name: 'Get started' });
+    this.pairDeviceButton = page.getByRole('button', {
+      name: 'Pair new device',
+    });
+    this.pairingQrCode = page.getByRole('img', { name: 'Pairing QR code' });
 
     this.bridgeModeGroup = page.getByTestId('bridge-mode-radio-group');
     this.stealthApiToggle = page.getByRole('button', {

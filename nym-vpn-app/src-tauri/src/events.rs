@@ -6,6 +6,7 @@ use ts_rs::TS;
 use crate::error::{BackendError, ErrorKey};
 use crate::vpnd::account::AccountState;
 use crate::vpnd::config::VpndConfig;
+use crate::vpnd::pairing::PairingEvent;
 use crate::vpnd::tunnel::{ConnectingRoute, ConnectingState};
 use crate::vpnd::{
     client::VpndStatus,
@@ -21,6 +22,7 @@ pub const EVENT_MIXNET: &str = "mixnet-event";
 pub const EVENT_DIAGNOSTICS_SUGGESTED: &str = "diagnostics-suggested";
 pub const EVENT_CONFLICT_DETECTED: &str = "conflict-detected";
 pub const EVENT_CONNECTING_ROUTE: &str = "connecting-route";
+pub const EVENT_DEVICE_PAIRING: &str = "device-pairing";
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub const EVENT_UPDATE_PENDING: &str = "update-pending";
 
@@ -77,6 +79,7 @@ pub trait AppHandleEventEmitter {
     fn emit_diagnostics_suggested(&self, reason: DiagnosticsSuggestedReason);
     fn emit_conflict_detected(&self, conflict: ConflictDetected);
     fn emit_connecting_route(&self, route: Option<ConnectingRoute>);
+    fn emit_device_pairing(&self, event: PairingEvent);
 }
 
 impl AppHandleEventEmitter for tauri::AppHandle {
@@ -153,5 +156,9 @@ impl AppHandleEventEmitter for tauri::AppHandle {
     fn emit_connecting_route(&self, route: Option<ConnectingRoute>) {
         trace!("sending event [{}]: {:?}", EVENT_CONNECTING_ROUTE, route);
         self.emit(EVENT_CONNECTING_ROUTE, route).ok();
+    }
+
+    fn emit_device_pairing(&self, event: PairingEvent) {
+        self.emit(EVENT_DEVICE_PAIRING, event).ok();
     }
 }

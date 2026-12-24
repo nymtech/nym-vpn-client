@@ -979,6 +979,7 @@ impl From<QrUrl> for proto::QrUrlResponse {
         Self {
             url: value.url,
             session_id: value.session_id,
+            ttl_seconds: value.ttl_seconds,
         }
     }
 }
@@ -988,6 +989,7 @@ impl From<proto::QrUrlResponse> for QrUrl {
         Self {
             url: value.url,
             session_id: value.session_id,
+            ttl_seconds: value.ttl_seconds,
         }
     }
 }

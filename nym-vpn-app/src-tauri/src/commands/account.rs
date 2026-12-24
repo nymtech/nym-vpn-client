@@ -6,6 +6,7 @@ use crate::vpnd::account::{AccountState, AccountSummary};
 use crate::vpnd::account::{AutologinResponse, StoredAccountMode};
 use crate::vpnd::account_links::AccountLinks;
 use crate::vpnd::deeplink::DeeplinkKind;
+use crate::vpnd::pairing::PairingCode;
 use crate::vpnd::tunnel::TunnelState;
 use crate::{error::BackendError, vpnd::client::VpndClient};
 
@@ -227,6 +228,41 @@ pub async fn refresh_account_state(
 pub async fn handle_subscription_payment(vpnd: State<'_, VpndClient>) -> Result<(), BackendError> {
     vpnd.handle_subscription_payment().await.map_err(|e| {
         error!("failed to handle subscription payment: {e}");
+        e.into()
+    })
+}
+
+#[instrument(skip_all)]
+#[tauri::command]
+pub async fn start_pairing(vpnd: State<'_, VpndClient>) -> Result<PairingCode, BackendError> {
+    vpnd.start_pairing().await.map_err(|e| {
+        error!("failed to start pairing: {e}");
+        e.into()
+    })
+}
+
+#[instrument(skip(vpnd))]
+#[tauri::command]
+pub async fn confirm_pairing_pin(
+    vpnd: State<'_, VpndClient>,
+    session_id: u32,
+) -> Result<(), BackendError> {
+    vpnd.verified_pairing_pin(session_id)
+        .await
+        .map_err(|e| {
+            error!("failed to confirm the pairing PIN: {e}");
+            e.into()
+        })
+        .inspect(|_| {
+            info!("account shared with another device");
+        })
+}
+
+#[instrument(skip_all)]
+#[tauri::command]
+pub async fn cancel_pairing(vpnd: State<'_, VpndClient>) -> Result<(), BackendError> {
+    vpnd.cancel_pairing_process().await.map_err(|e| {
+        warn!("failed to cancel pairing: {e}");
         e.into()
     })
 }

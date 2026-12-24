@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- [Linux, Windows] You can now pair a new device by scanning a QR code and confirming a matching verification code, with expiry, cancel, and retry handling ([#7593](https://github.com/nymtech/nym-vpn-client/pull/7593))
+
 ### Changed
 
 - Data, privacy & logs is reordered to match iOS and Android, and Run diagnostics now sits on it and starts the run as soon as the diagnostic page opens (https://github.com/nymtech/nym-vpn-client/pull/7243)
