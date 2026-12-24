@@ -20,7 +20,10 @@ public struct CensorshipView: View {
                 ScrollView {
                     subtitleSection()
                     quicSection()
-                    if appSettings.bridgeMode != .off {
+                    if Self.showsTransportPreference(
+                        mode: appSettings.bridgeMode,
+                        transport: appSettings.transportPreference
+                    ) {
                         Spacer()
                             .frame(height: 24)
                         transportPreferenceSection()
@@ -46,6 +49,19 @@ public struct CensorshipView: View {
 
     public init(path: Binding<NavigationPath>) {
         _path = path
+    }
+
+    /// Auto picks its own transport, so the picker shows only while bridges are always on. A pin set earlier
+    /// still applies to Auto's fallback, so it keeps the picker visible until the user clears it.
+    static func showsTransportPreference(mode: BridgeModeSetting, transport: TransportPreferenceSetting) -> Bool {
+        switch mode {
+        case .off:
+            false
+        case .auto:
+            transport != .auto
+        case .on:
+            true
+        }
     }
 }
 

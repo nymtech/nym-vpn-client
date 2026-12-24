@@ -18,6 +18,7 @@ class SettingsPage {
   readonly deviceId: Locator;
   readonly getStartedButton: Locator;
   readonly bridgeModeGroup: Locator;
+  readonly transportGroup: Locator;
   readonly stealthApiToggle: Locator;
   readonly viewDefaultDnsButton: Locator;
   readonly customDnsToggle: Locator;
@@ -63,6 +64,7 @@ class SettingsPage {
     this.getStartedButton = page.getByRole('button', { name: 'Get started' });
 
     this.bridgeModeGroup = page.getByTestId('bridge-mode-radio-group');
+    this.transportGroup = page.getByTestId('transport-preference-radio-group');
     this.stealthApiToggle = page.getByRole('button', {
       name: /Disguise your Nym connection/,
     });
@@ -127,6 +129,12 @@ class SettingsPage {
   bridgeModeOption(mode: 'off' | 'auto' | 'on'): Locator {
     return this.bridgeModeGroup.getByTestId(
       `bridge-mode-radio-group-option-${mode}`,
+    );
+  }
+
+  transportOption(transport: 'auto' | 'quic' | 'tls' | 'ssh'): Locator {
+    return this.transportGroup.getByTestId(
+      `transport-preference-radio-group-option-${transport}`,
     );
   }
 }

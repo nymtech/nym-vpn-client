@@ -40,6 +40,16 @@ import net.nymtech.nymvpn.ui.theme.Theme
 import nym_vpn_lib_types.BridgeMode
 import nym_vpn_lib_types.BridgeTransport
 
+/**
+ * Auto picks its own transport, so the picker shows only while bridges are always on. A pin set earlier
+ * still applies to Auto's fallback, so it keeps the picker visible until the user clears it.
+ */
+internal fun showsTransportPreference(bridgeMode: BridgeMode, transportPreference: BridgeTransport?): Boolean = when (bridgeMode) {
+	BridgeMode.OFF -> false
+	BridgeMode.AUTO -> transportPreference != null
+	BridgeMode.ON -> true
+}
+
 @Composable
 fun TransportPreferenceSection(
 	bridgeMode: BridgeMode,

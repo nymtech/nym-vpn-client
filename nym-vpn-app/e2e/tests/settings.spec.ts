@@ -241,4 +241,36 @@ test.describe('Settings - anti censorship', () => {
     await expect(auto).toHaveAttribute('aria-checked', 'true');
     await expect(off).toHaveAttribute('aria-checked', 'false');
   });
+
+  test('shows the transport picker only while bridges are always on', async () => {
+    await expect(settingsPage.transportGroup).toBeHidden();
+
+    await settingsPage.bridgeModeOption('on').click();
+    await expect(settingsPage.transportGroup).toBeVisible();
+
+    await settingsPage.bridgeModeOption('auto').click();
+    await expect(settingsPage.transportGroup).toBeHidden();
+  });
+
+  test('keeps a pinned transport visible on Auto until it is cleared', async ({
+    page,
+  }) => {
+    const disclaimer = page.getByText(/your pin has no effect/);
+    await settingsPage.bridgeModeOption('on').click();
+    await settingsPage.transportOption('tls').click();
+    await expect(settingsPage.transportOption('tls')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+
+    await settingsPage.bridgeModeOption('auto').click();
+    await expect(settingsPage.transportOption('tls')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(disclaimer).toBeVisible();
+
+    await settingsPage.transportOption('auto').click();
+    await expect(settingsPage.transportGroup).toBeHidden();
+  });
 });
