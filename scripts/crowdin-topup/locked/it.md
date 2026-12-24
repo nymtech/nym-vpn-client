@@ -15,7 +15,7 @@
 
 ## Locked renderings (it)
 - **pin (transport)**: impostare manualmente (noun: « il protocollo impostato manualmente »). Never « PIN ».
-- **bridge transport / transport (bridge sense) / protocol (Android)**: protocollo del bridge / protocollo. bridge connection: « connessione tramite bridge ».
+- **bridge transport / transport (bridge sense) / protocol (Android)**: protocollo di trasporto (2026-12-24; never « protocollo del bridge »). Android "protocol": protocollo. **Mixnet**: feminine, « la Mixnet »; tuning: ottimizzazione della Mixnet. bridge connection: « connessione tramite bridge ».
 - **Your troubleshooting detail**: «I tuoi dettagli diagnostici» (pronoun: restano / inviarli).
 - **bridge**: bridge (invariable, 11-16). **Auto**: «Auto». **credentials**: credenziali anonime. **Geo-exclusion**: geo-esclusione. **pair**: associare / codice di associazione.
 - **Your app errors & crashes**: «Errori & arresti anomali della tua app» (live).

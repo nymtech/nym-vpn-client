@@ -13,14 +13,14 @@
 - **subscription / plan / account** → サブスクリプション / プラン / アカウント (rejected DeepL 定期購読)
 - **sign in / log in** → ログイン
 - **pair / pairing** → ペアリング
-- **Mixnet** → Mixnet (Latin, per approved)
+- **Mixnet** → Mixnet (Latin; never ミックスネット)
 - **phone** → 端末; **key** → キー (暗号鍵 only in "cryptographic keys")
 - **Progress steps** → "〜しています"
 - Register: です/ます; buttons and toggles in noun/dictionary form; quotes 「」
 
 ## Locked renderings (ja)
 - **pin (transport)**: 固定する (noun: 固定したプロトコル). Never PIN.
-- **bridge transport / transport / protocol (Android)**: ブリッジプロトコル / プロトコル. Error and snackbar: ブリッジプロトコルの設定.
+- **bridge transport / transport / protocol (Android)**: トランスポートプロトコル (2026-12-24; never ブリッジプロトコル). Android "protocol": プロトコル. Error and snackbar: トランスポートプロトコルの設定.
 - **Your troubleshooting detail**: 詳細な診断情報.
 - **Your app errors & crashes**: 「アプリのエラー & クラッシュ」 (live).
 - **credentials**: クレデンシャル (11-16). **bridge**: ブリッジ. **Auto**: 「自動」. **On/Off**: オン/オフ.
