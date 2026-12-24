@@ -14,6 +14,7 @@ import {
   RecentGateways,
   TAccountMode,
   TAccountState,
+  TAutologinResponse,
   TTunnelState,
   UiTheme,
   UpdateMetadata,
@@ -299,6 +300,16 @@ export function mockTauriIPC() {
             account: 'https://xyz.xyz/account/1234abcd',
           }),
         );
+      }
+
+      if (cmd === 'get_autologin_deeplink') {
+        return new Promise<TAutologinResponse>((resolve) =>
+          resolve({ url: 'https://xyz.xyz/autologin', 'pin-code': '123456' }),
+        );
+      }
+
+      if (cmd === 'handle_subscription_payment') {
+        return new Promise<void>((resolve) => resolve());
       }
 
       if (cmd === 'fetch_update') {

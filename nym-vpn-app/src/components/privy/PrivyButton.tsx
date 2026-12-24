@@ -9,7 +9,7 @@ import { useDeepLink, useToast } from '../../hooks';
 import { routes } from '../../router';
 import { CCache } from '../../cache';
 import { TAccountMode } from '../../types';
-import { DeeplinkTimeout } from '../../errors';
+import { DeeplinkCancelled, DeeplinkTimeout } from '../../errors';
 
 function PrivyButton({ label }: { label: string }) {
   const { t, i18n } = useTranslation('login');
@@ -54,6 +54,7 @@ function PrivyButton({ label }: { label: string }) {
       await CCache.del('cache-device-id');
       dispatch({ type: 'reset-error' });
     } catch (error) {
+      if (error instanceof DeeplinkCancelled) return;
       console.error('Privy login error: ', error);
       if (error instanceof DeeplinkTimeout) {
         add({

@@ -8,7 +8,7 @@ import { TAccountSummary } from '../../../../types';
 import { getAccountStatus } from '../utils';
 import { useAutologin } from '../../../../contexts';
 import { useDeepLink, useToast } from '../../../../hooks';
-import { DeeplinkTimeout } from '../../../../errors';
+import { DeeplinkCancelled, DeeplinkTimeout } from '../../../../errors';
 
 export function RenewButton({
   accountSummary,
@@ -28,15 +28,18 @@ export function RenewButton({
   );
 
   const handleRenew = async () => {
+    if (autologinLoading) return;
+
     setAutologinLoading(true);
     try {
-      await autologin('autologinRenew');
+      if (!(await autologin('autologinRenew'))) return;
 
       await startListening(600000);
 
       await invoke<void>('handle_subscription_payment');
       closeDialog();
     } catch (error: unknown) {
+      if (error instanceof DeeplinkCancelled) return;
       console.error('Renew button error: ', error);
       if (error instanceof DeeplinkTimeout) {
         add({
