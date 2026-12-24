@@ -2,15 +2,65 @@
 
 # NymVPN Specification Index
 
-2 specs, 11 requirements, grouped by concern (see the naming convention in `openspec/config.yaml`). Each link jumps to the requirement heading inside its spec.
+10 specs, 118 requirements, grouped by concern (see the naming convention in `openspec/config.yaml`). Each link jumps to the requirement heading inside its spec.
 
 ## Contents
 
 - [core](#core)
+  - [core-crypto-rpc-proxy](#core-crypto-rpc-proxy)
+  - [core-deeplinks](#core-deeplinks)
+  - [core-nym-diagnostic](#core-nym-diagnostic)
   - [core-nym-favorites](#core-nym-favorites)
+  - [core-nym-vpn-account-controller](#core-nym-vpn-account-controller)
+  - [core-nym-vpn-api-client](#core-nym-vpn-api-client)
+  - [core-nym-vpn-credential-fetcher](#core-nym-vpn-credential-fetcher)
+  - [core-nym-vpn-lib](#core-nym-vpn-lib)
+  - [core-nym-vpn-proto](#core-nym-vpn-proto)
   - [core-secure-dns](#core-secure-dns)
 
 ## core
+
+### [core-crypto-rpc-proxy](./core-crypto-rpc-proxy/spec.md)
+
+The `socks5` service module of `nym-vpn-lib` implements "wallet mode": a local SOCKS5 and optional HTTP-RPC proxy that lets crypto-wallet clients (e.g. MetaMask) send RPC requests over the Nym mixnet to an Exit Gateway's SOCKS5 network requester, hiding the user's real IP from the RPC endpoint. It is independent of the `nym-socks5-proxy` crate (which implements geo-exclusion routing for the always-on VPN tunnel) and of the dVPN tunnel's own mixnet client: it runs its own lazily-initialized `Socks5MixnetClient` with a separate identity, sharing only the credential store, and shuts itself down when idle or when the dVPN tunnel can already carry the traffic. The `Socks5Service` is owned by `vpn_service`'s daemon actor, driven by `EnableSocks5`/`DisableSocks5`/ `GetSocks5Status` RPCs, and exposed to users through `nym-vpnc`'s `socks5` CLI subcommand and the Tauri desktop app's wallet-mode panel.
+
+- [NYM-VPN-REQ-00383 — Enabling the service validates listen addresses before starting the lazy wrapper](./core-crypto-rpc-proxy/spec.md#requirement-nym-vpn-req-00383--enabling-the-service-validates-listen-addresses-before-starting-the-lazy-wrapper)
+- [NYM-VPN-REQ-00384 — Re-enabling is idempotent and self-heals from a finished or errored wrapper](./core-crypto-rpc-proxy/spec.md#requirement-nym-vpn-req-00384--re-enabling-is-idempotent-and-self-heals-from-a-finished-or-errored-wrapper)
+- [NYM-VPN-REQ-00385 — Exit gateway selection prefers the VPN's connected gateway when it supports SOCKS5](./core-crypto-rpc-proxy/spec.md#requirement-nym-vpn-req-00385--exit-gateway-selection-prefers-the-vpns-connected-gateway-when-it-supports-socks5)
+- [NYM-VPN-REQ-00386 — The SOCKS5 mixnet client is a separate, lazily-initialized identity](./core-crypto-rpc-proxy/spec.md#requirement-nym-vpn-req-00386--the-socks5-mixnet-client-is-a-separate-lazily-initialized-identity)
+- [NYM-VPN-REQ-00387 — Inbound connections are routed via the existing dVPN tunnel or a fresh mixnet tunnel by tunnel state](./core-crypto-rpc-proxy/spec.md#requirement-nym-vpn-req-00387--inbound-connections-are-routed-via-the-existing-dvpn-tunnel-or-a-fresh-mixnet-tunnel-by-tunnel-state)
+- [NYM-VPN-REQ-00388 — The mixnet backend shuts down to conserve bandwidth when idle or when the dVPN tunnel can carry the traffic](./core-crypto-rpc-proxy/spec.md#requirement-nym-vpn-req-00388--the-mixnet-backend-shuts-down-to-conserve-bandwidth-when-idle-or-when-the-dvpn-tunnel-can-carry-the-traffic)
+- [NYM-VPN-REQ-00389 — The active Network Requester rotates periodically without disrupting in-flight connections](./core-crypto-rpc-proxy/spec.md#requirement-nym-vpn-req-00389--the-active-network-requester-rotates-periodically-without-disrupting-in-flight-connections)
+- [NYM-VPN-REQ-00390 — An optional local HTTP RPC proxy fronts the SOCKS5 listener for clients that cannot use SOCKS5 directly](./core-crypto-rpc-proxy/spec.md#requirement-nym-vpn-req-00390--an-optional-local-http-rpc-proxy-fronts-the-socks5-listener-for-clients-that-cannot-use-socks5-directly)
+- [NYM-VPN-REQ-00391 — Service status and control are exposed consistently across the daemon, GRPC, and CLI](./core-crypto-rpc-proxy/spec.md#requirement-nym-vpn-req-00391--service-status-and-control-are-exposed-consistently-across-the-daemon-grpc-and-cli)
+
+### [core-deeplinks](./core-deeplinks/spec.md)
+
+This domain covers NymVPN's **deeplink handling**: the cross-cutting contract by which a user — and, cryptographically protected, their account mnemonic — crosses the boundary between the app and the Nym account website (`nym.com`) over the single custom URL scheme `nymvpn://`. It defines the URL/scheme contract shared by all three clients, the `DeeplinkKind`/`DeeplinkClient`/`GetDeeplinkParams`/ `AutologinResponse` type contract exported from `nym-vpn-lib-types`, the daemon command surface in `nym-vpn-lib` (`get_deeplink`, `get_autologin_deeplink`, `store_deeplink_account`), the resolution of outbound base URLs from signed discovery, and the two encrypted handshakes — the ephemeral-X25519 *import* used to link devices and create accounts, and the PIN-based *autologin handoff* used for renewals and account management.
+
+- [NYM-VPN-REQ-00480 — A single custom URL scheme is registered on every platform, with verified App Links on Android](./core-deeplinks/spec.md#requirement-nym-vpn-req-00480--a-single-custom-url-scheme-is-registered-on-every-platform-with-verified-app-links-on-android)
+- [NYM-VPN-REQ-00481 — The inbound URL surface is limited to defined login-return and account/payment-return links](./core-deeplinks/spec.md#requirement-nym-vpn-req-00481--the-inbound-url-surface-is-limited-to-defined-login-return-and-accountpayment-return-links)
+- [NYM-VPN-REQ-00482 — Deeplink kinds and clients form a fixed, projected type contract](./core-deeplinks/spec.md#requirement-nym-vpn-req-00482--deeplink-kinds-and-clients-form-a-fixed-projected-type-contract)
+- [NYM-VPN-REQ-00483 — Outbound base URLs are resolved from signed discovery, not hard-coded](./core-deeplinks/spec.md#requirement-nym-vpn-req-00483--outbound-base-urls-are-resolved-from-signed-discovery-not-hard-coded)
+- [NYM-VPN-REQ-00484 — The daemon owns the deeplink command surface](./core-deeplinks/spec.md#requirement-nym-vpn-req-00484--the-daemon-owns-the-deeplink-command-surface)
+- [NYM-VPN-REQ-00485 — Device linking imports a mnemonic via a single-use, expiring X25519 handshake](./core-deeplinks/spec.md#requirement-nym-vpn-req-00485--device-linking-imports-a-mnemonic-via-a-single-use-expiring-x25519-handshake)
+- [NYM-VPN-REQ-00489 — The import deeplink return window is bounded by a 300-second TTL](./core-deeplinks/spec.md#requirement-nym-vpn-req-00489--the-import-deeplink-return-window-is-bounded-by-a-300-second-ttl)
+- [NYM-VPN-REQ-00486 — Import dispatch stores or links the account by kind](./core-deeplinks/spec.md#requirement-nym-vpn-req-00486--import-dispatch-stores-or-links-the-account-by-kind)
+- [NYM-VPN-REQ-00487 — Autologin handoff encrypts the mnemonic under a generated PIN](./core-deeplinks/spec.md#requirement-nym-vpn-req-00487--autologin-handoff-encrypts-the-mnemonic-under-a-generated-pin)
+- [NYM-VPN-REQ-00488 — Platform receivers capture the callback and present the handoff consistently](./core-deeplinks/spec.md#requirement-nym-vpn-req-00488--platform-receivers-capture-the-callback-and-present-the-handoff-consistently)
+
+### [core-nym-diagnostic](./core-nym-diagnostic/spec.md)
+
+`nym-diagnostic` is the NymVPN self-test tool: it runs a battery of network and protocol checks against a chosen environment (`mainnet`, `sandbox` or `canary`) and emits a single pretty-printed JSON report on stdout. It ships as a standalone `nym-diagnostic` binary and is re-exported as a library so `nym-vpnc` can expose the identical `diagnostic run` / `diagnostic register` subcommands through the daemon, sharing the same argument types and report shapes. Desktop and mobile apps that surface a "run diagnostics" action ultimately invoke this crate's `DiagnosticHandler`.
+
+- [NYM-VPN-REQ-00400 — The CLI selects a network environment and dispatches to a JSON-reporting subcommand](./core-nym-diagnostic/spec.md#requirement-nym-vpn-req-00400--the-cli-selects-a-network-environment-and-dispatches-to-a-json-reporting-subcommand)
+- [NYM-VPN-REQ-00401 — The run command assembles independently skippable DNS, HTTP, gateway and hybrid-transport checks](./core-nym-diagnostic/spec.md#requirement-nym-vpn-req-00401--the-run-command-assembles-independently-skippable-dns-http-gateway-and-hybrid-transport-checks)
+- [NYM-VPN-REQ-00402 — The DNS diagnostic resolves configured hostnames through the system resolver and a fixed set of public nameservers](./core-nym-diagnostic/spec.md#requirement-nym-vpn-req-00402--the-dns-diagnostic-resolves-configured-hostnames-through-the-system-resolver-and-a-fixed-set-of-public-nameservers)
+- [NYM-VPN-REQ-00403 — The HTTP diagnostic checks NymVPN API health/skew/node-count and per-endpoint reachability, including domain-fronted variants](./core-nym-diagnostic/spec.md#requirement-nym-vpn-req-00403--the-http-diagnostic-checks-nymvpn-api-healthskewnode-count-and-per-endpoint-reachability-including-domain-fronted-variants)
+- [NYM-VPN-REQ-00404 — The gateway diagnostic runs a progressive TCP/WebSocket/protocol probe plus an independent LP handshake against one identified gateway](./core-nym-diagnostic/spec.md#requirement-nym-vpn-req-00404--the-gateway-diagnostic-runs-a-progressive-tcpwebsocketprotocol-probe-plus-an-independent-lp-handshake-against-one-identified-gateway)
+- [NYM-VPN-REQ-00405 — The hybrid-transport diagnostic verifies reachability of Google's CTAP2.2 caBLE relay with routing-id proof, not just a 101 response](./core-nym-diagnostic/spec.md#requirement-nym-vpn-req-00405--the-hybrid-transport-diagnostic-verifies-reachability-of-googles-ctap22-cable-relay-with-routing-id-proof-not-just-a-101-response)
+- [NYM-VPN-REQ-00406 — The register command performs a real dVPN registration over the mixnet or LP, spending a credential from an on-disk database](./core-nym-diagnostic/spec.md#requirement-nym-vpn-req-00406--the-register-command-performs-a-real-dvpn-registration-over-the-mixnet-or-lp-spending-a-credential-from-an-on-disk-database)
+- [NYM-VPN-REQ-00407 — The WireGuard ping test validates the registered tunnel with address-family-aware ICMP echoes](./core-nym-diagnostic/spec.md#requirement-nym-vpn-req-00407--the-wireguard-ping-test-validates-the-registered-tunnel-with-address-family-aware-icmp-echoes)
 
 ### [core-nym-favorites](./core-nym-favorites/spec.md)
 
@@ -23,6 +73,111 @@ The `nym-gateway-selectors` crate (formerly `nym-favorites`) persists user gatew
 - [NYM-VPN-REQ-00067 — Recording a recent connection maintains a most-recent-first queue per tunnel type](./core-nym-favorites/spec.md#requirement-nym-vpn-req-00067--recording-a-recent-connection-maintains-a-most-recent-first-queue-per-tunnel-type)
 - [NYM-VPN-REQ-00068 — Recent gateways are resolved against the live gateway directory](./core-nym-favorites/spec.md#requirement-nym-vpn-req-00068--recent-gateways-are-resolved-against-the-live-gateway-directory)
 - [NYM-VPN-REQ-00069 — Persistence uses JSON files with logged, non-panicking failures](./core-nym-favorites/spec.md#requirement-nym-vpn-req-00069--persistence-uses-json-files-with-logged-non-panicking-failures)
+
+### [core-nym-vpn-account-controller](./core-nym-vpn-account-controller/spec.md)
+
+The `nym-vpn-account-controller` crate owns the lifecycle of the user's Nym VPN account inside the daemon: it loads the stored account, device keys and cached account summary, runs a state machine that tracks whether the account is offline, syncing, logged out, ready to connect, decentralised, pending a subscription or in error, and exposes that state to the rest of the client through a watch channel, a broadcast event channel and a command channel. It also installs the correct credential fetcher on the bandwidth controller, lazily connects a signing Nyxd RPC client for decentralised accounts, and implements the encrypted deeplink handshake used to import a mnemonic from external sign-in services. It is consumed by `nym-vpn-lib`'s VPN service, the `nym-vpn-lib-uniffi` bindings, and the crate's own integration tests.
+
+- [NYM-VPN-REQ-00117 — Controller construction loads persisted state and selects an initial state from connectivity](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00117--controller-construction-loads-persisted-state-and-selects-an-initial-state-from-connectivity)
+- [NYM-VPN-REQ-00118 — Controller exposes command, state, event and key-storage handles](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00118--controller-exposes-command-state-event-and-key-storage-handles)
+- [NYM-VPN-REQ-00119 — Run loop drives the state machine and publishes transitions](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00119--run-loop-drives-the-state-machine-and-publishes-transitions)
+- [NYM-VPN-REQ-00120 — State receiver reports current state and waits for a connectable state](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00120--state-receiver-reports-current-state-and-waits-for-a-connectable-state)
+- [NYM-VPN-REQ-00121 — Controller events are broadcast on a bounded channel with lossy delivery](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00121--controller-events-are-broadcast-on-a-bounded-channel-with-lossy-delivery)
+- [NYM-VPN-REQ-00122 — Deeplinks are created with a fresh keypair and a five-minute lifetime](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00122--deeplinks-are-created-with-a-fresh-keypair-and-a-five-minute-lifetime)
+- [NYM-VPN-REQ-00123 — Autologin deeplinks encrypt the mnemonic under a generated PIN](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00123--autologin-deeplinks-encrypt-the-mnemonic-under-a-generated-pin)
+- [NYM-VPN-REQ-00124 — Deeplink callback URLs are decrypted into a single-use mnemonic](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00124--deeplink-callback-urls-are-decrypted-into-a-single-use-mnemonic)
+- [NYM-VPN-REQ-00125 — Nyxd RPC client connects lazily and idempotently from a mnemonic](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00125--nyxd-rpc-client-connects-lazily-and-idempotently-from-a-mnemonic)
+- [NYM-VPN-REQ-00126 — Credential fetcher installed on the bandwidth controller tracks the account mode](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00126--credential-fetcher-installed-on-the-bandwidth-controller-tracks-the-account-mode)
+- [NYM-VPN-REQ-00127 — Firewall state pauses and resumes the VPN-API credential fetcher](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00127--firewall-state-pauses-and-resumes-the-vpn-api-credential-fetcher)
+- [NYM-VPN-REQ-00128 — Account summary is cached in memory and persisted best-effort](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00128--account-summary-is-cached-in-memory-and-persisted-best-effort)
+- [NYM-VPN-REQ-00129 — Controller setup failures are reported through a typed error enum](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00129--controller-setup-failures-are-reported-through-a-typed-error-enum)
+- [NYM-VPN-REQ-00130 — Command sender turns method calls into request/response commands](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00130--command-sender-turns-method-calls-into-requestresponse-commands)
+- [NYM-VPN-REQ-00131 — Every state handler reacts to shutdown, connectivity and firewall commands](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00131--every-state-handler-reacts-to-shutdown-connectivity-and-firewall-commands)
+- [NYM-VPN-REQ-00132 — Syncing fetches the account summary and validates it locally](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00132--syncing-fetches-the-account-summary-and-validates-it-locally)
+- [NYM-VPN-REQ-00133 — Steady states route commands and schedule periodic re-sync](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00133--steady-states-route-commands-and-schedule-periodic-re-sync)
+- [NYM-VPN-REQ-00134 — Storage task executes account storage operations](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00134--storage-task-executes-account-storage-operations)
+- [NYM-VPN-REQ-00135 — Account file cleanup removes VPN and mixnet artefacts from the data directory](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00135--account-file-cleanup-removes-vpn-and-mixnet-artefacts-from-the-data-directory)
+- [NYM-VPN-REQ-00470 — StoreAccount and CreateAccount validate the mnemonic and persist a registered device](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00470--storeaccount-and-createaccount-validate-the-mnemonic-and-persist-a-registered-device)
+- [NYM-VPN-REQ-00471 — ForgetAccount tears down device registration, keys, files and bandwidth state before clearing storage](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00471--forgetaccount-tears-down-device-registration-keys-files-and-bandwidth-state-before-clearing-storage)
+- [NYM-VPN-REQ-00472 — RegisterAccount and LinkAccount extend or attach an account without changing local storage](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00472--registeraccount-and-linkaccount-extend-or-attach-an-account-without-changing-local-storage)
+- [NYM-VPN-REQ-00473 — ResetDeviceIdentity invalidates the cached summary and fetcher; RotateKeys only rotates WireGuard keys](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00473--resetdeviceidentity-invalidates-the-cached-summary-and-fetcher-rotatekeys-only-rotates-wireguard-keys)
+- [NYM-VPN-REQ-00474 — Canonical account identity resolution and PrivyLink deeplinks depend on the stored account mode](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00474--canonical-account-identity-resolution-and-privylink-deeplinks-depend-on-the-stored-account-mode)
+- [NYM-VPN-REQ-00475 — Decentralised ticketbook acquisition installs and unconditionally clears the Nyxd fetcher](./core-nym-vpn-account-controller/spec.md#requirement-nym-vpn-req-00475--decentralised-ticketbook-acquisition-installs-and-unconditionally-clears-the-nyxd-fetcher)
+
+### [core-nym-vpn-api-client](./core-nym-vpn-api-client/spec.md)
+
+The `nym-vpn-api-client` crate is the typed HTTP client for the NymVPN backend API (`/public/v1/...`). It builds a domain-fronting-capable HTTP client from one or more API URLs, signs account and device JWTs for authorised account, device, zk-nym, free-pass, subscription and usage endpoints, fetches the public gateway directory, well-known network discovery documents, health, geo-IP and zk-nym ticketbook material, and tracks the clock skew between the device and the API server so that JWT timestamps stay valid when the local clock is wrong. It also exposes URL-to-socket-address resolution helpers, the request/response data types, and the account/device signing primitives consumed directly by `nym-gateway-directory`, `nym-vpn-account-controller`, `nym-vpn-network-config`, `nym-vpn-credential-fetcher`, `nym-vpn-lib`, `nym-vpn-lib-types`, `nym-vpn-lib-uniffi`, `nym-diagnostic` and the `test-manager` crate.
+
+- [NYM-VPN-REQ-00150 — The client is constructed over a fronting-aware HTTP client with a fixed timeout](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00150--the-client-is-constructed-over-a-fronting-aware-http-client-with-a-fixed-timeout)
+- [NYM-VPN-REQ-00151 — Network API URL descriptors are converted to HTTP client URLs](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00151--network-api-url-descriptors-are-converted-to-http-client-urls)
+- [NYM-VPN-REQ-00152 — Authorised requests carry account and device JWTs and are retried once after time synchronisation](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00152--authorised-requests-carry-account-and-device-jwts-and-are-retried-once-after-time-synchronisation)
+- [NYM-VPN-REQ-00153 — Public directory and discovery endpoints are fetched without authentication](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00153--public-directory-and-discovery-endpoints-are-fetched-without-authentication)
+- [NYM-VPN-REQ-00154 — Account registration and linking build platform-specific request bodies](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00154--account-registration-and-linking-build-platform-specific-request-bodies)
+- [NYM-VPN-REQ-00155 — Device lifecycle operations use PATCH for status changes and removal](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00155--device-lifecycle-operations-use-patch-for-status-changes-and-removal)
+- [NYM-VPN-REQ-00156 — Clock skew against the API server is cached, refreshed and invalidated](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00156--clock-skew-against-the-api-server-is-cached-refreshed-and-invalidated)
+- [NYM-VPN-REQ-00157 — JWTs are signed in the NymVPN-specific ES256K or ECDSA format](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00157--jwts-are-signed-in-the-nymvpn-specific-es256k-or-ecdsa-format)
+- [NYM-VPN-REQ-00158 — URLs are resolved to socket addresses limited to one IPv4 and one IPv6 address](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00158--urls-are-resolved-to-socket-addresses-limited-to-one-ipv4-and-one-ipv6-address)
+- [NYM-VPN-REQ-00159 — Errors wrap the HTTP failure and expose structured backend errors](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00159--errors-wrap-the-http-failure-and-expose-structured-backend-errors)
+- [NYM-VPN-REQ-00160 — Account summary and gateway response types derive client-facing state](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00160--account-summary-and-gateway-response-types-derive-client-facing-state)
+- [NYM-VPN-REQ-00161 — Accounts are derived from a mnemonic and classify remote time skew](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00161--accounts-are-derived-from-a-mnemonic-and-classify-remote-time-skew)
+- [NYM-VPN-REQ-00162 — Devices sign with an ed25519 key over a SHA-256 digest](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00162--devices-sign-with-an-ed25519-key-over-a-sha-256-digest)
+- [NYM-VPN-REQ-00163 — Resolver overrides pre-resolve API and front domains in parallel](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00163--resolver-overrides-pre-resolve-api-and-front-domains-in-parallel)
+- [NYM-VPN-REQ-00164 — Remaining account, free-pass, subscription and zk-nym endpoints map to fixed paths and authorization](./core-nym-vpn-api-client/spec.md#requirement-nym-vpn-req-00164--remaining-account-free-pass-subscription-and-zk-nym-endpoints-map-to-fixed-paths-and-authorization)
+
+### [core-nym-vpn-credential-fetcher](./core-nym-vpn-credential-fetcher/spec.md)
+
+`nym-vpn-credential-fetcher` provides the storage-free fetcher that the external `BandwidthController` (the ecash credential owner from the nym monorepo's `nym-bandwidth-controller` crate) drives to acquire zk-nym ticketbooks and the global signing materials needed to spend them. Its `VpnApiCredentialFetcher` implements the `CredentialFetcher` and `CredentialPublicDataFetcher` traits against the Nym VPN API: it posts zk-nym withdrawal requests, polls until the API finishes issuing them, and unblinds and aggregates the returned wallet shares into an `IssuedTicketBook` — or, when the API instead reports the account in upgrade mode, decodes an upgrade-mode JWT and returns that instead of a ticketbook. This is the emergency/fair-use fallback path, distinct from the separate free-trial access pass described for gateway operators, which is enforced entirely at the gateway and has no counterpart in this crate. The fetcher performs no persistence of the credentials it produces — the `BandwidthController` is the sole writer of ticketbook storage — but keeps its own private SQLite journal of in-flight zk-nym requests so a partially completed issuance can be resumed after a restart instead of abandoned.
+
+- [NYM-VPN-REQ-00415 — The VPN-API fetcher is bound to one account and device and owns a private request journal](./core-nym-vpn-credential-fetcher/spec.md#requirement-nym-vpn-req-00415--the-vpn-api-fetcher-is-bound-to-one-account-and-device-and-owns-a-private-request-journal)
+- [NYM-VPN-REQ-00416 — Pause and resume gate every trait call without ever failing them](./core-nym-vpn-credential-fetcher/spec.md#requirement-nym-vpn-req-00416--pause-and-resume-gate-every-trait-call-without-ever-failing-them)
+- [NYM-VPN-REQ-00417 — Ticketbook issuance resumes a matching pending request before creating a new one](./core-nym-vpn-credential-fetcher/spec.md#requirement-nym-vpn-req-00417--ticketbook-issuance-resumes-a-matching-pending-request-before-creating-a-new-one)
+- [NYM-VPN-REQ-00418 — A new zk-nym request is journaled before polling begins](./core-nym-vpn-credential-fetcher/spec.md#requirement-nym-vpn-req-00418--a-new-zk-nym-request-is-journaled-before-polling-begins)
+- [NYM-VPN-REQ-00419 — Polling waits at a fixed cadence and times out as a retryable error](./core-nym-vpn-credential-fetcher/spec.md#requirement-nym-vpn-req-00419--polling-waits-at-a-fixed-cadence-and-times-out-as-a-retryable-error)
+- [NYM-VPN-REQ-00420 — Finalization converts VPN-API status into a ticketbook, an upgrade-mode token, or a terminal error](./core-nym-vpn-credential-fetcher/spec.md#requirement-nym-vpn-req-00420--finalization-converts-vpn-api-status-into-a-ticketbook-an-upgrade-mode-token-or-a-terminal-error)
+- [NYM-VPN-REQ-00421 — Ticketbook unblinding and the signing material it needs are cached per epoch](./core-nym-vpn-credential-fetcher/spec.md#requirement-nym-vpn-req-00421--ticketbook-unblinding-and-the-signing-material-it-needs-are-cached-per-epoch)
+- [NYM-VPN-REQ-00422 — Transient failures are retried with capped exponential backoff; answered API errors are terminal](./core-nym-vpn-credential-fetcher/spec.md#requirement-nym-vpn-req-00422--transient-failures-are-retried-with-capped-exponential-backoff-answered-api-errors-are-terminal)
+- [NYM-VPN-REQ-00423 — The fetcher's error kind lets the controller branch without knowing its concrete error type](./core-nym-vpn-credential-fetcher/spec.md#requirement-nym-vpn-req-00423--the-fetchers-error-kind-lets-the-controller-branch-without-knowing-its-concrete-error-type)
+- [NYM-VPN-REQ-00424 — Cleanup closes the request journal; reset deletes it](./core-nym-vpn-credential-fetcher/spec.md#requirement-nym-vpn-req-00424--cleanup-closes-the-request-journal-reset-deletes-it)
+- [NYM-VPN-REQ-00425 — The pending-request journal is a permissioned, migrated SQLite store that purges stale entries](./core-nym-vpn-credential-fetcher/spec.md#requirement-nym-vpn-req-00425--the-pending-request-journal-is-a-permissioned-migrated-sqlite-store-that-purges-stale-entries)
+
+### [core-nym-vpn-lib](./core-nym-vpn-lib/spec.md)
+
+The `nym-vpn-lib` domain covers the crate-root support modules of the core Nym VPN library: platform-specific path resolution and directory hardening for the daemon, tracing subscriber and log-file lifecycle setup, Sentry crash reporting, the on-disk account and device-key storage facade, refreshing gateway and topology caches when the network environment changes, the WireGuard bandwidth monitor that keeps gateway allowances topped up, the metadata-path health signal shared with connectivity probes, the DNS filter decision types used by the ad-blocker, and the Privy account derivation message. These modules are consumed by the `nym-vpnd` service layer, the tunnel state machine, the UniFFI bindings for mobile, and the desktop Tauri app.
+
+- [NYM-VPN-REQ-00191 — Daemon paths are resolved from environment variables with platform defaults and hardened on creation](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00191--daemon-paths-are-resolved-from-environment-variables-with-platform-defaults-and-hardened-on-creation)
+- [NYM-VPN-REQ-00192 — The tracing subscriber is assembled from logging options](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00192--the-tracing-subscriber-is-assembled-from-logging-options)
+- [NYM-VPN-REQ-00193 — The log file can be cleared on demand while the subscriber keeps running](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00193--the-log-file-can-be-cleared-on-demand-while-the-subscriber-keeps-running)
+- [NYM-VPN-REQ-00194 — Sentry is initialised only when a DSN is configured](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00194--sentry-is-initialised-only-when-a-dsn-is-configured)
+- [NYM-VPN-REQ-00195 — On-disk client storage composes device keys, mnemonic, and account summary stores](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00195--on-disk-client-storage-composes-device-keys-mnemonic-and-account-summary-stores)
+- [NYM-VPN-REQ-00196 — Gateway client is repointed when the network environment changes](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00196--gateway-client-is-repointed-when-the-network-environment-changes)
+- [NYM-VPN-REQ-00197 — Metadata-path health records dual-leg bandwidth success and gates probe teardown](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00197--metadata-path-health-records-dual-leg-bandwidth-success-and-gates-probe-teardown)
+- [NYM-VPN-REQ-00198 — The bandwidth monitor selects a metadata or legacy authenticator client per gateway](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00198--the-bandwidth-monitor-selects-a-metadata-or-legacy-authenticator-client-per-gateway)
+- [NYM-VPN-REQ-00199 — The bandwidth check interval adapts to the observed depletion rate](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00199--the-bandwidth-check-interval-adapts-to-the-observed-depletion-rate)
+- [NYM-VPN-REQ-00200 — Bandwidth query errors and top-up failures decide whether the tunnel is torn down](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00200--bandwidth-query-errors-and-top-up-failures-decide-whether-the-tunnel-is-torn-down)
+- [NYM-VPN-REQ-00201 — Upgrade mode status from the gateway controls whether a zk-nym top-up is attempted](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00201--upgrade-mode-status-from-the-gateway-controls-whether-a-zk-nym-top-up-is-attempted)
+- [NYM-VPN-REQ-00202 — Crate-level defaults and helpers are fixed constants](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00202--crate-level-defaults-and-helpers-are-fixed-constants)
+- [NYM-VPN-REQ-00476 — The bandwidth monitor wires one independent metadata client per gateway leg, bound to that gateway's own tunnel-private address](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00476--the-bandwidth-monitor-wires-one-independent-metadata-client-per-gateway-leg-bound-to-that-gateways-own-tunnel-private-address)
+- [NYM-VPN-REQ-00477 — A bandwidth top-up spends exactly one ecash ticket at the skew-corrected time](./core-nym-vpn-lib/spec.md#requirement-nym-vpn-req-00477--a-bandwidth-top-up-spends-exactly-one-ecash-ticket-at-the-skew-corrected-time)
+
+### [core-nym-vpn-proto](./core-nym-vpn-proto/spec.md)
+
+The `nym-vpn-proto` crate is the wire contract between the Nym VPN daemon (`nym-vpnd`) and its local clients. It compiles `proto/nym_vpn_service.proto` into Rust gRPC/prost types at build time and exposes them under the `proto` module. Behind the `conversions` feature it maps those generated types to and from the shared `nym-vpn-lib-types` domain types, and behind the `rpc_client` feature it provides `RpcClient`, a typed asynchronous wrapper around the generated `NymVpnServiceClient` that connects over the platform IPC socket, performs every daemon RPC, and normalises transport, RPC status, and conversion failures into a single `Error` enum. It is consumed with the `rpc_client` feature by the `nym-vpnc` CLI, the desktop Tauri application (`nym-vpn-app/src-tauri`), the macOS-only UniFFI RPC wrapper in `nym-vpn-lib-uniffi/src/rpc.rs`, the test manager and the test runner; the `nym-vpnd` daemon itself depends on it with only the `conversions` feature to serve the generated `proto` types.
+
+- [NYM-VPN-REQ-00203 — Generated protocol types are exposed behind feature gates](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00203--generated-protocol-types-are-exposed-behind-feature-gates)
+- [NYM-VPN-REQ-00204 — RpcClient connects to the daemon over the platform IPC socket](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00204--rpcclient-connects-to-the-daemon-over-the-platform-ipc-socket)
+- [NYM-VPN-REQ-00205 — Service info and configuration are retrieved and decoded into domain types](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00205--service-info-and-configuration-are-retrieved-and-decoded-into-domain-types)
+- [NYM-VPN-REQ-00206 — Entry and exit points are set through proto node conversions](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00206--entry-and-exit-points-are-set-through-proto-node-conversions)
+- [NYM-VPN-REQ-00207 — Boolean daemon settings are forwarded as bare booleans](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00207--boolean-daemon-settings-are-forwarded-as-bare-booleans)
+- [NYM-VPN-REQ-00208 — Structured settings are converted to proto request messages](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00208--structured-settings-are-converted-to-proto-request-messages)
+- [NYM-VPN-REQ-00209 — Read-only daemon queries decode compatibility, flag and list payloads](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00209--read-only-daemon-queries-decode-compatibility-flag-and-list-payloads)
+- [NYM-VPN-REQ-00210 — Tunnel lifecycle commands and state are proxied to the daemon](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00210--tunnel-lifecycle-commands-and-state-are-proxied-to-the-daemon)
+- [NYM-VPN-REQ-00211 — Failures are normalised into a single Error enum](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00211--failures-are-normalised-into-a-single-error-enum)
+- [NYM-VPN-REQ-00212 — Platform-specific RPCs are compiled only for their targets](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00212--platform-specific-rpcs-are-compiled-only-for-their-targets)
+- [NYM-VPN-REQ-00213 — Consumers reach RpcClient through Cargo features](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00213--consumers-reach-rpcclient-through-cargo-features)
+- [NYM-VPN-REQ-00214 — Conversions map proto messages to domain types and report failures as ConversionError](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00214--conversions-map-proto-messages-to-domain-types-and-report-failures-as-conversionerror)
+- [NYM-VPN-REQ-00215 — Account, device and credential RPCs decode optional payloads](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00215--account-device-and-credential-rpcs-decode-optional-payloads)
+- [NYM-VPN-REQ-00216 — Gateway listing RPCs decode every gateway or fail](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00216--gateway-listing-rpcs-decode-every-gateway-or-fail)
+- [NYM-VPN-REQ-00217 — Auxiliary daemon services are driven through typed request builders](./core-nym-vpn-proto/spec.md#requirement-nym-vpn-req-00217--auxiliary-daemon-services-are-driven-through-typed-request-builders)
 
 ### [core-secure-dns](./core-secure-dns/spec.md)
 
