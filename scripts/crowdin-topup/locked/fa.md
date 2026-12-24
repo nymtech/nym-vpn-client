@@ -1,5 +1,5 @@
 ## Locked renderings (fa)
-- bridge → **پل / پل‌ها**
+- bridge → **بریج / بریج‌ها** (translator, 2026-12-24; never پل)
 - Disguise your traffic → **پنهان‌سازی ترافیک** (quoted «پنهان‌سازی ترافیک»)
 - Disguise your Nym connection → **پنهان‌سازی اتصال Nym**
 - Anti-censorship (settings) → **ضد سانسور** (تنظیمات ضد سانسور; approved)
@@ -16,11 +16,11 @@
 
 ## Locked renderings (fa)
 - pin (transport) → **انتخاب دستی** (verb: … را دستی انتخاب کنید)
-- bridge transport → **پروتکل انتقال پل**; transport → **پروتکل انتقال**; Android "protocol" → **پروتکل**
-- QUIC / TLS / SSH → unchanged; option descriptions → "همیشه از QUIC استفاده می‌کند." (matches 11-16 "همیشه از پل استفاده می‌کند.")
+- bridge transport → **پروتکل انتقالی بریج**; transport → **پروتکل انتقالی** (translator, 2026-12-24); Android "protocol" → **پروتکل**
+- QUIC / TLS / SSH → unchanged; option descriptions → "همیشه از QUIC استفاده می‌کند." (matches 11-16 "همیشه از بریج استفاده می‌کند.")
 - Your troubleshooting detail → **جزئیات تشخیصی شما**
 - Your app errors & crashes (quoted) → **«خطاها و خرابی‌های برنامه شما»**
-- Auto → **«خودکار»**; bridge → **پل**; redeem → **فعال‌سازی**; Geo-exclusion → **استثنای جغرافیایی** (11-16)
+- Auto → **«خودکار»**; bridge → **بریج**; redeem → **فعال‌سازی**; Geo-exclusion → **استثنای جغرافیایی** (11-16)
 - credentials → **گواهی‌های اتصالِ ناشناس** (KB model, 11-16)
 - zk-nyms → **zk-nyms** (Latin)
 - Kill switch → **کلید قطع اضطراری** (live; DeepL's کِل سوییچ rejected)

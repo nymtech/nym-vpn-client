@@ -17,7 +17,8 @@
 
 ## Locked renderings (ar)
 - pin (transport) → **اختيار يدوي** (verb: اختر … يدويًا)
-- bridge transport → **بروتوكول نقل الجسر**; transport → **بروتوكول النقل**; Android "protocol" → **البروتوكول**
+- Mixnet → **Mixnet** (Latin, never by meaning; Mixnet mode → **وضع Mixnet**) (translator, 2026-12-24)
+- bridge transport, transport → **بروتوكول النقل** (translator, 2026-12-24); Android "protocol" → **البروتوكول**
 - QUIC / TLS / SSH → unchanged; option descriptions → "استخدام QUIC دائمًا." (matches 11-16 "استخدام جسر دائمًا.")
 - Your troubleshooting detail → **تفاصيل التشخيص الخاصة بك**
 - Your app errors & crashes (quoted) → **«أخطاء التطبيق وأعطاله»**

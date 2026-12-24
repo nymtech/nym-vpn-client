@@ -8,7 +8,7 @@ The shared copy is `nym-crowdin-translate/references/nym-translation-rulebook.md
 
 1. **Word choices come from the Crowdin glossary** (Nym Glossary 566170). It overrides approved strings, earlier runs and your own preference. Where a concept has no term in your language yet, use the established live rendering. *(2026-12-16)*
 2. **This rule book comes next**, then approved live strings, then your own judgement.
-3. **Language questions belong to the native translators**, not to us. The German, Hindi, Brazilian Portuguese, Russian and Turkish translators answered on 2026-12-22; their answers are in rule 13, the glossary and the locks. Still open: French register, Russian "Mixnet mode" («режим Mixnet» or with «микснет»), and "mixnet" script and "Bridge transport" wording in the other languages. Until a translator answers, leave the live strings as they are: don't switch them either way. *(2026-12-22)*
+3. **Language questions belong to the native translators**, not to us. The Arabic, Bengali, Brazilian Portuguese, German, Hindi, Persian, Russian and Turkish translators have answered; their answers are in rule 13, the glossary and the locks. Still open: French register, Russian "Mixnet mode" («режим Mixnet» or with «микснет»), and "mixnet" script and "Bridge transport" wording in the other languages. Until a translator answers, leave the live strings as they are: don't switch them either way. *(2026-12-24)*
 
 ## 2. Human translations
 
@@ -40,7 +40,9 @@ The shared copy is `nym-crowdin-translate/references/nym-translation-rulebook.md
     | Hindi | आप | आप |
     | Turkish | siz | siz |
     | Simplified Chinese | 您 | 您 |
-    | Arabic | formal | formal |
+    | Arabic | neutral, modern MSA | neutral, modern MSA |
+    | Persian | شما | شما |
+    | Bengali | আপনি | আপনি |
     | Japanese | polite | polite |
 
     French register is with the translators (rule 3).
