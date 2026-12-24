@@ -2,13 +2,109 @@
 
 # NymVPN Specification Index
 
-2 specs, 11 requirements, grouped by concern (see the naming convention in `openspec/config.yaml`). Each link jumps to the requirement heading inside its spec.
+7 specs, 68 requirements, grouped by concern (see the naming convention in `openspec/config.yaml`). Each link jumps to the requirement heading inside its spec.
 
 ## Contents
 
+- [apps](#apps)
+  - [windows](#windows)
+    - [apps-windows-service](#apps-windows-service)
+    - [apps-windows-winfw](#apps-windows-winfw)
+  - [shared](#shared)
+    - [apps-nym-socks5-proxy](#apps-nym-socks5-proxy)
+    - [apps-nym-vpnc](#apps-nym-vpnc)
+    - [apps-nym-vpnd](#apps-nym-vpnd)
 - [core](#core)
   - [core-nym-favorites](#core-nym-favorites)
   - [core-secure-dns](#core-secure-dns)
+
+## apps
+
+### windows
+
+#### [apps-windows-service](./apps-windows-service/spec.md)
+
+This spec covers the Windows-specific behaviour of running the `nym-vpnd` daemon as a Windows service: the Service Control Manager (SCM) dispatcher entry point, SCM control handling, status reporting and its accepted-controls state machine, service-specific exit codes, and the install/uninstall/start lifecycle of the `nym-vpnd` Windows service together with the split tunnel driver service. Daemon behaviour common to all platforms and run modes — argument parsing, configuration loading, network environment setup, and the standalone signal-driven run loop — is specified in `nym-vpnd`; this spec references those requirements by title rather than restating them, and states explicitly where the Windows service run path diverges from `run_standalone`.
+
+- [NYM-VPN-REQ-00344 — The service dispatcher entry point bridges the SCM to the async runtime](./apps-windows-service/spec.md#requirement-nym-vpn-req-00344--the-service-dispatcher-entry-point-bridges-the-scm-to-the-async-runtime)
+- [NYM-VPN-REQ-00345 — The SCM control callback bridges synchronously to an async event processor](./apps-windows-service/spec.md#requirement-nym-vpn-req-00345--the-scm-control-callback-bridges-synchronously-to-an-async-event-processor)
+- [NYM-VPN-REQ-00346 — Service status transitions maintain a monotonic checkpoint and state-dependent accepted controls](./apps-windows-service/spec.md#requirement-nym-vpn-req-00346--service-status-transitions-maintain-a-monotonic-checkpoint-and-state-dependent-accepted-controls)
+- [NYM-VPN-REQ-00347 — Service-specific exit codes distinguish startup failure modes from a normal exit](./apps-windows-service/spec.md#requirement-nym-vpn-req-00347--service-specific-exit-codes-distinguish-startup-failure-modes-from-a-normal-exit)
+- [NYM-VPN-REQ-00348 — Installing the Windows service excludes it from Windows Error Reporting and configures recovery actions, dependencies, and a system identity](./apps-windows-service/spec.md#requirement-nym-vpn-req-00348--installing-the-windows-service-excludes-it-from-windows-error-reporting-and-configures-recovery-actions-dependencies-and-a-system-identity)
+- [NYM-VPN-REQ-00349 — Uninstalling the Windows service is idempotent and waits for removal](./apps-windows-service/spec.md#requirement-nym-vpn-req-00349--uninstalling-the-windows-service-is-idempotent-and-waits-for-removal)
+- [NYM-VPN-REQ-00350 — Starting the Windows service waits for it to reach the running state](./apps-windows-service/spec.md#requirement-nym-vpn-req-00350--starting-the-windows-service-waits-for-it-to-reach-the-running-state)
+- [NYM-VPN-REQ-00351 — The service run path omits directory creation and signal handlers and sources its shutdown token from shared state](./apps-windows-service/spec.md#requirement-nym-vpn-req-00351--the-service-run-path-omits-directory-creation-and-signal-handlers-and-sources-its-shutdown-token-from-shared-state)
+
+#### [apps-windows-winfw](./apps-windows-winfw/spec.md)
+
+`winfw` is the Windows Filtering Platform (WFP) firewall engine for the Nym VPN client on Windows. It compiles to a native DLL (`winfw.dll`) that exposes a small, stable `extern "C"` `__stdcall` API (declared in `winfw.h`, exported via `winfw.def`) for installing, transitioning between, and tearing down the WFP providers, sublayers, and filters that implement the client's network policies — connecting, connected, and blocked. Internally it composes named `IFirewallRule` implementations into a ruleset, installs them transactionally through a `SessionController`, and tracks enough state to revert to a known checkpoint or fully purge its objects. The API is consumed by the `nym-firewall` Rust crate's Windows FFI bindings and by a standalone CLI test harness under `src/extras/cli`.
+
+- [NYM-VPN-REQ-00352 — FwContext is constructed exactly once per process and rejects re-initialization](./apps-windows-winfw/spec.md#requirement-nym-vpn-req-00352--fwcontext-is-constructed-exactly-once-per-process-and-rejects-re-initialization)
+- [NYM-VPN-REQ-00353 — The "connecting" policy composes net-blocking, settings, relay, and tunnel-interface rules](./apps-windows-winfw/spec.md#requirement-nym-vpn-req-00353--the-connecting-policy-composes-net-blocking-settings-relay-and-tunnel-interface-rules)
+- [NYM-VPN-REQ-00354 — The "connected" policy composes DNS resolver, relay, and tunnel-interface rules](./apps-windows-winfw/spec.md#requirement-nym-vpn-req-00354--the-connected-policy-composes-dns-resolver-relay-and-tunnel-interface-rules)
+- [NYM-VPN-REQ-00355 — The "blocked" policy composes net-blocking, settings, and allowed-endpoint rules only](./apps-windows-winfw/spec.md#requirement-nym-vpn-req-00355--the-blocked-policy-composes-net-blocking-settings-and-allowed-endpoint-rules-only)
+- [NYM-VPN-REQ-00356 — Policy changes are applied atomically with typed status codes](./apps-windows-winfw/spec.md#requirement-nym-vpn-req-00356--policy-changes-are-applied-atomically-with-typed-status-codes)
+- [NYM-VPN-REQ-00357 — Deinitialization either resets the firewall or installs a persistent blocking policy](./apps-windows-winfw/spec.md#requirement-nym-vpn-req-00357--deinitialization-either-resets-the-firewall-or-installs-a-persistent-blocking-policy)
+- [NYM-VPN-REQ-00358 — SessionController enforces transactional discipline and checkpoint/revert bookkeeping](./apps-windows-winfw/spec.md#requirement-nym-vpn-req-00358--sessioncontroller-enforces-transactional-discipline-and-checkpointrevert-bookkeeping)
+- [NYM-VPN-REQ-00359 — MullvadGuids assigns stable identifiers that ObjectPurger uses to select the right objects](./apps-windows-winfw/spec.md#requirement-nym-vpn-req-00359--mullvadguids-assigns-stable-identifiers-that-objectpurger-uses-to-select-the-right-objects)
+- [NYM-VPN-REQ-00360 — Firewall rules install matched IPv4/IPv6 filter pairs into the correct WFP sublayer](./apps-windows-winfw/spec.md#requirement-nym-vpn-req-00360--firewall-rules-install-matched-ipv4ipv6-filter-pairs-into-the-correct-wfp-sublayer)
+- [NYM-VPN-REQ-00361 — The winfw C ABI is the sole contract for Rust and CLI consumers](./apps-windows-winfw/spec.md#requirement-nym-vpn-req-00361--the-winfw-c-abi-is-the-sole-contract-for-rust-and-cli-consumers)
+
+### shared
+
+#### [apps-nym-socks5-proxy](./apps-nym-socks5-proxy/spec.md)
+
+The `nym-socks5-proxy` crate is a SOCKS5 proxy that runs as a subprocess of the `nym-vpnd` daemon (spawned from `nym-vpn-lib`'s `socks5_proxy` module). It receives a `ProxyConfig` and subsequent control messages from the daemon as newline-delimited JSON on stdin, reports back with `ProxyMessage` lines on stdout, and listens for SOCKS5 TCP CONNECT requests on loopback. For each request it decides whether the destination should bypass the VPN tunnel via the host's default interface (geo-exclusion of selected countries such as CN and RU, by domain suffix or by IP range), be carried through the VPN tunnel, or be rejected because no tunnel can reach it. Geo-exclusion data files are seeded from built-in copies and refreshed periodically through `nym-file-updater`. The wire types are shared with the daemon through the `nym-socks5-proxy-ipc` crate.
+
+- [NYM-VPN-REQ-00104 — Process bootstraps from a Configure message on stdin](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00104--process-bootstraps-from-a-configure-message-on-stdin)
+- [NYM-VPN-REQ-00105 — Logs are written to a file under the configured log directory](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00105--logs-are-written-to-a-file-under-the-configured-log-directory)
+- [NYM-VPN-REQ-00106 — Runtime daemon messages are handled line by line](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00106--runtime-daemon-messages-are-handled-line-by-line)
+- [NYM-VPN-REQ-00107 — Shutdown is triggered by daemon, stdin, or signal](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00107--shutdown-is-triggered-by-daemon-stdin-or-signal)
+- [NYM-VPN-REQ-00108 — SOCKS5 listener binds to loopback on the configured port](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00108--socks5-listener-binds-to-loopback-on-the-configured-port)
+- [NYM-VPN-REQ-00109 — Built-in geo-exclusion data is seeded for selected countries only](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00109--built-in-geo-exclusion-data-is-seeded-for-selected-countries-only)
+- [NYM-VPN-REQ-00110 — Selected data sources are refreshed periodically through the file updater](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00110--selected-data-sources-are-refreshed-periodically-through-the-file-updater)
+- [NYM-VPN-REQ-00111 — Excluded-countries changes take effect without restart](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00111--excluded-countries-changes-take-effect-without-restart)
+- [NYM-VPN-REQ-00112 — Only unauthenticated SOCKS5 TCP CONNECT is served](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00112--only-unauthenticated-socks5-tcp-connect-is-served)
+- [NYM-VPN-REQ-00113 — Route decision selects default interface, VPN tunnel, or rejection](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00113--route-decision-selects-default-interface-vpn-tunnel-or-rejection)
+- [NYM-VPN-REQ-00114 — Outbound connections are established per route with per-platform interface binding](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00114--outbound-connections-are-established-per-route-with-per-platform-interface-binding)
+- [NYM-VPN-REQ-00115 — Routing database is loaded from disk with embedded fallback](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00115--routing-database-is-loaded-from-disk-with-embedded-fallback)
+- [NYM-VPN-REQ-00116 — Default interface addresses are monitored per platform](./apps-nym-socks5-proxy/spec.md#requirement-nym-vpn-req-00116--default-interface-addresses-are-monitored-per-platform)
+
+#### [apps-nym-vpnc](./apps-nym-vpnc/spec.md)
+
+The `nym-vpnc` crate is the command-line client for the Nym VPN daemon (`nym-vpnd`). It parses a `clap`-derived argument tree into a top-level `Command`, decides whether the command needs a gRPC `RpcClient` connection to the daemon, and dispatches to either the built-in tunnel operations (`connect`, `reconnect`, `disconnect`, `status`, `info`, hidden `get-config`) or to the per-feature subcommand modules under `commands/`. It also owns small shared helpers used by those subcommand modules: an `on`/`off` style `BooleanOption` value parser, a `display_on_off` formatter, a global `--table-style` option backed by `tabled`, an `or_not_set` formatter for optional fields, and a platform-specific `app_data_dir` resolver used by the offline `favorites` subcommand.
+
+- [NYM-VPN-REQ-00230 — Program arguments are parsed into one subcommand, with the table style taken from the environment](./apps-nym-vpnc/spec.md#requirement-nym-vpn-req-00230--program-arguments-are-parsed-into-one-subcommand-with-the-table-style-taken-from-the-environment)
+- [NYM-VPN-REQ-00231 — Commands are dispatched with or without a daemon RPC client](./apps-nym-vpnc/spec.md#requirement-nym-vpn-req-00231--commands-are-dispatched-with-or-without-a-daemon-rpc-client)
+- [NYM-VPN-REQ-00232 — Connect and reconnect drive the tunnel through the daemon](./apps-nym-vpnc/spec.md#requirement-nym-vpn-req-00232--connect-and-reconnect-drive-the-tunnel-through-the-daemon)
+- [NYM-VPN-REQ-00233 — Disconnect optionally waits for the tunnel to settle](./apps-nym-vpnc/spec.md#requirement-nym-vpn-req-00233--disconnect-optionally-waits-for-the-tunnel-to-settle)
+- [NYM-VPN-REQ-00234 — Status reports the tunnel state and can stream changes](./apps-nym-vpnc/spec.md#requirement-nym-vpn-req-00234--status-reports-the-tunnel-state-and-can-stream-changes)
+- [NYM-VPN-REQ-00235 — Info and get-config expose daemon metadata](./apps-nym-vpnc/spec.md#requirement-nym-vpn-req-00235--info-and-get-config-expose-daemon-metadata)
+- [NYM-VPN-REQ-00236 — Boolean flags are parsed from labelled on/off values](./apps-nym-vpnc/spec.md#requirement-nym-vpn-req-00236--boolean-flags-are-parsed-from-labelled-onoff-values)
+- [NYM-VPN-REQ-00237 — Boolean configuration values are displayed as on or off](./apps-nym-vpnc/spec.md#requirement-nym-vpn-req-00237--boolean-configuration-values-are-displayed-as-on-or-off)
+- [NYM-VPN-REQ-00238 — Tabular output honours the selected table style](./apps-nym-vpnc/spec.md#requirement-nym-vpn-req-00238--tabular-output-honours-the-selected-table-style)
+- [NYM-VPN-REQ-00239 — Application data directory is resolved per platform and created on demand](./apps-nym-vpnc/spec.md#requirement-nym-vpn-req-00239--application-data-directory-is-resolved-per-platform-and-created-on-demand)
+
+#### [apps-nym-vpnd](./apps-nym-vpnd/spec.md)
+
+The `nym-vpnd` crate is the Nym VPN daemon binary. It parses command-line arguments, selects between standalone and system-service execution modes (plus Windows service install/uninstall/start commands), reads the global configuration, initialises logging and optional Sentry monitoring, sets up the network environment through `nym-vpn-network-config`, installs OS signal handlers bound to a shared cancellation token, and then spawns the `NymVpnService` from `nym-vpn-lib` alongside the client command interface. It is the process that desktop clients and the `nym-vpnc` CLI connect to.
+
+- [NYM-VPN-REQ-00240 — Command-line arguments control verbosity, user agent, output format and run mode](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00240--command-line-arguments-control-verbosity-user-agent-output-format-and-run-mode)
+- [NYM-VPN-REQ-00241 — Verbosity count maps to a tracing level](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00241--verbosity-count-maps-to-a-tracing-level)
+- [NYM-VPN-REQ-00242 — Service mode is detected from the subcommand and changes log routing](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00242--service-mode-is-detected-from-the-subcommand-and-changes-log-routing)
+- [NYM-VPN-REQ-00243 — Client verification can be disabled only through run arguments](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00243--client-verification-can-be-disabled-only-through-run-arguments)
+- [NYM-VPN-REQ-00244 — Windows service lifecycle subcommands manage the daemon and split tunnel driver services](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00244--windows-service-lifecycle-subcommands-manage-the-daemon-and-split-tunnel-driver-services)
+- [NYM-VPN-REQ-00245 — Global configuration and Sentry initialisation happen before logging](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00245--global-configuration-and-sentry-initialisation-happen-before-logging)
+- [NYM-VPN-REQ-00246 — Network environment is established from the cached network configuration](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00246--network-environment-is-established-from-the-cached-network-configuration)
+- [NYM-VPN-REQ-00247 — Signal handlers cancel the shared shutdown token](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00247--signal-handlers-cancel-the-shared-shutdown-token)
+- [NYM-VPN-REQ-00248 — Windows service mode runs under the service dispatcher](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00248--windows-service-mode-runs-under-the-service-dispatcher)
+- [NYM-VPN-REQ-00249 — The VPN service and command interface are spawned together and torn down in order](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00249--the-vpn-service-and-command-interface-are-spawned-together-and-torn-down-in-order)
+- [NYM-VPN-REQ-00370 — gRPC handlers bridge to the VPN service through a single-shot command channel](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00370--grpc-handlers-bridge-to-the-vpn-service-through-a-single-shot-command-channel)
+- [NYM-VPN-REQ-00371 — Each client's event subscription is independent and ends on broadcast lag](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00371--each-clients-event-subscription-is-independent-and-ends-on-broadcast-lag)
+- [NYM-VPN-REQ-00372 — Tunnel lifecycle RPCs map onto target-state and reconnect commands](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00372--tunnel-lifecycle-rpcs-map-onto-target-state-and-reconnect-commands)
+- [NYM-VPN-REQ-00373 — Requests are validated before dispatch and domain errors map to matching gRPC status codes](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00373--requests-are-validated-before-dispatch-and-domain-errors-map-to-matching-grpc-status-codes)
+- [NYM-VPN-REQ-00374 — Platform-restricted RPCs are always compiled in and refuse unsupported platforms at runtime](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00374--platform-restricted-rpcs-are-always-compiled-in-and-refuse-unsupported-platforms-at-runtime)
+- [NYM-VPN-REQ-00375 — The command interface binds a platform transport with target-specific client authentication](./apps-nym-vpnd/spec.md#requirement-nym-vpn-req-00375--the-command-interface-binds-a-platform-transport-with-target-specific-client-authentication)
 
 ## core
 
