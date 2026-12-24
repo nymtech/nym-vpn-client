@@ -39,7 +39,7 @@ pub enum Command {
     Get,
 
     /// Update tunnel configuration
-    #[command(arg_required_else_help = true)]
+    #[command(arg_required_else_help = true, next_line_help = true)]
     Set(Box<SetParams>),
 }
 
@@ -276,4 +276,26 @@ fn display_transport_preference(transport_preference: Option<BridgeTransport>) -
 
 fn display_optional<T: std::fmt::Display>(value: Option<T>, unit: &str) -> String {
     value.map_or_else(|| "default".to_owned(), |value| format!("{value}{unit}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::{CommandFactory, error::ErrorKind};
+
+    use crate::ProgramArgs;
+
+    #[test]
+    fn short_help_puts_descriptions_below_options_on_narrow_terminals() {
+        let error = ProgramArgs::command()
+            .term_width(76)
+            .try_get_matches_from(["nym-vpnc", "tunnel", "set", "-h"])
+            .unwrap_err();
+
+        assert_eq!(error.kind(), ErrorKind::DisplayHelp);
+        let help = error.to_string();
+        assert!(
+            help.contains("--ipv6 <IPV6>\n          Enable or disable IPv6"),
+            "{help}"
+        );
+    }
 }
