@@ -425,7 +425,7 @@ impl TunnelMonitor {
         let gateway_directory_client = GatewayClient::with_vpn_api_client(
             gateway_config.clone(),
             self.tunnel_parameters.nym_config.vpn_api_client.clone(),
-            self.custom_topology_provider.nym_api_client(),
+            self.custom_topology_provider.nym_api_client().await,
         );
 
         self.gateway_provider
@@ -544,6 +544,7 @@ impl TunnelMonitor {
             TunnelType::Mixnet => RegistrationMode::Mixnet,
             TunnelType::Wireguard => RegistrationMode::Wireguard,
         };
+        let nym_api_client = self.custom_topology_provider.nym_api_client().await;
         let rcb_config_builder = RegistrationClientBuilderConfig::builder()
             .entry_node(entry_node)
             .exit_node(exit_node)
@@ -568,7 +569,7 @@ impl TunnelMonitor {
             .custom_topology_provider(Box::new(
                 self.custom_topology_provider.make_topology_provider(),
             ))
-            .nym_api_client(Some(self.custom_topology_provider.nym_api_client()))
+            .nym_api_client(Some(nym_api_client.clone()))
             .network_env(nym_network)
             .cancel_token(self.shutdown_token.child_token());
 
@@ -586,11 +587,7 @@ impl TunnelMonitor {
         // Only warms the shared nym-api client, the result is dropped: the start-up timer below would cancel its first request mid-walk.
         if mode == RegistrationMode::Mixnet {
             self.shutdown_token
-                .run_until_cancelled(
-                    self.custom_topology_provider
-                        .nym_api_client()
-                        .get_key_rotation_info(),
-                )
+                .run_until_cancelled(nym_api_client.get_key_rotation_info())
                 .await
                 .ok_or(tunnel::Error::Cancelled)?
                 .ok();

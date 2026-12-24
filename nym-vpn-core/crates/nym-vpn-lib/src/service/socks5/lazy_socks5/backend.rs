@@ -110,7 +110,7 @@ impl LazySocks5 {
         if let Some(ref topology_service) = shared.config.topology_service {
             builder = builder
                 .custom_topology_provider(Box::new(topology_service.make_topology_provider()))
-                .with_nym_api_client(topology_service.nym_api_client());
+                .with_nym_api_client(topology_service.nym_api_client().await);
         }
 
         // Configure gateway if specified

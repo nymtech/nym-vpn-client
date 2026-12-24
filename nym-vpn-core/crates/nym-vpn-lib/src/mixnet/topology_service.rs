@@ -1,15 +1,18 @@
 // Copyright 2025 - Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use nym_client_core::{NymTopology, client::topology_control::nym_api_provider::Config};
 use nym_common::trace_err_chain;
 use nym_http_api_client::Client;
+use nym_network_defaults::v2::NymNetworkDetails;
 use nym_sdk::{NymApiTopologyProvider, TopologyProvider};
+use nym_vpn_api_client::{api_urls_to_urls, fronted_http_client};
 use tokio::{
     sync::{
+        Mutex,
         mpsc::{self, UnboundedReceiver, UnboundedSender},
         oneshot::{self, Sender},
     },
@@ -23,17 +26,33 @@ use crate::mixnet::{DEFAULT_MIN_GATEWAY_PERFORMANCE, DEFAULT_MIN_MIXNODE_PERFORM
 #[derive(Debug, Clone)]
 pub struct VpnTopologyServiceHandle {
     tx: UnboundedSender<Command>,
-    nym_api_client: Client,
+    nym_api_client: Arc<Mutex<Client>>,
 }
 
 impl VpnTopologyServiceHandle {
-    fn new(tx: UnboundedSender<Command>, nym_api_client: Client) -> Self {
+    fn new(tx: UnboundedSender<Command>, nym_api_client: Arc<Mutex<Client>>) -> Self {
         Self { tx, nym_api_client }
     }
 
     /// The nym-api client every consumer shares, so what one learns about dead addresses is known to all.
-    pub fn nym_api_client(&self) -> Client {
-        self.nym_api_client.clone()
+    pub async fn nym_api_client(&self) -> Client {
+        self.nym_api_client.lock().await.clone()
+    }
+
+    pub(crate) async fn update_network(
+        &self,
+        network: &NymNetworkDetails,
+        user_agent: &crate::UserAgent,
+    ) {
+        let client = api_urls_to_urls(&network.nym_api_urls())
+            .and_then(|urls| fronted_http_client(urls, Some(user_agent.clone()), None));
+        let mut current = self.nym_api_client.lock().await;
+        match client {
+            // Same addresses: keep the client, so what it learned about dead ones is not lost.
+            Ok(client) if client.base_urls() == current.base_urls() => {}
+            Ok(client) => *current = client,
+            Err(err) => tracing::warn!("Failed to rebuild the nym-api client: {err}"),
+        }
     }
 
     pub async fn fetch(&self) -> Option<NymTopology> {
@@ -65,11 +84,10 @@ impl VpnTopologyServiceHandle {
         VpnTopologyProvider::new(self.tx.clone())
     }
 
-    /// Clear the cached topology. This should be called when the network environment changes.
-    pub async fn clear_cache(&self) {
-        let (completion_tx, completion_rx) = oneshot::channel();
-        if self.tx.send(Command::ClearCache { completion_tx }).is_ok() {
-            completion_rx.await.ok();
+    /// Clear the cached topology when the network changes. Does not wait for an in-flight fetch.
+    pub fn clear_cache(&self) {
+        if let Err(err) = self.tx.send(Command::ClearCache) {
+            tracing::warn!("Failed to send the ClearCache command: {err}");
         }
     }
 }
@@ -87,7 +105,7 @@ const TOPOLOGY_EXPIRY: Duration = Duration::from_secs(60 * 5);
 pub struct VpnTopologyService {
     rx: UnboundedReceiver<Command>,
     latest_topology: Option<CachedTopology>,
-    nym_api_client: Client,
+    nym_api_client: Arc<Mutex<Client>>,
     config: Config,
     shutdown_token: CancellationToken,
 }
@@ -99,6 +117,7 @@ impl VpnTopologyService {
     ) -> (VpnTopologyServiceHandle, JoinHandle<()>) {
         let (tx, rx) = mpsc::unbounded_channel();
         let config = DEFAULT_CONFIG;
+        let nym_api_client = Arc::new(Mutex::new(nym_api_client));
         let service = Self {
             rx,
             nym_api_client: nym_api_client.clone(),
@@ -137,10 +156,9 @@ impl VpnTopologyService {
                         }
                         completion_tx.send(()).ok();
                     }
-                    Command::ClearCache { completion_tx } => {
+                    Command::ClearCache => {
                         tracing::info!("Clearing topology cache");
                         self.latest_topology = None;
-                        completion_tx.send(()).ok();
                     }
                 },
                 _ = self.shutdown_token.cancelled() => break,
@@ -198,7 +216,7 @@ impl VpnTopologyService {
     /// Fetch new topology from the network.
     async fn fetch(&self) -> Result<NymTopology, VpnTopologyServiceError> {
         let mut topology_provider =
-            NymApiTopologyProvider::new(self.config, self.nym_api_client.clone());
+            NymApiTopologyProvider::new(self.config, self.nym_api_client.lock().await.clone());
 
         let topology = topology_provider
             .get_new_topology()
@@ -218,9 +236,7 @@ enum Command {
         min_gateway_performance: u8,
         completion_tx: Sender<()>,
     },
-    ClearCache {
-        completion_tx: Sender<()>,
-    },
+    ClearCache,
 }
 
 #[derive(Debug)]
