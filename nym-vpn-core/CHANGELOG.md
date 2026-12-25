@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- _pending changelog_
 - [Windows] A connection that fails while setting up its network adapters no longer leaves its tunnels and adapters behind, so later attempts no longer keep failing until reboot (https://github.com/nymtech/nym-vpn-client/pull/7509)
 - [macOS] Restart the daemon once full disk access is granted, so split tunneling starts working without a manual restart. Restart happens when user opens split tunnel view in the app or during the next call to `nym-vpnc split-tunnel get` which both trigger permission check. (https://github.com/nymtech/nym-vpn-client/pull/7535)
 

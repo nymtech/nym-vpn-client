@@ -23,7 +23,10 @@ use futures::{FutureExt, future::Fuse};
 use ipnetwork::{IpNetwork, Ipv4Network, Ipv6Network};
 #[cfg(target_os = "linux")]
 use nix::sys::socket::{SetSockOpt, sockopt::Mark};
-use nym_bandwidth_controller::requests::BandwidthControllerRequestSender;
+use nym_bandwidth_controller::{
+    error::BandwidthControllerError, requests::BandwidthControllerRequestSender,
+};
+use nym_credentials_interface::TicketType;
 use nym_gateway_directory::{
     GatewayCacheHandle, GatewayClient, GatewayMinPerformance, NodeIdentity,
 };
@@ -1041,21 +1044,13 @@ impl TunnelMonitor {
             .tunnel_parameters
             .tunnel_settings
             .ticket_types_required(ENABLE_LP_REGISTRATION);
-        match tokio::time::timeout(
+        restock_and_wait_for_ticketbooks(
+            &self.bandwidth_command_tx,
+            required_ticketbooks,
             TICKETBOOK_READINESS_TIMEOUT,
-            self.bandwidth_command_tx
-                .wait_for_ticketbooks(required_ticketbooks),
         )
         .await
-        {
-            Ok(result) => result.map_err(|e| tunnel::Error::BandwidthController(e).into()),
-            Err(_elapsed) => Err(tunnel::Error::BandwidthController(
-                nym_bandwidth_controller::error::BandwidthControllerError::internal(
-                    "timed out waiting for the required ticketbooks",
-                ),
-            )
-            .into()),
-        }
+        .map_err(|e| tunnel::Error::BandwidthController(e).into())
     }
 
     fn send_event(&mut self, event: TunnelMonitorEvent) {
@@ -1886,6 +1881,33 @@ impl TunnelMonitor {
     }
 }
 
+/// Ask the bandwidth controller to restock the required ticket types, then wait until they are
+/// usable.
+///
+/// Waiting alone fails at once when nothing is stocked or being fetched, and the controller's own
+/// restock triggers may not have run since the stored ticketbooks expired (e.g. the device was
+/// asleep when they expired).
+async fn restock_and_wait_for_ticketbooks(
+    bandwidth_command_tx: &BandwidthControllerRequestSender,
+    required_ticketbooks: Vec<TicketType>,
+    timeout: Duration,
+) -> std::result::Result<(), BandwidthControllerError> {
+    let restock_and_wait = async {
+        bandwidth_command_tx
+            .restock_ticketbooks(required_ticketbooks.clone())
+            .await?;
+        bandwidth_command_tx
+            .wait_for_ticketbooks(required_ticketbooks)
+            .await
+    };
+    match tokio::time::timeout(timeout, restock_and_wait).await {
+        Ok(result) => result,
+        Err(_elapsed) => Err(BandwidthControllerError::internal(
+            "timed out waiting for the required ticketbooks",
+        )),
+    }
+}
+
 struct StartTunnelResult {
     tunnel_interface: TunnelInterface,
     tunnel_conn_data: TunnelConnectionData,
@@ -1895,4 +1917,86 @@ struct StartTunnelResult {
 struct WgTunnelRuntime {
     bandwidth_monitor_handle: JoinHandle<()>,
     transport_fwd_handle: Option<JoinHandle<()>>,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use nym_bandwidth_controller::requests::BandwidthControllerRequest;
+
+    use super::*;
+
+    const WIREGUARD_TICKETBOOKS: [TicketType; 2] =
+        [TicketType::V1WireguardEntry, TicketType::V1WireguardExit];
+
+    /// Answers like the bandwidth controller does when no usable ticketbooks are stored: a wait
+    /// resolves once a restock covers the requested types, and fails at once otherwise because
+    /// nothing is being fetched.
+    fn spawn_unstocked_controller() -> BandwidthControllerRequestSender {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let mut restocking = HashSet::new();
+            while let Some(request) = rx.recv().await {
+                match request {
+                    BandwidthControllerRequest::RestockTicketbooks(reply, types) => {
+                        restocking.extend(types);
+                        reply.send(Ok(()));
+                    }
+                    BandwidthControllerRequest::WaitForTicketbooks(reply, types) => {
+                        if types.iter().all(|typ| restocking.contains(typ)) {
+                            reply.send(Ok(()));
+                        } else {
+                            reply.send(Err(BandwidthControllerError::TicketbooksUnavailable));
+                        }
+                    }
+                    other => panic!("unexpected bandwidth controller request: {other}"),
+                }
+            }
+        });
+        BandwidthControllerRequestSender::new(tx)
+    }
+
+    #[tokio::test]
+    async fn restocks_required_ticketbooks_when_none_are_stored_or_in_flight() {
+        let bandwidth_command_tx = spawn_unstocked_controller();
+
+        let result = restock_and_wait_for_ticketbooks(
+            &bandwidth_command_tx,
+            WIREGUARD_TICKETBOOKS.to_vec(),
+            Duration::from_secs(5),
+        )
+        .await;
+
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[tokio::test]
+    async fn times_out_while_the_restock_is_still_in_flight() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let mut parked_waiters = Vec::new();
+            while let Some(request) = rx.recv().await {
+                match request {
+                    BandwidthControllerRequest::RestockTicketbooks(reply, _) => reply.send(Ok(())),
+                    BandwidthControllerRequest::WaitForTicketbooks(reply, _) => {
+                        parked_waiters.push(reply)
+                    }
+                    other => panic!("unexpected bandwidth controller request: {other}"),
+                }
+            }
+        });
+
+        let result = restock_and_wait_for_ticketbooks(
+            &BandwidthControllerRequestSender::new(tx),
+            WIREGUARD_TICKETBOOKS.to_vec(),
+            Duration::from_millis(50),
+        )
+        .await;
+
+        assert!(
+            matches!(result, Err(BandwidthControllerError::Internal(_))),
+            "{result:?}"
+        );
+    }
 }
