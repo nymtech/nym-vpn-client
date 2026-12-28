@@ -7,6 +7,8 @@ use tokio_stream::{Stream, StreamExt};
 use tonic::transport::{Endpoint, Uri};
 use tower::service_fn;
 
+#[cfg(target_os = "linux")]
+use nym_vpn_lib_types::PolkitMode;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::SplitApp;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -867,6 +869,27 @@ impl RpcClient {
     pub async fn disable_sentry(&mut self) -> Result<()> {
         self.0
             .disable_sentry(())
+            .await
+            .map(|v| v.into_inner())
+            .map_err(Error::Rpc)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub async fn get_polkit_mode(&mut self) -> Result<PolkitMode> {
+        let settings = self
+            .0
+            .get_polkit_mode(())
+            .await
+            .map_err(Error::Rpc)?
+            .into_inner();
+
+        PolkitMode::try_from(settings).map_err(Error::InvalidResponse)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub async fn set_polkit_mode(&mut self, mode: PolkitMode) -> Result<()> {
+        self.0
+            .set_polkit_mode(proto::PolkitSettings::from(mode))
             .await
             .map(|v| v.into_inner())
             .map_err(Error::Rpc)

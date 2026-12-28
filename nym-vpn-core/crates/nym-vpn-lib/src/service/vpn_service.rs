@@ -48,6 +48,8 @@ use nym_vpn_account_controller::{
 use nym_vpn_api_client::{VpnApiClientProvider, api_urls_to_urls, fronted_http_client};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::ErrorStateReason;
+#[cfg(target_os = "linux")]
+use nym_vpn_lib_types::PolkitMode;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::SplitApp;
 #[cfg(target_os = "linux")]
@@ -287,6 +289,8 @@ pub enum VpnServiceCommand {
     DeleteLogFile(oneshot::Sender<()>, ()),
     IsSentryEnabled(oneshot::Sender<bool>, ()),
     ToggleSentry(oneshot::Sender<Result<(), GlobalConfigError>>, bool),
+    #[cfg(target_os = "linux")]
+    SetPolkitMode(oneshot::Sender<Result<(), GlobalConfigError>>, PolkitMode),
     AllowDisconnectedNetStats(oneshot::Sender<()>, bool),
     EnableNetStats(oneshot::Sender<()>, bool),
     ResetNetStatsSeed(
@@ -1572,6 +1576,11 @@ impl NymVpnService {
             }
             VpnServiceCommand::ToggleSentry(tx, enable) => {
                 let result = self.handle_toggle_sentry(enable).await;
+                let _ = tx.send(result);
+            }
+            #[cfg(target_os = "linux")]
+            VpnServiceCommand::SetPolkitMode(tx, mode) => {
+                let result = self.handle_set_polkit_mode(mode).await;
                 let _ = tx.send(result);
             }
             VpnServiceCommand::EnableNetStats(tx, enabled) => {
@@ -2882,6 +2891,18 @@ impl NymVpnService {
             .await
             .map_err(|e| GlobalConfigError::WriteConfig(e.to_string()))?;
         Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    async fn handle_set_polkit_mode(&self, mode: PolkitMode) -> Result<(), GlobalConfigError> {
+        let mut config = GlobalConfig::read_from_config_dir(&self.paths.config_dir)
+            .await
+            .map_err(|e| GlobalConfigError::ReadConfig(e.to_string()))?;
+        config.polkit_mode = Some(mode).filter(|mode| *mode != PolkitMode::default());
+        config
+            .write_to_config_dir(&self.paths.config_dir)
+            .await
+            .map_err(|e| GlobalConfigError::WriteConfig(e.to_string()))
     }
 
     async fn handle_enable_network_stats(&mut self, enabled: bool) {

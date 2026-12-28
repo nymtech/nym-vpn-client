@@ -126,6 +126,8 @@ async fn run_vpn_service(cli_args: CliArgs, run_args: RunArgs) -> anyhow::Result
         user_agent: cli_args.user_agent.unwrap_or_else(|| new_user_agent!()),
         sentry_enabled,
         disable_client_verification: run_args.disable_client_verification,
+        #[cfg(target_os = "linux")]
+        polkit_mode: global_config.polkit_mode.unwrap_or_default(),
     };
 
     nym_vpn_lib::log_software_and_os_version();
@@ -179,6 +181,8 @@ struct RunParameters {
     sentry_enabled: bool,
     user_agent: UserAgent,
     disable_client_verification: bool,
+    #[cfg(target_os = "linux")]
+    polkit_mode: nym_vpn_lib_types::PolkitMode,
 }
 
 /// Run vpn service as a standalone process.
@@ -240,6 +244,8 @@ async fn spawn_vpn_service(
     let (tunnel_event_tx, tunnel_event_rx) = broadcast::channel(10);
     let (command_handle, vpn_command_rx) = command_interface::start_command_interface(
         parameters.disable_client_verification,
+        #[cfg(target_os = "linux")]
+        parameters.polkit_mode,
         tunnel_event_rx,
         command_shutdown_token.child_token(),
     )

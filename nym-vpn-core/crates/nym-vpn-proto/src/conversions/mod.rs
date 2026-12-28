@@ -12,6 +12,7 @@ pub mod gateway_selection_algorithm;
 pub mod gateway_selectors;
 pub mod network_config;
 pub mod network_stats;
+pub mod polkit;
 pub mod profile;
 pub mod prost;
 pub mod recents;

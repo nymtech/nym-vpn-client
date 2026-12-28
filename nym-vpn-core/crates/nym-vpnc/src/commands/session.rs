@@ -70,6 +70,8 @@ async fn respond(line: &str, rpc_client: RpcClient) -> Result<bool> {
         }
         #[cfg(target_os = "macos")]
         Command::Deauthorize => crate::commands::authorization::deauthorize(rpc_client).await?,
+        #[cfg(target_os = "linux")]
+        Command::Polkit { subcommand } => subcommand.execute(rpc_client).await?,
         Command::Sentry { subcommand } => subcommand.execute(rpc_client).await?,
         Command::Socks5 { subcommand } => subcommand.execute(rpc_client).await?,
         Command::GeoExclusion { subcommand } => subcommand.execute(rpc_client).await?,

@@ -48,6 +48,10 @@ pub enum AuthenticationError {
     Timeout,
 
     #[cfg(target_os = "linux")]
+    #[error("could not identify the client that sent the request")]
+    UnknownClient,
+
+    #[cfg(target_os = "linux")]
     #[error("process is shutting down")]
     ShuttingDown,
 

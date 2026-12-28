@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use strum::{IntoDiscriminant, IntoEnumIterator};
 
+use nym_vpn_lib_types::PolkitMode;
+
 use crate::{
     nym_config::defaults::NymNetworkDetails,
     service::{ConfigSetupError, DEFAULT_GLOBAL_CONFIG_FILE_JSON, DEFAULT_GLOBAL_CONFIG_FILE_TOML},
@@ -44,6 +46,8 @@ pub type Result<T, E = GlobalConfigError> = std::result::Result<T, E>;
 pub struct GlobalConfig {
     pub network_name: String,
     pub sentry_monitoring: bool,
+    /// `None` when using the default mode, so that the default can change.
+    pub polkit_mode: Option<PolkitMode>,
 }
 
 impl Default for GlobalConfig {
@@ -51,6 +55,7 @@ impl Default for GlobalConfig {
         Self {
             network_name: NymNetworkDetails::default().network_name,
             sentry_monitoring: false,
+            polkit_mode: None,
         }
     }
 }
@@ -195,6 +200,8 @@ impl TryFrom<&GlobalConfig> for GlobalConfigExt {
 struct GlobalConfigExtV2 {
     network_name: String,
     sentry_monitoring: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    polkit_mode: Option<PolkitMode>,
 }
 
 impl Default for GlobalConfigExtV2 {
@@ -202,6 +209,7 @@ impl Default for GlobalConfigExtV2 {
         Self {
             network_name: NymNetworkDetails::default().network_name,
             sentry_monitoring: false,
+            polkit_mode: None,
         }
     }
 }
@@ -219,6 +227,7 @@ impl TryFrom<GlobalConfigExtV2> for GlobalConfig {
         Ok(GlobalConfig {
             network_name: value.network_name,
             sentry_monitoring: value.sentry_monitoring,
+            polkit_mode: value.polkit_mode,
         })
     }
 }
@@ -230,6 +239,7 @@ impl TryFrom<&GlobalConfig> for GlobalConfigExtLatest {
         Ok(GlobalConfigExtLatest {
             network_name: value.network_name.clone(),
             sentry_monitoring: value.sentry_monitoring,
+            polkit_mode: value.polkit_mode,
         })
     }
 }
@@ -267,6 +277,7 @@ impl TryFrom<GlobalConfigExtV1> for GlobalConfig {
         Ok(GlobalConfig {
             network_name: value.network_name,
             sentry_monitoring: value.sentry_monitoring,
+            polkit_mode: None,
         })
     }
 }
@@ -292,6 +303,7 @@ impl TryFrom<LegacyGlobalConfig> for GlobalConfig {
         Ok(Self {
             network_name: value.network_name,
             sentry_monitoring: value.sentry_monitoring,
+            polkit_mode: None,
         })
     }
 }
@@ -303,6 +315,7 @@ fn default_true() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nym_vpn_lib_types::PolkitTimeout;
     use std::path::PathBuf;
     use tempfile::tempdir;
     use tokio::fs;
@@ -367,6 +380,34 @@ collect_network_statistics = true
         // Check the JSON is the right version and all snake-case
         let read_json_content = fs::read_to_string(&json_path).await.unwrap();
         assert_eq!(json_content, read_json_content);
+    }
+
+    #[tokio::test]
+    async fn test_global_config_without_polkit_mode() {
+        let (temp_dir, _toml_path, json_path) = setup().await;
+
+        let json_content = r#"{
+  "version": "v2",
+  "network_name": "tulips",
+  "sentry_monitoring": true
+}"#;
+        fs::write(&json_path, json_content).await.unwrap();
+
+        let mut config = GlobalConfig::read_from_config_dir(temp_dir.path())
+            .await
+            .unwrap();
+        assert_eq!(config.network_name, "tulips");
+        assert!(config.sentry_monitoring);
+        assert_eq!(config.polkit_mode, None);
+
+        config.polkit_mode = Some(PolkitMode::TerminalSession {
+            timeout: PolkitTimeout::Minutes(5),
+        });
+        config.write_to_config_dir(temp_dir.path()).await.unwrap();
+        let read_config = GlobalConfig::read_from_config_dir(temp_dir.path())
+            .await
+            .unwrap();
+        assert_eq!(read_config, config);
     }
 
     #[tokio::test]

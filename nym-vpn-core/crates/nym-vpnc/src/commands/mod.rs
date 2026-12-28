@@ -14,6 +14,8 @@ pub mod geo_exclusion;
 pub mod lan;
 pub mod network;
 pub mod network_stats;
+#[cfg(target_os = "linux")]
+pub mod polkit;
 pub mod profile;
 pub mod selectors;
 pub mod sentry;

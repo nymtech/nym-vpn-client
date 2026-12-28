@@ -6670,6 +6670,7 @@ dependencies = [
  "cc",
  "hyper-util",
  "nix 0.31.3",
+ "nym-vpn-lib-types",
  "nym-windows",
  "objc2",
  "objc2-core-foundation",

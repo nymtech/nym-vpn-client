@@ -1192,6 +1192,20 @@ enum BridgeModes {
   BRIDGE_MODES_AUTO = 2;
 }
 
+enum PolkitMode {
+  POLKIT_MODE_ALWAYS = 0;
+  POLKIT_MODE_TERMINAL_SESSION = 1;
+}
+
+message PolkitSettings {
+  PolkitMode mode = 1;
+  // How long an authentication lasts, only set for POLKIT_MODE_TERMINAL_SESSION
+  oneof timeout {
+    google.protobuf.Empty never = 2;
+    uint32 minutes = 3;
+  }
+}
+
 enum FrontingModes {
   ON_RETRY = 0;
   ALWAYS = 1;
@@ -1582,6 +1596,12 @@ service NymVpnService {
   rpc Authorize(AuthorizeRequest) returns (google.protobuf.Empty) {}
   // Revoke the authorization obtained with Authorize
   rpc Deauthorize(google.protobuf.Empty) returns (google.protobuf.Empty) {}
+
+  // Polkit (Linux)
+  // Get how often polkit prompts for authentication
+  rpc GetPolkitMode(google.protobuf.Empty) returns (PolkitSettings) {}
+  // Set how often polkit prompts for authentication
+  rpc SetPolkitMode(PolkitSettings) returns (google.protobuf.Empty) {}
 
   // Split-tunnel (all platforms)
   rpc IsSplitTunnelSupported(google.protobuf.Empty) returns (google.protobuf.BoolValue) {}
