@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { AnimatePresence, motion } from 'motion/react';
 import { type } from '@tauri-apps/plugin-os';
+import { invoke } from '@tauri-apps/api/core';
 import { Command } from '@tauri-apps/plugin-shell';
 import PageAnim from '../../../ui/PageAnim';
 import SettingsMenuCard from '../../../ui/SettingsMenuCard';
@@ -51,12 +52,12 @@ function SplitTunneling() {
       // Buffer stderr and remember when we launched, so an early non-zero exit
       // can be surfaced to the user as a failed launch
       const stderrLines: string[] = [];
-      const spawnedAt = Date.now();
+      let launchedAt: number | null = null;
 
       try {
         const command = Command.create(
           'nym-exclude',
-          parseExecArgs(app.executable_path),
+          ['--wait-for-parent', ...parseExecArgs(app.executable_path)],
           // nym-vpn-app runs with GDK_BACKEND=wayland (injected by its GTK/WebKit
           // runtime). nym-exclude passes the environment straight through, and
           // some apps (e.g. Electron/GTK AppImages) can't open a display under
@@ -82,7 +83,8 @@ function SplitTunneling() {
           const exitedAbnormally =
             data.code === null ? data.signal !== null : data.code !== 0;
           const exitedQuickly =
-            Date.now() - spawnedAt < LAUNCH_FAILURE_WINDOW_MS;
+            launchedAt !== null &&
+            Date.now() - launchedAt < LAUNCH_FAILURE_WINDOW_MS;
           if (exitedAbnormally && exitedQuickly) {
             const maxLen = 300;
             const joined = stderrLines.join('\n');
@@ -123,6 +125,16 @@ function SplitTunneling() {
           ...prev,
           [app.name]: [...(prev[app.name] || []), child.pid],
         }));
+
+        // nym-exclude launches the app only once its process is excluded
+        try {
+          await invoke('add_split_tunnel_process', { pid: child.pid });
+          launchedAt = Date.now();
+          await child.write('\n');
+        } catch (error) {
+          await child.kill();
+          throw error;
+        }
       } catch (error) {
         console.error('[nym-exclude] Failed to execute command', error);
         addToast({
