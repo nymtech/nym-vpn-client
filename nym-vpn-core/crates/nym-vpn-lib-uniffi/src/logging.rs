@@ -52,6 +52,7 @@ pub fn initLogger(log_file_path: Option<PathBuf>, log_level: LogLevel, sentry_mo
             enable_json_log: false,
             log_file_path: log_file_path.clone(),
             sentry: sentry_monitoring,
+            otel_provider: None,
         });
 
         tracing::info!(

@@ -373,7 +373,7 @@ impl AccountCommandSender {
             .map_err(AccountControllerError::from)
     }
 
-    #[instrument(skip(self))]
+    #[instrument(skip(self, name), fields(deeplink_name = %name))]
     pub async fn get_deeplink(
         &self,
         kind: DeeplinkKind,
@@ -396,7 +396,7 @@ impl AccountCommandSender {
             .map_err(AccountControllerError::from)
     }
 
-    #[instrument(skip(self))]
+    #[instrument(skip(self, name), fields(deeplink_name = %name))]
     pub async fn get_autologin_deeplink(
         &self,
         kind: DeeplinkKind,
