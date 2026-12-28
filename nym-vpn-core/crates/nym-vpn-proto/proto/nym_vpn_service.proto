@@ -1194,12 +1194,16 @@ enum BridgeModes {
 
 enum PolkitMode {
   POLKIT_MODE_ALWAYS = 0;
-  POLKIT_MODE_FIVE_MINUTES = 1;
-  POLKIT_MODE_TERMINAL_SESSION = 2;
+  POLKIT_MODE_TERMINAL_SESSION = 1;
 }
 
 message PolkitSettings {
   PolkitMode mode = 1;
+  // How long an authentication lasts, only set for POLKIT_MODE_TERMINAL_SESSION
+  oneof timeout {
+    google.protobuf.Empty never = 2;
+    uint32 minutes = 3;
+  }
 }
 
 enum FrontingModes {

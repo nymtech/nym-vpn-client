@@ -19,7 +19,9 @@ use zbus_polkit::policykit1::{
 
 use crate::{
     AuthenticationMaterial,
-    authentication::{AuthenticationLayer, PolkitGrants, error::AuthenticationError},
+    authentication::{
+        AuthenticationLayer, PolkitGrants, TerminalSession, error::AuthenticationError,
+    },
     uds::Uds,
 };
 
@@ -282,8 +284,11 @@ pub(crate) async fn is_authenticated(
         tracing::debug!("User is part of the nym-vpn group");
         Ok(())
     } else {
+        // Resolved before prompting, while the client is known to be waiting for the result
+        let session = TerminalSession::new(&cred);
         authenticate_with_grants(
             cred,
+            session,
             &auth_material.polkit_grants,
             PolkitPrompter::new(&UNIX_ACCESS, auth_material.shutdown_token),
         )
@@ -372,18 +377,17 @@ fn user_in_group(uid: Uid, gid: Option<Gid>) -> bool {
 
 async fn authenticate_with_grants(
     cred: UnixCredentials,
+    session: Option<TerminalSession>,
     grants: &PolkitGrants,
     prompter: impl Prompter,
 ) -> Result<(), AuthenticationError> {
-    // Resolved before prompting, while the client is known to be waiting for the result
-    let scope = grants.scope(&cred);
-    if scope.as_ref().is_some_and(|scope| grants.contains(scope)) {
+    if session.is_some_and(|session| grants.contains(&session)) {
         tracing::debug!("User has already authenticated");
         Ok(())
     } else {
         authenticate_with_prompt(cred, prompter).await?;
-        if let Some(scope) = scope {
-            grants.insert(scope);
+        if let Some(session) = session {
+            grants.insert(session);
         }
         Ok(())
     }
@@ -438,7 +442,7 @@ mod tests {
         sync::{Mutex, RwLock},
     };
 
-    use nym_vpn_lib_types::PolkitMode;
+    use nym_vpn_lib_types::{PolkitMode, PolkitTimeout};
 
     use crate::{auth_result::AuthenticaticationResult, authentication::authorize};
 
@@ -652,32 +656,47 @@ mod tests {
             is_challenge: false,
         };
         let grants = PolkitGrants::new(PolkitMode::Always);
+        let session = Some(TerminalSession {
+            uid: 1000,
+            session_id: 42,
+            leader_start_time: 7,
+        });
+        let terminal_session = PolkitMode::TerminalSession {
+            timeout: PolkitTimeout::Minutes(5),
+        };
 
-        authenticate_with_grants(cred, &grants, prompter(true))
+        authenticate_with_grants(cred, session, &grants, prompter(true))
             .await
             .unwrap();
-        authenticate_with_grants(cred, &grants, prompter(false))
+        authenticate_with_grants(cred, session, &grants, prompter(false))
             .await
             .unwrap_err();
 
-        grants.set_mode(PolkitMode::FiveMinutes);
+        grants.set_mode(terminal_session);
         // A denied prompt grants nothing
         for _ in 0..2 {
-            authenticate_with_grants(cred, &grants, prompter(false))
+            authenticate_with_grants(cred, session, &grants, prompter(false))
                 .await
                 .unwrap_err();
         }
-        authenticate_with_grants(cred, &grants, prompter(true))
+        authenticate_with_grants(cred, session, &grants, prompter(true))
             .await
             .unwrap();
-        authenticate_with_grants(cred, &grants, prompter(false))
+        authenticate_with_grants(cred, session, &grants, prompter(false))
             .await
             .unwrap();
 
+        // Clients outside of a terminal are always prompted
+        for is_authorized in [true, false] {
+            let result =
+                authenticate_with_grants(cred, None, &grants, prompter(is_authorized)).await;
+            assert_eq!(result.is_ok(), is_authorized);
+        }
+
         // Changing the mode revokes what was granted before
         grants.set_mode(PolkitMode::Always);
-        grants.set_mode(PolkitMode::FiveMinutes);
-        authenticate_with_grants(cred, &grants, prompter(false))
+        grants.set_mode(terminal_session);
+        authenticate_with_grants(cred, session, &grants, prompter(false))
             .await
             .unwrap_err();
     }

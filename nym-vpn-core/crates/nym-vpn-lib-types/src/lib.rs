@@ -98,7 +98,7 @@ pub use network::{
 };
 pub use network_stats::{NetworkStatisticsConfig, NetworkStatisticsIdentity};
 pub use paths::LogPath;
-pub use polkit::PolkitMode;
+pub use polkit::{PolkitMode, PolkitTimeout};
 pub use privy::PrivyDerivationMessage;
 pub use profile::{Profile, ProfileOptions};
 pub use qr_pairing::{QrPairingConfirmation, QrUrl};

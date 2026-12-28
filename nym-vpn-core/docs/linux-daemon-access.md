@@ -31,15 +31,18 @@ By default, polkit prompts on every connection to the daemon, so every `nym-vpnc
 a password. Use `nym-vpnc polkit set <mode>` to change that:
 
 - `always` (default): prompt on every connection.
-- `five-minutes`: prompt once every 5 minutes for each user, covering all of their programs.
-- `terminal-session`: prompt once for each terminal session, until its shell exits. Clients running
-  outside of a terminal, such as the app, are still prompted on every connection.
+- `terminal-session`: prompt once for each terminal session, and again 5 minutes after the last
+  password. Use `--timeout` to set a different number of minutes, or `--timeout never` to prompt
+  only once until the terminal's shell exits.
+
+Clients running outside of a terminal, such as the app, are prompted on every connection in both
+modes.
 
 `nym-vpnc polkit get` shows the current mode. The mode applies to all users of the device, so
 changing it always asks for an administrator password, even if you've already authenticated or are
-in the `nym-vpn` group. Without a polkit authentication agent, change it as root. The new mode takes
-effect right away and is kept when the daemon restarts. Changing the mode or restarting the daemon
-makes everyone authenticate again on their next connection.
+in the `nym-vpn` group. This needs a polkit authentication agent. The new mode takes effect right
+away and is kept when the daemon restarts. Changing the mode or restarting the daemon makes everyone
+authenticate again on their next connection.
 
 In the `terminal-session` mode every tab, split or tmux pane is a session of its own. Until the
-session ends, any program started from it can control the VPN without authenticating.
+timeout, any program started from it can control the VPN without authenticating.

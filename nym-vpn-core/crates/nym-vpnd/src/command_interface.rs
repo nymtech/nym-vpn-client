@@ -1221,7 +1221,7 @@ impl NymVpnService for CommandInterface {
                     tracing::warn!("Polkit mode change was not authorized: {err:?}");
                     match err {
                         AuthenticationError::NoAuthenticationAgent => tonic::Status::permission_denied(
-                            "An administrator has to authenticate to change the polkit mode, but no polkit authentication agent is running to prompt for the password. Start a polkit agent, or run the command as root",
+                            "An administrator has to authenticate to change the polkit mode, but no polkit authentication agent is running to prompt for the password. Start a polkit agent and try again",
                         ),
                         _ => tonic::Status::permission_denied(
                             "An administrator has to authenticate to change the polkit mode",

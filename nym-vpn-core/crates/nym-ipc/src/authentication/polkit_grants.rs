@@ -13,9 +13,7 @@ use nix::{
     time::{ClockId, clock_gettime},
 };
 
-use nym_vpn_lib_types::PolkitMode;
-
-const GRANT_LIFETIME: Duration = Duration::from_secs(5 * 60);
+use nym_vpn_lib_types::{PolkitMode, PolkitTimeout};
 
 /// Remembers who has authenticated through polkit.
 ///
@@ -23,25 +21,6 @@ const GRANT_LIFETIME: Duration = Duration::from_secs(5 * 60);
 /// authenticated, and every `nym-vpnc` command is a new process.
 #[derive(Clone)]
 pub struct PolkitGrants(Arc<Mutex<State>>);
-
-struct State {
-    mode: PolkitMode,
-    /// Time since boot at which each scope was granted.
-    grants: HashMap<GrantScope, Duration>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum GrantScope {
-    User {
-        uid: u32,
-    },
-    TerminalSession {
-        uid: u32,
-        session_id: i32,
-        /// Tells apart sessions that reuse the same ID.
-        leader_start_time: u64,
-    },
-}
 
 impl PolkitGrants {
     pub fn new(mode: PolkitMode) -> Self {
@@ -62,59 +41,65 @@ impl PolkitGrants {
         state.grants.clear();
     }
 
-    /// What a successful prompt for this client would cover, or `None` if it covers only the
-    /// current connection.
-    pub fn scope(&self, cred: &UnixCredentials) -> Option<GrantScope> {
-        match self.mode() {
-            PolkitMode::Always => None,
-            PolkitMode::FiveMinutes => Some(GrantScope::User { uid: cred.uid() }),
-            PolkitMode::TerminalSession => terminal_session(cred),
-        }
+    pub fn contains(&self, session: &TerminalSession) -> bool {
+        boot_time().is_some_and(|now| self.contains_at(session, now))
     }
 
-    pub fn contains(&self, scope: &GrantScope) -> bool {
-        boot_time().is_some_and(|now| self.contains_at(scope, now))
-    }
-
-    pub fn insert(&self, scope: GrantScope) {
+    pub fn insert(&self, session: TerminalSession) {
         if let Some(now) = boot_time() {
-            self.0.lock().unwrap().grants.insert(scope, now);
+            self.0.lock().unwrap().grants.insert(session, now);
         }
     }
 
-    fn contains_at(&self, scope: &GrantScope, now: Duration) -> bool {
-        self.0
-            .lock()
-            .unwrap()
-            .grants
-            .get(scope)
-            .is_some_and(|granted_at| match scope {
-                GrantScope::User { .. } => now.saturating_sub(*granted_at) < GRANT_LIFETIME,
-                GrantScope::TerminalSession { .. } => true,
-            })
+    fn contains_at(&self, session: &TerminalSession, now: Duration) -> bool {
+        let state = self.0.lock().unwrap();
+        match state.mode {
+            PolkitMode::Always => false,
+            PolkitMode::TerminalSession { timeout } => {
+                state
+                    .grants
+                    .get(session)
+                    .is_some_and(|granted_at| match timeout {
+                        PolkitTimeout::Never => true,
+                        PolkitTimeout::Minutes(minutes) => {
+                            now.saturating_sub(*granted_at)
+                                < Duration::from_secs(u64::from(minutes) * 60)
+                        }
+                    })
+            }
+        }
     }
 }
 
-/// Unlike `Instant`, keeps counting while the system is suspended.
-fn boot_time() -> Option<Duration> {
-    clock_gettime(ClockId::CLOCK_BOOTTIME)
-        .inspect_err(|err| tracing::warn!("Could not get the time since boot: {err}"))
-        .ok()
-        .map(Duration::from)
+struct State {
+    mode: PolkitMode,
+    /// Time since boot at which each session was granted access.
+    grants: HashMap<TerminalSession, Duration>,
 }
 
-fn terminal_session(cred: &UnixCredentials) -> Option<GrantScope> {
-    let client = ProcessStat::read(cred.pid())?;
-    if client.tty == 0 {
-        tracing::debug!("Client is not running in a terminal");
-        None
-    } else {
-        let leader = ProcessStat::read(client.session_id)?;
-        Some(GrantScope::TerminalSession {
-            uid: cred.uid(),
-            session_id: client.session_id,
-            leader_start_time: leader.start_time,
-        })
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TerminalSession {
+    pub uid: u32,
+    pub session_id: i32,
+    /// Tells apart sessions that reuse the same ID.
+    pub leader_start_time: u64,
+}
+
+impl TerminalSession {
+    /// Returns `None` if the client is not running in a terminal.
+    pub fn new(cred: &UnixCredentials) -> Option<Self> {
+        let client = ProcessStat::read(cred.pid())?;
+        if client.tty == 0 {
+            tracing::debug!("Client is not running in a terminal");
+            None
+        } else {
+            let leader = ProcessStat::read(client.session_id)?;
+            Some(Self {
+                uid: cred.uid(),
+                session_id: client.session_id,
+                leader_start_time: leader.start_time,
+            })
+        }
     }
 }
 
@@ -147,37 +132,62 @@ impl ProcessStat {
     }
 }
 
+/// Unlike `Instant`, keeps counting while the system is suspended.
+fn boot_time() -> Option<Duration> {
+    clock_gettime(ClockId::CLOCK_BOOTTIME)
+        .inspect_err(|err| tracing::warn!("Could not get the time since boot: {err}"))
+        .ok()
+        .map(Duration::from)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn user_grant_expires() {
-        let grants = PolkitGrants::new(PolkitMode::FiveMinutes);
-        let scope = GrantScope::User { uid: 1000 };
-        grants.insert(scope.clone());
+    fn grant_expires_after_timeout() {
+        let grants = PolkitGrants::new(PolkitMode::TerminalSession {
+            timeout: PolkitTimeout::Minutes(5),
+        });
+        let session = TerminalSession {
+            uid: 1000,
+            session_id: 42,
+            leader_start_time: 7,
+        };
+        grants.insert(session);
         let granted_at = boot_time().unwrap();
 
-        assert!(grants.contains(&scope));
-        assert!(!grants.contains(&GrantScope::User { uid: 1001 }));
-        assert!(!grants.contains_at(&scope, granted_at + GRANT_LIFETIME));
+        assert!(grants.contains(&session));
+        assert!(grants.contains_at(&session, granted_at + Duration::from_secs(4 * 60)));
+        assert!(!grants.contains_at(&session, granted_at + Duration::from_secs(5 * 60)));
     }
 
     #[test]
-    fn terminal_session_grant_covers_only_that_session() {
-        let grants = PolkitGrants::new(PolkitMode::TerminalSession);
-        let session = |uid, session_id, leader_start_time| GrantScope::TerminalSession {
-            uid,
-            session_id,
-            leader_start_time,
+    fn grant_covers_only_its_session() {
+        let grants = PolkitGrants::new(PolkitMode::TerminalSession {
+            timeout: PolkitTimeout::Never,
+        });
+        let session = TerminalSession {
+            uid: 1000,
+            session_id: 42,
+            leader_start_time: 7,
         };
-        grants.insert(session(1000, 42, 7));
+        grants.insert(session);
         let granted_at = boot_time().unwrap();
 
-        assert!(grants.contains_at(&session(1000, 42, 7), granted_at + GRANT_LIFETIME * 100));
-        assert!(!grants.contains(&session(1001, 42, 7)));
-        assert!(!grants.contains(&session(1000, 43, 7)));
-        assert!(!grants.contains(&session(1000, 42, 8)));
+        assert!(grants.contains_at(&session, granted_at + Duration::from_secs(365 * 24 * 3600)));
+        assert!(!grants.contains(&TerminalSession {
+            uid: 1001,
+            ..session
+        }));
+        assert!(!grants.contains(&TerminalSession {
+            session_id: 43,
+            ..session
+        }));
+        assert!(!grants.contains(&TerminalSession {
+            leader_start_time: 8,
+            ..session
+        }));
     }
 
     #[test]

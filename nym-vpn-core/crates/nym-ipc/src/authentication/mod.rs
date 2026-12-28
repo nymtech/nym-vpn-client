@@ -10,7 +10,7 @@ use nix::unistd::{Gid, Group};
 #[cfg(target_os = "linux")]
 mod polkit_grants;
 #[cfg(target_os = "linux")]
-pub use polkit_grants::PolkitGrants;
+pub use polkit_grants::{PolkitGrants, TerminalSession};
 
 #[cfg(target_os = "macos")]
 mod macos;

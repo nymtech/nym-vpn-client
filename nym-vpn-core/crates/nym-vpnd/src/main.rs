@@ -127,7 +127,7 @@ async fn run_vpn_service(cli_args: CliArgs, run_args: RunArgs) -> anyhow::Result
         sentry_enabled,
         disable_client_verification: run_args.disable_client_verification,
         #[cfg(target_os = "linux")]
-        polkit_mode: global_config.polkit_mode,
+        polkit_mode: global_config.polkit_mode.unwrap_or_default(),
     };
 
     nym_vpn_lib::log_software_and_os_version();
