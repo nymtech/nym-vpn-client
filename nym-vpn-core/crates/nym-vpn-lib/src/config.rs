@@ -46,7 +46,7 @@ pub type Result<T, E = GlobalConfigError> = std::result::Result<T, E>;
 pub struct GlobalConfig {
     pub network_name: String,
     pub sentry_monitoring: bool,
-    /// `None` until the user chooses a mode, so that the default can change.
+    /// `None` when using the default mode, so that the default can change.
     pub polkit_mode: Option<PolkitMode>,
 }
 

@@ -2898,7 +2898,7 @@ impl NymVpnService {
         let mut config = GlobalConfig::read_from_config_dir(&self.paths.config_dir)
             .await
             .map_err(|e| GlobalConfigError::ReadConfig(e.to_string()))?;
-        config.polkit_mode = Some(mode);
+        config.polkit_mode = Some(mode).filter(|mode| *mode != PolkitMode::default());
         config
             .write_to_config_dir(&self.paths.config_dir)
             .await
