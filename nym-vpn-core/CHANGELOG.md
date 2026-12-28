@@ -27,14 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - [Windows] `nym-vpnd uninstall-service` now fails when either the service or the split tunnel driver can't be uninstalled, instead of reporting success unless both fail (https://github.com/nymtech/nym-vpn-client/pull/7532)
-- [Linux] Propagate failures to the caller when adding, removing or clearing split tunneling processes
-- [Linux] Clearing entire cgroup no longer stops at the first error indicating that the process is no longer a part of given cgroup.
+- [Linux] Propagate failures to the caller when adding, removing or clearing split tunneling processes (https://github.com/nymtech/nym-vpn-client/pull/7608)
+- [Linux] Clearing entire cgroup no longer stops at the first error indicating that the process is no longer a part of given cgroup (https://github.com/nymtech/nym-vpn-client/pull/7608)
 
 ### Security
 
 - Encrypt the recovery phrase, account information, device keys and databases stored on the device, using keys protected by the Keychain on iOS and macOS, the Keystore on Android, the TPM (or DPAPI without a TPM) on Windows and `systemd-creds` on Linux. Existing data is encrypted automatically when it's next used. On Linux without `systemd-creds` (systemd older than 256), the keys are only protected by file permissions (https://github.com/nymtech/nym-vpn-client/pull/7592)
-- [Linux] `nym-exclude` is no longer setuid root, delegates cgroup inclusion to `nym-vpnd` instead. This fixes a vulnerability that let any local user overwrite the beginning of a root-owned file by setting the `NYM_CGROUP2_FS` environment variable.
-- [Linux] `nym-vpnd` now verifies that the `cgroup.procs` file used for split tunneling is not a symlink and is located on a cgroup filesystem (normally mounted at `/sys/fs/cgroup`) before writing process IDs to it. This prevents a wrong or malicious `NYM_CGROUP2_FS` path from making the daemon overwrite unrelated files.
+- [Linux] `nym-exclude` is no longer setuid root, delegates cgroup inclusion to `nym-vpnd` instead. This fixes a vulnerability that let any local user overwrite the beginning of a root-owned file by setting the `NYM_CGROUP2_FS` environment variable (https://github.com/nymtech/nym-vpn-client/pull/7608)
+- [Linux] `nym-vpnd` now verifies that the `cgroup.procs` file used for split tunneling is not a symlink and is located on a cgroup filesystem (normally mounted at `/sys/fs/cgroup`) before writing process IDs to it. This prevents a wrong or malicious `NYM_CGROUP2_FS` path from making the daemon overwrite unrelated files (https://github.com/nymtech/nym-vpn-client/pull/7608)
 
 
 ## [2026.18.0] - 2026-12-16
