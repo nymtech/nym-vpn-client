@@ -173,8 +173,6 @@ async fn run_vpn_service(cli_args: CliArgs, run_args: RunArgs) -> anyhow::Result
     };
 
     let _ = otel_provider.shutdown();
-    println!("Otel is shutdown");
-
     Ok(())
 }
 
