@@ -4,7 +4,7 @@
 use futures::{StreamExt, stream::BoxStream};
 use nym_ipc::AuthenticationMaterial;
 #[cfg(target_os = "linux")]
-use nym_ipc::PolkitGrants;
+use nym_ipc::{AuthenticationError, PolkitGrants};
 use tokio::{
     sync::{
         broadcast,
@@ -60,6 +60,9 @@ pub struct CommandInterface {
 
     #[cfg(target_os = "linux")]
     polkit_grants: PolkitGrants,
+
+    #[cfg(target_os = "linux")]
+    auth_material: AuthenticationMaterial,
 }
 
 impl CommandInterface {
@@ -67,12 +70,15 @@ impl CommandInterface {
         vpn_command_tx: UnboundedSender<VpnServiceCommand>,
         tunnel_event_rx: broadcast::Receiver<TunnelEvent>,
         #[cfg(target_os = "linux")] polkit_grants: PolkitGrants,
+        #[cfg(target_os = "linux")] auth_material: AuthenticationMaterial,
     ) -> Self {
         Self {
             vpn_command_tx,
             tunnel_event_rx,
             #[cfg(target_os = "linux")]
             polkit_grants,
+            #[cfg(target_os = "linux")]
+            auth_material,
         }
     }
 
@@ -1208,6 +1214,20 @@ impl NymVpnService for CommandInterface {
     ) -> Result<tonic::Response<()>> {
         #[cfg(target_os = "linux")]
         {
+            self.auth_material
+                .authorize_polkit_mode_change(_request.extensions())
+                .await
+                .map_err(|err| {
+                    tracing::warn!("Polkit mode change was not authorized: {err:?}");
+                    match err {
+                        AuthenticationError::NoAuthenticationAgent => tonic::Status::permission_denied(
+                            "An administrator has to authenticate to change the polkit mode, but no polkit authentication agent is running to prompt for the password. Start a polkit agent, or run the command as root",
+                        ),
+                        _ => tonic::Status::permission_denied(
+                            "An administrator has to authenticate to change the polkit mode",
+                        ),
+                    }
+                })?;
             let mode = PolkitMode::try_from(_request.into_inner()).map_err(|e| {
                 tonic::Status::invalid_argument(format!("Invalid polkit mode: {e}"))
             })?;
@@ -1677,27 +1697,26 @@ pub async fn start_command_interface(
     #[cfg(target_os = "linux")]
     let polkit_grants = PolkitGrants::new(polkit_mode);
 
+    let auth_material = AuthenticationMaterial::new(
+        disable_client_verification,
+        #[cfg(target_os = "windows")]
+        NYM_CERTIFICATE_SERIAL_NUMBER.to_string(),
+        #[cfg(target_os = "macos")]
+        nym_ipc::SigningRequirements {
+            daemon_req: DAEMON_SIGNING_REQUIREMENT.to_string(),
+            client_req: CLIENT_SIGNING_REQUIREMENT.to_string(),
+        },
+        #[cfg(target_os = "linux")]
+        NYM_VPN_GROUP_NAME,
+        #[cfg(target_os = "linux")]
+        polkit_grants.clone(),
+        #[cfg(unix)]
+        shutdown_token.child_token(),
+    );
+
     // Wrap the unix socket or named pipe into a stream that can be used by tonic
-    let incoming = nym_ipc::server::create_incoming(
-        default_socket_path(),
-        AuthenticationMaterial::new(
-            disable_client_verification,
-            #[cfg(target_os = "windows")]
-            NYM_CERTIFICATE_SERIAL_NUMBER.to_string(),
-            #[cfg(target_os = "macos")]
-            nym_ipc::SigningRequirements {
-                daemon_req: DAEMON_SIGNING_REQUIREMENT.to_string(),
-                client_req: CLIENT_SIGNING_REQUIREMENT.to_string(),
-            },
-            #[cfg(target_os = "linux")]
-            NYM_VPN_GROUP_NAME,
-            #[cfg(target_os = "linux")]
-            polkit_grants.clone(),
-            #[cfg(unix)]
-            shutdown_token.child_token(),
-        ),
-    )
-    .await?;
+    let incoming =
+        nym_ipc::server::create_incoming(default_socket_path(), auth_material.clone()).await?;
 
     let server_handle = tokio::spawn(async move {
         let socket_listener_handle = tokio::spawn(async move {
@@ -1706,6 +1725,8 @@ pub async fn start_command_interface(
                 tunnel_event_rx,
                 #[cfg(target_os = "linux")]
                 polkit_grants,
+                #[cfg(target_os = "linux")]
+                auth_material,
             );
 
             let server = Server::builder().add_service(NymVpnServiceServer::new(command_interface));

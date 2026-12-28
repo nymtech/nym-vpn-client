@@ -35,7 +35,9 @@ a password. Use `nym-vpnc polkit set <mode>` to change that:
 - `terminal-session`: prompt once for each terminal session, until its shell exits. Clients running
   outside of a terminal, such as the app, are still prompted on every connection.
 
-`nym-vpnc polkit get` shows the current mode. The mode applies to all users of the device, takes
+`nym-vpnc polkit get` shows the current mode. The mode applies to all users of the device, so
+changing it always asks for an administrator password, even if you've already authenticated or are
+in the `nym-vpn` group. Without a polkit authentication agent, change it as root. The new mode takes
 effect right away and is kept when the daemon restarts. Changing the mode or restarting the daemon
 makes everyone authenticate again on their next connection.
 

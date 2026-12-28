@@ -4,12 +4,14 @@
 use std::{ffi::CString, time::Duration};
 
 use nix::{
+    libc::ucred,
     sys::socket::{UnixCredentials, getsockopt, sockopt::PeerCredentials},
     unistd::{Gid, Uid, User, getgrouplist},
 };
 use tokio::io::AsyncWriteExt;
 use tokio_stream::Stream;
 use tokio_util::sync::CancellationToken;
+use tonic::transport::server::UdsConnectInfo;
 use zbus::Connection;
 use zbus_polkit::policykit1::{
     AuthorityProxy, AuthorizationResult, CheckAuthorizationFlags, Subject,
@@ -23,12 +25,24 @@ use crate::{
 
 pub(crate) type Transport = tokio::net::UnixStream;
 
-const ACTION_ID: &str = "com.nymvpn.vpnd.unix-access";
 const CANCELLATION_ID: &str = "com.nymvpn.vpnd.cancel";
 const USER_INTERACTION_TIMEOUT: Duration = Duration::from_secs(60);
 
-// Single source of truth for the polkit action XML.
-const POLKIT_POLICY: &str = include_str!("../../.pkg/com.nymvpn.vpnd.unix-access.policy");
+struct PolkitAction {
+    id: &'static str,
+    // Single source of truth for the polkit action XML.
+    policy: &'static str,
+}
+
+const UNIX_ACCESS: PolkitAction = PolkitAction {
+    id: "com.nymvpn.vpnd.unix-access",
+    policy: include_str!("../../.pkg/com.nymvpn.vpnd.unix-access.policy"),
+};
+
+const SET_POLKIT_MODE: PolkitAction = PolkitAction {
+    id: "com.nymvpn.vpnd.set-polkit-mode",
+    policy: include_str!("../../.pkg/com.nymvpn.vpnd.set-polkit-mode.policy"),
+};
 
 // Polkit's documented action search path is /usr/share/polkit-1/actions/.
 // Most distros also scan /etc/polkit-1/actions/, which we use as a fallback
@@ -55,6 +69,7 @@ trait Prompter {
 struct AuthProxy<'a> {
     pub proxy: AuthorityProxy<'a>,
     pub subject: Subject,
+    pub action: &'static PolkitAction,
 }
 
 #[async_trait::async_trait]
@@ -66,15 +81,15 @@ impl AuthorizationChecker for AuthProxy<'_> {
             .await
             .map_err(AuthenticationError::EnumerateActions)?
             .iter()
-            .any(|action| action.action_id == ACTION_ID);
+            .any(|action| action.action_id == self.action.id);
 
         if already_registered {
             tracing::debug!(
-                action = ACTION_ID,
+                action = self.action.id,
                 "polkit action already registered; skipping install",
             );
         } else {
-            install_polkit_policy(POLICY_PRIMARY_DIR, POLICY_FALLBACK_DIRS).await?;
+            install_polkit_policy(self.action, POLICY_PRIMARY_DIR, POLICY_FALLBACK_DIRS).await?;
         }
 
         // details might be useful to set some locale-sensitive messages and icon images in the authentication dialog
@@ -82,7 +97,7 @@ impl AuthorizationChecker for AuthProxy<'_> {
         self.proxy
             .check_authorization(
                 &self.subject,
-                ACTION_ID,
+                self.action.id,
                 &details,
                 CheckAuthorizationFlags::ALLOW_USER_INTERACTION,
                 CANCELLATION_ID,
@@ -103,11 +118,12 @@ impl AuthorizationChecker for AuthProxy<'_> {
 // correct outcome (polkit's documented path); /etc is the defensive fallback
 // for read-only-/usr systems.
 async fn install_polkit_policy(
+    action: &PolkitAction,
     primary_dir: &str,
     fallback_dirs: &[&str],
 ) -> Result<String, AuthenticationError> {
-    let path = format!("{primary_dir}/{ACTION_ID}.policy");
-    match write_policy_file(&path).await {
+    let path = format!("{primary_dir}/{}.policy", action.id);
+    match write_policy_file(&path, action.policy).await {
         Ok(()) => {
             tracing::info!(
                 path = %path,
@@ -118,8 +134,8 @@ async fn install_polkit_policy(
         Err(primary_err) => {
             // try fallback directories in case the primary one doesn't work
             for dir in fallback_dirs {
-                let path = format!("{dir}/{ACTION_ID}.policy");
-                match write_policy_file(&path).await {
+                let path = format!("{dir}/{}.policy", action.id);
+                match write_policy_file(&path, action.policy).await {
                     Ok(()) => {
                         tracing::info!(
                             path = %path,
@@ -149,7 +165,7 @@ async fn install_polkit_policy(
     }
 }
 
-async fn write_policy_file(path: &str) -> Result<(), AuthenticationError> {
+async fn write_policy_file(path: &str, policy: &str) -> Result<(), AuthenticationError> {
     // Some distros (notably Fedora Silverblue) ship `/etc/polkit-1/rules.d/`
     // but not `/etc/polkit-1/actions/` because no package installs there by
     // default. Create the parent on demand so the fallback path works on a
@@ -163,7 +179,7 @@ async fn write_policy_file(path: &str) -> Result<(), AuthenticationError> {
     let mut file = tokio::fs::File::create(path)
         .await
         .map_err(AuthenticationError::CreateActionPolicy)?;
-    file.write_all(POLKIT_POLICY.as_bytes())
+    file.write_all(policy.as_bytes())
         .await
         .map_err(AuthenticationError::WriteActionPolicy)?;
     file.flush()
@@ -173,12 +189,16 @@ async fn write_policy_file(path: &str) -> Result<(), AuthenticationError> {
 }
 
 struct PolkitPrompter {
+    action: &'static PolkitAction,
     shutdown_token: CancellationToken,
 }
 
 impl PolkitPrompter {
-    fn new(shutdown_token: CancellationToken) -> Self {
-        Self { shutdown_token }
+    fn new(action: &'static PolkitAction, shutdown_token: CancellationToken) -> Self {
+        Self {
+            action,
+            shutdown_token,
+        }
     }
 }
 
@@ -212,7 +232,11 @@ impl Prompter for PolkitPrompter {
 
         let timeout = tokio::time::sleep(USER_INTERACTION_TIMEOUT);
         wait_for_authorization(
-            AuthProxy { proxy, subject },
+            AuthProxy {
+                proxy,
+                subject,
+                action: self.action,
+            },
             self.shutdown_token.clone(),
             timeout,
         )
@@ -261,9 +285,49 @@ pub(crate) async fn is_authenticated(
         authenticate_with_grants(
             cred,
             &auth_material.polkit_grants,
-            PolkitPrompter::new(auth_material.shutdown_token),
+            PolkitPrompter::new(&UNIX_ACCESS, auth_material.shutdown_token),
         )
         .await
+    }
+}
+
+impl AuthenticationMaterial {
+    /// Requires an administrator to authenticate before the client that sent the request can
+    /// change the polkit mode, even if it's in the nym-vpn group or has authenticated before.
+    pub async fn authorize_polkit_mode_change(
+        &self,
+        extensions: &tonic::Extensions,
+    ) -> Result<(), AuthenticationError> {
+        if skip_authentication_checks(self.disable_client_verification) {
+            Ok(())
+        } else {
+            authenticate_mode_change(
+                request_credentials(extensions).ok_or(AuthenticationError::UnknownClient)?,
+                PolkitPrompter::new(&SET_POLKIT_MODE, self.shutdown_token.clone()),
+            )
+            .await
+        }
+    }
+}
+
+fn request_credentials(extensions: &tonic::Extensions) -> Option<UnixCredentials> {
+    let cred = extensions.get::<UdsConnectInfo>()?.peer_cred?;
+
+    Some(UnixCredentials::from(ucred {
+        pid: cred.pid()?,
+        uid: cred.uid(),
+        gid: cred.gid(),
+    }))
+}
+
+async fn authenticate_mode_change(
+    cred: UnixCredentials,
+    prompter: impl Prompter,
+) -> Result<(), AuthenticationError> {
+    if Uid::from(cred.uid()).is_root() {
+        Ok(())
+    } else {
+        authenticate_with_prompt(cred, prompter).await
     }
 }
 
@@ -618,6 +682,45 @@ mod tests {
             .unwrap_err();
     }
 
+    #[tokio::test]
+    async fn mode_change_prompts_everyone_but_root() {
+        let prompter = |is_authorized| MockPrompter {
+            is_authorized,
+            is_challenge: false,
+        };
+        let cred = |uid| {
+            UnixCredentials::from(ucred {
+                pid: 1,
+                uid,
+                gid: 0,
+            })
+        };
+
+        authenticate_mode_change(cred(0), prompter(false))
+            .await
+            .unwrap();
+        authenticate_mode_change(cred(1000), prompter(true))
+            .await
+            .unwrap();
+        let err = authenticate_mode_change(cred(1000), prompter(false))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, AuthenticationError::AuthorizationDenied));
+    }
+
+    #[tokio::test]
+    async fn reads_request_credentials() {
+        let (_, server) = UnixStream::pair().unwrap();
+        let mut extensions = tonic::Extensions::new();
+        assert!(request_credentials(&extensions).is_none());
+
+        extensions.insert(tonic::transport::server::Connected::connect_info(&server));
+        assert_eq!(
+            request_credentials(&extensions),
+            Some(getsockopt(&server, PeerCredentials).unwrap())
+        );
+    }
+
     #[test]
     // Test builds are debug and are authorized
     fn unsigned_build_authorized() {
@@ -626,10 +729,14 @@ mod tests {
 
     #[test]
     fn embedded_policy_matches_action_id() {
-        assert!(
-            POLKIT_POLICY.contains(ACTION_ID),
-            "the bundled policy XML must declare the action id used at runtime",
-        );
+        for action in [UNIX_ACCESS, SET_POLKIT_MODE] {
+            assert!(
+                action
+                    .policy
+                    .contains(&format!("<action id=\"{}\">", action.id)),
+                "the bundled policy XML must declare the action id used at runtime",
+            );
+        }
     }
 
     #[tokio::test]
@@ -640,15 +747,15 @@ mod tests {
         let fallback_path = fallback.path().to_str().unwrap().to_owned();
         let fallback_dirs: &[&str] = &[fallback_path.as_str()];
 
-        let written = install_polkit_policy(primary_path.as_str(), fallback_dirs)
+        let written = install_polkit_policy(&UNIX_ACCESS, primary_path.as_str(), fallback_dirs)
             .await
             .unwrap();
 
-        let expected = format!("{primary_path}/{ACTION_ID}.policy");
+        let expected = format!("{primary_path}/{}.policy", UNIX_ACCESS.id);
         assert_eq!(written, expected);
         assert!(std::fs::metadata(&expected).is_ok());
         // Fallback directory must remain untouched when primary succeeds.
-        let fallback_file = format!("{fallback_path}/{ACTION_ID}.policy");
+        let fallback_file = format!("{fallback_path}/{}.policy", UNIX_ACCESS.id);
         assert!(std::fs::metadata(&fallback_file).is_err());
     }
 
@@ -659,12 +766,14 @@ mod tests {
         let fallback_path = fallback.path().to_str().unwrap().to_owned();
         let fallback_dirs: &[&str] = &[fallback_path.as_str()];
 
-        let written = install_polkit_policy(primary, fallback_dirs).await.unwrap();
+        let written = install_polkit_policy(&UNIX_ACCESS, primary, fallback_dirs)
+            .await
+            .unwrap();
 
-        let expected = format!("{fallback_path}/{ACTION_ID}.policy");
+        let expected = format!("{fallback_path}/{}.policy", UNIX_ACCESS.id);
         assert_eq!(written, expected);
         let content = std::fs::read_to_string(&expected).unwrap();
-        assert!(content.contains(ACTION_ID));
+        assert!(content.contains(UNIX_ACCESS.id));
     }
 
     #[tokio::test]
@@ -679,9 +788,11 @@ mod tests {
             .unwrap()
             .to_owned();
 
-        let written = install_polkit_policy(dir.as_str(), &[]).await.unwrap();
+        let written = install_polkit_policy(&UNIX_ACCESS, dir.as_str(), &[])
+            .await
+            .unwrap();
 
-        let expected = format!("{dir}/{ACTION_ID}.policy");
+        let expected = format!("{dir}/{}.policy", UNIX_ACCESS.id);
         assert_eq!(written, expected);
         assert!(std::fs::metadata(&expected).is_ok());
     }
@@ -693,7 +804,7 @@ mod tests {
             "/nonexistent/nym-vpn-test-readonly-b",
         ];
 
-        let err = install_polkit_policy(dirs[0], &[dirs[1]])
+        let err = install_polkit_policy(&UNIX_ACCESS, dirs[0], &[dirs[1]])
             .await
             .unwrap_err();
         assert!(matches!(err, AuthenticationError::CreateActionPolicy(_)));
