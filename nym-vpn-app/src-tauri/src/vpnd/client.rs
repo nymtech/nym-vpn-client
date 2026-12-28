@@ -1206,6 +1206,20 @@ impl VpndClient {
         }
     }
 
+    /// Exclude a process from the tunnel
+    #[cfg(target_os = "linux")]
+    #[instrument(skip(self))]
+    pub async fn add_split_tunnel_process(&self, pid: i32) -> Result<(), VpndError> {
+        // Doesn't use `handle_rpc_error`, which would drop the authenticated connection and prompt
+        // for the password again just because this process couldn't be excluded.
+        self.vpnd()
+            .await?
+            .add_split_tunnel_process(pid)
+            .await
+            .inspect_err(|e| error!("vpnd.add_split_tunnel_process() failed: {e:?}"))
+            .map_err(VpndError::RpcClient)
+    }
+
     #[instrument(skip_all)]
     pub async fn is_split_tunnel_supported(&self) -> Result<bool, VpndError> {
         let mut vpnd = self.vpnd().await?;

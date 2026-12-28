@@ -5783,6 +5783,7 @@ dependencies = [
  "anyhow",
  "log",
  "nix 0.31.3",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 
@@ -6330,9 +6331,10 @@ dependencies = [
 name = "nym-exclude"
 version = "2027.1.0-beta.1"
 dependencies = [
+ "anyhow",
  "nix 0.31.3",
- "nym-cgroup",
- "thiserror 2.0.21",
+ "nym-vpn-proto",
+ "tokio",
 ]
 
 [[package]]

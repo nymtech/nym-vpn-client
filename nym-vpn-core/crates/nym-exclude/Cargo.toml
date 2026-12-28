@@ -13,10 +13,7 @@ rust-version.workspace = true
 workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nix = { workspace = true, features = ["process", "user"] }
-nym-cgroup = { workspace = true }
-thiserror = { workspace = true }
-
-[features]
-default = ["cgroup2"]
-cgroup2 = []
+anyhow = { workspace = true }
+nix = { workspace = true, features = ["process"] }
+nym-vpn-proto = { workspace = true, features = ["rpc_client"] }
+tokio = { workspace = true, features = ["macros", "rt"] }

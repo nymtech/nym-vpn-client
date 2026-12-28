@@ -3,7 +3,8 @@
 `nym-vpnd` lets root and members of the `nym-vpn` group connect without a password. Any other
 user is asked to authenticate through polkit, which needs a polkit authentication agent running
 in their session. Desktop environments usually ship one, but headless systems, SSH sessions and
-minimal window managers often don't. Without an agent, `nym-vpnc` and the app can't connect.
+minimal window managers often don't. Without an agent, `nym-vpnc`, `nym-exclude` and the app can't
+connect.
 
 The deb and AUR packages create the `nym-vpn` group. If you installed `nym-vpnd` some other way,
 create the group first and restart the daemon, since it looks the group up at startup:
@@ -13,7 +14,7 @@ sudo groupadd --system nym-vpn
 sudo systemctl restart nym-vpnd
 ```
 
-To use `nym-vpnc` and the app without password prompts, add your user to the `nym-vpn` group:
+To use `nym-vpnc`, `nym-exclude` and the app without password prompts, add your user to the `nym-vpn` group:
 
 ```sh
 sudo usermod -aG nym-vpn "$USER"

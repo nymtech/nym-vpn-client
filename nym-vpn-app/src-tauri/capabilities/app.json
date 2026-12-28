@@ -53,6 +53,8 @@
     "autostart:allow-enable",
     "autostart:allow-disable",
     "autostart:allow-is-enabled",
+    "shell:allow-stdin-write",
+    "shell:allow-kill",
     {
       "identifier": "shell:allow-spawn",
       "allow": [

@@ -362,6 +362,8 @@ async fn main() -> Result<()> {
             tunnel::add_app_to_split_tunnel,
             tunnel::remove_app_from_split_tunnel,
             tunnel::is_split_tunnel_supported,
+            #[cfg(target_os = "linux")]
+            tunnel::add_split_tunnel_process,
             tunnel::add_custom_split_tunnel_app,
             tunnel::remove_custom_split_tunnel_app,
             tunnel::set_enable_geo_location,

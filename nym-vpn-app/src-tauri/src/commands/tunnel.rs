@@ -401,6 +401,17 @@ pub async fn is_split_tunnel_supported(vpnd: State<'_, VpndClient>) -> Result<bo
     Ok(is_supported)
 }
 
+#[cfg(target_os = "linux")]
+#[instrument(skip(vpnd))]
+#[tauri::command]
+pub async fn add_split_tunnel_process(
+    vpnd: State<'_, VpndClient>,
+    pid: i32,
+) -> Result<(), BackendError> {
+    vpnd.add_split_tunnel_process(pid).await?;
+    Ok(())
+}
+
 #[instrument(skip_all)]
 #[tauri::command]
 pub async fn add_custom_split_tunnel_app(

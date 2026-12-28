@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
 use anyhow::{Context as _, anyhow};
-use nix::{errno::Errno, libc::pid_t, unistd::Pid};
+use nix::{errno::Errno, libc::pid_t, sys::statfs::CGROUP2_SUPER_MAGIC, unistd::Pid};
 use std::{
     env,
     fs::{self, File},
@@ -12,7 +12,7 @@ use std::{
     path::PathBuf,
 };
 
-use crate::Error;
+use crate::{Error, open_procs};
 
 /// Path where we should look for the cgroup2 filesystem. Overrides [`CGROUP2_DEFAULT_MOUNT_PATH`].
 pub const CGROUP2_OVERRIDE_ENV_VAR: &str = "NYM_CGROUP2_FS";
@@ -50,13 +50,7 @@ impl CGroup2 {
     pub fn open(path: impl Into<PathBuf>) -> Result<Self, Error> {
         let path = path.into();
 
-        let procs_path = path.join("cgroup.procs");
-        let procs = fs::OpenOptions::new()
-            .write(true)
-            .read(true)
-            .create(false)
-            .open(&procs_path)
-            .with_context(|| anyhow!("Failed to open {procs_path:?}"))?;
+        let procs = open_procs(&path, CGROUP2_SUPER_MAGIC)?;
 
         let meta = fs::metadata(&path).with_context(|| anyhow!("Failed to stat {path:?}"))?;
 
