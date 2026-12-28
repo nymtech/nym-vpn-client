@@ -1383,6 +1383,8 @@ impl TunnelStateMachine {
         let firewall = Firewall::from_args(FirewallArguments {
             allow_lan: args.tunnel_settings.allow_lan,
             initial_state: InitialFirewallState::None,
+            #[cfg(target_os = "macos")]
+            local_resolver_addr: filtering_resolver.listen_addr(),
             #[cfg(target_os = "linux")]
             fwmark: args.tunnel_constants.fwmark,
             #[cfg(target_os = "linux")]

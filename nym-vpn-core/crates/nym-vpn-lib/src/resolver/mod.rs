@@ -89,7 +89,16 @@ pub use crate::dns_filter::{
 };
 
 /// Local DNS resolver listen port.
-const DNS_LISTEN_PORT: u16 = if cfg!(test) { 1053 } else { 53 };
+///
+/// On macOS any socket on port 53 prevents mDNSResponder from binding `*:53`, which breaks DNS in
+/// NAT virtual machines, so let the OS pick a port instead.
+const DNS_LISTEN_PORT: u16 = if cfg!(test) {
+    1053
+} else if cfg!(target_os = "macos") {
+    0
+} else {
+    53
+};
 
 /// Types of records that are spoofed for captive portal domains.
 const ALLOWED_RECORD_TYPES: &[RecordType] = &[RecordType::A, RecordType::CNAME];

@@ -388,6 +388,9 @@ pub struct FirewallArguments {
     pub initial_state: InitialFirewallState,
     /// This argument is required for the blocked state to configure the firewall correctly.
     pub allow_lan: bool,
+    /// Address of the local DNS resolver. Traffic to port 53 on the same IP is redirected to it.
+    #[cfg(target_os = "macos")]
+    pub local_resolver_addr: std::net::SocketAddr,
     /// Firewall mark is used to mark traffic which should be able to bypass the tunnel
     #[cfg(target_os = "linux")]
     pub fwmark: u32,
