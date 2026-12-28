@@ -338,11 +338,11 @@ pub enum VpnServiceCommand {
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     GetSplitTunnelExcludedProcesses(oneshot::Sender<SplitTunnelExcludedProcessList>, ()),
     #[cfg(target_os = "linux")]
-    AddSplitTunnelProcess(oneshot::Sender<()>, i32),
+    AddSplitTunnelProcess(oneshot::Sender<Result<(), nym_split_tunnel::Error>>, i32),
     #[cfg(target_os = "linux")]
-    RemoveSplitTunnelProcess(oneshot::Sender<()>, i32),
+    RemoveSplitTunnelProcess(oneshot::Sender<Result<(), nym_split_tunnel::Error>>, i32),
     #[cfg(target_os = "linux")]
-    ClearSplitTunnelProcesses(oneshot::Sender<()>, ()),
+    ClearSplitTunnelProcesses(oneshot::Sender<Result<(), nym_split_tunnel::Error>>, ()),
     #[cfg(target_os = "macos")]
     NeedFullDiskPermissions(oneshot::Sender<bool>, ()),
     SetProfile(oneshot::Sender<()>, Profile),
@@ -1661,18 +1661,18 @@ impl NymVpnService {
             }
             #[cfg(target_os = "linux")]
             VpnServiceCommand::AddSplitTunnelProcess(tx, pid) => {
-                self.handle_add_split_tunnel_process(pid);
-                let _ = tx.send(());
+                let result = self.handle_add_split_tunnel_process(pid);
+                let _ = tx.send(result);
             }
             #[cfg(target_os = "linux")]
             VpnServiceCommand::RemoveSplitTunnelProcess(tx, pid) => {
-                self.handle_remove_split_tunnel_process(pid);
-                let _ = tx.send(());
+                let result = self.handle_remove_split_tunnel_process(pid);
+                let _ = tx.send(result);
             }
             #[cfg(target_os = "linux")]
             VpnServiceCommand::ClearSplitTunnelProcesses(tx, ()) => {
-                self.handle_clear_split_tunnel_processes();
-                let _ = tx.send(());
+                let result = self.handle_clear_split_tunnel_processes();
+                let _ = tx.send(result);
             }
             #[cfg(target_os = "macos")]
             VpnServiceCommand::NeedFullDiskPermissions(tx, ()) => {
@@ -3056,24 +3056,29 @@ impl NymVpnService {
     }
 
     #[cfg(target_os = "linux")]
-    fn handle_add_split_tunnel_process(&mut self, pid: i32) {
-        if let Err(err) = self.split_tunnel_pid_manager.add(pid) {
+    fn handle_add_split_tunnel_process(&mut self, pid: i32) -> Result<(), nym_split_tunnel::Error> {
+        self.split_tunnel_pid_manager.add(pid).inspect_err(|err| {
             trace_err_chain!(err, "failed to add process to exclusions");
-        }
+        })
     }
 
     #[cfg(target_os = "linux")]
-    fn handle_remove_split_tunnel_process(&mut self, pid: i32) {
-        if let Err(err) = self.split_tunnel_pid_manager.remove(pid) {
-            trace_err_chain!(err, "failed to remove process from exclusions");
-        }
+    fn handle_remove_split_tunnel_process(
+        &mut self,
+        pid: i32,
+    ) -> Result<(), nym_split_tunnel::Error> {
+        self.split_tunnel_pid_manager
+            .remove(pid)
+            .inspect_err(|err| {
+                trace_err_chain!(err, "failed to remove process from exclusions");
+            })
     }
 
     #[cfg(target_os = "linux")]
-    fn handle_clear_split_tunnel_processes(&mut self) {
-        if let Err(err) = self.split_tunnel_pid_manager.clear() {
+    fn handle_clear_split_tunnel_processes(&mut self) -> Result<(), nym_split_tunnel::Error> {
+        self.split_tunnel_pid_manager.clear().inspect_err(|err| {
             trace_err_chain!(err, "failed to remove all processes from exclusions");
-        }
+        })
     }
 
     async fn handle_set_geo_exclusion_enabled(&mut self, enabled: bool) {

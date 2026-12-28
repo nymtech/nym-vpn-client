@@ -207,7 +207,14 @@ impl Inner {
         while !pids.is_empty() {
             for pid in pids {
                 let pid = Pid::from_raw(pid);
-                self.remove(pid)?;
+                self.remove(pid).or_else(|err| {
+                    // The process exited after it was listed.
+                    if matches!(&err, Error::CGroup(err) if err.is_no_such_process()) {
+                        Ok(())
+                    } else {
+                        Err(err)
+                    }
+                })?;
             }
             pids = self.list()?;
         }

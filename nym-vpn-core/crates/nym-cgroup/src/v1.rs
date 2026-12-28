@@ -2,9 +2,9 @@
 // Copyright 2026 Nym Technologies SA <contact@nymtech.net>
 // SPDX-License-Identifier: GPL-3.0-only
 
-use crate::find_net_cls_mount;
+use crate::{find_net_cls_mount, open_procs};
 use anyhow::{Context as _, anyhow};
-use nix::{errno::Errno, libc::pid_t, unistd::Pid};
+use nix::{errno::Errno, libc::pid_t, sys::statfs::CGROUP_SUPER_MAGIC, unistd::Pid};
 use std::{
     env,
     fs::{self, File},
@@ -66,14 +66,7 @@ impl CGroup1 {
     pub fn open(path: impl Into<PathBuf>) -> Result<Self, super::Error> {
         let path = path.into();
 
-        let procs_path = path.join("cgroup.procs");
-
-        let procs = fs::OpenOptions::new()
-            .write(true)
-            .read(true)
-            .create(false)
-            .open(&procs_path)
-            .with_context(|| anyhow!("Failed to open {procs_path:?}"))?;
+        let procs = open_procs(&path, CGROUP_SUPER_MAGIC)?;
 
         Ok(CGroup1 { path, procs })
     }

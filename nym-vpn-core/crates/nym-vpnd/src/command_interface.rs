@@ -1518,7 +1518,12 @@ impl NymVpnService for CommandInterface {
         {
             let pid = _request.into_inner();
             self.send_and_wait(VpnServiceCommand::AddSplitTunnelProcess, pid)
-                .await?;
+                .await?
+                .map_err(|e| {
+                    tonic::Status::internal(format!(
+                        "Failed to exclude process from the tunnel: {e}"
+                    ))
+                })?;
             Ok(tonic::Response::new(()))
         }
 
@@ -1534,7 +1539,12 @@ impl NymVpnService for CommandInterface {
         {
             let pid = _request.into_inner();
             self.send_and_wait(VpnServiceCommand::RemoveSplitTunnelProcess, pid)
-                .await?;
+                .await?
+                .map_err(|e| {
+                    tonic::Status::internal(format!(
+                        "Failed to remove process from exclusions: {e}"
+                    ))
+                })?;
             Ok(tonic::Response::new(()))
         }
 
@@ -1549,7 +1559,12 @@ impl NymVpnService for CommandInterface {
         #[cfg(target_os = "linux")]
         {
             self.send_and_wait(VpnServiceCommand::ClearSplitTunnelProcesses, ())
-                .await?;
+                .await?
+                .map_err(|e| {
+                    tonic::Status::internal(format!(
+                        "Failed to remove all processes from exclusions: {e}"
+                    ))
+                })?;
             Ok(tonic::Response::new(()))
         }
 

@@ -5,10 +5,13 @@
 #[cfg(target_os = "linux")]
 mod linux;
 
-fn main() {
-    #[cfg(target_os = "linux")]
-    linux::main();
+#[cfg(target_os = "linux")]
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> anyhow::Result<std::convert::Infallible> {
+    linux::main().await
+}
 
-    #[cfg(not(target_os = "linux"))]
+#[cfg(not(target_os = "linux"))]
+fn main() {
     println!("This program is only supposed to run on Linux.")
 }

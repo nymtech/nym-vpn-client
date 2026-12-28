@@ -24,7 +24,6 @@ package() {
   pushd "nym-vpn-core-v${PKGVER}_linux_${CARCH}"
   install -Dm755 "nym-vpnd" "$pkgdir/usr/bin/nym-vpnd"
   install -Dm755 "nym-exclude" "$pkgdir/usr/bin/nym-exclude"
-  chmod u+s "$pkgdir/usr/bin/nym-exclude"
   install -Dm755 "nym-socks5-proxy" "$pkgdir/usr/bin/nym-socks5-proxy"
   popd
 

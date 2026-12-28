@@ -13,5 +13,8 @@ log.workspace = true
 nix = { workspace = true, features = ["fs", "mount", "process"] }
 thiserror.workspace = true
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+tempfile.workspace = true
+
 [lints]
 workspace = true
