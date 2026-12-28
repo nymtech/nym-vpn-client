@@ -56,14 +56,15 @@ pub struct Firewall {
     pf_was_enabled: Option<bool>,
     rule_logging: RuleLogging,
     last_policy: Option<FirewallPolicy>,
+    local_resolver_addr: SocketAddr,
 }
 
 impl Firewall {
-    pub fn from_args(_args: FirewallArguments) -> Result<Self> {
-        Self::new()
+    pub fn from_args(args: FirewallArguments) -> Result<Self> {
+        Self::new(args.local_resolver_addr)
     }
 
-    pub fn new() -> Result<Self> {
+    pub fn new(local_resolver_addr: SocketAddr) -> Result<Self> {
         // Allows controlling whether firewall rules should log to pflog0. Useful for debugging the
         // rules. The firewall rules can be inspected by running `tcpdump -netttti pflog0`.
         let firewall_debugging = env::var("NYM_FIREWALL_DEBUG");
@@ -80,14 +81,16 @@ impl Firewall {
             pf_was_enabled: None,
             rule_logging,
             last_policy: None,
+            local_resolver_addr,
         })
     }
 
     pub fn apply_policy(&mut self, policy: FirewallPolicy) -> Result<()> {
         self.enable()?;
-        self.set_skip_loopback_filtering()?;
         self.add_anchor()?;
         self.set_rules(&policy)?;
+        // The DNS redirect needs pf to process loopback traffic.
+        self.reset_loopback_filtering()?;
 
         let last_policy = self.last_policy.as_ref();
         let last_redirect_interface = last_policy.and_then(|p| p.redirect_interface());
@@ -260,6 +263,7 @@ impl Firewall {
     fn set_rules(&mut self, policy: &FirewallPolicy) -> Result<()> {
         let mut new_filter_rules = vec![];
 
+        new_filter_rules.append(&mut self.get_allow_loopback_rules()?);
         new_filter_rules.append(&mut self.get_allow_dhcp_client_rules()?);
         new_filter_rules.append(&mut self.get_allow_ndp_rules()?);
         new_filter_rules.append(&mut self.get_policy_specific_rules(policy)?);
@@ -286,12 +290,55 @@ impl Firewall {
             // Make sure NAT ruleset is empty
             anchor_change.set_nat_rules(vec![]);
         }
-        // Make sure redirect ruleset is empty
-        anchor_change.set_redirect_rules(vec![]);
+        anchor_change.set_redirect_rules(self.get_dns_redirect_rules()?);
 
         self.pf.set_rules(ANCHOR_NAME, anchor_change)?;
 
         Ok(())
+    }
+
+    /// Pass all loopback traffic. Traffic to the local resolver must be stateful, otherwise replies
+    /// are lost while the DNS redirect is loaded. The rest is not tracked, because picking up state
+    /// in the middle of already open TCP connections may stall them.
+    fn get_allow_loopback_rules(&self) -> Result<Vec<pfctl::FilterRule>> {
+        let mut rules = vec![];
+        for proto in [pfctl::Proto::Udp, pfctl::Proto::Tcp] {
+            let allow_resolver = self
+                .create_rule_builder(FilterRuleAction::Pass)
+                .quick(true)
+                .interface("lo0")
+                .proto(proto)
+                .to(self.local_resolver_addr)
+                .keep_state(pfctl::StatePolicy::Keep)
+                .build()?;
+            rules.push(allow_resolver);
+        }
+
+        let allow_loopback = self
+            .create_rule_builder(FilterRuleAction::Pass)
+            .quick(true)
+            .interface("lo0")
+            .build()?;
+        rules.push(allow_loopback);
+
+        Ok(rules)
+    }
+
+    /// Redirect port 53 to the local resolver for programs that read `/etc/resolv.conf`, which
+    /// does not carry the port number (e.g. `dig` and `nslookup`).
+    fn get_dns_redirect_rules(&self) -> Result<Vec<pfctl::RedirectRule>> {
+        [pfctl::Proto::Udp, pfctl::Proto::Tcp]
+            .into_iter()
+            .map(|proto| {
+                pfctl::RedirectRuleBuilder::default()
+                    .action(pfctl::RedirectRuleAction::Redirect)
+                    .interface("lo0")
+                    .proto(proto)
+                    .to(SocketAddr::new(self.local_resolver_addr.ip(), 53))
+                    .redirect_to(self.local_resolver_addr)
+                    .build()
+            })
+            .collect()
     }
 
     fn get_scrub_rules() -> Result<Vec<pfctl::ScrubRule>> {
@@ -1053,12 +1100,6 @@ impl Firewall {
             .unwrap_or(false)
     }
 
-    /// Disable filtering on loopback interface.
-    fn set_skip_loopback_filtering(&mut self) -> Result<()> {
-        self.pf
-            .set_interface_flag(pfctl::Interface::from("lo0"), pfctl::InterfaceFlags::Skip)
-    }
-
     /// Reset filtering on loopback interface.
     fn reset_loopback_filtering(&mut self) -> Result<()> {
         self.pf
@@ -1080,6 +1121,8 @@ impl Firewall {
             self.pf
                 .try_add_anchor(ANCHOR_NAME, pfctl::AnchorKind::Nat)?;
         }
+        self.pf
+            .try_add_anchor(ANCHOR_NAME, pfctl::AnchorKind::Redirect)?;
         self.pf
             .try_add_anchor(ANCHOR_NAME, pfctl::AnchorKind::Filter)?;
         Ok(())
