@@ -933,7 +933,7 @@ impl SharedState {
             HashSet::new()
         };
 
-        tracing::info!("Updating Split Tunnel exclude paths: {:?}", paths);
+        tracing::trace!("Updating Split Tunnel exclude paths: {:?}", paths);
 
         #[cfg(target_os = "macos")]
         let had_interface = self.split_tunnel.interface().await.is_some();

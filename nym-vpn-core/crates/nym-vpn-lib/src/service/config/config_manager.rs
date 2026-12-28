@@ -511,8 +511,6 @@ impl VpnServiceConfigManager {
     }
 
     pub fn generate_tunnel_settings(&self) -> TunnelSettings {
-        tracing::info!("Using config: {:?}", self.config);
-
         let gateway_options = GatewayPerformanceOptions {
             mixnet_min_performance: self.config.mixnet_traffic.min_gateway_mixnet_performance,
             vpn_min_performance: self.config.min_gateway_vpn_performance,
