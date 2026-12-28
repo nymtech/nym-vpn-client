@@ -477,12 +477,6 @@ pub fn setup_logging(options: Options) -> Option<LoggingSetup> {
     }
 
     log_panics::init();
-
-    let span = tracing::info_span!("logging_init");
-    let enter = span.enter();
-    tracing::info!("Logging initialized");
-    drop(enter);
-
     logging_setup
 }
 
