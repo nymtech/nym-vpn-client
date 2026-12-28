@@ -3,6 +3,8 @@
 
 use futures::{StreamExt, stream::BoxStream};
 use nym_ipc::AuthenticationMaterial;
+#[cfg(target_os = "linux")]
+use nym_ipc::PolkitGrants;
 use tokio::{
     sync::{
         broadcast,
@@ -14,6 +16,8 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 use tonic::{Request, Response, Status, transport::Server};
 
+#[cfg(target_os = "linux")]
+use nym_vpn_lib_types::PolkitMode;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use nym_vpn_lib_types::SplitApp;
 use nym_vpn_lib_types::{
@@ -53,16 +57,22 @@ pub struct CommandInterface {
 
     // Broadcast tunnel events to our API endpoint listeners
     tunnel_event_rx: broadcast::Receiver<TunnelEvent>,
+
+    #[cfg(target_os = "linux")]
+    polkit_grants: PolkitGrants,
 }
 
 impl CommandInterface {
     fn new(
         vpn_command_tx: UnboundedSender<VpnServiceCommand>,
         tunnel_event_rx: broadcast::Receiver<TunnelEvent>,
+        #[cfg(target_os = "linux")] polkit_grants: PolkitGrants,
     ) -> Self {
         Self {
             vpn_command_tx,
             tunnel_event_rx,
+            #[cfg(target_os = "linux")]
+            polkit_grants,
         }
     }
 
@@ -1177,6 +1187,44 @@ impl NymVpnService for CommandInterface {
         Ok(tonic::Response::new(()))
     }
 
+    async fn get_polkit_mode(
+        &self,
+        _request: tonic::Request<()>,
+    ) -> Result<tonic::Response<proto::PolkitSettings>> {
+        #[cfg(target_os = "linux")]
+        {
+            Ok(tonic::Response::new(proto::PolkitSettings::from(
+                self.polkit_grants.mode(),
+            )))
+        }
+
+        #[cfg(not(target_os = "linux"))]
+        Err(tonic::Status::internal("Unsupported platform"))
+    }
+
+    async fn set_polkit_mode(
+        &self,
+        _request: tonic::Request<proto::PolkitSettings>,
+    ) -> Result<tonic::Response<()>> {
+        #[cfg(target_os = "linux")]
+        {
+            let mode = PolkitMode::try_from(_request.into_inner()).map_err(|e| {
+                tonic::Status::invalid_argument(format!("Invalid polkit mode: {e}"))
+            })?;
+            self.send_and_wait(VpnServiceCommand::SetPolkitMode, mode)
+                .await?
+                .map_err(|err| {
+                    tracing::error!("Failed to set polkit mode: {err}");
+                    tonic::Status::internal("failed to set polkit mode")
+                })?;
+            self.polkit_grants.set_mode(mode);
+            Ok(tonic::Response::new(()))
+        }
+
+        #[cfg(not(target_os = "linux"))]
+        Err(tonic::Status::internal("Unsupported platform"))
+    }
+
     async fn network_stats_set_enabled(
         &self,
         request: tonic::Request<bool>,
@@ -1618,12 +1666,16 @@ impl NymVpnService for CommandInterface {
 
 pub async fn start_command_interface(
     disable_client_verification: bool,
+    #[cfg(target_os = "linux")] polkit_mode: PolkitMode,
     tunnel_event_rx: broadcast::Receiver<TunnelEvent>,
     shutdown_token: CancellationToken,
 ) -> std::io::Result<(JoinHandle<()>, UnboundedReceiver<VpnServiceCommand>)> {
     tracing::debug!("Starting command interface");
 
     let (vpn_command_tx, vpn_command_rx) = mpsc::unbounded_channel();
+
+    #[cfg(target_os = "linux")]
+    let polkit_grants = PolkitGrants::new(polkit_mode);
 
     // Wrap the unix socket or named pipe into a stream that can be used by tonic
     let incoming = nym_ipc::server::create_incoming(
@@ -1639,6 +1691,8 @@ pub async fn start_command_interface(
             },
             #[cfg(target_os = "linux")]
             NYM_VPN_GROUP_NAME,
+            #[cfg(target_os = "linux")]
+            polkit_grants.clone(),
             #[cfg(unix)]
             shutdown_token.child_token(),
         ),
@@ -1647,7 +1701,12 @@ pub async fn start_command_interface(
 
     let server_handle = tokio::spawn(async move {
         let socket_listener_handle = tokio::spawn(async move {
-            let command_interface = CommandInterface::new(vpn_command_tx, tunnel_event_rx);
+            let command_interface = CommandInterface::new(
+                vpn_command_tx,
+                tunnel_event_rx,
+                #[cfg(target_os = "linux")]
+                polkit_grants,
+            );
 
             let server = Server::builder().add_service(NymVpnServiceServer::new(command_interface));
             // Linux needs to handle the shutdown internally first, as it spawns an authentication prompt that needs to

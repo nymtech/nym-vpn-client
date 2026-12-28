@@ -17,7 +17,7 @@ use zbus_polkit::policykit1::{
 
 use crate::{
     AuthenticationMaterial,
-    authentication::{AuthenticationLayer, error::AuthenticationError},
+    authentication::{AuthenticationLayer, PolkitGrants, error::AuthenticationError},
     uds::Uds,
 };
 
@@ -258,7 +258,12 @@ pub(crate) async fn is_authenticated(
         tracing::debug!("User is part of the nym-vpn group");
         Ok(())
     } else {
-        authenticate_with_prompt(cred, PolkitPrompter::new(auth_material.shutdown_token)).await
+        authenticate_with_grants(
+            cred,
+            &auth_material.polkit_grants,
+            PolkitPrompter::new(auth_material.shutdown_token),
+        )
+        .await
     }
 }
 
@@ -299,6 +304,25 @@ fn user_in_group(uid: Uid, gid: Option<Gid>) -> bool {
     }
 
     in_group
+}
+
+async fn authenticate_with_grants(
+    cred: UnixCredentials,
+    grants: &PolkitGrants,
+    prompter: impl Prompter,
+) -> Result<(), AuthenticationError> {
+    // Resolved before prompting, while the client is known to be waiting for the result
+    let scope = grants.scope(&cred);
+    if scope.as_ref().is_some_and(|scope| grants.contains(scope)) {
+        tracing::debug!("User has already authenticated");
+        Ok(())
+    } else {
+        authenticate_with_prompt(cred, prompter).await?;
+        if let Some(scope) = scope {
+            grants.insert(scope);
+        }
+        Ok(())
+    }
 }
 
 async fn authenticate_with_prompt(
@@ -349,6 +373,8 @@ mod tests {
         net::UnixStream,
         sync::{Mutex, RwLock},
     };
+
+    use nym_vpn_lib_types::PolkitMode;
 
     use crate::{auth_result::AuthenticaticationResult, authentication::authorize};
 
@@ -551,6 +577,45 @@ mod tests {
         .await
         .unwrap_err();
         assert!(matches!(err, AuthenticationError::NoAuthenticationAgent));
+    }
+
+    #[tokio::test]
+    async fn prompts_according_to_mode() {
+        let (_, server) = UnixStream::pair().unwrap();
+        let cred = getsockopt(&server, PeerCredentials).unwrap();
+        let prompter = |is_authorized| MockPrompter {
+            is_authorized,
+            is_challenge: false,
+        };
+        let grants = PolkitGrants::new(PolkitMode::Always);
+
+        authenticate_with_grants(cred, &grants, prompter(true))
+            .await
+            .unwrap();
+        authenticate_with_grants(cred, &grants, prompter(false))
+            .await
+            .unwrap_err();
+
+        grants.set_mode(PolkitMode::FiveMinutes);
+        // A denied prompt grants nothing
+        for _ in 0..2 {
+            authenticate_with_grants(cred, &grants, prompter(false))
+                .await
+                .unwrap_err();
+        }
+        authenticate_with_grants(cred, &grants, prompter(true))
+            .await
+            .unwrap();
+        authenticate_with_grants(cred, &grants, prompter(false))
+            .await
+            .unwrap();
+
+        // Changing the mode revokes what was granted before
+        grants.set_mode(PolkitMode::Always);
+        grants.set_mode(PolkitMode::FiveMinutes);
+        authenticate_with_grants(cred, &grants, prompter(false))
+            .await
+            .unwrap_err();
     }
 
     #[test]

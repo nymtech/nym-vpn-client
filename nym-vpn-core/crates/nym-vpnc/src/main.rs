@@ -134,6 +134,13 @@ pub enum Command {
     #[cfg(target_os = "macos")]
     Deauthorize,
 
+    /// How often polkit prompts for authentication to access the daemon (Linux)
+    #[cfg(target_os = "linux")]
+    Polkit {
+        #[command(subcommand)]
+        subcommand: commands::polkit::Command,
+    },
+
     /// Sentry integration
     Sentry {
         #[command(subcommand)]
@@ -216,6 +223,8 @@ impl Command {
             }
             #[cfg(target_os = "macos")]
             Command::Deauthorize => commands::authorization::deauthorize(rpc_client.await?).await,
+            #[cfg(target_os = "linux")]
+            Command::Polkit { subcommand } => subcommand.execute(rpc_client.await?).await,
             Command::Sentry { subcommand } => subcommand.execute(rpc_client.await?).await,
             Command::Socks5 { subcommand } => subcommand.execute(rpc_client.await?).await,
             Command::GeoExclusion { subcommand } => subcommand.execute(rpc_client.await?).await,

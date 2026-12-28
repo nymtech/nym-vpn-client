@@ -42,6 +42,7 @@ mod gateway_selection_algorithm;
 mod network;
 mod network_stats;
 mod paths;
+mod polkit;
 mod privy;
 mod profile;
 mod qr_pairing;
@@ -97,6 +98,7 @@ pub use network::{
 };
 pub use network_stats::{NetworkStatisticsConfig, NetworkStatisticsIdentity};
 pub use paths::LogPath;
+pub use polkit::PolkitMode;
 pub use privy::PrivyDerivationMessage;
 pub use profile::{Profile, ProfileOptions};
 pub use qr_pairing::{QrPairingConfirmation, QrUrl};

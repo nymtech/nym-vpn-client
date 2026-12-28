@@ -16,6 +16,8 @@ mod named_pipe;
 mod authentication;
 #[cfg(feature = "daemon")]
 pub use authentication::AuthenticationMaterial;
+#[cfg(all(target_os = "linux", feature = "daemon"))]
+pub use authentication::PolkitGrants;
 #[cfg(all(target_os = "macos", feature = "daemon"))]
 pub use authentication::SigningRequirements;
 

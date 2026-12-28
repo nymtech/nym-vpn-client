@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Add ability to prevent connecting to certain gateways using one of the following criteria: identity, country, region. Multiple criteria can be combined for cumulative effect. (https://github.com/nymtech/nym-vpn-client/pull/7575)
+- [Linux] Add `nym-vpnc polkit set` to choose how often polkit asks for a password: on every connection (default), once every 5 minutes, or once per terminal session
 
 ### Changed
 

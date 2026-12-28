@@ -7,6 +7,10 @@ mod linux;
 pub(crate) use linux::{Transport, incoming, is_authenticated};
 #[cfg(target_os = "linux")]
 use nix::unistd::{Gid, Group};
+#[cfg(target_os = "linux")]
+mod polkit_grants;
+#[cfg(target_os = "linux")]
+pub use polkit_grants::PolkitGrants;
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -68,6 +72,8 @@ pub struct AuthenticationMaterial {
     pub(crate) signing_requirements: SigningRequirements,
     #[cfg(target_os = "linux")]
     pub(crate) nym_vpn_gid: Option<Gid>,
+    #[cfg(target_os = "linux")]
+    pub(crate) polkit_grants: PolkitGrants,
     #[cfg(unix)]
     pub(crate) shutdown_token: tokio_util::sync::CancellationToken,
 }
@@ -78,6 +84,7 @@ impl AuthenticationMaterial {
         #[cfg(target_os = "windows")] nym_certificate_serial_number: String,
         #[cfg(target_os = "macos")] signing_requirements: SigningRequirements,
         #[cfg(target_os = "linux")] nym_vpn_group: &str,
+        #[cfg(target_os = "linux")] polkit_grants: PolkitGrants,
         #[cfg(unix)] shutdown_token: tokio_util::sync::CancellationToken,
     ) -> Self {
         #[cfg(target_os = "linux")]
@@ -100,6 +107,8 @@ impl AuthenticationMaterial {
             signing_requirements,
             #[cfg(target_os = "linux")]
             nym_vpn_gid,
+            #[cfg(target_os = "linux")]
+            polkit_grants,
             #[cfg(unix)]
             shutdown_token,
         }

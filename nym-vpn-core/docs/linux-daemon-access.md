@@ -24,3 +24,20 @@ need to log out or restart the daemon.
 
 Members of the group can control the VPN without authenticating, and so can any program running as
 those users. Only add users you trust with that.
+
+## Choosing how often to prompt
+
+By default, polkit prompts on every connection to the daemon, so every `nym-vpnc` command asks for
+a password. Use `nym-vpnc polkit set <mode>` to change that:
+
+- `always` (default): prompt on every connection.
+- `five-minutes`: prompt once every 5 minutes for each user, covering all of their programs.
+- `terminal-session`: prompt once for each terminal session, until its shell exits. Clients running
+  outside of a terminal, such as the app, are still prompted on every connection.
+
+`nym-vpnc polkit get` shows the current mode. The mode applies to all users of the device, takes
+effect right away and is kept when the daemon restarts. Changing the mode or restarting the daemon
+makes everyone authenticate again on their next connection.
+
+In the `terminal-session` mode every tab, split or tmux pane is a session of its own. Until the
+session ends, any program started from it can control the VPN without authenticating.

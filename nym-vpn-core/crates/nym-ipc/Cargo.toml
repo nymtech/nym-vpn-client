@@ -22,7 +22,8 @@ tracing.workspace = true
 tonic = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nix = { workspace = true, optional = true }
+nix = { workspace = true, features = ["time"], optional = true }
+nym-vpn-lib-types = { workspace = true, optional = true }
 zbus = { workspace = true, optional = true }
 zbus_polkit = { workspace = true, optional = true }
 
@@ -64,6 +65,7 @@ daemon = [
     "async-stream",
     "async-trait",
     "nix",
+    "nym-vpn-lib-types",
     "nym-windows",
     "thiserror",
     "tokio/fs",
