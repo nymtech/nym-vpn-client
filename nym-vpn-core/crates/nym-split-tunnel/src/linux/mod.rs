@@ -11,6 +11,7 @@ use nym_cgroup::{
     v1::{CGroup1, NET_CLS_CLASSID},
     v2::CGroup2,
 };
+use nym_common::trace_err_chain;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -203,22 +204,21 @@ impl Inner {
 
     /// Removes all PIDs from the Cgroup.
     fn clear(&mut self) -> Result<(), Error> {
-        let mut pids = self.list()?;
-        while !pids.is_empty() {
-            for pid in pids {
-                let pid = Pid::from_raw(pid);
-                self.remove(pid).or_else(|err| {
+        // Do not stop on first error, try removing all PIDs
+        self.list()?
+            .into_iter()
+            .map(|pid| {
+                self.remove(Pid::from_raw(pid)).or_else(|err| {
                     // The process exited after it was listed.
                     if matches!(&err, Error::CGroup(err) if err.is_no_such_process()) {
                         Ok(())
                     } else {
+                        trace_err_chain!(err, "failed to remove process {pid} from exclusions");
                         Err(err)
                     }
-                })?;
-            }
-            pids = self.list()?;
-        }
-        Ok(())
+                })
+            })
+            .fold(Ok(()), Result::and)
     }
 
     /// Get a handle to the [CGroup2] used for split-tunneling, if any.
