@@ -13,6 +13,7 @@ pub enum Command {
     Get,
 
     /// Set how often polkit prompts for authentication
+    #[command(arg_required_else_help = true)]
     Set {
         #[arg(value_enum)]
         mode: PolkitMode,
