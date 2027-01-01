@@ -139,6 +139,16 @@ jobs:
       publish_aur: true
       commit_msg: "v${{ needs.setup.outputs.version }}"
 
+  # Open the update PR on NixOS/nixpkgs (nym-vpnd, nym-vpnc, nym-vpn-app).
+  nixpkgs:
+    needs: setup
+    if: ${{ inputs.linux }}
+    uses: ./.github/workflows/publish-nixpkgs.yml
+    secrets: inherit
+    with:
+      release_tag: ${{ needs.setup.outputs.tag }}
+      open_pr: true
+
   changelog-release-date:
     needs: setup
     uses: ./.github/workflows/set-changelog-release-date.yml
